@@ -8,3 +8,4 @@ windows/.checks/format/.store/
 .build/
 target/
 .DS_Store
+.claude/
