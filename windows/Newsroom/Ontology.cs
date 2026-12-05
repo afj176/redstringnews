@@ -21,6 +21,9 @@ public static class Ontology
     static readonly Dictionary<string, Relation> byKey;
     static readonly Dictionary<string, string[]> wordings;
 
+    /// <summary>For each given name in nicknames.json, the groups that hold it, by index.</summary>
+    static readonly Dictionary<string, HashSet<int>> nickGroups = [];
+
     /// <summary>Words that open a wording without changing the relation ("has allegedly paid").</summary>
     static readonly HashSet<string> lead =
     [
@@ -42,6 +45,10 @@ public static class Ontology
             .Select(n => new Kind(n!["key"]!.ToString(), n["base"]!.ToString(), n["subkinds"]!.AsArray().Select(s => s!.ToString()).ToArray()))
             .ToList();
         Industries = Load("industries.json")["industries"]!.AsArray().Select(s => s!.ToString()).ToList();
+        var groups = Load("nicknames.json")["nicknames"]!.AsArray();
+        for (int g = 0; g < groups.Count; g++)
+            foreach (var name in groups[g]!.AsArray())
+                (nickGroups.TryGetValue(name!.ToString(), out var held) ? held : nickGroups[name.ToString()] = []).Add(g);
     }
 
     static JsonNode Load(string file)
@@ -75,6 +82,39 @@ public static class Ontology
                 return true;
         return false;
     }
+
+    /// <summary>
+    /// True when two person names could name one person (patterns.md 4.3): both have a given name
+    /// and the same surname, they are not the same name, the first given names agree, and every
+    /// further given name of the one with fewer agrees, in order, with one of the other's.
+    /// </summary>
+    public static bool NamesFit(string a, string b)
+    {
+        var ta = Norm(a).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var tb = Norm(b).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (ta.Length < 2 || tb.Length < 2 || ta[^1] != tb[^1] || ta.SequenceEqual(tb))
+            return false;
+        var (s, l) = tb.Length < ta.Length ? (tb[..^1], ta[..^1]) : (ta[..^1], tb[..^1]);
+        if (!GivenAgree(s[0], l[0]))
+            return false;
+        var at = 0;
+        foreach (var name in s.Skip(1))
+        {
+            at++;
+            while (at < l.Length && !GivenAgree(name, l[at]))
+                at++;
+            if (at >= l.Length)
+                return false;
+        }
+        return true;
+    }
+
+    /// <summary>Two given names agree: equal, one is the other's initial, or some nickname group holds both.</summary>
+    static bool GivenAgree(string x, string y) =>
+        x == y
+        || (x.Length == 1 && y.StartsWith(x, StringComparison.Ordinal))
+        || (y.Length == 1 && x.StartsWith(y, StringComparison.Ordinal))
+        || (nickGroups.TryGetValue(x, out var gx) && nickGroups.TryGetValue(y, out var gy) && gx.Overlaps(gy));
 
     /// <summary>Lower case, runs of anything but letters and digits as one space, trimmed.</summary>
     public static string Norm(string s) => Regex.Replace(s.ToLowerInvariant(), @"[^\p{L}\p{N}]+", " ").Trim();

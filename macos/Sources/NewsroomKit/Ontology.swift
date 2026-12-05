@@ -23,6 +23,8 @@ public enum Ontology {
         let wordings: [String: [String]]
         let kinds: [Kind]
         let industries: [String]
+        /// For each given name in nicknames.json, the groups that hold it, by index.
+        let nickGroups: [String: Set<Int>]
         /// Each relation's key and the keys above it, nearest first, as `under` walks them.
         let lineage: [String: [String]]
     }
@@ -66,7 +68,11 @@ public enum Ontology {
             }
             lineage[key] = line
         }
-        return Loaded(relations: relations, byKey: byKey, wordings: wordings, kinds: kinds, industries: industries, lineage: lineage)
+        var nickGroups: [String: Set<Int>] = [:]
+        for (g, group) in (file("nicknames.json")["nicknames"]?.array ?? []).enumerated() {
+            for name in group.array ?? [] { nickGroups[name.text, default: []].insert(g) }
+        }
+        return Loaded(relations: relations, byKey: byKey, wordings: wordings, kinds: kinds, industries: industries, nickGroups: nickGroups, lineage: lineage)
     }
 
     /// Every relation, in file order.
@@ -105,6 +111,31 @@ public enum Ontology {
     }
 
     static let notWordRx = Rx(#"[^\p{L}\p{N}]+"#)
+
+    /// True when two person names could name one person (patterns.md 4.3): both have a given name
+    /// and the same surname, they are not the same name, the first given names agree, and every
+    /// further given name of the one with fewer agrees, in order, with one of the other's.
+    public static func namesFit(_ a: String, _ b: String) -> Bool {
+        let ta = norm(a).split(separator: " ").map(String.init), tb = norm(b).split(separator: " ").map(String.init)
+        guard ta.count >= 2, tb.count >= 2, ta.last == tb.last, ta != tb else { return false }
+        let (s, l) = tb.count < ta.count ? (Array(tb.dropLast()), Array(ta.dropLast())) : (Array(ta.dropLast()), Array(tb.dropLast()))
+        guard givenAgree(s[0], l[0]) else { return false }
+        var at = 0
+        for name in s.dropFirst() {
+            at += 1
+            while at < l.count && !givenAgree(name, l[at]) { at += 1 }
+            if at >= l.count { return false }
+        }
+        return true
+    }
+
+    /// Two given names agree: equal, one is the other's initial, or some nickname group holds both.
+    static func givenAgree(_ x: String, _ y: String) -> Bool {
+        if x == y || (x.unicodeScalars.count == 1 && y.unicodeScalars.starts(with: x.unicodeScalars))
+            || (y.unicodeScalars.count == 1 && x.unicodeScalars.starts(with: y.unicodeScalars)) { return true }
+        guard let gx = loaded.nickGroups[x], let gy = loaded.nickGroups[y] else { return false }
+        return !gx.isDisjoint(with: gy)
+    }
 
     /// Lower case, runs of anything but letters and digits as one space, trimmed.
     public static func norm(_ s: String) -> String {

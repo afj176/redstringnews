@@ -94,6 +94,9 @@ pub struct Context<'a> {
     pub evidence: Option<crate::breakers::Evidence<'a>>,
     /// A party's finer kind (`actors.fine`); "" when unknown.
     pub fine: Box<dyn Fn(i64) -> String + 'a>,
+    /// Sources a fixture names (patterns.md 8); on a desk, sources are read from it.
+    pub sources: HashMap<i64, crate::desk::Article>,
+    source_kinds: RefCell<HashMap<i64, &'static str>>,
     /// The breakers links are weighed by: the library's, then the domain packs' (packs.md 4);
     /// `None` for the library's alone.
     pub breaker_set: Option<Vec<crate::breakers::Breaker>>,
@@ -139,6 +142,8 @@ impl<'a> Context<'a> {
             board: HashSet::new(),
             evidence: None,
             fine: Box::new(|_| String::new()),
+            sources: HashMap::new(),
+            source_kinds: RefCell::new(HashMap::new()),
             breaker_set: None,
             circles: RefCell::new(HashMap::new()),
             wide: RefCell::new(HashMap::new()),
@@ -202,6 +207,23 @@ impl<'a> Context<'a> {
     /// A party's finer kind; "" when unknown.
     pub fn fine(&self, id: i64) -> String {
         (self.fine)(id)
+    }
+
+    /// A source's kind (`source_kinds::of`); a source not known is read with an empty URL and date.
+    pub fn source_kind(&self, id: i64) -> &'static str {
+        if let Some(k) = self.source_kinds.borrow().get(&id) {
+            return k;
+        }
+        let article = self.sources.get(&id).cloned().or_else(|| self.desk.and_then(|d| d.article_by_id(id).ok().flatten())).unwrap_or(crate::desk::Article {
+            id,
+            title: String::new(),
+            url: String::new(),
+            body: String::new(),
+            date: String::new(),
+        });
+        let k = crate::holdings::source_kinds::of(&article);
+        self.source_kinds.borrow_mut().insert(id, k);
+        k
     }
 
     /// A party's circle ([`connections::circle`]), worked out once.
@@ -503,6 +525,8 @@ static FORMS: LazyLock<Vec<(Regex, &'static str, Vec<usize>, usize)>> = LazyLock
         (format!(r"^{X} is {X}$"), "is", vec![1, 2], 0),
         (format!(r"^kind\({X}\) is (\w+)$"), "kind", vec![1, 2], 0),
         (format!(r"^fine\({X}\) is ([a-z /-]+)$"), "fine", vec![1, 2], 0),
+        (format!(r"^name\({X}\) fits name\({X}\)$"), "name-fits", vec![1, 2], 0),
+        (r"^(\w+)\.source is ([a-z]+(?: or [a-z]+)*)$".into(), "source", vec![1, 2], 0),
         (format!(r"^{X} in case$"), "in-case", vec![1], 0),
         (format!(r"^{X} on board$"), "on-board", vec![1], 0),
         (format!(r"^degree\({X}\) >= {NUM}$"), "degree>=", vec![1], 2),
@@ -562,11 +586,11 @@ fn slot_args(t: &Test) -> Vec<String> {
     match t.op.as_str() {
         "before" | "after" | "within" | "within-days" | "same-day" | "during" | "ended-before" | "same-place" | "near" | "same-relation" | "since-end"
         | "currency-differs" | "times" => vec![a[0].clone(), a[1].clone()],
-        "weekend" | "friday" | "relation" | "relation-in" | "modality" | "status" | "has" | "party" | "round" | "amount>=" | "amount<=" | "under" => {
+        "weekend" | "friday" | "relation" | "relation-in" | "modality" | "status" | "has" | "party" | "round" | "amount>=" | "amount<=" | "under" | "source" => {
             vec![a[0].clone()]
         }
         "circle-at" => keep(vec![a[1].as_str(), slot_part(&a[2])]),
-        "circle" | "is" | "is-not" | "same-kind" => keep(vec![slot_part(&a[0]), slot_part(&a[1])]),
+        "circle" | "is" | "is-not" | "same-kind" | "name-fits" => keep(vec![slot_part(&a[0]), slot_part(&a[1])]),
         "kind" | "fine" | "in-case" | "on-board" | "degree>=" | "degree<=" => keep(vec![slot_part(&a[0])]),
         "count" => keep(vec![slot_part(&a[2]), slot_part(&a[3]), a[1].strip_prefix('=').unwrap_or("")]),
         _ => Vec::new(),
@@ -1223,6 +1247,12 @@ fn passes(t: &Test, slots: &[Option<&Fact>], names: &HashMap<String, usize>, rol
             let fine = c.fine(p(0));
             fine == t.args[1] || fine.starts_with(&format!("{}/", t.args[1]))
         }
+        "name-fits" => {
+            let (a, b) = (p(0), p(1));
+            let name = |x: i64| c.graph.names.get(&x).map_or("", String::as_str);
+            a > 0 && b > 0 && a != b && crate::ontology::names_fit(name(a), name(b))
+        }
+        "source" => t.args[1].split(" or ").any(|k| k == c.source_kind(s(0).source)),
         "in-case" => c.actor_set.contains(&p(0)),
         "on-board" => c.board.contains(&p(0)),
         "degree>=" => c.graph.degree.get(&p(0)).copied().unwrap_or(0) as f64 >= t.n,

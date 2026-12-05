@@ -30,6 +30,8 @@ struct Loaded {
     wordings: HashMap<String, Vec<String>>,
     kinds: Vec<Kind>,
     industries: Vec<String>,
+    /// For each given name in nicknames.json, the groups that hold it, by index.
+    nick_groups: HashMap<String, HashSet<usize>>,
 }
 
 /// Words that open a wording without changing the relation ("has allegedly paid").
@@ -90,7 +92,15 @@ fn loaded() -> &'static Loaded {
             .and_then(|i| i.as_array())
             .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
             .unwrap_or_default();
-        Loaded { relations, by_key, wordings, kinds, industries }
+        let mut nick_groups: HashMap<String, HashSet<usize>> = HashMap::new();
+        if let Some(groups) = json("nicknames.json").get("nicknames").and_then(|g| g.as_array()) {
+            for (g, group) in groups.iter().enumerate() {
+                for name in group.as_array().into_iter().flatten().filter_map(|v| v.as_str()) {
+                    nick_groups.entry(name.to_string()).or_default().insert(g);
+                }
+            }
+        }
+        Loaded { relations, by_key, wordings, kinds, industries, nick_groups }
     })
 }
 
@@ -144,6 +154,43 @@ pub fn under(key: &str, ancestor: &str) -> bool {
         at = if r.parent.is_empty() { None } else { get(&r.parent) };
     }
     false
+}
+
+/// True when two person names could name one person (patterns.md 4.3): both have a given name
+/// and the same surname, they are not the same name, the first given names agree, and every
+/// further given name of the one with fewer agrees, in order, with one of the other's.
+pub fn names_fit(a: &str, b: &str) -> bool {
+    let (na, nb) = (norm(a), norm(b));
+    let ta: Vec<&str> = na.split(' ').filter(|x| !x.is_empty()).collect();
+    let tb: Vec<&str> = nb.split(' ').filter(|x| !x.is_empty()).collect();
+    if ta.len() < 2 || tb.len() < 2 || ta[ta.len() - 1] != tb[tb.len() - 1] || ta == tb {
+        return false;
+    }
+    let (s, l) = if tb.len() < ta.len() { (&tb[..tb.len() - 1], &ta[..ta.len() - 1]) } else { (&ta[..ta.len() - 1], &tb[..tb.len() - 1]) };
+    if !given_agree(s[0], l[0]) {
+        return false;
+    }
+    let mut at = 0;
+    for name in &s[1..] {
+        at += 1;
+        while at < l.len() && !given_agree(name, l[at]) {
+            at += 1;
+        }
+        if at >= l.len() {
+            return false;
+        }
+    }
+    true
+}
+
+/// Two given names agree: equal, one is the other's initial, or some nickname group holds both.
+fn given_agree(x: &str, y: &str) -> bool {
+    let initial = |a: &str, b: &str| a.chars().count() == 1 && b.starts_with(a);
+    if x == y || initial(x, y) || initial(y, x) {
+        return true;
+    }
+    let groups = &loaded().nick_groups;
+    matches!((groups.get(x), groups.get(y)), (Some(gx), Some(gy)) if !gx.is_disjoint(gy))
 }
 
 /// Lower case, runs of anything but letters and digits as one space, trimmed.

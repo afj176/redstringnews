@@ -1,0 +1,118 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "J. R. Hale",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 3,
+      "objectName": "Marlow Dredging",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 1,
+      "quote": "J. R. Hale, a manager at Marlow Dredging, signed the transfer."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "John Robert Hale",
+      "subjectKind": "person",
+      "relation": "board_member_of",
+      "object": 3,
+      "objectName": "Marlow Dredging",
+      "objectKind": "organization",
+      "date": "2018",
+      "source": 2,
+      "quote": "John Robert Hale sits on the board of Marlow Dredging."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Bob Hale",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 3,
+      "objectName": "Marlow Dredging",
+      "objectKind": "organization",
+      "date": "2020",
+      "source": 3,
+      "quote": "Bob Hale handles payments at Marlow Dredging."
+    },
+    {
+      "id": 4,
+      "subject": 5,
+      "subjectName": "Robert Hale",
+      "subjectKind": "person",
+      "relation": "officer_of",
+      "object": 3,
+      "objectName": "Marlow Dredging",
+      "objectKind": "organization",
+      "date": "2017",
+      "source": 4,
+      "quote": "Robert Hale is company secretary of Marlow Dredging."
+    },
+    {
+      "id": 5,
+      "subject": 7,
+      "subjectName": "Mary Hale",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 3,
+      "objectName": "Marlow Dredging",
+      "objectKind": "organization",
+      "date": "2020",
+      "source": 5,
+      "quote": "Mary Hale works at Marlow Dredging."
+    },
+    {
+      "id": 6,
+      "subject": 8,
+      "subjectName": "John P. Hale",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 3,
+      "objectName": "Marlow Dredging",
+      "objectKind": "organization",
+      "date": "2021",
+      "source": 6,
+      "quote": "John P. Hale joined Marlow Dredging in 2021."
+    },
+    {
+      "id": 7,
+      "subject": 10,
+      "subjectName": "John Hale",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 9,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "2016",
+      "source": 7,
+      "quote": "John Hale works for Gull Dredging."
+    }
+  ],
+  "case": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "board": [],
+  "fine": {},
+  "expect": [
+    {
+      "signature": "chain:identity.initials-match:1-2",
+      "title": "J. R. Hale and John Robert Hale may be one person: the names fit, and both are tied to Marlow Dredging",
+      "score": 0.82
+    },
+    {
+      "signature": "chain:identity.initials-match:4-5",
+      "title": "Bob Hale and Robert Hale may be one person: the names fit, and both are tied to Marlow Dredging",
+      "score": 0.82
+    }
+  ]
+}

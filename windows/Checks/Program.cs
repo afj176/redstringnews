@@ -1053,6 +1053,8 @@ static void Matched(Patterns.Set set, Patterns.Pattern pattern, System.Text.Json
             var context = Connections.Context(facts, caseSources, board, titles, [], null);
             var fine = fixture["fine"]?.AsObject().ToDictionary(p => long.Parse(p.Key), p => p.Value!.ToString()) ?? [];
             context.Fine = id => fine.GetValueOrDefault(id, "");
+            foreach (var s in fixture["sources"]?.AsArray() ?? [])
+                context.Sources[s!["id"]!.GetValue<long>()] = new Article(s["id"]!.GetValue<long>(), Str(s, "title"), Str(s, "url"), "", Str(s, "date"));
             var got = Patterns.Run(set, pattern, context).ToList();
             var expect = fixture["expect"]!.AsArray();
             Check(

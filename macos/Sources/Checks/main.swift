@@ -1343,6 +1343,10 @@ func matched(_ set: Patterns.PatternSet, _ pattern: Patterns.Pattern, _ fixture:
     let context = Connections.context(facts, caseSources, board, titles, [:], nil)
     let fine = fixtureFine(fixture)
     context.fine = { fine[$0] ?? "" }
+    for s in fixture["sources"]?.array ?? [] {
+        let id = s["id"]?.int ?? 0
+        context.sources[id] = Article(id: id, title: str(s, "title"), url: str(s, "url"), body: "", date: str(s, "date"))
+    }
     let got = try Patterns.run(set, pattern, context)
     let expect = fixture["expect"]?.array ?? []
     try check(got.count == expect.count

@@ -161,6 +161,16 @@ public static class Patterns
         /// <summary>A party's finer kind (<c>actors.fine</c>); "" when unknown.</summary>
         public Func<long, string> Fine { get; set; } = _ => "";
 
+        /// <summary>Sources a fixture names (patterns.md 8); on a desk, sources are read from it.</summary>
+        public Dictionary<long, Article> Sources { get; } = [];
+        readonly Dictionary<long, string> sourceKinds = [];
+
+        /// <summary>A source's kind (<c>SourceKinds.Of</c>); a source not known is read with an empty URL and date.</summary>
+        public string SourceKind(long id) =>
+            sourceKinds.TryGetValue(id, out var k)
+                ? k
+                : sourceKinds[id] = SourceKinds.Of(Sources.GetValueOrDefault(id) ?? Desk?.ArticleById(id) ?? new Article(id, "", "", "", ""));
+
         /// <summary>The breakers links are weighed by: the library's, then the domain packs' (packs.md 4).</summary>
         public IReadOnlyList<Breakers.Breaker> BreakerSet { get; set; } = Newsroom.Breakers.All;
 
@@ -429,6 +439,8 @@ public static class Patterns
         (new("^" + X + " is " + X + "$"), "is", [1, 2], 0),
         (new(@"^kind\(" + X + @"\) is (\w+)$"), "kind", [1, 2], 0),
         (new(@"^fine\(" + X + @"\) is ([a-z /-]+)$"), "fine", [1, 2], 0),
+        (new(@"^name\(" + X + @"\) fits name\(" + X + @"\)$"), "name-fits", [1, 2], 0),
+        (new(@"^(\w+)\.source is ([a-z]+(?: or [a-z]+)*)$"), "source", [1, 2], 0),
         (new("^" + X + " in case$"), "in-case", [1], 0),
         (new("^" + X + " on board$"), "on-board", [1], 0),
         (new(@"^degree\(" + X + @"\) >= " + Num + "$"), "degree>=", [1], 2),
@@ -472,12 +484,12 @@ public static class Patterns
                 return [t.Args[0], t.Args[1]];
             case "times":
                 return [t.Args[0], t.Args[1]];
-            case "weekend" or "friday" or "relation" or "relation-in" or "modality" or "status" or "has" or "party" or "round" or "amount>=" or "amount<=" or "under":
+            case "weekend" or "friday" or "relation" or "relation-in" or "modality" or "status" or "has" or "party" or "round" or "amount>=" or "amount<=" or "under" or "source":
                 return [t.Args[0]];
             case "circle-at":
                 return new[] { t.Args[1], SlotOf(t.Args[2]) }.Where(x => x != "");
-            case "circle" or "is" or "is-not" or "same-kind" or "kind" or "fine" or "in-case" or "on-board" or "degree>=" or "degree<=":
-                return t.Args.Take(t.Op is "circle" or "is" or "is-not" or "same-kind" ? 2 : 1).Select(SlotOf).Where(x => x != "");
+            case "circle" or "is" or "is-not" or "same-kind" or "name-fits" or "kind" or "fine" or "in-case" or "on-board" or "degree>=" or "degree<=":
+                return t.Args.Take(t.Op is "circle" or "is" or "is-not" or "same-kind" or "name-fits" ? 2 : 1).Select(SlotOf).Where(x => x != "");
             case "count":
                 return new[] { SlotOf(t.Args[2]), SlotOf(t.Args[3]), t.Args[1].StartsWith('=') ? t.Args[1][1..] : "" }.Where(x => x != "");
             default:
@@ -1001,6 +1013,11 @@ public static class Patterns
             case "fine":
                 var fine = c.Fine(P(0));
                 return fine == t.Args[1] || fine.StartsWith(t.Args[1] + "/", StringComparison.Ordinal);
+            case "name-fits":
+                return P(0) > 0 && P(1) > 0 && P(0) != P(1)
+                    && Ontology.NamesFit(c.Graph.Names.GetValueOrDefault(P(0), ""), c.Graph.Names.GetValueOrDefault(P(1), ""));
+            case "source":
+                return t.Args[1].Split(" or ").Contains(c.SourceKind(S(0).Source));
             case "in-case":
                 return c.Actors.Contains(P(0));
             case "on-board":

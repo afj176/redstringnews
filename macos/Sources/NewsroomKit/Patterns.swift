@@ -35,7 +35,7 @@ public enum Patterns {
                 code = Op(rawValue: op) ?? .unknown
                 slotNames = Patterns.slotArgs(code, args)
                 refs = args.map(Ref.init)
-                alts = code == .relationIn ? Patterns.alternatives(args[1]) : code == .has ? Patterns.alternatives(args[2]) : []
+                alts = code == .relationIn || code == .source ? Patterns.alternatives(args[1]) : code == .has ? Patterns.alternatives(args[2]) : []
             }
         }
 
@@ -63,6 +63,7 @@ public enum Patterns {
         case currencyDiffers = "currency-differs", sameKind = "same-kind", modality, has, samePlace = "same-place", party, round
         case amountAtLeast = "amount>=", amountAtMost = "amount<=", under, near, times, status, circle, circleAt = "circle-at"
         case isNot = "is-not", `is`, kind, fine, inCase = "in-case", onBoard = "on-board", degreeAtLeast = "degree>=", degreeAtMost = "degree<="
+        case nameFits = "name-fits", source
         case count, any, not, unknown = "\u{0}"
     }
 
@@ -262,6 +263,18 @@ public enum Patterns {
         public var evidence: Breakers.Evidence?
         /// A party's finer kind (`actors.fine`); "" when unknown.
         public var fine: (Int64) -> String = { _ in "" }
+        /// Sources a fixture names (patterns.md 8); on a desk, sources are read from it.
+        public var sources: [Int64: Article] = [:]
+        private var sourceKinds: [Int64: String] = [:]
+
+        /// A source's kind (`SourceKinds.of`); a source not known is read with an empty URL and date.
+        func sourceKind(_ id: Int64) -> String {
+            if let k = sourceKinds[id] { return k }
+            let article = sources[id] ?? ((try? desk?.articleById(id)) ?? nil) ?? Article(id: id, title: "", url: "", body: "", date: "")
+            let k = SourceKinds.of(article)
+            sourceKinds[id] = k
+            return k
+        }
         /// The breakers links are weighed by: the library's, then the domain packs' (packs.md 4).
         public var breakerSet: [Breakers.Breaker] = Breakers.all
         private var circles: [Int64: Set<Int64>] = [:]
@@ -592,6 +605,8 @@ public enum Patterns {
         (Rx("^" + x + " is " + x + "$"), "is", [1, 2], 0),
         (Rx("^kind\\(" + x + "\\) is (\(w)+)$"), "kind", [1, 2], 0),
         (Rx("^fine\\(" + x + "\\) is ([a-z /-]+)$"), "fine", [1, 2], 0),
+        (Rx("^name\\(" + x + "\\) fits name\\(" + x + "\\)$"), "name-fits", [1, 2], 0),
+        (Rx("^(\\w+)\\.source is ([a-z]+(?: or [a-z]+)*)$"), "source", [1, 2], 0),
         (Rx("^" + x + " in case$"), "in-case", [1], 0),
         (Rx("^" + x + " on board$"), "on-board", [1], 0),
         (Rx("^degree\\(" + x + "\\) >= " + num + "$"), "degree>=", [1], 2),
@@ -642,12 +657,12 @@ public enum Patterns {
         case .before, .after, .within, .withinDays, .sameDay, .during, .endedBefore, .samePlace, .near,
              .sameRelation, .sinceEnd, .currencyDiffers, .times:
             return [a(0), a(1)]
-        case .weekend, .friday, .relation, .relationIn, .modality, .status, .has, .party, .round, .amountAtLeast, .amountAtMost, .under:
+        case .weekend, .friday, .relation, .relationIn, .modality, .status, .has, .party, .round, .amountAtLeast, .amountAtMost, .under, .source:
             return [a(0)]
         case .circleAt:
             return [a(1), slotOf(a(2))].filter { !$0.isEmpty }
-        case .circle, .is, .isNot, .sameKind, .kind, .fine, .inCase, .onBoard, .degreeAtLeast, .degreeAtMost:
-            let take = op == .circle || op == .is || op == .isNot || op == .sameKind ? 2 : 1
+        case .circle, .is, .isNot, .sameKind, .nameFits, .kind, .fine, .inCase, .onBoard, .degreeAtLeast, .degreeAtMost:
+            let take = op == .circle || op == .is || op == .isNot || op == .sameKind || op == .nameFits ? 2 : 1
             return args.prefix(take).map(slotOf).filter { !$0.isEmpty }
         case .count:
             return [slotOf(a(2)), slotOf(a(3)), a(1).hasPrefix("=") ? String(a(1).dropFirst()) : ""].filter { !$0.isEmpty }
@@ -1242,6 +1257,11 @@ public enum Patterns {
             return P(0) != P(1)
         case .kind:
             return c.kind(P(0)) == t.args[1]
+        case .nameFits:
+            let a = P(0), b = P(1)
+            return a > 0 && b > 0 && a != b && Ontology.namesFit(c.graph.names[a] ?? "", c.graph.names[b] ?? "")
+        case .source:
+            return t.alts.contains(c.sourceKind(S(0).source))
         case .fine:
             let fine = c.fine(P(0))
             return DotnetText.ordinalEquals(fine, t.args[1]) || DotnetText.startsWithOrdinal(fine, t.args[1] + "/")

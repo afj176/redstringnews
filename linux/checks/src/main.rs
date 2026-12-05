@@ -1921,6 +1921,11 @@ fn matched(set: &newsroom::patterns::Set, pattern: &newsroom::patterns::Pattern,
         .map(|o| o.iter().filter_map(|(k, v)| Some((k.parse::<i64>().ok()?, v.as_str().unwrap_or("").to_string()))).collect())
         .unwrap_or_default();
     context.fine = Box::new(move |id| fine.get(&id).cloned().unwrap_or_default());
+    for s in fixture["sources"].as_array().into_iter().flatten() {
+        let id = s["id"].as_i64().unwrap_or(0);
+        let text = |k: &str| s[k].as_str().unwrap_or("").to_string();
+        context.sources.insert(id, newsroom::desk::Article { id, title: text("title"), url: text("url"), body: String::new(), date: text("date") });
+    }
     let got = patterns::run(set, pattern, &context)?;
     let expect = fixture["expect"].as_array().map(Vec::as_slice).unwrap_or(&[]);
     pass(

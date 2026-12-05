@@ -191,6 +191,47 @@
    "fixture": "patterns/identity.alias-match.json"
   },
   {
+   "id": "identity.initials-match",
+   "title": "{x} and {y} may be one person: the names fit, and both are tied to {o}",
+   "why": "Partial names in leaks. Initials and nicknames fit many people; look for a birth date, address or identifier both share before treating them as one.",
+   "strength": 1.0,
+   "key": [
+    "x",
+    "y"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "under:employment",
+      "under:governance",
+      "under:membership"
+     ],
+     "subject": "x",
+     "object": "o",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "under:employment",
+      "under:governance",
+      "under:membership"
+     ],
+     "subject": "y",
+     "object": "o",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not y",
+    "kind(x) is person",
+    "kind(y) is person",
+    "name(x) fits name(y)"
+   ],
+   "fixture": "patterns/identity.initials-match.json"
+  },
+  {
    "id": "identity.front",
    "title": "{a.subject} {a.phrase} {a.object}",
    "why": "A nominee or front holds what another controls.",
