@@ -59,8 +59,26 @@ else
 fi
 
 dmg="$out/RedStringNews-macos-universal.dmg"
-ln -s /Applications "$stage/Applications"
-hdiutil create -volname "Red String News" -srcfolder "$app" -srcfolder "$stage/Applications" -ov -format UDZO "$dmg"
+# The disk image holds the app and a link to /Applications, staged in one folder.
+image="$stage/image"
+mkdir -p "$image"
+mv "$app" "$image/"
+app="$image/$(basename "$app")"
+ln -s /Applications "$image/Applications"
+
+# hdiutil can hang on CI runners; give each try ten minutes and try up to three times.
+made=""
+for try in 1 2 3; do
+  rm -f "$dmg"
+  if perl -e 'alarm 600; exec @ARGV' hdiutil create -volname "Red String News" -srcfolder "$image" -ov -format UDZO "$dmg"; then
+    made=1
+    break
+  fi
+  echo "hdiutil try $try did not finish; trying again" >&2
+  hdiutil info >&2 || true
+  sleep 10
+done
+[ -n "$made" ] || { echo "could not make the disk image" >&2; exit 1; }
 
 if [ -n "${APPLE_ID:-}" ] && [ -n "${MACOS_CERTIFICATE:-}" ]; then
   xcrun notarytool submit "$dmg" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --wait
