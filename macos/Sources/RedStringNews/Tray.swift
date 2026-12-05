@@ -36,7 +36,13 @@ final class TrayController: NSObject, NSMenuDelegate, UNUserNotificationCenterDe
         self.app = app
         self.window = window
         super.init()
-        UNUserNotificationCenter.current().delegate = self
+        if Self.canNotify { UNUserNotificationCenter.current().delegate = self }
+    }
+
+    /// System notifications need an app bundle: `swift run` starts a bare executable, where
+    /// UNUserNotificationCenter throws. Notifications are left out there.
+    static var canNotify: Bool {
+        Bundle.main.bundleIdentifier != nil && Bundle.main.bundleURL.pathExtension == "app"
     }
 
     var minimizeHides: Bool { app?.core.setting("tray-minimize") != "off" }
@@ -128,6 +134,7 @@ final class TrayController: NSObject, NSMenuDelegate, UNUserNotificationCenterDe
 
     /// Title cut to 63 characters, message to 255.
     func systemNotify(_ title: String, _ message: String, _ severity: Severity) {
+        guard Self.canNotify else { return }
         let center = UNUserNotificationCenter.current()
         let post = {
             let content = UNMutableNotificationContent()

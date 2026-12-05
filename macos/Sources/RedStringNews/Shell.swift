@@ -138,10 +138,10 @@ struct RailItem: View {
              action: action) {
             Split(gap: 4) {
                 HStack(spacing: 12) {
-                    Glyph(section.icon, 17, chosen ? Th.red : Th.muted).frame(width: 20)
+                    Glyph(section.icon, 17, chosen ? Th.red : Th.muted).frame(width: 20, height: 20)
                     if !compact {
                         Text(verbatim: section.title).font(Fonts.ui(14, chosen ? .semibold : .regular))
-                            .foregroundColor(chosen ? Th.ink : Th.soft).lineLimit(1)
+                            .foregroundColor(chosen ? Th.ink : Th.soft).lineLimit(1).winLine(14)
                     }
                 }
             } right: {
@@ -214,7 +214,7 @@ struct StatusBar: View {
         HStack(spacing: 12) {
             HStack(spacing: 10) {
                 if live.running { Ring(size: 14) }
-                Text(verbatim: live.status).font(Fonts.ui(12.5)).foregroundColor(Th.soft).lineLimit(1).truncationMode(.tail)
+                Text(verbatim: live.status).font(Fonts.ui(12.5)).foregroundColor(Th.soft).lineLimit(1).truncationMode(.tail).winLine(12.5)
                     .frame(maxWidth: CGFloat(Layouts.statusTextMaxWidth(windowWidth: Double(windowWidth))), alignment: .leading)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

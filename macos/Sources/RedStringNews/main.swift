@@ -56,8 +56,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         // 6. Window.
         let visible = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-        let size = Layouts.windowSize(visibleWidth: Double(visible.width), visibleHeight: Double(visible.height))
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: size.width, height: size.height),
+        var size = Layouts.windowSize(visibleWidth: Double(visible.width), visibleHeight: Double(visible.height))
+        if SnapshotMode.active { size = LSize(Double(SnapshotMode.size.width), Double(SnapshotMode.size.height)) }
+        window = AppWindow(contentRect: NSRect(x: 0, y: 0, width: size.width, height: size.height),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                           backing: .buffered, defer: false)
         window.title = str("app.title")
@@ -76,7 +77,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         app.tray = tray
         buildMenu()
         // 8. Lock at start when the setting is on; Unlock is asked on first activation.
-        if app.lockWanted { app.lock() }
+        if app.lockWanted && !SnapshotMode.active { app.lock() }
+        if SnapshotMode.active { askedUnlock = true }
         // 9. Desk.
         window.center()
         window.makeKeyAndOrderFront(nil)
@@ -97,7 +99,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
         }
         // 11. Timer.
-        app.startTimer()
+        if SnapshotMode.active {
+            window.setContentSize(SnapshotMode.size)
+            SnapshotMode.run(app: app, window: window)
+        } else {
+            app.startTimer()
+        }
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {

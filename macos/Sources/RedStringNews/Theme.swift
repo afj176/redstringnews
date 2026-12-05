@@ -77,6 +77,11 @@ enum Fonts {
 
     static func ui(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .system(size: size, weight: weight) }
 
+    static func monoNS(_ size: CGFloat) -> NSFont {
+        first(["CascadiaMono-Regular", "Cascadia Mono", "SFMono-Regular", "Menlo-Regular"], size)
+            ?? .monospacedSystemFont(ofSize: size, weight: .regular)
+    }
+
     static func mono(_ size: CGFloat) -> Font {
         if let f = first(["CascadiaMono-Regular", "Cascadia Mono", "SFMono-Regular", "Menlo-Regular"], size) { return Font(f as CTFont) }
         return .system(size: size, design: .monospaced)
@@ -124,9 +129,38 @@ enum Fonts {
 
 // MARK: text styles (§1.2)
 
+/// Windows sets interface text (Segoe UI Variable) on lines 1.33 em tall; the system font's own
+/// lines are about 1.19 em. `winLine` adds the difference: between lines, and half above and half
+/// below, so single lines, buttons and wrapped paragraphs are as tall as on Windows.
+struct WinLine: ViewModifier {
+    var size: CGFloat
+    var factor: CGFloat = 1.33
+    var font: NSFont? = nil
+    func body(content: Content) -> some View {
+        let f = font ?? NSFont.systemFont(ofSize: size)
+        let natural = f.ascender - f.descender + f.leading
+        let extra = max(0, size * factor - natural)
+        return content.lineSpacing(extra).padding(.vertical, extra / 2)
+    }
+}
+
+extension View {
+    func winLine(_ size: CGFloat, _ factor: CGFloat = 1.33) -> some View { modifier(WinLine(size: size, factor: factor)) }
+    /// Cascadia Mono lines as DirectWrite sets them: 1.162 em.
+    func monoLine(_ size: CGFloat) -> some View { modifier(WinLine(size: size, factor: 1.162, font: Fonts.monoNS(size))) }
+}
+
+/// Barlow is a little wider than Bahnschrift (Condensed Bold by 0.035 em a letter, SemiCondensed
+/// SemiBold by 0.008 em): the tracking is tightened by the difference, as on Linux.
+enum BarlowFix {
+    static let display: CGFloat = -0.035
+    static let head: CGFloat = -0.008
+}
+
 /// Text(s, size = 14, colour = ink): wraps.
 func Txt(_ s: String, _ size: CGFloat = 14, _ color: Color = Th.ink, weight: Font.Weight = .regular) -> some View {
     Text(verbatim: s).font(Fonts.ui(size, weight)).foregroundColor(color)
+        .winLine(size)
         .fixedSize(horizontal: false, vertical: true)
         .multilineTextAlignment(.leading)
 }
@@ -134,24 +168,29 @@ func Txt(_ s: String, _ size: CGFloat = 14, _ color: Color = Th.ink, weight: Fon
 /// Label: mono 11 muted, UPPER, letter-spacing 0.07em.
 func Lbl(_ s: String, _ color: Color = Th.muted, _ size: CGFloat = 11) -> some View {
     Text(verbatim: Fmt.upper(s)).font(Fonts.mono(size)).tracking(size * 0.07).foregroundColor(color)
+        .monoLine(size)
         .fixedSize(horizontal: false, vertical: true)
 }
 
 /// Head: condensed semibold 20.
 func Head(_ s: String, _ size: CGFloat = 20, _ color: Color = Th.ink) -> some View {
-    Text(verbatim: s).font(Fonts.head(size)).foregroundColor(color)
+    Text(verbatim: s).font(Fonts.head(size)).tracking(size * BarlowFix.head).foregroundColor(color)
         .fixedSize(horizontal: false, vertical: true)
         .multilineTextAlignment(.leading)
 }
 
-/// Display: condensed bold, UPPER, line height = size × 1.08 where the font allows.
+/// Display: condensed bold, UPPER, lines 1.08 em, with WinUI's tight line bounds: the box starts at
+/// the cap top of the first line and every line is 1.08 em tall.
 func Display(_ s: String, _ size: CGFloat, _ color: Color = Th.ink, tracking: CGFloat = 0) -> some View {
     let natural = Fonts.displayNS(size)
     let lineH = natural.ascender - natural.descender + natural.leading
-    return Text(verbatim: Fmt.upper(s)).font(Fonts.display(size)).tracking(size * tracking).foregroundColor(color)
-        .lineSpacing(max(0, size * 1.08 - lineH))
+    let above = max(0, natural.ascender - natural.capHeight)
+    return Text(verbatim: Fmt.upper(s)).font(Fonts.display(size)).tracking(size * (tracking + BarlowFix.display)).foregroundColor(color)
+        .lineSpacing(size * 1.08 - lineH)
         .fixedSize(horizontal: false, vertical: true)
         .multilineTextAlignment(.leading)
+        .padding(.top, -above)
+        .padding(.bottom, size * 1.08 - (lineH - above))
 }
 
 extension View {
@@ -401,7 +440,7 @@ struct Card<Content: View>: View {
     var body: some View {
         content()
             .frame(maxWidth: .infinity, alignment: .topLeading)
-            .padding(padding)
+            .padding(padding + 1) // + the 1px border, which WinUI lays out outside the padding
             .background(RoundedRectangle(cornerRadius: 6).fill(Th.surface))
             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(border, lineWidth: 1))
     }
@@ -431,8 +470,8 @@ struct Chip: View {
     init(_ text: String, _ color: Color = Th.muted, filled: Bool = false) { self.text = text; self.color = color; self.filled = filled }
     var body: some View {
         Text(verbatim: Fmt.upper(text)).font(Fonts.mono(10.5)).tracking(10.5 * 0.07).foregroundColor(color)
-            .lineLimit(1).fixedSize()
-            .padding(EdgeInsets(top: 2, leading: 7, bottom: 3, trailing: 7))
+            .lineLimit(1).monoLine(10.5).fixedSize()
+            .padding(EdgeInsets(top: 3, leading: 8, bottom: 4, trailing: 8)) // [7, 2, 7, 3] + the 1px border
             .background(RoundedRectangle(cornerRadius: 3).fill(color.opacity(filled ? 0.2 : 0.07)))
             .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(color.opacity(0.45), lineWidth: 1))
     }

@@ -42,7 +42,9 @@ struct RButtonBody: View {
             .font(Fonts.ui(fontSize))
             .foregroundColor(Color(s.fg))
             .lineLimit(1)
+            .winLine(fontSize)
             .padding(padding)
+            .padding(1) // the 1px border, outside the padding as in WinUI
             .frame(maxWidth: fill ? .infinity : nil)
             .background(RoundedRectangle(cornerRadius: 4).fill(Color(s.bg)))
             .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Color(s.border), lineWidth: 1))
@@ -134,6 +136,7 @@ struct TileBody: View {
             .foregroundColor(hover ? Th.white : Th.ink)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(padding)
+            .padding(1) // the 1px border, outside the padding as in WinUI
             .background(RoundedRectangle(cornerRadius: 6).fill(bg))
             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(border, lineWidth: 1))
             .contentShape(Rectangle())
@@ -212,6 +215,9 @@ struct RToggle: View {
                     .frame(width: 40, height: 20)
                     if let label { Txt(label, 14) }
                 }
+                // WinUI's ToggleSwitch is 32 tall and keeps the 12 after the track without state text.
+                .padding(.vertical, 6)
+                .padding(.trailing, label == nil ? 12 : 0)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -243,6 +249,9 @@ struct CheckBox: View {
                 .frame(width: 20, height: 20)
                 if let label { Txt(label, 14).padding(.top, 1) }
             }
+            // WinUI CheckBox: at least 32 tall, box centred on the first line.
+            .padding(.vertical, 6)
+            .frame(minHeight: 32)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -264,6 +273,8 @@ struct Radio: View {
                 .frame(width: 20, height: 20)
                 Txt(label, 14)
             }
+            .padding(.vertical, 6)
+            .frame(minHeight: 32)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -423,14 +434,16 @@ struct Combo: View {
         Header(header) {
             Button { open.toggle() } label: {
                 HStack(spacing: 8) {
+                    // Hugs the chosen item (at least minWidth wide); fills only when asked.
                     Text(verbatim: selected >= 0 && selected < items.count ? items[selected] : "")
-                        .font(Fonts.ui(14)).lineLimit(1)
-                    Spacer(minLength: 8)
-                    Image(systemName: Icon.chevronDown.name).font(.system(size: 12))
+                        .font(Fonts.ui(14)).lineLimit(1).winLine(14)
+                        .frame(minWidth: max(0, minWidth - 22 - 18), maxWidth: fill ? .infinity : maxWidth.map { max(0, $0 - 40) },
+                               alignment: .leading)
+                    Image(systemName: Icon.chevronDown.name).font(.system(size: 10))
                 }
                 .foregroundColor(enabled ? Th.c("components.comboBox.rest.fg") : Th.c("components.button.normal.disabled.fg"))
                 .padding(EdgeInsets(top: 5, leading: 11, bottom: 6, trailing: 11))
-                .frame(minWidth: minWidth, maxWidth: fill ? .infinity : maxWidth, minHeight: 32, alignment: .leading)
+                .frame(minHeight: 32, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 4).fill(!enabled ? Th.c("components.button.normal.disabled.bg")
                                                                    : hover ? Th.c("components.comboBox.hover.bg") : Th.c("components.comboBox.rest.bg")))
                 .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Th.c("components.comboBox.rest.border"), lineWidth: 1))
@@ -555,16 +568,17 @@ struct SelectorItem: View {
     @State var hover = false
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 4) {
+            VStack(spacing: 8) {
                 HStack(spacing: 8) {
                     if let icon { Image(systemName: icon.name).font(.system(size: 16)) }
-                    Text(verbatim: title).font(Fonts.ui(14))
+                    Text(verbatim: title).font(Fonts.ui(14)).winLine(14)
                 }
-                .foregroundColor(on || hover ? Th.c("components.selectorBar.selectedText") : Th.c("components.selectorBar.unselectedText"))
+                .foregroundColor(Th.c("components.selectorBar.selectedText"))
                 RoundedRectangle(cornerRadius: 1.5).fill(on ? Th.c("components.selectorBar.indicator.color") : Color.clear)
                     .frame(width: 16, height: 3)
             }
-            .padding(EdgeInsets(top: 6, leading: 10, bottom: 2, trailing: 10))
+            .padding(EdgeInsets(top: 11, leading: 12, bottom: 2, trailing: 12))
+            .background(RoundedRectangle(cornerRadius: 4).fill(hover ? Color.white.opacity(0.04) : Color.clear))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

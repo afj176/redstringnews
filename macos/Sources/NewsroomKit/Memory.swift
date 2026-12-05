@@ -249,8 +249,10 @@ extension Desk {
     }
 
     static func floats(_ b: [UInt8]) -> [Float] {
-        stride(from: 0, to: b.count - b.count % 4, by: 4).map { i in
-            Float(bitPattern: UInt32(b[i]) | UInt32(b[i + 1]) << 8 | UInt32(b[i + 2]) << 16 | UInt32(b[i + 3]) << 24)
+        stride(from: 0, to: b.count - b.count % 4, by: 4).map { (i: Int) -> Float in
+            let b0: UInt32 = UInt32(b[i]), b1: UInt32 = UInt32(b[i + 1]) << 8
+            let b2: UInt32 = UInt32(b[i + 2]) << 16, b3: UInt32 = UInt32(b[i + 3]) << 24
+            return Float(bitPattern: b0 | b1 | b2 | b3)
         }
     }
 

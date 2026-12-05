@@ -355,7 +355,8 @@ struct ExportPanel: View {
         return Card(18) {
             Col(12) {
                 Head(str("export.heading"), 20)
-                EqualGrid(columns: 2, gap: 8, rowGap: 8) {
+                // WinUI lays the MaxColumns=2 group out as one column at this width (Windows screenshot).
+                EqualGrid(columns: 1, gap: 8, rowGap: 8) {
                     ForEach(formats, id: \.self) { f in
                         Radio(label: str("export.format.item", ["name": f.name, "extension": f.ext]), isOn: f == format) {
                             m.format = f; tick += 1

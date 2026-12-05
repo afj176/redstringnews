@@ -338,8 +338,10 @@ public enum Connections {
             if others.isEmpty { continue }
             var places: [String] = []
             for o in others { if let c = caseOf[o.source], !places.contains(where: { DotnetText.ordinalEquals($0, c) }) { places.append(c) } }
-            let detail = (places.isEmpty ? "" : "In " + places.joined(separator: "; ") + ".\n") + "This case: " + line(f, titles) + "\n"
-                + others.prefix(4).map { "Elsewhere: " + line($0, titles) }.joined(separator: "\n")
+            let whereText: String = places.isEmpty ? "" : "In " + places.joined(separator: "; ") + ".\n"
+            let thisCase: String = "This case: " + line(f, titles) + "\n"
+            let elsewhere: String = others.prefix(4).map { (o: Fact) -> String in "Elsewhere: " + line(o, titles) }.joined(separator: "\n")
+            let detail: String = whereText + thisCase + elsewhere
             out.append(make("similar", "similar:\(f.id)", "Similar finding elsewhere: \(f.sentence)", detail,
                             [f.id] + others.prefix(4).map(\.id), 0.4 + 0.2 * Double(others.count) + (places.isEmpty ? 0 : 0.5)))
         }
