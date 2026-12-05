@@ -14,13 +14,18 @@ mkdir -p "$out"
 
 bash sync-shared.sh
 swift run -c release Checks
-swift build -c release --arch arm64 --arch x86_64 --product RedStringNews
-bin="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)"
+# One build per architecture, joined with lipo: a single two-arch `swift build` goes
+# through Xcode's build system, which rejects the package's Swift 5 language mode.
+for arch in arm64 x86_64; do
+  swift build -c release --arch "$arch" --product RedStringNews
+done
+arm="$(swift build -c release --arch arm64 --show-bin-path)"
+intel="$(swift build -c release --arch x86_64 --show-bin-path)"
 
 stage="$(mktemp -d)"
 app="$stage/Red String News.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp "$bin/RedStringNews" "$app/Contents/MacOS/RedStringNews"
+lipo -create "$arm/RedStringNews" "$intel/RedStringNews" -output "$app/Contents/MacOS/RedStringNews"
 # The shared files the app loads at run time.
 mkdir -p "$app/Contents/Resources/shared"
 cp -R ../shared/design ../shared/strings ../shared/prompts ../shared/fixtures "$app/Contents/Resources/shared/"

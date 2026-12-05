@@ -26,6 +26,25 @@ jobs:
       - name: Swift version
         run: swift --version; sw_vers; system_profiler SPDisplaysDataType | grep -i resolution || true
 
+      - name: Measure the system font
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          cat > "$RUNNER_TEMP/measure.swift" <<'SWIFT'
+          import AppKit
+          let strings: [String] = ["Reservoir contamination report pulled from public archive", "Outbound wire from Water Authority maintenance account", "Pelican Capital LLC filing history", "Compliance analyst last seen at Central Station", "Everything the newsroom has kept: sources, passages, facts and the parties in them.", "Research log", "Source wire", "Investigations run entirely on this PC.", "Fast replies for grading the wire and short follow-ups", "A copy of each source (evidence pack)", "Only checked facts and records", "sentinel.northbrook.example · just now", "Choose a model", "Bring in files", "New collection", "What llama.cpp printed while loading and running"]
+          var out: [String: [Double]] = [:]
+          for (w, weight) in [(400, NSFont.Weight.regular), (600, NSFont.Weight.semibold)] {
+            for size in [10.0, 10.5, 11, 12, 13, 14, 15, 16] {
+              let f = NSFont.systemFont(ofSize: CGFloat(size), weight: weight)
+              out["\(w)/\(size)"] = strings.map { Double(NSAttributedString(string: $0, attributes: [.font: f]).size().width) }
+            }
+          }
+          let data = try! JSONSerialization.data(withJSONObject: out, options: [.sortedKeys])
+          FileManager.default.createFile(atPath: CommandLine.arguments[1], contents: data)
+          SWIFT
+          swift "$RUNNER_TEMP/measure.swift" "$RUNNER_TEMP/out/sf.json"
+          cat "$RUNNER_TEMP/out/sf.json"
+
       - name: Cache the build folder
         uses: actions/cache@v4
         with:
@@ -96,6 +115,11 @@ jobs:
           shot lock       REDSTRING_SNAPSHOT_LOCK=1
           cp "$home"/crash.log "$out/" 2>/dev/null || true
           echo "failed=$failed" >> "$GITHUB_OUTPUT"
+
+      - name: Release build (universal)
+        id: release
+        continue-on-error: true
+        run: bash macos/build.sh 0.0.0-test "$RUNNER_TEMP/out/dist" 2>&1 | tail -40
 
       - name: Upload the screens
         if: always()
