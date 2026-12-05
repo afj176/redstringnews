@@ -897,8 +897,8 @@ once and argues both sides of each.
 6. **Draft from it.** An accepted hypothesis feeds the drafting desk with its cited facts and its
    against list, so the draft states the uncertainty as well as the claim.
 
-Built in phase 9: `stories.md` is the contract. The board's hypotheses tab, and the one-click
-settle steps and watching on it, come with phase 10.
+Built in phase 9: `stories.md` is the contract. The hypotheses tab, with its one-click settle
+steps and watching, came with phase 10 (`board.md`).
 
 ---
 
