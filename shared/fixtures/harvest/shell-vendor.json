@@ -1,0 +1,150 @@
+{
+  "title": "Audit finds hospital purchasing chief steered orders to a company she secretly owned",
+  "url": "https://records.example/audit/hospital-purchasing",
+  "date": "2025-05-20",
+  "text": "An audit by the Inspector of the Calder Health Board found that Mira Totten, purchasing chief at Calder General Hospital, secretly owned Brine Supply Ltd through a nominee. Calder General Hospital placed orders worth $1.2 million with Brine Supply Ltd between 2018 and 2020. Totten worked for Calder General Hospital. Separately, the hospital opened a new wing in 2019. Totten told the auditors she had declared the company, but no declaration was found.",
+  "answer": {
+    "Scheme": {
+      "Name": "Hidden ownership of a supplier by a purchasing official",
+      "Summary": "A purchasing official placed orders with a supplier she owned through a nominee.",
+      "Outcome": "audited",
+      "Caught": "An audit of purchasing records.",
+      "Flags": [
+        "Supplier owned through a nominee",
+        "Supplier whose owner works for the buyer"
+      ],
+      "Records": [
+        "Company records",
+        "Purchase orders",
+        "Declarations of interest"
+      ],
+      "Defences": [
+        "She had declared the company"
+      ]
+    },
+    "Facts": [
+      {
+        "Subject": "Mira Totten",
+        "SubjectKind": "person",
+        "SubjectType": "person/official",
+        "Relation": "owned",
+        "Family": "ownership",
+        "Object": "Brine Supply Ltd",
+        "ObjectKind": "organization",
+        "ObjectType": "organization/shell company",
+        "Date": "2018",
+        "Until": "",
+        "Amount": "",
+        "Role": "",
+        "Place": "",
+        "Modality": "stated",
+        "Quote": "Totten secretly owned Brine Supply Ltd through a nominee."
+      },
+      {
+        "Subject": "Calder General Hospital",
+        "SubjectKind": "organization",
+        "SubjectType": "organization",
+        "Relation": "paid",
+        "Family": "money",
+        "Object": "Brine Supply Ltd",
+        "ObjectKind": "organization",
+        "ObjectType": "organization/shell company",
+        "Date": "2018",
+        "Until": "",
+        "Amount": "$1.2 million",
+        "Role": "",
+        "Place": "",
+        "Modality": "stated",
+        "Quote": "Calder General Hospital placed orders worth $1.2 million with Brine Supply Ltd between 2018 and 2020."
+      },
+      {
+        "Subject": "Mira Totten",
+        "SubjectKind": "person",
+        "SubjectType": "person/official",
+        "Relation": "works for",
+        "Family": "employment",
+        "Object": "Calder General Hospital",
+        "ObjectKind": "organization",
+        "ObjectType": "organization",
+        "Date": "",
+        "Until": "",
+        "Amount": "",
+        "Role": "",
+        "Place": "",
+        "Modality": "stated",
+        "Quote": "Totten worked for Calder General Hospital."
+      },
+      {
+        "Subject": "Calder Health Board",
+        "SubjectKind": "organization",
+        "SubjectType": "organization/local government",
+        "Relation": "opened",
+        "Family": "production",
+        "Object": "new wing",
+        "ObjectKind": "thing",
+        "ObjectType": "asset/property",
+        "Date": "2019",
+        "Until": "",
+        "Amount": "",
+        "Role": "",
+        "Place": "",
+        "Modality": "stated",
+        "Quote": "the hospital opened a new wing in 2019"
+      }
+    ]
+  },
+  "expect": {
+    "Name": "Hidden ownership of a supplier by a purchasing official",
+    "Summary": "A purchasing official placed orders with a supplier she owned through a nominee.",
+    "Outcome": "audited",
+    "Caught": "An audit of purchasing records.",
+    "Flags": [
+      "Supplier owned through a nominee",
+      "Supplier whose owner works for the buyer"
+    ],
+    "Records": [
+      "Company records",
+      "Purchase orders",
+      "Declarations of interest"
+    ],
+    "Defences": [
+      "She had declared the company"
+    ],
+    "Roles": [
+      {
+        "Kind": "person",
+        "Fine": "person/official"
+      },
+      {
+        "Kind": "organization",
+        "Fine": "organization/shell company"
+      },
+      {
+        "Kind": "organization",
+        "Fine": "organization"
+      }
+    ],
+    "Acts": [
+      {
+        "Relation": "owns",
+        "Subject": 1,
+        "Object": 2,
+        "Date": "2018"
+      },
+      {
+        "Relation": "paid",
+        "Subject": 3,
+        "Object": 2,
+        "Date": "2018"
+      },
+      {
+        "Relation": "works_for",
+        "Subject": 1,
+        "Object": 3,
+        "Date": ""
+      }
+    ],
+    "Order": [],
+    "Key": "owns(p1,p2);paid(p3,p2);works_for(p1,p3)|p1:person,p2:organization,p3:organization|"
+  }
+}

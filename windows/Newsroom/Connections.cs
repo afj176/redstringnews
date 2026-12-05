@@ -61,11 +61,16 @@ public static class Connections
         var fine = new Dictionary<long, string>();
         context.Fine = id => fine.TryGetValue(id, out var k) ? k : fine[id] = desk.Fine(id);
         context.Evidence = new(stored, sources, context.Fine, desk.Rulings());
-        // The newsroom's named patterns run first (generate.md 3), then the domain packs' (packs.md 4).
+        // The newsroom's named patterns run first (generate.md 3), then the domain packs' (packs.md 4),
+        // then the harvested schemes (harvest.md 6), then the library.
         var named = desk.NamedPatterns();
         var packs = desk.AllPacks();
+        var harvested = desk.HarvestLibrary();
         context.BreakerSet = [.. Breakers.All, .. packs.SelectMany(p => p.Breakers)];
-        var sets = (named.Count > 0 ? [Patterns.Named(named)] : Array.Empty<Patterns.Set>()).Concat(packs.SelectMany(p => p.Sets)).Concat(Patterns.Sets);
+        var sets = (named.Count > 0 ? [Patterns.Named(named)] : Array.Empty<Patterns.Set>())
+            .Concat(packs.SelectMany(p => p.Sets))
+            .Concat(harvested.Count > 0 ? [Harvest.Set(harvested)] : Array.Empty<Patterns.Set>())
+            .Concat(Patterns.Sets);
         return Capped(RunSets(sets, context)).Select(l => l with { Case = caseId }).ToList();
     }
 

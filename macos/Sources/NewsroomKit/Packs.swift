@@ -217,9 +217,15 @@ extension Desk {
             if !members.contains(where: { $0.key == "name" }) { members.append(JSONMember("name", .string(id + "." + rest))) }
             patterns.append(.object(members))
         }
+        return try writePack(folder, id, name, author, about, ["Patterns named by the editors of " + author], patterns, "chain")
+    }
+
+    /// Writes a pack of one pattern file to a folder and reads it back (packs.md 7).
+    func writePack(_ folder: String, _ id: String, _ name: String, _ author: String, _ about: String, _ sources: [String],
+                   _ patterns: [JSONValue], _ kind: String) throws -> Packs.Pack {
         let manifest = JSONValue.obj(
             ("id", .string(id)), ("name", .string(name)), ("version", .string("1")), ("author", .string(author)), ("about", .string(about)),
-            ("sources", JSONValue.strings(["Patterns named by the editors of " + author])),
+            ("sources", JSONValue.strings(sources)),
             ("patterns", JSONValue.strings(patterns.isEmpty ? [] : ["patterns.json"]))
         )
         // UTF-8 without a byte-order mark, indented, ending with a newline.
@@ -230,7 +236,7 @@ extension Desk {
         try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
         try write(manifest, "pack.json")
         if !patterns.isEmpty {
-            try write(JSONValue.obj(("kind", .string("chain")), ("limit", .int(10)), ("order", .string("score")), ("patterns", .array(patterns))),
+            try write(JSONValue.obj(("kind", .string(kind)), ("limit", .int(10)), ("order", .string("score")), ("patterns", .array(patterns))),
                       "patterns.json")
         }
         return try Packs.readFolder(folder)

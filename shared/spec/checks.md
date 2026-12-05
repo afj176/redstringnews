@@ -865,6 +865,54 @@ follow-ups with link 0, in `FollowUps` order.
   7. `spending|Tern Logistics|What public money has Tern Logistics received?`
   8. `web|Friends of Orrin Marsh foreign investor|Is there foreign money behind Friends of Orrin Marsh?`
 
+#### Harvested schemes
+
+After the lens check, on the same desk. For each fixture of `shared/fixtures/harvest/` (`harvest.md`
+§9), by file name in ordinal order, `t = Harvest.Read(answer)`, then `a = db.Keep(title, url, text,
+date)` and `db.AddHarvest(a.Id, t)`. Then one PASS line per fixture, `Harvest <name>` (§9 of
+`harvest.md`): `Harvest kickbacks-paving-a`, `Harvest kickbacks-paving-b`, `Harvest shell-vendor`,
+`Harvest single-act`, `Harvest straw-donors`. `library = db.HarvestLibrary()`.
+
+#### `Harvested templates of one shape merge and count their cases`
+
+- `db.Harvests()` has 4, and every fixture's source is `Harvested`;
+- `library` is exactly `harvest.kickbacks-for-county-paving-contracts`,
+  `harvest.hidden-ownership-of-a-supplier-by-a-purchasing-official`,
+  `harvest.straw-donors-reimbursed-by-an-employer`;
+- the first has count 2, sources the two kickback fixtures' in order, outcomes
+  `convicted=1,pleaded=1`, 3 flags and 2 texts for how it was caught.
+
+#### `A harvested scheme finds its twin in a case`
+
+`Twin(award, paid)`: a context (`Connections.Context`, case sources 1 and 2, no board) of the facts
+`1: Dunmore City (organization) awarded_contract_to Kell Builders (organization), date award, source 1`,
+`2: Kell Builders (organization) paid Ray Ashe (person), date paid, source 1` and
+`3: Ray Ashe (person) works_for Dunmore City (organization), no date, source 2` (parties 1, 2, 3;
+status `found`); `RunSets([Harvest.Set(library)])`; the first link with pattern
+`harvest.kickbacks-for-county-paving-contracts`, or none.
+
+- `Twin("2022-01", "2022-03")` has facts 1, 2, 3 and the title `Kickbacks for county paving
+  contracts (2 cases on the record): Dunmore City awarded a contract to Kell Builders; Kell Builders
+  paid Ray Ashe; Ray Ashe works or worked for Dunmore City`;
+- `Twin("2022-03", "2022-01")` is none: the same acts in the other order are not the scheme.
+
+#### `Only the public record of enforcement is harvested`
+
+`Harvest.IsRecord` is true for `https://www.justice.gov/opa/pr/x`, `https://oig.hhs.gov/fraud/x` and
+`https://sec.gov/x`, and false for `https://justice.gov.example/x`, `https://notjustice.gov/x`,
+`https://records.example/press/x` and `not a url`.
+
+#### `Harvested schemes travel as a pack that names their cases`
+
+`pack = db.ExportHarvest(folder, "harvest-desk", "Harvested schemes", "Harvest Desk", "Schemes from
+the public record.")` with `folder` a new `rsn-domain-pack-<32 hex>`; `imported =
+db.ImportPack(folder)`; `db.RemovePack("harvest-desk")`; the folder is deleted.
+
+- `pack` has 1 set, its pattern ids `harvest-desk.` and each scheme id of `library` without
+  `harvest.`, in order;
+- `pack.Sources` has 4, the first `<first fixture's title> (<its url>)`;
+- `imported.Id` is `harvest-desk`.
+
 #### `Connections among 100,000 facts are found in under 5 seconds`
 
 No desk. Facts made by a generator every port writes the same way: `x` an unsigned 64-bit number,

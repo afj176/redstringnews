@@ -1,0 +1,31 @@
+{
+ "note": "Hosts of the public record of enforcement: prosecutors, regulators, inspectors general, auditors and sanctions authorities (harvest.md 2). A source from one of them, or a subdomain, is read for the scheme it describes.",
+ "domains": [
+  "justice.gov",
+  "sec.gov",
+  "cftc.gov",
+  "ftc.gov",
+  "consumerfinance.gov",
+  "fincen.gov",
+  "treasury.gov",
+  "fbi.gov",
+  "gao.gov",
+  "oversight.gov",
+  "oig.hhs.gov",
+  "oig.dhs.gov",
+  "oig.dot.gov",
+  "oig.doe.gov",
+  "oig.justice.gov",
+  "irs.gov",
+  "occ.gov",
+  "federalreserve.gov",
+  "fdic.gov",
+  "finra.org",
+  "worldbank.org",
+  "fatf-gafi.org",
+  "sfo.gov.uk",
+  "fca.org.uk",
+  "nationalcrimeagency.gov.uk",
+  "europa.eu"
+ ]
+}

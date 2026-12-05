@@ -254,6 +254,12 @@ public sealed partial class Desk
             copy.Remove("fixture");
             patterns.Add(copy);
         }
+        return WritePack(folder, id, name, author, about, ["Patterns named by the editors of " + author], patterns, "chain");
+    }
+
+    /// <summary>Writes a pack of one pattern file to a folder and reads it back (packs.md 7).</summary>
+    internal static Packs.Pack WritePack(string folder, string id, string name, string author, string about, List<string> sources, JsonArray patterns, string kind)
+    {
         var manifest = new JsonObject
         {
             ["id"] = id,
@@ -261,16 +267,16 @@ public sealed partial class Desk
             ["version"] = "1",
             ["author"] = author,
             ["about"] = about,
-            ["sources"] = new JsonArray("Patterns named by the editors of " + author),
+            ["sources"] = new JsonArray(sources.Select(x => (JsonNode)x).ToArray()),
             ["patterns"] = patterns.Count > 0 ? new JsonArray("patterns.json") : new JsonArray(),
         };
         var options = new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
         Directory.CreateDirectory(folder);
-        File.WriteAllText(Path.Combine(folder, "pack.json"), manifest.ToJsonString(options) + "\n", new UTF8Encoding(false));
+        File.WriteAllText(Path.Combine(folder, "pack.json"), manifest.ToJsonString(options).Replace("\r\n", "\n") + "\n", new UTF8Encoding(false));
         if (patterns.Count > 0)
             File.WriteAllText(
                 Path.Combine(folder, "patterns.json"),
-                new JsonObject { ["kind"] = "chain", ["limit"] = 10, ["order"] = "score", ["patterns"] = patterns }.ToJsonString(options) + "\n",
+                new JsonObject { ["kind"] = kind, ["limit"] = 10, ["order"] = "score", ["patterns"] = patterns }.ToJsonString(options).Replace("\r\n", "\n") + "\n",
                 new UTF8Encoding(false)
             );
         return Newsroom.Packs.ReadFolder(folder);

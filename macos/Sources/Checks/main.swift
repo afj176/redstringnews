@@ -515,6 +515,7 @@ var status: Int32 = 0
     try refused(desk)
     try exported(desk, berth)
     try asked(desk, berth)
+    try harvestedCheck(desk)
     try quick()
 
     // ---- Live modes ------------------------------------------------------------------------
@@ -864,6 +865,109 @@ func asked(_ db: Desk, _ berth: Int64) throws {
     }
     try check(crossing == 10390 && added == 8 && again == 0 && asked.count == want.count && zip(asked, want).allSatisfy { DotnetText.ordinalEquals($0, $1) },
               "Lenses cross every domain, and a case's questions become research steps")
+}
+
+/// `JsonNode.DeepEquals`: objects by member name in any order, numbers by value.
+func jsonDeepEquals(_ a: JSONValue, _ b: JSONValue) -> Bool {
+    switch (a, b) {
+    case (.object(let x), .object(let y)):
+        guard x.count == y.count else { return false }
+        return x.allSatisfy { m in y.contains { DotnetText.ordinalEquals($0.key, m.key) && jsonDeepEquals(m.value, $0.value) } }
+    case (.array(let x), .array(let y)):
+        return x.count == y.count && zip(x, y).allSatisfy { jsonDeepEquals($0, $1) }
+    case (.string(let x), .string(let y)):
+        return DotnetText.ordinalEquals(x, y)
+    default:
+        if let x = a.double, let y = b.double { return x == y }
+        return a == b
+    }
+}
+
+/// Section 3c: harvested schemes (harvest.md 9).
+func harvestedCheck(_ db: Desk) throws {
+    guard let folder = Shared.url("fixtures/harvest")?.path else { throw NewsroomError.io("Missing fixtures/harvest") }
+    let names = try FileManager.default.contentsOfDirectory(atPath: folder)
+        .filter { DotnetText.endsWithOrdinal($0, ".json") }
+        .map { DotnetText.prefix($0, DotnetText.length($0) - 5) }
+        .sorted(by: DotnetText.ordinalLess)
+    var sources: [Article] = []
+    var results: [(name: String, ok: Bool)] = []
+    for name in names {
+        let fixture = try Shared.json("fixtures/harvest/" + name + ".json")
+        let t = Harvest.read(DotnetJSON.encode(fixture["answer"] ?? .null))
+        let got = try t.map { try DotnetJSON.parse(Harvest.toJson($0)) } ?? .null
+        var ok = jsonDeepEquals(got, fixture["expect"] ?? .null)
+        if let t {
+            let again = Harvest.toJson(try Harvest.fromJson(Harvest.toJson(t)))
+            ok = ok && DotnetText.ordinalEquals(again, Harvest.toJson(t))
+        }
+        if !ok { FileHandle.standardError.write(Data("harvest \(name): got \(DotnetJSON.encode(got))\n".utf8)) }
+        results.append((name, ok))
+        let a = try db.keep(fixture["title"]?.text ?? "", fixture["url"]?.text ?? "", fixture["text"]?.text ?? "", fixture["date"]?.text ?? "")
+        try db.addHarvest(a.id, t)
+        sources.append(a)
+    }
+    for r in results { try check(r.ok, "Harvest " + r.name) }
+
+    // Templates of one shape merge, count their cases and keep where each came from.
+    let library = try db.harvestLibrary()
+    var merged = try db.harvests().count == 4 && library.count == 3 && sources.count >= 2
+    for a in sources {
+        if try !db.harvested(a.id) { merged = false }
+    }
+    if merged, let first = library.first {
+        merged = first.id == "harvest.kickbacks-for-county-paving-contracts" && first.count == 2
+            && first.sources == [sources[0].id, sources[1].id]
+            && first.outcomes.map { "\($0.key)=\($0.value)" }.joined(separator: ",") == "convicted=1,pleaded=1"
+            && first.flags.count == 3 && first.caught.count == 2
+            && library.map(\.id) == ["harvest.kickbacks-for-county-paving-contracts", "harvest.hidden-ownership-of-a-supplier-by-a-purchasing-official",
+                                     "harvest.straw-donors-reimbursed-by-an-employer"]
+    } else {
+        merged = false
+    }
+    try check(merged, "Harvested templates of one shape merge and count their cases")
+
+    // A harvested scheme finds its twin in a new case, and not the same acts in the other order.
+    func twin(_ award: String, _ paid: String) throws -> Link? {
+        let facts = [
+            Fact(id: 1, subject: 1, subjectName: "Dunmore City", subjectKind: "organization", relation: "awarded_contract_to", object: 2,
+                 objectName: "Kell Builders", objectKind: "organization", value: "", date: award, source: 1, quote: "q", status: "found", origin: "model"),
+            Fact(id: 2, subject: 2, subjectName: "Kell Builders", subjectKind: "organization", relation: "paid", object: 3,
+                 objectName: "Ray Ashe", objectKind: "person", value: "", date: paid, source: 1, quote: "q", status: "found", origin: "model"),
+            Fact(id: 3, subject: 3, subjectName: "Ray Ashe", subjectKind: "person", relation: "works_for", object: 1,
+                 objectName: "Dunmore City", objectKind: "organization", value: "", date: "", source: 2, quote: "q", status: "found", origin: "model"),
+        ]
+        let context = Connections.context(facts, [1, 2], [], [1: "source 1", 2: "source 2"], [:], nil)
+        return try Connections.runSets([try Harvest.set(library)], context).joined()
+            .first { $0.pattern == "harvest.kickbacks-for-county-paving-contracts" }
+    }
+    let found = try twin("2022-01", "2022-03")
+    try check(found?.title == "Kickbacks for county paving contracts (2 cases on the record): Dunmore City awarded a contract to Kell Builders; Kell Builders paid Ray Ashe; Ray Ashe works or worked for Dunmore City"
+              && found?.facts.sorted() == [1, 2, 3] && (try twin("2022-03", "2022-01")) == nil,
+              "A harvested scheme finds its twin in a case")
+
+    try check(Harvest.isRecord("https://www.justice.gov/opa/pr/x") && Harvest.isRecord("https://oig.hhs.gov/fraud/x") && Harvest.isRecord("https://sec.gov/x")
+              && !Harvest.isRecord("https://justice.gov.example/x") && !Harvest.isRecord("https://notjustice.gov/x")
+              && !Harvest.isRecord("https://records.example/press/x") && !Harvest.isRecord("not a url"),
+              "Only the public record of enforcement is harvested")
+
+    // The harvested schemes leave as a pack, each traceable to its cases, and come back in.
+    let packFolder = tempPath("rsn-domain-pack-" + DotnetText.guidN())
+    let pack: Packs.Pack
+    let imported: Packs.Pack
+    do {
+        pack = try db.exportHarvest(packFolder, "harvest-desk", "Harvested schemes", "Harvest Desk", "Schemes from the public record.")
+        imported = try db.importPack(packFolder)
+        try db.removePack("harvest-desk")
+        remove(packFolder)
+    } catch {
+        remove(packFolder)
+        throw error
+    }
+    try check(pack.sets.count == 1
+              && pack.sets[0].patterns.map(\.id) == library.map { "harvest-desk." + DotnetText.substring($0.id, from: DotnetText.length("harvest.")) }
+              && pack.sources.count == 4 && pack.sources[0] == sources[0].title + " (" + sources[0].url + ")" && imported.id == "harvest-desk",
+              "Harvested schemes travel as a pack that names their cases")
 }
 
 /// Section 3c: connections for a case among 100,000 facts are found within the budget (connections.md 11).

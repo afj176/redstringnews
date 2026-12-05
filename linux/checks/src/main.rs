@@ -854,6 +854,7 @@ fn threads(db: &Desk) -> Run<()> {
     refused(db)?;
     exported(db, berth)?;
     asked(db, berth)?;
+    harvested(db)?;
     quick()
 }
 
@@ -1248,6 +1249,142 @@ fn asked(db: &Desk, berth: i64) -> Run<()> {
         eprintln!("crossing {crossing}, added {added}, again {again}\n{}", asked.join("\n"));
     }
     pass("Lenses cross every domain, and a case's questions become research steps", crossing == 10390 && added == 8 && again == 0 && asked == want)
+}
+
+/// Section 3c: harvested schemes (harvest.md 9).
+fn harvested(db: &Desk) -> Run<()> {
+    use newsroom::harvest;
+    use newsroom::memory::Fact;
+    use std::collections::{HashMap, HashSet};
+    let folder = shared::root()?.join("fixtures").join("harvest");
+    let mut names: Vec<String> = std::fs::read_dir(&folder)?
+        .filter_map(|e| e.ok())
+        .filter_map(|e| e.file_name().to_str().and_then(|n| n.strip_suffix(".json")).map(str::to_string))
+        .collect();
+    names.sort_by(|a, b| a.encode_utf16().cmp(b.encode_utf16()));
+    let mut sources: Vec<Article> = Vec::new();
+    let mut results = Vec::new();
+    for name in &names {
+        let fixture = shared::fixture_json(&format!("harvest/{name}.json"))?;
+        let t = harvest::read(&fixture["answer"].to_string());
+        let written = t.as_ref().map(harvest::to_json);
+        let got: Value = match &written {
+            Some(w) => serde_json::from_str(w).map_err(|e| Stop::Error(e.to_string()))?,
+            None => Value::Null,
+        };
+        let round = match &written {
+            Some(w) => harvest::from_json(w).map(|back| harvest::to_json(&back) == *w).unwrap_or(false),
+            None => true,
+        };
+        let ok = got == fixture["expect"] && round;
+        if !ok {
+            eprintln!("harvest {name}: got {}", written.as_deref().unwrap_or("null"));
+        }
+        results.push((name.clone(), ok));
+        let a = db.keep(s(&fixture, "title"), s(&fixture, "url"), s(&fixture, "text"), s(&fixture, "date"))?;
+        db.add_harvest(a.id, t.as_ref())?;
+        sources.push(a);
+    }
+    for (name, ok) in &results {
+        pass(&format!("Harvest {name}"), *ok)?;
+    }
+
+    // Templates of one shape merge, count their cases and keep where each came from.
+    let library = db.harvest_library()?;
+    let mut all_harvested = true;
+    for a in &sources {
+        all_harvested &= db.harvested(a.id)?;
+    }
+    pass(
+        "Harvested templates of one shape merge and count their cases",
+        db.harvests()?.len() == 4
+            && all_harvested
+            && library.len() == 3
+            && library.first().is_some_and(|first| {
+                first.id == "harvest.kickbacks-for-county-paving-contracts"
+                    && first.count() == 2
+                    && sources.len() >= 2
+                    && first.sources == [sources[0].id, sources[1].id]
+                    && first.outcomes.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join(",") == "convicted=1,pleaded=1"
+                    && first.flags.len() == 3
+                    && first.caught.len() == 2
+            })
+            && library.iter().map(|s| s.id.as_str()).collect::<Vec<_>>()
+                == ["harvest.kickbacks-for-county-paving-contracts", "harvest.hidden-ownership-of-a-supplier-by-a-purchasing-official", "harvest.straw-donors-reimbursed-by-an-employer"],
+    )?;
+
+    // A harvested scheme finds its twin in a new case, and not the same acts in the other order.
+    let set = harvest::set(&library)?;
+    let twin = |award: &str, paid: &str| -> Run<Option<newsroom::memory::Link>> {
+        let fact = |id: i64, s: i64, sn: &str, sk: &str, relation: &str, o: i64, on: &str, ok: &str, date: &str, source: i64| Fact {
+            id,
+            subject: s,
+            subject_name: sn.into(),
+            subject_kind: sk.into(),
+            relation: relation.into(),
+            object: o,
+            object_name: on.into(),
+            object_kind: ok.into(),
+            value: String::new(),
+            date: date.into(),
+            source,
+            quote: "q".into(),
+            status: "found".into(),
+            origin: "model".into(),
+            modality: "stated".into(),
+            phrase: String::new(),
+            amount: String::new(),
+            role: String::new(),
+            place: String::new(),
+            until: String::new(),
+        };
+        let facts = vec![
+            fact(1, 1, "Dunmore City", "organization", "awarded_contract_to", 2, "Kell Builders", "organization", award, 1),
+            fact(2, 2, "Kell Builders", "organization", "paid", 3, "Ray Ashe", "person", paid, 1),
+            fact(3, 3, "Ray Ashe", "person", "works_for", 1, "Dunmore City", "organization", "", 2),
+        ];
+        let titles: HashMap<i64, String> = HashMap::from([(1, "source 1".to_string()), (2, "source 2".to_string())]);
+        let context = connections::context(facts, HashSet::from([1, 2]), &[], titles, HashMap::new(), None);
+        Ok(connections::run_sets([&set], &context)?.into_iter().flatten().find(|l| l.pattern == "harvest.kickbacks-for-county-paving-contracts"))
+    };
+    let found = twin("2022-01", "2022-03")?;
+    let reversed = twin("2022-03", "2022-01")?;
+    pass(
+        "A harvested scheme finds its twin in a case",
+        found.is_some_and(|l| {
+            let mut facts = l.facts.clone();
+            facts.sort_unstable();
+            l.title == "Kickbacks for county paving contracts (2 cases on the record): Dunmore City awarded a contract to Kell Builders; Kell Builders paid Ray Ashe; Ray Ashe works or worked for Dunmore City"
+                && facts == [1, 2, 3]
+        }) && reversed.is_none(),
+    )?;
+
+    pass(
+        "Only the public record of enforcement is harvested",
+        harvest::is_record("https://www.justice.gov/opa/pr/x")
+            && harvest::is_record("https://oig.hhs.gov/fraud/x")
+            && harvest::is_record("https://sec.gov/x")
+            && !harvest::is_record("https://justice.gov.example/x")
+            && !harvest::is_record("https://notjustice.gov/x")
+            && !harvest::is_record("https://records.example/press/x")
+            && !harvest::is_record("not a url"),
+    )?;
+
+    // The harvested schemes leave as a pack, each traceable to its cases, and come back in.
+    let folder = temp("rsn-domain-pack-", "");
+    let pack = db.export_harvest(&folder.0, "harvest-desk", "Harvested schemes", "Harvest Desk", "Schemes from the public record.")?;
+    let imported = db.import_pack(&folder.0)?;
+    db.remove_pack("harvest-desk")?;
+    drop(folder);
+    let want: Vec<String> = library.iter().map(|s| format!("harvest-desk.{}", s.id.strip_prefix("harvest.").unwrap_or(&s.id))).collect();
+    pass(
+        "Harvested schemes travel as a pack that names their cases",
+        pack.sets.len() == 1
+            && pack.sets[0].patterns.iter().map(|p| p.id.clone()).collect::<Vec<_>>() == want
+            && pack.sources.len() == 4
+            && pack.sources[0] == format!("{} ({})", sources[0].title, sources[0].url)
+            && imported.id == "harvest-desk",
+    )
 }
 
 /// Section 3c: connections for a case among 100,000 facts are found within the budget

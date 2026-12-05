@@ -809,6 +809,13 @@ impl<'a> Investigator<'a> {
             log(&format!("{learned} new sourced facts on file."));
         }
         self.catch_up(log, cancel, "Search by meaning is unavailable, so similar findings are skipped: ")?;
+        // Sources from the public record of enforcement also teach the schemes they describe (harvest.md 7).
+        match crate::harvest::run(desk, &*self.models, &sources, log, cancel) {
+            Ok(kept) if kept > 0 => log(&format!("{kept} scheme{} harvested from the public record.", plural(kept))),
+            Ok(_) => {}
+            Err(e @ (Error::Http(_) | Error::InvalidData(_) | Error::Other(_) | Error::Io(_))) if !cancel.is_cancelled() => log(&format!("Schemes could not be read: {e}")),
+            Err(e) => return Err(e),
+        }
         log("Looking for connections");
         let fresh = desk.save_links(case_id, &connections::find(desk, case_id)?)?;
         log(&if fresh.is_empty() { "No new connections.".to_string() } else { format!("{} new possible connection{} to review.", fresh.len(), plural(fresh.len())) });

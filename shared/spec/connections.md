@@ -81,6 +81,8 @@ their count says how common a scheme is. A newsroom that runs the harvester has 
 schemes, each traceable to the real cases behind it, and the library grows every week as new cases
 are announced. This replaces "about 40 known schemes" in §4.20: those 40 are the tested seed.
 
+Built in phase 7: `harvest.md` is the contract.
+
 ### C. Ask: every question an investigator asks, in every domain
 
 A brain asks the questions of its own beat. The app crosses a library of **lenses** with every
@@ -969,7 +971,7 @@ same checks.
 | **4. Seed library** (built) | §4.1–4.7 and 4.9–4.15 patterns; circles with time; base rates; §6.5–6.10 breakers | ~200 pattern and ~100 breaker PASS lines identical across platforms |
 | **5. Generate** (built) | motif enumeration ranked by surprise (A); unnamed patterns; naming one adds it to the library; network operators (§4.8) | a planted unusual shape is found without a pattern for it; speed budget met |
 | **6. Domain packs and lenses** (built) | pack format, import and export, authorship; lens × domain questions (C, D); the first packs | a pack written as data alone finds its fixture cases on all platforms |
-| **7. Harvest** | the scheme harvester over public enforcement records (B); merging templates; counts | harvested templates from fixture press releases match on all platforms |
+| **7. Harvest** (built) | the scheme harvester over public enforcement records (B); merging templates; counts | harvested templates from fixture press releases match on all platforms |
 | **8. Predict, learn, brainstorm** | link prediction to research steps (E); learned patterns from accepted links (F); free brainstorm that must prove itself (G) | an accepted link becomes a pattern that finds its twin in another case |
 | **9. Stories** | hypotheses, competing-hypotheses matrix, sceptic pass, settle steps, watching | hypothesis fixtures produce the expected accounts and steps |
 | **10. Board and app** | layered strings, for/against panel, filters, why-not, dismissal reasons, hypotheses tab, packs page | screens match across platforms (the temporary Mac pipeline, or a Mac) |

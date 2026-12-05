@@ -28,6 +28,7 @@ pub mod dotnet_json;
 pub mod exports;
 pub mod facts;
 pub mod gguf;
+pub mod harvest;
 pub mod holdings;
 pub mod identifiers;
 pub mod imports;

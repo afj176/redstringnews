@@ -1,0 +1,39 @@
+{
+  "title": "Company fined for late filing",
+  "url": "https://records.example/press/late-filing",
+  "date": "2021-03-01",
+  "text": "The Registrar fined Tarn Holdings $5,000 for filing its accounts late.",
+  "answer": {
+    "Scheme": {
+      "Name": "Late filing of accounts",
+      "Summary": "A company filed its accounts late.",
+      "Outcome": "fined",
+      "Caught": "",
+      "Flags": [],
+      "Records": [
+        "Company filings"
+      ],
+      "Defences": []
+    },
+    "Facts": [
+      {
+        "Subject": "Registrar",
+        "SubjectKind": "organization",
+        "SubjectType": "organization/local government",
+        "Relation": "fined",
+        "Family": "regulation",
+        "Object": "Tarn Holdings",
+        "ObjectKind": "organization",
+        "ObjectType": "organization/company",
+        "Date": "2021",
+        "Until": "",
+        "Amount": "$5,000",
+        "Role": "",
+        "Place": "",
+        "Modality": "stated",
+        "Quote": "The Registrar fined Tarn Holdings $5,000"
+      }
+    ]
+  },
+  "expect": null
+}

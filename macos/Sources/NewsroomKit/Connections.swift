@@ -81,11 +81,14 @@ public enum Connections {
             return k
         }
         c.evidence = try evidence(desk, c.fine)
-        // The newsroom's named patterns run first (generate.md 3), then the domain packs' (packs.md 4).
+        // The newsroom's named patterns run first (generate.md 3), then the domain packs' (packs.md 4),
+        // then the harvested schemes (harvest.md 6), then the library.
         let named = try desk.namedPatterns()
         let packs = try desk.allPacks()
+        let harvested = try desk.harvestLibrary()
         c.breakerSet = Breakers.all + packs.flatMap(\.breakers)
-        let sets = (named.isEmpty ? [] : [try Patterns.named(named)]) + packs.flatMap(\.sets) + Patterns.sets
+        let sets = (named.isEmpty ? [] : [try Patterns.named(named)]) + packs.flatMap(\.sets)
+            + (harvested.isEmpty ? [] : [try Harvest.set(harvested)]) + Patterns.sets
         return capped(try runSets(sets, c)).map { l in
             var withCase = l
             withCase.caseId = caseId
