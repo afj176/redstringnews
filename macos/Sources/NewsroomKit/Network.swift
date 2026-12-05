@@ -244,6 +244,16 @@ public enum Network {
         return out
     }
 
+    struct Window: Hashable {
+        let packed: Int
+        let codes: [Int]
+    }
+
+    struct StepParts: Hashable {
+        let relation: String
+        let kind: String
+    }
+
     // net.mirror: two parties that made the same moves in the same order with different others.
     static func mirrors(_ kind: String, _ p: Patterns.Pattern, _ c: Patterns.Context, _ actors: [Int64], _ hub: Int) -> [Link] {
         let steps = param(p, "steps", 3)
@@ -264,17 +274,45 @@ public enum Network {
         }
         // Each step as a number, so a run of steps is a short list of numbers.
         var stepIds: [String: Int] = [:]
+        // The same relation and kind make the same step: its number is found once by its text.
+        var byParts: [StepParts: Int] = [:]
         var codes: [Int64: [Int]] = [:]
         for (party, l) in moves {
             codes[party] = l.map { f in
-                let step = f.relation + ">" + c.kind(f.object)
-                if let id = stepIds[step] { return id }
-                stepIds[step] = stepIds.count
-                return stepIds.count - 1
+                let kind = c.kind(f.object)
+                let parts = StepParts(relation: f.relation, kind: kind)
+                if let id = byParts[parts] { return id }
+                let step = f.relation + ">" + kind
+                let id: Int
+                if let had = stepIds[step] {
+                    id = had
+                } else {
+                    id = stepIds.count
+                    stepIds[step] = id
+                }
+                byParts[parts] = id
+                return id
             }
         }
-        func key(_ party: Int64, _ at: Int) -> [Int] { Array(codes[party]![at..<(at + steps)]) }
-        var index: [[Int]: [(party: Int64, at: Int)]] = [:]
+        // A run of steps as one number when the numbers fit in an Int (each step a digit in base
+        // `count + 1`), else as the list itself: either way equal runs, and only they, are equal keys.
+        let base = stepIds.count + 1
+        var packs = steps >= 0
+        var room = 1
+        for _ in 0..<max(steps, 0) where packs {
+            let (next, over) = room.multipliedReportingOverflow(by: base)
+            if over { packs = false } else { room = next }
+        }
+        func key(_ party: Int64, _ at: Int) -> Window {
+            let l = codes[party]!
+            if packs {
+                var n = 0
+                for i in at..<(at + steps) { n = n * base + l[i] + 1 }
+                return Window(packed: n, codes: [])
+            }
+            return Window(packed: 0, codes: Array(l[at..<(at + steps)]))
+        }
+        var index: [Window: [(party: Int64, at: Int)]] = [:]
         for party in moves.keys.sorted() {
             if (c.graph.degree[party] ?? 0) > hub { continue }
             let l = moves[party]!

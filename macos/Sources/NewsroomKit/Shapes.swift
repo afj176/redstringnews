@@ -27,7 +27,8 @@ public enum Shapes {
         var profile: [Int64: [Int: Int]] = [:]
         var withType: [[Int64]] = []
         var types: [Int64: (out: Int, in: Int)] = [:]
-        var having: [HavingKey: (with: Int, by: [Int: (once: Int, twice: Int)])] = [:]
+        /// For parties of a kind with type a: how many, and by type how many have it once and twice.
+        var having: [HavingKey: (with: Int, once: [Int], twice: [Int])] = [:]
         var shares: [ShareKey: Double] = [:]
         var kindIds: [String: Int] = [:]
         var partyKinds: [Int64: Int] = [:]
@@ -88,16 +89,18 @@ public enum Shapes {
                 number[at] = rank
             }
             withType = [[Int64]](repeating: [], count: comboText.count)
+            func count(_ x: Int64, _ t: Int) {
+                let had = profile[x]?[t]
+                if had == nil { withType[t].append(x) }
+                profile[x, default: [:]][t] = (had ?? 0) + 1
+            }
             var at = 0
             for f in c.graph.facts where partyFact(f) {
                 let o = number[raw[at].out], i = number[raw[at].in]
                 at += 1
                 if types[f.id] == nil { types[f.id] = (o, i) }
-                for (x, t) in [(f.subject, o), (f.object, i)] {
-                    let had = profile[x]?[t]
-                    if had == nil { withType[t].append(x) }
-                    profile[x, default: [:]][t] = (had ?? 0) + 1
-                }
+                count(f.subject, o)
+                count(f.object, i)
             }
         }
 
@@ -112,20 +115,18 @@ public enum Shapes {
             if having[hk] == nil {
                 // Of the parties of this kind with type a: how many have each type once, and twice.
                 let with = withType[a].filter { kindOf($0) == kind }
-                var by: [Int: (once: Int, twice: Int)] = [:]
+                var once = [Int](repeating: 0, count: withType.count)
+                var twice = [Int](repeating: 0, count: withType.count)
                 for x in with {
                     for (t, n) in profile[x]! {
-                        var e = by[t] ?? (0, 0)
-                        e.once += 1
-                        if n >= 2 { e.twice += 1 }
-                        by[t] = e
+                        once[t] += 1
+                        if n >= 2 { twice[t] += 1 }
                     }
                 }
-                having[hk] = (with.count, by)
+                having[hk] = (with.count, once, twice)
             }
             let h = having[hk]!
-            let e = h.by[b] ?? (0, 0)
-            let n = a == b ? e.twice : e.once
+            let n = a == b ? h.twice[b] : h.once[b]
             let s = (Double(n) + 0.5) / Double(h.with + 1)
             shares[key] = s
             return s

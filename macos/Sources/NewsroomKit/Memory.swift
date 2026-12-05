@@ -13,53 +13,109 @@ public struct Actor: Sendable, Equatable {
 /// Model-read facts start as `found`; facts read straight from an official record start as
 /// `record`. Editors accept or reject either.
 public struct Fact: Sendable, Equatable {
-    public let id: Int64
-    public let subject: Int64
-    public let subjectName: String
-    public let subjectKind: String
-    public let relation: String
+    /// The fields, held once and shared by every copy: a fact is copied often (candidate lists,
+    /// slots, indexes) and a copy is then one reference instead of one per text.
+    private final class Storage: Sendable {
+        let id: Int64
+        let subject: Int64
+        let subjectName: String
+        let subjectKind: String
+        let relation: String
+        let object: Int64
+        let objectName: String
+        let objectKind: String
+        let value: String
+        let date: String
+        let source: Int64
+        let quote: String
+        let status: String
+        let origin: String
+        let modality: String
+        let phrase: String
+        let amount: String
+        let role: String
+        let place: String
+        let until: String
+
+        init(id: Int64, subject: Int64, subjectName: String, subjectKind: String, relation: String, object: Int64, objectName: String, objectKind: String, value: String, date: String, source: Int64, quote: String, status: String, origin: String, modality: String, phrase: String, amount: String, role: String, place: String, until: String) {
+            self.id = id
+            self.subject = subject
+            self.subjectName = subjectName
+            self.subjectKind = subjectKind
+            self.relation = relation
+            self.object = object
+            self.objectName = objectName
+            self.objectKind = objectKind
+            self.value = value
+            self.date = date
+            self.source = source
+            self.quote = quote
+            self.status = status
+            self.origin = origin
+            self.modality = modality
+            self.phrase = phrase
+            self.amount = amount
+            self.role = role
+            self.place = place
+            self.until = until
+        }
+    }
+
+    private let storage: Storage
+
+    public var id: Int64 { storage.id }
+    public var subject: Int64 { storage.subject }
+    public var subjectName: String { storage.subjectName }
+    public var subjectKind: String { storage.subjectKind }
+    public var relation: String { storage.relation }
     /// The other party's id, or 0 when the fact has a value instead.
-    public let object: Int64
-    public let objectName: String
-    public let objectKind: String
-    public let value: String
-    public let date: String
-    public let source: Int64
-    public let quote: String
-    public let status: String
-    public let origin: String
+    public var object: Int64 { storage.object }
+    public var objectName: String { storage.objectName }
+    public var objectKind: String { storage.objectKind }
+    public var value: String { storage.value }
+    public var date: String { storage.date }
+    public var source: Int64 { storage.source }
+    public var quote: String { storage.quote }
+    public var status: String { storage.status }
+    public var origin: String { storage.origin }
     /// How sure the source is: stated, alleged, disputed, planned, reported, or not (did not happen).
-    public let modality: String
+    public var modality: String { storage.modality }
     /// The source's own wording of the relation (model facts).
-    public let phrase: String
-    public let amount: String
-    public let role: String
-    public let place: String
+    public var phrase: String { storage.phrase }
+    public var amount: String { storage.amount }
+    public var role: String { storage.role }
+    public var place: String { storage.place }
     /// When it ended (as `Facts.day`), or "".
-    public let until: String
+    public var until: String { storage.until }
 
     public init(id: Int64, subject: Int64, subjectName: String, subjectKind: String, relation: String, object: Int64, objectName: String, objectKind: String, value: String, date: String, source: Int64, quote: String, status: String, origin: String,
                 modality: String = "stated", phrase: String = "", amount: String = "", role: String = "", place: String = "", until: String = "") {
-        self.id = id
-        self.subject = subject
-        self.subjectName = subjectName
-        self.subjectKind = subjectKind
-        self.relation = relation
-        self.object = object
-        self.objectName = objectName
-        self.objectKind = objectKind
-        self.value = value
-        self.date = date
-        self.source = source
-        self.quote = quote
-        self.status = status
-        self.origin = origin
-        self.modality = modality
-        self.phrase = phrase
-        self.amount = amount
-        self.role = role
-        self.place = place
-        self.until = until
+        storage = Storage(id: id, subject: subject, subjectName: subjectName, subjectKind: subjectKind, relation: relation, object: object, objectName: objectName, objectKind: objectKind, value: value, date: date, source: source, quote: quote, status: status, origin: origin, modality: modality, phrase: phrase, amount: amount, role: role, place: place, until: until)
+    }
+
+    public static func == (a: Fact, b: Fact) -> Bool {
+        if a.storage === b.storage { return true }
+        let x = a.storage, y = b.storage
+        return x.id == y.id
+            && x.subject == y.subject
+            && x.subjectName == y.subjectName
+            && x.subjectKind == y.subjectKind
+            && x.relation == y.relation
+            && x.object == y.object
+            && x.objectName == y.objectName
+            && x.objectKind == y.objectKind
+            && x.value == y.value
+            && x.date == y.date
+            && x.source == y.source
+            && x.quote == y.quote
+            && x.status == y.status
+            && x.origin == y.origin
+            && x.modality == y.modality
+            && x.phrase == y.phrase
+            && x.amount == y.amount
+            && x.role == y.role
+            && x.place == y.place
+            && x.until == y.until
     }
 
     /// The other party's name, or the value.

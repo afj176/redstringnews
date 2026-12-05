@@ -219,8 +219,9 @@ public enum Connections {
     public static func chains(_ graph: Graph, _ ends: [Int64], _ caseSources: Set<Int64>, _ titles: [Int64: String], depth depthLimit: Int = 4, hub: Int = 60) -> [Link] {
         var results: [Link] = []
         for start in ends {
-            // Breadth-first, keeping the path of facts that reached each party.
-            var reached: [Int64: [Fact]] = [start: []]
+            // Breadth-first, keeping the fact that reached each party and the party it came from:
+            // a party's path is its predecessor's path and that fact.
+            var reached: [Int64: (from: Int64, fact: Fact?)] = [start: (start, nil)]
             var frontier = [start]
             var depth = 0
             while depth < depthLimit && !frontier.isEmpty {
@@ -231,7 +232,7 @@ public enum Connections {
                     for f in graph.around(node).prefix(200) {
                         let other = f.subject == node ? f.object : f.subject
                         if reached[other] != nil { continue }
-                        reached[other] = reached[node]! + [f]
+                        reached[other] = (node, f)
                         next.append(other)
                     }
                 }
@@ -239,7 +240,13 @@ public enum Connections {
                 depth += 1
             }
             for end in ends where end > start && reached[end] != nil {
-                let path = reached[end]!
+                var path: [Fact] = []
+                var back = end
+                while let step = reached[back], let f = step.fact {
+                    path.append(f)
+                    back = step.from
+                }
+                path.reverse()
                 if path.count < 2 { continue }
                 var middle: [Int64] = []
                 var at = start
@@ -385,10 +392,13 @@ public enum Connections {
     // ---- Elsewhere ------------------------------------------------------------------
 
     /// Subjects of this case that turn up in other cases or in reporting the case never used.
-    static func elsewhere(_ graph: Graph, _ actors: OrderedIds, _ caseSources: Set<Int64>, _ titles: [Int64: String], _ caseOf: [Int64: String]) -> [Link] {
+    static func elsewhere(_ context: Patterns.Context) -> [Link] {
+        let graph = context.graph, caseSources = context.caseSources, titles = context.titles, caseOf = context.caseOf
         var out: [Link] = []
-        for actor in actors.items {
-            let outside = graph.facts.filter { ($0.subject == actor || $0.object == actor) && !caseSources.contains($0.source) }
+        for actor in context.actors.items {
+            // The facts naming the actor, in fact order (0 is no party: every fact without one names it).
+            let naming = actor == 0 ? graph.facts.filter { $0.subject == actor || $0.object == actor } : context.touching(actor)
+            let outside = naming.filter { !caseSources.contains($0.source) }
             if outside.isEmpty || graph.names[actor] == nil { continue }
             var cases: [String] = []
             for f in outside { if let c = caseOf[f.source], !cases.contains(where: { DotnetText.ordinalEquals($0, c) }) { cases.append(c) } }

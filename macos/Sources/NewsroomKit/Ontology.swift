@@ -23,6 +23,8 @@ public enum Ontology {
         let wordings: [String: [String]]
         let kinds: [Kind]
         let industries: [String]
+        /// Each relation's key and the keys above it, nearest first, as `under` walks them.
+        let lineage: [String: [String]]
     }
 
     private static let loaded: Loaded = load()
@@ -53,7 +55,18 @@ public enum Ontology {
             Kind(key: n["key"]?.text ?? "", base: n["base"]?.text ?? "", subkinds: (n["subkinds"]?.array ?? []).map(\.text))
         }
         let industries = (file("industries.json")["industries"]?.array ?? []).map(\.text)
-        return Loaded(relations: relations, byKey: byKey, wordings: wordings, kinds: kinds, industries: industries)
+        var lineage: [String: [String]] = [:]
+        for key in byKey.keys {
+            var line: [String] = []
+            var at = byKey[key]
+            // A loop in the tree would never end the walk; it stops once every relation is listed.
+            while let r = at, line.count <= relations.count {
+                line.append(r.key)
+                at = r.parent.isEmpty ? nil : byKey[r.parent]
+            }
+            lineage[key] = line
+        }
+        return Loaded(relations: relations, byKey: byKey, wordings: wordings, kinds: kinds, industries: industries, lineage: lineage)
     }
 
     /// Every relation, in file order.
@@ -86,11 +99,8 @@ public enum Ontology {
 
     /// True when the relation is the ancestor itself or sits anywhere beneath it.
     public static func under(_ key: String, _ ancestor: String) -> Bool {
-        var at = get(key)
-        while let r = at {
-            if r.key == ancestor { return true }
-            at = r.parent.isEmpty ? nil : get(r.parent)
-        }
+        guard let line = loaded.lineage[key] else { return false }
+        for k in line where k == ancestor { return true }
         return false
     }
 
