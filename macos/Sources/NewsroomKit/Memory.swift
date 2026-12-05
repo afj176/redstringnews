@@ -28,8 +28,18 @@ public struct Fact: Sendable, Equatable {
     public let quote: String
     public let status: String
     public let origin: String
+    /// How sure the source is: stated, alleged, disputed, planned, reported, or not (did not happen).
+    public let modality: String
+    /// The source's own wording of the relation (model facts).
+    public let phrase: String
+    public let amount: String
+    public let role: String
+    public let place: String
+    /// When it ended (as `Facts.day`), or "".
+    public let until: String
 
-    public init(id: Int64, subject: Int64, subjectName: String, subjectKind: String, relation: String, object: Int64, objectName: String, objectKind: String, value: String, date: String, source: Int64, quote: String, status: String, origin: String) {
+    public init(id: Int64, subject: Int64, subjectName: String, subjectKind: String, relation: String, object: Int64, objectName: String, objectKind: String, value: String, date: String, source: Int64, quote: String, status: String, origin: String,
+                modality: String = "stated", phrase: String = "", amount: String = "", role: String = "", place: String = "", until: String = "") {
         self.id = id
         self.subject = subject
         self.subjectName = subjectName
@@ -44,14 +54,42 @@ public struct Fact: Sendable, Equatable {
         self.quote = quote
         self.status = status
         self.origin = origin
+        self.modality = modality
+        self.phrase = phrase
+        self.amount = amount
+        self.role = role
+        self.place = place
+        self.until = until
     }
 
     /// The other party's name, or the value.
     public var target: String { object > 0 ? objectName : value }
 
-    /// `Acme Builders donated to Friends of Jane Roe (2019-03)`.
+    /// `Acme Builders donated to Friends of Jane Roe (2019-03)`; a fact the source does not state
+    /// as plain fact says so (` [alleged]`, ` [did not happen]`).
     public var sentence: String {
-        DotnetText.trim("\(subjectName) \(Facts.phrase(relation)) \(target)") + (date.isEmpty ? "" : " (\(date))")
+        DotnetText.trim("\(subjectName) \(Facts.phrase(relation)) \(target)")
+            + (date.isEmpty ? "" : " (\(date))")
+            + (modality.isEmpty || modality == "stated" ? "" : modality == "not" ? " [did not happen]" : " [\(modality)]")
+    }
+}
+
+/// What a fact carries beyond who, what and when: the source's own wording, how sure it is, and qualifiers.
+public struct FactDetail: Sendable, Equatable {
+    public let phrase: String
+    public let modality: String
+    public let amount: String
+    public let role: String
+    public let place: String
+    public let until: String
+
+    public init(phrase: String, modality: String, amount: String, role: String, place: String, until: String) {
+        self.phrase = phrase
+        self.modality = modality
+        self.amount = amount
+        self.role = role
+        self.place = place
+        self.until = until
     }
 }
 
@@ -122,6 +160,12 @@ extension Desk {
 
     func openMemory() throws {
         try exec(Schema.memory)
+        // Facts and parties gained the source's wording, modality, qualifiers and finer kinds.
+        for (table, column, type) in Schema.memoryColumns {
+            if try read("SELECT name FROM pragma_table_info('\(table)') WHERE name='\(column)'", map: { _ in 1 }).isEmpty {
+                try exec("ALTER TABLE \(table) ADD COLUMN \(column) \(type)")
+            }
+        }
         lock.lock()
         vec = connection?.loadVec() ?? false
         lock.unlock()
@@ -132,6 +176,15 @@ extension Desk {
         if !pending.isEmpty {
             try batch {
                 for (id, title, body) in pending { try chunk(id, title, body) }
+            }
+        }
+        // Sources stored before identifiers were read are read once.
+        let unread = try read("SELECT id,title,body FROM articles WHERE id NOT IN (SELECT source FROM mentions_read)") { r in
+            (r.int64(0), r.string(1), r.string(2))
+        }
+        if !unread.isEmpty {
+            try batch {
+                for (id, title, body) in unread { try mention(id, title, body) }
             }
         }
     }
@@ -181,7 +234,29 @@ extension Desk {
             for (i, piece) in Desk.pieces(title, body).enumerated() {
                 try exec("INSERT INTO passages(article,n,text) VALUES($p0,$p1,$p2)", article, i, piece)
             }
+            try mention(article, title, body)
         }
+    }
+
+    /// Records the identifiers a source contains (`Identifiers.read` of title + newline + body).
+    func mention(_ article: Int64, _ title: String, _ body: String) throws {
+        try exec("DELETE FROM mentions WHERE source=$p0", article)
+        for m in Identifiers.read(title + "\n" + body) {
+            try exec("INSERT OR IGNORE INTO mentions(source,kind,value) VALUES($p0,$p1,$p2)", article, m.kind, m.value)
+        }
+        try exec("INSERT OR IGNORE INTO mentions_read(source) VALUES($p0)", article)
+    }
+
+    /// The identifiers a source contains, by kind then value.
+    public func mentions(_ source: Int64) throws -> [Identifiers.Mention] {
+        try read("SELECT kind,value FROM mentions WHERE source=$p0 ORDER BY kind,value", source) { r in
+            Identifiers.Mention(kind: r.string(0), value: r.string(1))
+        }
+    }
+
+    /// The sources that contain an identifier, oldest first.
+    public func sourcesMentioning(_ kind: String, _ value: String) throws -> [Int64] {
+        try read("SELECT source FROM mentions WHERE kind=$p0 AND value=$p1 ORDER BY source", kind, value) { $0.int64(0) }
     }
 
     func hasTable(_ name: String) throws -> Bool {
@@ -444,6 +519,7 @@ extension Desk {
         if actor == 0 || !Desk.wikidataRx.isMatch(wikidata) { return }
         try batch {
             for other in try read("SELECT id FROM actors WHERE wikidata=$p0 AND id<>$p1", wikidata, actor, map: { $0.int64(0) }) {
+                try exec("UPDATE actors SET fine=(SELECT fine FROM actors WHERE id=$p0) WHERE id=$p1 AND fine=''", other, actor)
                 try exec("UPDATE OR IGNORE facts SET subject=$p1 WHERE subject=$p0", other, actor)
                 try exec("UPDATE OR IGNORE facts SET object=$p1 WHERE object=$p0", other, actor)
                 try exec("DELETE FROM facts WHERE subject=$p0 OR object=$p0", other)
@@ -456,24 +532,39 @@ extension Desk {
 
     // ---- Facts ----------------------------------------------------------------------------
 
-    static let factColumns = "SELECT f.id,f.subject,s.name,s.kind,f.relation,f.object,ifnull(o.name,''),ifnull(o.kind,''),f.value,f.date,f.source,f.quote,f.status,f.origin FROM facts f JOIN actors s ON s.id=f.subject LEFT JOIN actors o ON o.id=f.object"
+    static let factColumns = "SELECT f.id,f.subject,s.name,s.kind,f.relation,f.object,ifnull(o.name,''),ifnull(o.kind,''),f.value,f.date,f.source,f.quote,f.status,f.origin,f.modality,f.phrase,f.amount,f.role,f.place,f.ends FROM facts f JOIN actors s ON s.id=f.subject LEFT JOIN actors o ON o.id=f.object"
 
     static func readFact(_ r: Row) -> Fact {
         Fact(id: r.int64(0), subject: r.int64(1), subjectName: r.string(2), subjectKind: r.string(3), relation: r.string(4),
              object: r.int64(5), objectName: r.string(6), objectKind: r.string(7), value: r.string(8), date: r.string(9),
-             source: r.int64(10), quote: r.string(11), status: r.string(12), origin: r.string(13))
+             source: r.int64(10), quote: r.string(11), status: r.string(12), origin: r.string(13),
+             modality: r.string(14), phrase: r.string(15), amount: r.string(16), role: r.string(17), place: r.string(18), until: r.string(19))
     }
 
     /// Stores a fact. Returns its id, or 0 when the same fact from the same source is on file.
     @discardableResult
-    public func addFact(_ subject: Int64, _ relation: String, _ obj: Int64, _ value: String, _ date: String, _ source: Int64, _ quote: String, _ origin: String) throws -> Int64 {
+    public func addFact(_ subject: Int64, _ relation: String, _ obj: Int64, _ value: String, _ date: String, _ source: Int64, _ quote: String, _ origin: String, _ detail: FactDetail? = nil) throws -> Int64 {
         if subject == 0 || subject == obj { return 0 }
+        let d = detail ?? FactDetail(phrase: "", modality: "stated", amount: "", role: "", place: "", until: "")
         lock.lock()
         defer { lock.unlock() }
         let added = try exec(
-            "INSERT OR IGNORE INTO facts(subject,relation,object,value,date,source,quote,status,origin) VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7,$p8)",
-            subject, relation, obj, obj > 0 ? "" : DotnetText.trim(value), date, source, quote, origin == "record" ? "record" : "found", origin)
+            "INSERT OR IGNORE INTO facts(subject,relation,object,value,date,source,quote,status,origin,phrase,modality,amount,role,place,ends) VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7,$p8,$p9,$p10,$p11,$p12,$p13,$p14)",
+            subject, relation, obj, obj > 0 ? "" : DotnetText.trim(value), date, source, quote, origin == "record" ? "record" : "found", origin,
+            d.phrase, d.modality, d.amount, d.role, d.place, d.until)
         return added == 0 ? 0 : try read("SELECT last_insert_rowid()") { $0.int64(0) }.first ?? 0
+    }
+
+    /// Gives a party its finer kind (as `Ontology.fine`), unless it has one already.
+    public func setFine(_ actor: Int64, _ fine: String) throws {
+        if actor > 0 && !fine.isEmpty {
+            try exec("UPDATE actors SET fine=$p1 WHERE id=$p0 AND fine=''", actor, fine)
+        }
+    }
+
+    /// A party's finer kind, or "".
+    public func fine(_ actor: Int64) throws -> String {
+        try read("SELECT fine FROM actors WHERE id=$p0", actor) { $0.string(0) }.first ?? ""
     }
 
     public func allFacts() throws -> [Fact] {

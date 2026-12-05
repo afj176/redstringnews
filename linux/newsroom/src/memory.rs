@@ -37,6 +37,33 @@ pub struct Fact {
     pub quote: String,
     pub status: String,
     pub origin: String,
+    /// How sure the source is: `stated`, `alleged`, `disputed`, `planned`, `reported` or `not`.
+    pub modality: String,
+    /// The source's own wording of the relation (model facts).
+    pub phrase: String,
+    pub amount: String,
+    pub role: String,
+    pub place: String,
+    /// When it ended (as `Day`).
+    pub until: String,
+}
+
+/// What a fact carries beyond who, what and when: the source's own wording, how sure it is,
+/// and qualifiers.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FactDetail {
+    pub phrase: String,
+    pub modality: String,
+    pub amount: String,
+    pub role: String,
+    pub place: String,
+    pub until: String,
+}
+
+impl Default for FactDetail {
+    fn default() -> Self {
+        FactDetail { phrase: String::new(), modality: "stated".into(), amount: String::new(), role: String::new(), place: String::new(), until: String::new() }
+    }
 }
 
 impl Fact {
@@ -45,10 +72,18 @@ impl Fact {
         if self.object > 0 { &self.object_name } else { &self.value }
     }
 
-    /// `{Subject} {phrase} {Target}`, trimmed, plus ` ({Date})` when dated.
+    /// `{Subject} {phrase} {Target}`, trimmed, plus ` ({Date})` when dated; a fact the source
+    /// does not state as plain fact says so (` [alleged]`, ` [did not happen]`).
     pub fn sentence(&self) -> String {
-        let s = format!("{} {} {}", self.subject_name, crate::facts::phrase(&self.relation), self.target()).trim().to_string();
-        if self.date.is_empty() { s } else { format!("{s} ({})", self.date) }
+        let mut s = format!("{} {} {}", self.subject_name, crate::facts::phrase(&self.relation), self.target()).trim().to_string();
+        if !self.date.is_empty() {
+            s = format!("{s} ({})", self.date);
+        }
+        match self.modality.as_str() {
+            "" | "stated" => s,
+            "not" => format!("{s} [did not happen]"),
+            m => format!("{s} [{m}]"),
+        }
     }
 
     fn from_row(r: &Row) -> rusqlite::Result<Fact> {
@@ -67,6 +102,12 @@ impl Fact {
             quote: r.get(11)?,
             status: r.get(12)?,
             origin: r.get(13)?,
+            modality: r.get(14)?,
+            phrase: r.get(15)?,
+            amount: r.get(16)?,
+            role: r.get(17)?,
+            place: r.get(18)?,
+            until: r.get(19)?,
         })
     }
 }
@@ -156,10 +197,13 @@ CREATE INDEX IF NOT EXISTS facts_source ON facts(source);
 CREATE TABLE IF NOT EXISTS facts_read(source INTEGER PRIMARY KEY,digest TEXT NOT NULL,model TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS case_sources(case_id INTEGER NOT NULL,source INTEGER NOT NULL,PRIMARY KEY(case_id,source));
 CREATE TABLE IF NOT EXISTS links(id INTEGER PRIMARY KEY,case_id INTEGER NOT NULL,kind TEXT NOT NULL,signature TEXT NOT NULL,title TEXT NOT NULL,detail TEXT NOT NULL,facts TEXT NOT NULL,score REAL NOT NULL,status TEXT DEFAULT 'new',created TEXT DEFAULT CURRENT_TIMESTAMP,UNIQUE(case_id,signature));
+CREATE TABLE IF NOT EXISTS mentions(source INTEGER NOT NULL,kind TEXT NOT NULL,value TEXT NOT NULL,PRIMARY KEY(source,kind,value));
+CREATE INDEX IF NOT EXISTS mentions_value ON mentions(kind,value);
+CREATE TABLE IF NOT EXISTS mentions_read(source INTEGER PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS followups(id INTEGER PRIMARY KEY,case_id INTEGER NOT NULL,link INTEGER NOT NULL DEFAULT 0,question TEXT NOT NULL,tool TEXT NOT NULL,argument TEXT NOT NULL,status TEXT DEFAULT 'open',result TEXT DEFAULT '',UNIQUE(case_id,question));
 ";
 
-const FACT_COLUMNS: &str = "SELECT f.id,f.subject,s.name,s.kind,f.relation,f.object,ifnull(o.name,''),ifnull(o.kind,''),f.value,f.date,f.source,f.quote,f.status,f.origin FROM facts f JOIN actors s ON s.id=f.subject LEFT JOIN actors o ON o.id=f.object";
+pub(crate) const FACT_COLUMNS: &str = "SELECT f.id,f.subject,s.name,s.kind,f.relation,f.object,ifnull(o.name,''),ifnull(o.kind,''),f.value,f.date,f.source,f.quote,f.status,f.origin,f.modality,f.phrase,f.amount,f.role,f.place,f.ends FROM facts f JOIN actors s ON s.id=f.subject LEFT JOIN actors o ON o.id=f.object";
 
 /// Tools that look up one name in a register; a list of keywords finds nothing there.
 const NAMED_TOOLS: [&str; 15] = [
@@ -181,6 +225,20 @@ pub fn blob(v: &[f32]) -> Vec<u8> {
 impl Desk {
     pub(crate) fn open_memory(&mut self) -> Result<()> {
         self.db.execute_batch(SECTION3)?;
+        // Facts and parties gained the source's wording, modality, qualifiers and finer kinds.
+        for (table, column, kind) in [
+            ("facts", "phrase", "TEXT NOT NULL DEFAULT ''"),
+            ("facts", "modality", "TEXT NOT NULL DEFAULT 'stated'"),
+            ("facts", "amount", "TEXT NOT NULL DEFAULT ''"),
+            ("facts", "role", "TEXT NOT NULL DEFAULT ''"),
+            ("facts", "place", "TEXT NOT NULL DEFAULT ''"),
+            ("facts", "ends", "TEXT NOT NULL DEFAULT ''"),
+            ("actors", "fine", "TEXT NOT NULL DEFAULT ''"),
+        ] {
+            if self.read(&format!("SELECT name FROM pragma_table_info('{table}') WHERE name='{column}'"), &[], |_| Ok(1))?.is_empty() {
+                self.exec(&format!("ALTER TABLE {table} ADD COLUMN {column} {kind}"), &[])?;
+            }
+        }
         // sqlite-vec is compiled in and registered for every connection; check that it answers.
         self.vec = self.db.query_row("SELECT vec_version()", [], |r| r.get::<_, String>(0)).is_ok();
         // Sources stored before passages existed are split once.
@@ -191,6 +249,18 @@ impl Desk {
             self.batch(|| {
                 for (id, title, body) in &pending {
                     self.chunk(*id, title, body)?;
+                }
+                Ok(())
+            })?;
+        }
+        // Sources stored before identifiers were read are read once.
+        let unread = self.read("SELECT id,title,body FROM articles WHERE id NOT IN (SELECT source FROM mentions_read)", &[], |r| {
+            Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?))
+        })?;
+        if !unread.is_empty() {
+            self.batch(|| {
+                for (id, title, body) in &unread {
+                    self.mention(*id, title, body)?;
                 }
                 Ok(())
             })?;
@@ -261,8 +331,30 @@ impl Desk {
                 let n = i as i64;
                 self.exec("INSERT INTO passages(article,n,text) VALUES($p0,$p1,$p2)", &[&article, &n, piece])?;
             }
-            Ok(())
+            self.mention(article, title, body)
         })
+    }
+
+    /// Records the identifiers a source contains (`identifiers::read` of title + newline + body).
+    fn mention(&self, article: i64, title: &str, body: &str) -> Result<()> {
+        self.exec("DELETE FROM mentions WHERE source=$p0", &[&article])?;
+        for m in crate::identifiers::read(&format!("{title}\n{body}")) {
+            self.exec("INSERT OR IGNORE INTO mentions(source,kind,value) VALUES($p0,$p1,$p2)", &[&article, &m.kind, &m.value])?;
+        }
+        self.exec("INSERT OR IGNORE INTO mentions_read(source) VALUES($p0)", &[&article])?;
+        Ok(())
+    }
+
+    /// The identifiers a source contains, by kind then value.
+    pub fn mentions(&self, source: i64) -> Result<Vec<crate::identifiers::Mention>> {
+        self.read("SELECT kind,value FROM mentions WHERE source=$p0 ORDER BY kind,value", &[&source], |r| {
+            Ok(crate::identifiers::Mention { kind: r.get(0)?, value: r.get(1)? })
+        })
+    }
+
+    /// The sources that contain an identifier, oldest first.
+    pub fn sources_mentioning(&self, kind: &str, value: &str) -> Result<Vec<i64>> {
+        self.read("SELECT source FROM mentions WHERE kind=$p0 AND value=$p1 ORDER BY source", &[&kind, &value], |r| r.get::<_, i64>(0))
     }
 
     /// Sources, passages, embedded passages, facts (not rejected) and parties.
@@ -543,6 +635,7 @@ impl Desk {
     }
 
     pub(crate) fn merge_rows(&self, keep: i64, other: i64) -> Result<()> {
+        self.exec("UPDATE actors SET fine=(SELECT fine FROM actors WHERE id=$p0) WHERE id=$p1 AND fine=''", &[&other, &keep])?;
         self.exec("UPDATE OR IGNORE facts SET subject=$p1 WHERE subject=$p0", &[&other, &keep])?;
         self.exec("UPDATE OR IGNORE facts SET object=$p1 WHERE object=$p0", &[&other, &keep])?;
         self.exec("DELETE FROM facts WHERE subject=$p0 OR object=$p0", &[&other])?;
@@ -558,22 +651,49 @@ impl Desk {
     }
 
     /// Stores a fact. Returns its id, or 0 when the same fact from the same source is on file
-    /// (or the subject is missing or the same as the object).
+    /// (or the subject is missing or the same as the object). `detail` defaults to
+    /// [`FactDetail::default`] (stated, nothing else).
     #[allow(clippy::too_many_arguments)]
-    pub fn add_fact(&self, subject: i64, relation: &str, obj: i64, value: &str, date: &str, source: i64, quote: &str, origin: &str) -> Result<i64> {
+    pub fn add_fact(
+        &self,
+        subject: i64,
+        relation: &str,
+        obj: i64,
+        value: &str,
+        date: &str,
+        source: i64,
+        quote: &str,
+        origin: &str,
+        detail: Option<&FactDetail>,
+    ) -> Result<i64> {
         if subject == 0 || subject == obj {
             return Ok(0);
         }
+        let fallback = FactDetail::default();
+        let d = detail.unwrap_or(&fallback);
         let value = if obj > 0 { "" } else { value.trim() };
         let status = if origin == "record" { "record" } else { "found" };
         let added = self.exec(
-            "INSERT OR IGNORE INTO facts(subject,relation,object,value,date,source,quote,status,origin) VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7,$p8)",
-            &[&subject, &relation, &obj, &value, &date, &source, &quote, &status, &origin],
+            "INSERT OR IGNORE INTO facts(subject,relation,object,value,date,source,quote,status,origin,phrase,modality,amount,role,place,ends) VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7,$p8,$p9,$p10,$p11,$p12,$p13,$p14)",
+            &[&subject, &relation, &obj, &value, &date, &source, &quote, &status, &origin, &d.phrase, &d.modality, &d.amount, &d.role, &d.place, &d.until],
         )?;
         if added == 0 {
             return Ok(0);
         }
         Ok(self.read("SELECT last_insert_rowid()", &[], |r| r.get::<_, i64>(0))?[0])
+    }
+
+    /// Gives a party its finer kind (as `ontology::fine`), unless it has one already.
+    pub fn set_fine(&self, actor: i64, fine: &str) -> Result<()> {
+        if actor > 0 && !fine.is_empty() {
+            self.exec("UPDATE actors SET fine=$p1 WHERE id=$p0 AND fine=''", &[&actor, &fine])?;
+        }
+        Ok(())
+    }
+
+    /// A party's finer kind, or "".
+    pub fn fine(&self, actor: i64) -> Result<String> {
+        Ok(self.read("SELECT fine FROM actors WHERE id=$p0", &[&actor], |r| r.get::<_, String>(0))?.into_iter().next().unwrap_or_default())
     }
 
     /// Every fact not rejected.

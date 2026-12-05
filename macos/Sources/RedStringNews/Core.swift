@@ -161,7 +161,7 @@ final class Core {
     private func ui(_ f: NewsroomKit.Fact) -> Fact {
         Fact(id: f.id, subject: f.subject, subjectName: f.subjectName, subjectKind: f.subjectKind, relation: f.relation, object: f.object,
              objectName: f.objectName, objectKind: f.objectKind, value: f.value, date: f.date, source: f.source, quote: f.quote,
-             status: f.status, origin: f.origin)
+             status: f.status, origin: f.origin, modality: f.modality, said: NewsroomKit.Facts.phrase(f.relation))
     }
 
     private func ui(_ l: NewsroomKit.Link) -> Link {
@@ -431,6 +431,11 @@ final class Core {
         }
     }
     func factDay(_ date: String) -> String { NewsroomKit.Facts.day(date) }
+    /// The relations an editor picks from (Facts.Picker): the 30 everyday ones, plus the fact's
+    /// own when it is not among them, with how each reads.
+    func factRelations(_ current: String = "") -> [(key: String, phrase: String)] {
+        NewsroomKit.Facts.picker(current).map { (key: $0.key, phrase: $0.phrase) }
+    }
     func resurfaced(_ limit: Int) -> [(CaseFile, Fact)] {
         read([]) { try $0.resurfaced(limit).map { (ui($0.caseFile), ui($0.fact)) } }
     }

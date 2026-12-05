@@ -64,10 +64,16 @@ fn link(kind: &str, signature: String, title: String, detail: String, facts: Vec
     Link { id: 0, case: 0, kind: kind.into(), signature, title, detail, facts, score: round3(score), status: "new".into(), created: String::new() }
 }
 
+/// The facts connections are made from: all but rejected ones, and those the source says did
+/// not happen.
+pub fn usable(desk: &Desk) -> Result<Vec<Fact>> {
+    Ok(desk.all_facts()?.into_iter().filter(|f| f.modality != "not").collect())
+}
+
 /// Everything worth showing for a case, best first in each kind.
 pub fn find(desk: &Desk, case_id: i64) -> Result<Vec<Link>> {
     let sources: HashSet<i64> = desk.case_sources(case_id)?.into_iter().collect();
-    let all = desk.all_facts()?;
+    let all = usable(desk)?;
     let graph = Graph::of(all.clone());
     let in_case: Vec<Fact> = all.iter().filter(|f| sources.contains(&f.source)).cloned().collect();
     let mut actors: Vec<i64> = crate::text::distinct(in_case.iter().flat_map(|f| if f.object > 0 { vec![f.subject, f.object] } else { vec![f.subject] }));
@@ -431,7 +437,7 @@ pub fn similar(desk: &Desk, in_case: &[Fact], case_sources: &HashSet<i64>, title
     for f in in_case {
         let Some(vector) = desk.vector_of(true, f.id)? else { continue };
         let near: Vec<i64> = desk.nearest(true, &vector, 10)?.into_iter().filter(|n| n.1 < 0.2 && n.0 != f.id).map(|n| n.0).collect();
-        let others: Vec<Fact> = desk.facts_by_ids(&near)?.into_iter().filter(|o| !case_sources.contains(&o.source) && seen.insert(o.id)).collect();
+        let others: Vec<Fact> = desk.facts_by_ids(&near)?.into_iter().filter(|o| o.modality != "not" && !case_sources.contains(&o.source) && seen.insert(o.id)).collect();
         if others.is_empty() {
             continue;
         }
