@@ -523,6 +523,13 @@ public final class Investigator: @unchecked Sendable {
         } catch where Investigator.unavailable(error) {
             log("Search by meaning is unavailable, so similar findings are skipped: " + errorMessage(error))
         }
+        // Sources from the public record of enforcement also teach the schemes they describe (harvest.md 7).
+        do {
+            let kept = try await Harvest.run(desk, models, sources, log: log)
+            if kept > 0 { log("\(kept) scheme\(kept == 1 ? "" : "s") harvested from the public record.") }
+        } catch where Investigator.readable(error) {
+            log("Schemes could not be read: " + errorMessage(error))
+        }
         log("Looking for connections")
         let fresh = try desk.saveLinks(caseId, try Connections.find(desk, caseId))
         log(fresh.isEmpty ? "No new connections." : "\(fresh.count) new possible connection\(fresh.count == 1 ? "" : "s") to review.")

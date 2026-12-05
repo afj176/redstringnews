@@ -191,7 +191,7 @@ imports the pack gets the schemes, and can see which cases each came from.
 
 ## 9. Checks
 
-Each fixture in `shared/fixtures/harvest/`, by file name in ordinal order, is `{"title", "url",
+Each fixture in `shared/fixtures/harvest/`, by file name without `.json` in ordinal order, is `{"title", "url",
 "date", "text", "answer", "expect"}`: a record (fictional, at an example address), the model's
 answer to it, and the template expected, or `null` when it gives none. Its PASS line is `Harvest
 <name>`: `Read(answer as compact JSON)`, written as JSON (§5) and parsed, equals `expect` as JSON,
