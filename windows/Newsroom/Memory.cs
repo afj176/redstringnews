@@ -28,14 +28,26 @@ public sealed record Fact(
     long Source,
     string Quote,
     string Status,
-    string Origin
+    string Origin,
+    string Modality = "stated",
+    string Phrase = "",
+    string Amount = "",
+    string Role = "",
+    string Place = "",
+    string Until = ""
 )
 {
     public string Target => Object > 0 ? ObjectName : Value;
 
+    /// <summary>The fact as a sentence; a fact the source does not state as plain fact says so.</summary>
     public string Sentence =>
-        $"{SubjectName} {Facts.Phrase(Relation)} {Target}".Trim() + (Date.Length > 0 ? $" ({Date})" : "");
+        $"{SubjectName} {Facts.Phrase(Relation)} {Target}".Trim()
+        + (Date.Length > 0 ? $" ({Date})" : "")
+        + (Modality is "" or "stated" ? "" : Modality == "not" ? " [did not happen]" : $" [{Modality}]");
 }
+
+/// <summary>What a fact carries beyond who, what and when: the source's own wording, how sure it is, and qualifiers.</summary>
+public sealed record FactDetail(string Phrase, string Modality, string Amount, string Role, string Place, string Until);
 
 /// <summary>A piece of a stored source, small enough to search and embed on its own.</summary>
 public sealed record Passage(long Id, long Article, int Number, string Text);
@@ -95,9 +107,25 @@ public sealed partial class Desk
             CREATE TABLE IF NOT EXISTS facts_read(source INTEGER PRIMARY KEY,digest TEXT NOT NULL,model TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS case_sources(case_id INTEGER NOT NULL,source INTEGER NOT NULL,PRIMARY KEY(case_id,source));
             CREATE TABLE IF NOT EXISTS links(id INTEGER PRIMARY KEY,case_id INTEGER NOT NULL,kind TEXT NOT NULL,signature TEXT NOT NULL,title TEXT NOT NULL,detail TEXT NOT NULL,facts TEXT NOT NULL,score REAL NOT NULL,status TEXT DEFAULT 'new',created TEXT DEFAULT CURRENT_TIMESTAMP,UNIQUE(case_id,signature));
+            CREATE TABLE IF NOT EXISTS mentions(source INTEGER NOT NULL,kind TEXT NOT NULL,value TEXT NOT NULL,PRIMARY KEY(source,kind,value));
+            CREATE INDEX IF NOT EXISTS mentions_value ON mentions(kind,value);
+            CREATE TABLE IF NOT EXISTS mentions_read(source INTEGER PRIMARY KEY);
             CREATE TABLE IF NOT EXISTS followups(id INTEGER PRIMARY KEY,case_id INTEGER NOT NULL,link INTEGER NOT NULL DEFAULT 0,question TEXT NOT NULL,tool TEXT NOT NULL,argument TEXT NOT NULL,status TEXT DEFAULT 'open',result TEXT DEFAULT '',UNIQUE(case_id,question));
             """
         );
+        // Facts and parties gained the source's wording, modality, qualifiers and finer kinds.
+        foreach (var (table, column, type) in new[]
+        {
+            ("facts", "phrase", "TEXT NOT NULL DEFAULT ''"),
+            ("facts", "modality", "TEXT NOT NULL DEFAULT 'stated'"),
+            ("facts", "amount", "TEXT NOT NULL DEFAULT ''"),
+            ("facts", "role", "TEXT NOT NULL DEFAULT ''"),
+            ("facts", "place", "TEXT NOT NULL DEFAULT ''"),
+            ("facts", "ends", "TEXT NOT NULL DEFAULT ''"),
+            ("actors", "fine", "TEXT NOT NULL DEFAULT ''"),
+        })
+            if (Read($"SELECT name FROM pragma_table_info('{table}') WHERE name='{column}'", r => 1).Count == 0)
+                Exec($"ALTER TABLE {table} ADD COLUMN {column} {type}");
         try
         {
             var library = Path.Combine(AppContext.BaseDirectory, "native", "vec0.dll");
@@ -122,6 +150,17 @@ public sealed partial class Desk
             {
                 foreach (var (id, title, body) in pending)
                     Chunk(id, title, body);
+            });
+        // Sources stored before identifiers were read are read once.
+        var unread = Read(
+            "SELECT id,title,body FROM articles WHERE id NOT IN (SELECT source FROM mentions_read)",
+            r => (r.GetInt64(0), r.GetString(1), r.GetString(2))
+        );
+        if (unread.Count > 0)
+            Batch(() =>
+            {
+                foreach (var (id, title, body) in unread)
+                    Mention(id, title, body);
             });
     }
 
@@ -200,8 +239,26 @@ public sealed partial class Desk
             var pieces = Pieces(title, body);
             for (int i = 0; i < pieces.Count; i++)
                 Exec("INSERT INTO passages(article,n,text) VALUES($p0,$p1,$p2)", article, i, pieces[i]);
+            Mention(article, title, body);
         });
     }
+
+    /// <summary>Records the identifiers a source contains (Identifiers.Read of title + newline + body).</summary>
+    void Mention(long article, string title, string body)
+    {
+        Exec("DELETE FROM mentions WHERE source=$p0", article);
+        foreach (var m in Identifiers.Read(title + "\n" + body))
+            Exec("INSERT OR IGNORE INTO mentions(source,kind,value) VALUES($p0,$p1,$p2)", article, m.Kind, m.Value);
+        Exec("INSERT OR IGNORE INTO mentions_read(source) VALUES($p0)", article);
+    }
+
+    /// <summary>The identifiers a source contains, by kind then value.</summary>
+    public List<Identifiers.Mention> Mentions(long source) =>
+        Read("SELECT kind,value FROM mentions WHERE source=$p0 ORDER BY kind,value", r => new Identifiers.Mention(r.GetString(0), r.GetString(1)), source);
+
+    /// <summary>The sources that contain an identifier, oldest first.</summary>
+    public List<long> SourcesMentioning(string kind, string value) =>
+        Read("SELECT source FROM mentions WHERE kind=$p0 AND value=$p1 ORDER BY source", r => r.GetInt64(0), kind, value);
 
     bool HasTable(string name) =>
         Read("SELECT 1 FROM sqlite_master WHERE name=$p0", r => 1, name).Count > 0;
@@ -461,6 +518,7 @@ public sealed partial class Desk
         {
             foreach (var other in Read("SELECT id FROM actors WHERE wikidata=$p0 AND id<>$p1", r => r.GetInt64(0), wikidata, actor))
             {
+                Exec("UPDATE actors SET fine=(SELECT fine FROM actors WHERE id=$p0) WHERE id=$p1 AND fine=''", other, actor);
                 Exec("UPDATE OR IGNORE facts SET subject=$p1 WHERE subject=$p0", other, actor);
                 Exec("UPDATE OR IGNORE facts SET object=$p1 WHERE object=$p0", other, actor);
                 Exec("DELETE FROM facts WHERE subject=$p0 OR object=$p0", other);
@@ -474,7 +532,7 @@ public sealed partial class Desk
     // ---- Facts -------------------------------------------------------------------------
 
     const string FactColumns =
-        "SELECT f.id,f.subject,s.name,s.kind,f.relation,f.object,ifnull(o.name,''),ifnull(o.kind,''),f.value,f.date,f.source,f.quote,f.status,f.origin FROM facts f JOIN actors s ON s.id=f.subject LEFT JOIN actors o ON o.id=f.object";
+        "SELECT f.id,f.subject,s.name,s.kind,f.relation,f.object,ifnull(o.name,''),ifnull(o.kind,''),f.value,f.date,f.source,f.quote,f.status,f.origin,f.modality,f.phrase,f.amount,f.role,f.place,f.ends FROM facts f JOIN actors s ON s.id=f.subject LEFT JOIN actors o ON o.id=f.object";
 
     static Fact ReadFact(SqliteDataReader r) =>
         new(
@@ -491,16 +549,23 @@ public sealed partial class Desk
             r.GetInt64(10),
             r.GetString(11),
             r.GetString(12),
-            r.GetString(13)
+            r.GetString(13),
+            r.GetString(14),
+            r.GetString(15),
+            r.GetString(16),
+            r.GetString(17),
+            r.GetString(18),
+            r.GetString(19)
         );
 
     /// <summary>Stores a fact. Returns its ID, or 0 when the same fact from the same source is on file.</summary>
-    public long AddFact(long subject, string relation, long obj, string value, string date, long source, string quote, string origin)
+    public long AddFact(long subject, string relation, long obj, string value, string date, long source, string quote, string origin, FactDetail? detail = null)
     {
         if (subject == 0 || subject == obj)
             return 0;
+        detail ??= new("", "stated", "", "", "", "");
         var added = Exec(
-            "INSERT OR IGNORE INTO facts(subject,relation,object,value,date,source,quote,status,origin) VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7,$p8)",
+            "INSERT OR IGNORE INTO facts(subject,relation,object,value,date,source,quote,status,origin,phrase,modality,amount,role,place,ends) VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7,$p8,$p9,$p10,$p11,$p12,$p13,$p14)",
             subject,
             relation,
             obj,
@@ -509,12 +574,28 @@ public sealed partial class Desk
             source,
             quote,
             origin == "record" ? "record" : "found",
-            origin
+            origin,
+            detail.Phrase,
+            detail.Modality,
+            detail.Amount,
+            detail.Role,
+            detail.Place,
+            detail.Until
         );
         return added == 0
             ? 0
             : Read("SELECT last_insert_rowid()", r => r.GetInt64(0)).First();
     }
+
+    /// <summary>Gives a party its finer kind (as Ontology.Fine), unless it has one already.</summary>
+    public void SetFine(long actor, string fine)
+    {
+        if (actor > 0 && fine != "")
+            Exec("UPDATE actors SET fine=$p1 WHERE id=$p0 AND fine=''", actor, fine);
+    }
+
+    /// <summary>A party's finer kind, or "".</summary>
+    public string Fine(long actor) => Read("SELECT fine FROM actors WHERE id=$p0", r => r.GetString(0), actor).FirstOrDefault() ?? "";
 
     public List<Fact> AllFacts() => Read(FactColumns + " WHERE f.status<>'rejected'", ReadFact);
 

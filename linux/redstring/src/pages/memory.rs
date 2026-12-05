@@ -916,9 +916,8 @@ pub fn fact_line(f: &Fact, compact: bool) -> gtk::Widget {
 
 const OBJECT_KINDS: [&str; 7] = ["person", "organization", "place", "thing", "event", "amount", "text"];
 
-fn relation_combo(selected: usize) -> (gtk::DropDown, Rc<std::cell::Cell<usize>>) {
-    let rels = core::relations();
-    let items: Vec<String> = rels.iter().map(|r| t(&format!("relation.{r}"))).collect();
+fn relation_combo(rels: &[String], selected: usize) -> (gtk::DropDown, Rc<std::cell::Cell<usize>>) {
+    let items: Vec<String> = rels.iter().map(|r| core::relation_phrase(r)).collect();
     let cur = Rc::new(std::cell::Cell::new(selected));
     let c2 = cur.clone();
     (combo(&items, selected, 0, &t("factDialog.relation"), move |i| c2.set(i)), cur)
@@ -933,8 +932,8 @@ fn kind_combo(kinds: &[&'static str], selected: usize) -> (gtk::DropDown, Rc<std
 
 fn edit_fact_dialog(f: Fact) {
     spawn(async move {
-        let rels = core::relations();
-        let (rel, rel_i) = relation_combo(rels.iter().position(|r| *r == f.relation).unwrap_or(0));
+        let rels = core::relations(&f.relation);
+        let (rel, rel_i) = relation_combo(&rels, rels.iter().position(|r| *r == f.relation).unwrap_or(0));
         let target = entry("", &t("factDialog.whomOrWhat"));
         target.set_text(if f.object > 0 { &f.object_name } else { &f.value });
         let kind_default = if f.object > 0 { OBJECT_KINDS.iter().position(|k| *k == f.object_kind).unwrap_or(6) } else { 6 };
@@ -967,7 +966,8 @@ fn add_fact_dialog(article: i64, title: String) {
         let subject_kinds: [&'static str; 5] = ["person", "organization", "place", "thing", "event"];
         let who = entry(&t("factDialog.add.who.placeholder"), &t("factDialog.add.who"));
         let (who_kind, who_i) = kind_combo(&subject_kinds, 0);
-        let (rel, rel_i) = relation_combo(0);
+        let rels = core::relations("");
+        let (rel, rel_i) = relation_combo(&rels, 0);
         let whom = entry("", &t("factDialog.whomOrWhat"));
         let (whom_kind, whom_i) = kind_combo(&OBJECT_KINDS, 1);
         let when = entry(&t("factDialog.add.when.placeholder"), &t("factDialog.add.when"));
@@ -986,7 +986,6 @@ fn add_fact_dialog(article: i64, title: String) {
         );
         let d = dialogs::dialog(&t("factDialog.add.title"), &col, &t("factDialog.add.primary"));
         if d.run().await {
-            let rels = core::relations();
             let r = core::add_editor_fact(
                 article,
                 who.text().trim(),

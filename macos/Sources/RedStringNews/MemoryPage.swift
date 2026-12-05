@@ -700,15 +700,16 @@ extension AppModel {
     /// Correct this fact (Edit).
     func editFactDialog(_ f: Fact) async {
         let form = FactForm()
-        form.relation = Fact.relations.firstIndex(of: f.relation) ?? 0
+        let relations = core.factRelations(f.relation)
+        form.relation = relations.firstIndex { $0.key == f.relation } ?? 0
         form.target = f.target
         form.objectKind = Fact.objectKinds.firstIndex(of: f.object > 0 ? f.objectKind : "text") ?? 6
         form.date = f.date
         let box = dialogBox(str("factDialog.edit.title"), primary: str("factDialog.edit.primary"),
-                            content: AnyView(EditFactView(fact: f, form: form)))
+                            content: AnyView(EditFactView(fact: f, form: form, relations: relations.map { $0.phrase })))
         guard await dialogs.show(box) else { return }
         attempt {
-            try core.editFact(f.id, relation: Fact.relations[form.relation], target: form.target.trimmingCharacters(in: .whitespacesAndNewlines),
+            try core.editFact(f.id, relation: relations[form.relation].key, target: form.target.trimmingCharacters(in: .whitespacesAndNewlines),
                               kind: Fact.objectKinds[form.objectKind], date: core.factDay(form.date))
             draw()
         }
@@ -717,13 +718,14 @@ extension AppModel {
     /// Add a fact.
     func addFactDialog(_ a: Article) async {
         let form = FactForm()
+        let relations = core.factRelations()
         form.objectKind = 1
         let box = dialogBox(str("factDialog.add.title"), primary: str("factDialog.add.primary"),
-                            content: AnyView(AddFactView(article: a, form: form)))
+                            content: AnyView(AddFactView(article: a, form: form, relations: relations.map { $0.phrase })))
         guard await dialogs.show(box) else { return }
         do {
             try core.addEditorFact(source: a.id, subject: form.subject.trimmingCharacters(in: .whitespacesAndNewlines),
-                                   subjectKind: Fact.subjectKinds[form.subjectKind], relation: Fact.relations[form.relation],
+                                   subjectKind: Fact.subjectKinds[form.subjectKind], relation: relations[form.relation].key,
                                    object: form.target.trimmingCharacters(in: .whitespacesAndNewlines),
                                    objectKind: Fact.objectKinds[form.objectKind], date: core.factDay(form.date), quote: form.quote)
             notify(str("factDialog.added.title"), str("factDialog.added.body"))
@@ -737,10 +739,12 @@ extension AppModel {
 struct EditFactView: View {
     var fact: Fact
     @ObservedObject var form: FactForm
+    /// The relations' phrases, in the order of `Core.factRelations`.
+    var relations: [String]
     var body: some View {
         Col(10) {
             Txt(str("factDialog.edit.subject", ["subject": fact.subjectName]), 15)
-            Combo(header: str("factDialog.relation"), items: Fact.relations.map(Fact.phrase), selected: form.relation,
+            Combo(header: str("factDialog.relation"), items: relations, selected: form.relation,
                   accessibleName: str("factDialog.relation")) { form.relation = $0 }
             Field(header: str("factDialog.whomOrWhat"), text: $form.target)
             Combo(header: str("factDialog.whichIsA"), items: Fact.objectKinds.map { str("objectKind." + $0) }, selected: form.objectKind,
@@ -755,6 +759,8 @@ struct EditFactView: View {
 struct AddFactView: View {
     var article: Article
     @ObservedObject var form: FactForm
+    /// The relations' phrases, in the order of `Core.factRelations`.
+    var relations: [String]
     var body: some View {
         Col(10) {
             Txt(str("factDialog.add.from", ["title": article.title]), 13, Th.muted)
@@ -764,7 +770,7 @@ struct AddFactView: View {
                 Combo(header: str("factDialog.whichIsA"), items: Fact.subjectKinds.map { str("objectKind." + $0) }, selected: form.subjectKind,
                       accessibleName: str("factDialog.whichIsA")) { form.subjectKind = $0 }
             }
-            Combo(header: str("factDialog.relation"), items: Fact.relations.map(Fact.phrase), selected: form.relation,
+            Combo(header: str("factDialog.relation"), items: relations, selected: form.relation,
                   accessibleName: str("factDialog.relation")) { form.relation = $0 }
             Split(alignment: .bottom) {
                 Field(header: str("factDialog.whomOrWhat"), text: $form.target)

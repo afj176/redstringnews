@@ -399,6 +399,112 @@ var status: Int32 = 0
               "A backup restores the whole memory on another PC")
     restored.close()
 
+    // ---- 52-57: the relation tree, wordings, fact details and identifiers (research.md 6) -----
+    let keys = Set(Ontology.relations.map(\.key))
+    try check(Facts.common.allSatisfy { Ontology.get($0) != nil }
+              && Facts.phrase("paid") == "paid" && Facts.phrase("works_for") == "works or worked for"
+              && Facts.family("lobbied") == "money" && Facts.family("regulates") == "power" && Facts.family("knew_of") == "warning"
+              && Ontology.relations.count >= 250 && Ontology.families.count == 29
+              && Ontology.relations.allSatisfy { $0.parent.isEmpty || keys.contains($0.parent) }
+              && Ontology.top("awarded_contract_to") == "favor" && Ontology.top("paid") == "money" && Ontology.top("nonsense") == "other"
+              && Ontology.under("bribed", "money") && !Ontology.under("paid", "favor")
+              && Ontology.fine("Organization/Shell Company", "organization") == "organization/shell company"
+              && Ontology.fine("asset/vessel", "thing") == "asset/vessel" && Ontology.fine("asset/spaceship", "thing") == "asset"
+              && Ontology.fine("person/lobbyist", "organization") == "" && Ontology.fine("", "person") == "",
+              "The relation tree keeps every old relation and places the new ones")
+
+    let wordings: [(wording: String, family: String, key: String)] = [
+        ("steered the deal to", "favor", "awarded_contract_to"),
+        ("Was told about", "knowledge", "knew_of"),
+        ("went to", "movement", "travelled_to"),
+        ("went to", "education", "studied_at"),
+        ("went to", "", "studied_at"),
+        ("has allegedly wired money to", "money", "transferred_to"),
+        ("is the brother-in-law of", "kinship", "in_law_of"),
+        ("Sits on the board of", "", "board_member_of"),
+        ("did something unusual with", "money", "money"),
+        ("", "harm", "harm"),
+        ("paid", "", "paid"),
+        ("awarded_contract_to", "", "awarded_contract_to"),
+        ("zzz", "nonsense", "other"),
+    ]
+    try check(wordings.allSatisfy { Ontology.map($0.wording, $0.family) == $0.key }, "Relations in a source's own words find their place")
+
+    let deal = try desk.keep(
+        "Harbor deal",
+        "https://records.example/harbor-deal",
+        "Kestrel Holdings, a shell company, wired $2 million to Marlow Dredging in May 2021, prosecutors allege. Ann Pike served as chair of the Harbor Authority from 2016 to 2022 in Port Ellis.",
+        "2021-06-01")
+    let dealStored = try Facts.store(desk, deal, [
+        Facts.Found(subject: "Kestrel Holdings", subjectKind: "organization", relation: "wired money to", object: "Marlow Dredging", objectKind: "organization", date: "2021-05",
+                    quote: "Kestrel Holdings, a shell company, wired $2 million to Marlow Dredging in May 2021, prosecutors allege.",
+                    subjectType: "organization/shell company", family: "money", objectType: "organization/company", amount: "$2 million", modality: "alleged"),
+        Facts.Found(subject: "Ann Pike", subjectKind: "person", relation: "served as chair of", object: "Harbor Authority", objectKind: "organization", date: "2016",
+                    quote: "Ann Pike served as chair of the Harbor Authority from 2016 to 2022 in Port Ellis.",
+                    subjectType: "person/official", family: "governance", until: "2022", role: "chair", place: "Port Ellis"),
+    ])
+    let dealFacts = try desk.factsFrom([deal.id])
+    let wire = dealFacts.first { $0.subjectName == "Kestrel Holdings" }
+    let chair = dealFacts.first { $0.subjectName == "Ann Pike" }
+    var detailed = false
+    if dealStored == 2, let wire, let chair {
+        let wireFrom = try desk.fine(wire.subject), wireTo = try desk.fine(wire.object), chairFine = try desk.fine(chair.subject)
+        detailed = wire.relation == "transferred_to" && wire.modality == "alleged" && wire.amount == "$2 million" && wire.phrase == "wired money to"
+            && wire.sentence == "Kestrel Holdings transferred money to Marlow Dredging (2021-05) [alleged]"
+            && chair.relation == "chairs" && chair.role == "chair" && chair.place == "Port Ellis" && chair.until == "2022" && chair.date == "2016"
+            && chair.modality == "stated" && chair.sentence == "Ann Pike chairs Harbor Authority (2016)"
+            && wireFrom == "organization/shell company" && wireTo == "organization/company" && chairFine == "person/official"
+    }
+    try check(detailed, "Facts keep how sure the source is, sums, roles, places and end dates")
+
+    let minutes = try desk.keep("Meeting minutes", "https://records.example/no-meeting", "Ann Pike did not meet Kestrel Holdings in 2021, the minutes show.", "2021-07-01")
+    try Facts.store(desk, minutes, [
+        Facts.Found(subject: "Ann Pike", subjectKind: "person", relation: "met", object: "Kestrel Holdings", objectKind: "organization", date: "2021",
+                    quote: "Ann Pike did not meet Kestrel Holdings in 2021, the minutes show.", family: "contact", modality: "not"),
+    ])
+    let never = try desk.factsFrom([minutes.id]).first
+    let usable = try Connections.usable(desk)
+    var joinsNothing = false
+    if let never {
+        joinsNothing = never.modality == "not" && never.relation == "met_with"
+            && never.sentence == "Ann Pike met with Kestrel Holdings (2021) [did not happen]"
+            && !usable.contains { $0.id == never.id } && usable.contains { $0.id == wire?.id }
+    }
+    try check(joinsNothing, "Facts that did not happen join nothing")
+
+    let identifierText =
+        "Write to Tips@Kestrel-Holdings.com or call +44 20 7946 0958. The US desk is on (212) 555-0187. "
+        + "See https://www.kestrel-holdings.com/about and marlowdredging.co.uk. LEI 5493001KJTIIGC8Y1R12; "
+        + "IBAN GB82 WEST 1234 5698 7654 32, not GB00 WEST 1234 5698 7654 32. The tanker IMO 9074729, not IMO 1234568. "
+        + "EIN 12-3456789, company number 01234567. Payments went to 0x52908400098527886E0F7030069857D2E4169EE7 "
+        + "and bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq in 2019."
+    let expectedIdentifiers = [
+        "company number 01234567",
+        "crypto wallet 0x52908400098527886e0f7030069857d2e4169ee7",
+        "crypto wallet bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq",
+        "email tips@kestrel-holdings.com",
+        "iban GB82WEST12345698765432",
+        "lei 5493001KJTIIGC8Y1R12",
+        "phone +12125550187",
+        "phone +442079460958",
+        "tax number 12-3456789",
+        "vessel imo 9074729",
+        "web domain kestrel-holdings.com",
+        "web domain marlowdredging.co.uk",
+    ]
+    let readIdentifiers = Identifiers.read(identifierText).map { $0.kind + " " + $0.value }
+    try check(readIdentifiers == expectedIdentifiers, "Identifiers are read exactly from text")
+
+    let filing = try desk.keep("Kestrel filing", "https://records.example/kestrel-filing", "Kestrel Holdings (company number 01234567) lists tips@kestrel-holdings.com.", "2021-08-01")
+    let filingAgain = try desk.keep("Kestrel filing", "https://records.example/kestrel-filing", "Kestrel Holdings (company number 01234567) lists tips@kestrel-holdings.com.", "2021-08-01")
+    let mentioned = try desk.mentions(filing.id).map { $0.kind + " " + $0.value }
+    let sharing = try desk.sourcesMentioning("email", "tips@kestrel-holdings.com")
+    try desk.forget(filing.id)
+    try check(filingAgain.id == filing.id
+              && mentioned == ["company number 01234567", "email tips@kestrel-holdings.com", "web domain kestrel-holdings.com"]
+              && sharing == [filing.id] && (try desk.sourcesMentioning("email", "tips@kestrel-holdings.com")).isEmpty,
+              "Sources are scanned for identifiers once")
+
     // ---- Live modes ------------------------------------------------------------------------
     if CommandLine.arguments.contains("--pictures") {
         try await ResearchLive.pictures(root)
@@ -424,7 +530,7 @@ var status: Int32 = 0
     if CommandLine.arguments.contains("--followup-case") { try await ResearchLive.followUpCase() }
     if CommandLine.arguments.contains("--media") { try await ModelsLive.media(root, check) }
 
-    // ---- 52 --------------------------------------------------------------------------------
+    // ---- 58 --------------------------------------------------------------------------------
     desk.close()
     db = nil
     let reopened = try Desk(root)

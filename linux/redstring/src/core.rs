@@ -278,16 +278,24 @@ pub struct Fact {
     pub status: String,
     /// `model`, `record` or `editor`.
     pub origin: String,
+    /// `stated`, `alleged`, `disputed`, `planned`, `reported` or `not` (did not happen).
+    pub modality: String,
 }
 
 impl Fact {
-    /// "{subject} {phrase} {object}" with the date in brackets when known (Fact.Sentence).
+    /// "{subject} {phrase} {object}" with the date in brackets when known, and how sure the
+    /// source is when it does not state it as plain fact (Fact.Sentence).
     pub fn sentence(&self) -> String {
-        let phrase = crate::shared::t(&format!("relation.{}", self.relation));
+        let phrase = relation_phrase(&self.relation);
         let obj = if self.object_name.is_empty() { &self.value } else { &self.object_name };
         let mut s = format!("{} {} {}", self.subject_name, phrase, obj);
         if !self.date.is_empty() {
             s.push_str(&format!(" ({})", self.date));
+        }
+        match self.modality.as_str() {
+            "" | "stated" => {}
+            "not" => s.push_str(" [did not happen]"),
+            m => s.push_str(&format!(" [{m}]")),
         }
         s
     }
@@ -639,6 +647,7 @@ fn fact_of(f: newsroom::memory::Fact) -> Fact {
         quote: f.quote,
         status: f.status,
         origin: f.origin,
+        modality: f.modality,
     }
 }
 
@@ -1968,9 +1977,18 @@ pub fn relation_family(relation: &str) -> String {
     newsroom::facts::family(relation).to_string()
 }
 
-/// The relation keys in the order the dialogs list them.
-pub fn relations() -> Vec<String> {
-    newsroom::facts::RELATIONS.iter().map(|r| r.0.to_string()).collect()
+/// The relation keys the fact dialogs list (Facts.Picker): the 30 everyday relations, plus
+/// `current` (the fact's own relation) when it is not among them.
+pub fn relations(current: &str) -> Vec<String> {
+    newsroom::facts::picker(current).into_iter().map(|r| r.0).collect()
+}
+
+/// How a relation reads: its visible string (`relation.{key}`) when there is one, else the
+/// phrase from the relation tree (Facts.Phrase).
+pub fn relation_phrase(relation: &str) -> String {
+    let key = format!("relation.{relation}");
+    let s = crate::shared::t(&key);
+    if s == key { newsroom::facts::phrase(relation) } else { s }
 }
 
 /// SourceKinds.Year(date) (0 when unknown).

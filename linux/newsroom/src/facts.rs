@@ -7,53 +7,44 @@
 //! what it calls with the model's answer.
 
 use crate::desk::{Article, Desk, is_kind};
+use crate::memory::FactDetail;
 use crate::text::{self, re};
 use crate::Result;
 use regex::Regex;
 
-/// The relations a fact can state: key, how it reads in a sentence, and its family.
-pub const RELATIONS: [(&str, &str, &str); 30] = [
-    ("works_for", "works or worked for", "tie"),
-    ("leads", "leads or led", "tie"),
-    ("member_of", "is or was a member of", "tie"),
-    ("appointed", "appointed", "power"),
-    ("owns", "owns or owned", "tie"),
-    ("founded", "founded", "tie"),
-    ("related_to", "is family of", "tie"),
-    ("associate_of", "is an associate of", "tie"),
-    ("paid", "paid", "money"),
-    ("funded", "funded", "money"),
-    ("donated_to", "donated to", "money"),
-    ("lobbied", "lobbied", "money"),
-    ("contracted_with", "had a contract with", "favor"),
-    ("approved", "approved", "favor"),
-    ("decided", "decided on", "favor"),
-    ("regulates", "regulates or oversees", "power"),
-    ("investigated", "investigated", "scrutiny"),
-    ("sued", "sued", "scrutiny"),
-    ("charged", "charged", "scrutiny"),
-    ("warned", "warned", "warning"),
-    ("knew_of", "knew of", "warning"),
-    ("denied", "denied", "denial"),
-    ("said", "said", "statement"),
-    ("met_with", "met with", "contact"),
-    ("communicated_with", "communicated with", "contact"),
-    ("located_in", "is located in", "place"),
-    ("part_of", "is part of", "tie"),
-    ("affected", "affected", "harm"),
-    ("caused", "caused", "harm"),
-    ("other", "is connected to", "other"),
+/// The relations a fact can state: key, how it reads in a sentence, and the family today's
+/// connection finder groups it in. The whole relation tree of `shared/ontology/relations.json`.
+pub fn relations() -> Vec<(&'static str, &'static str, &'static str)> {
+    crate::ontology::relations().iter().map(|r| (r.key.as_str(), r.phrase.as_str(), r.family.as_str())).collect()
+}
+
+/// The relations an editor picks from when adding or correcting a fact: the 30 everyday ones,
+/// in this order. A fact's own relation is added when it is not among them.
+pub const COMMON: [&str; 30] = [
+    "works_for", "leads", "member_of", "appointed", "owns", "founded", "related_to", "associate_of", "paid", "funded", "donated_to", "lobbied",
+    "contracted_with", "approved", "decided", "regulates", "investigated", "sued", "charged", "warned", "knew_of", "denied", "said", "met_with",
+    "communicated_with", "located_in", "part_of", "affected", "caused", "other",
 ];
+
+/// The picker's relations for a fact: [`COMMON`], plus the fact's own (`current`) when it is a
+/// known relation not among them. Key, phrase and family.
+pub fn picker(current: &str) -> Vec<(String, String, String)> {
+    let extra = (!current.is_empty() && !COMMON.contains(&current) && crate::ontology::get(current).is_some()).then_some(current);
+    COMMON.iter().copied().chain(extra).map(|k| (k.to_string(), phrase(k), family(k).to_string())).collect()
+}
 
 /// How a relation reads in a sentence; an unknown key with `_` as spaces.
 pub fn phrase(relation: &str) -> String {
-    RELATIONS.iter().find(|r| r.0 == relation).map_or_else(|| relation.replace('_', " "), |r| r.1.to_string())
+    crate::ontology::get(relation).map_or_else(|| relation.replace('_', " "), |r| r.phrase.clone())
 }
 
 /// A relation's family; `other` for an unknown key.
 pub fn family(relation: &str) -> &'static str {
-    RELATIONS.iter().find(|r| r.0 == relation).map_or("other", |r| r.2)
+    crate::ontology::get(relation).map_or("other", |r| r.family.as_str())
 }
+
+/// How sure the source is that a fact happened.
+pub const MODALITIES: [&str; 6] = ["stated", "alleged", "disputed", "planned", "reported", "not"];
 
 /// A fact as a model reports it.
 #[derive(Clone, Debug, PartialEq, Default)]
@@ -65,6 +56,17 @@ pub struct Found {
     pub object_kind: String,
     pub date: String,
     pub quote: String,
+    /// The finer kind of the subject (`organization/shell company`), or "".
+    pub subject_type: String,
+    /// One of the 29 families of the relation tree, or "".
+    pub family: String,
+    pub object_type: String,
+    pub until: String,
+    pub amount: String,
+    pub role: String,
+    pub place: String,
+    /// `stated`, `alleged`, `disputed`, `planned`, `reported` or `not`.
+    pub modality: String,
 }
 
 impl Found {
@@ -77,6 +79,8 @@ impl Found {
             object_kind: object_kind.into(),
             date: date.into(),
             quote: quote.into(),
+            modality: "stated".into(),
+            ..Found::default()
         }
     }
 }
@@ -134,6 +138,14 @@ pub fn parse(json: &str) -> Vec<Found> {
             object_kind: field(n, "ObjectKind").unwrap_or_else(|| "text".into()),
             date: field(n, "Date").map(|s| s.trim().to_string()).unwrap_or_default(),
             quote: field(n, "Quote").map(|s| s.trim().to_string()).unwrap_or_default(),
+            subject_type: field(n, "SubjectType").map(|s| s.trim().to_string()).unwrap_or_default(),
+            family: field(n, "Family").map(|s| s.trim().to_string()).unwrap_or_default(),
+            object_type: field(n, "ObjectType").map(|s| s.trim().to_string()).unwrap_or_default(),
+            until: field(n, "Until").map(|s| s.trim().to_string()).unwrap_or_default(),
+            amount: field(n, "Amount").map(|s| s.trim().to_string()).unwrap_or_default(),
+            role: field(n, "Role").map(|s| s.trim().to_string()).unwrap_or_default(),
+            place: field(n, "Place").map(|s| s.trim().to_string()).unwrap_or_default(),
+            modality: field(n, "Modality").map(|s| s.trim().to_string()).unwrap_or_else(|| "stated".into()),
         })
         .collect()
 }
@@ -170,9 +182,21 @@ pub fn store(desk: &Desk, source: &Article, found: &[Found]) -> Result<usize> {
             if subject == 0 || obj == subject {
                 continue;
             }
-            let relation = if RELATIONS.iter().any(|r| r.0 == f.relation) { f.relation.as_str() } else { "other" };
-            if desk.add_fact(subject, relation, obj, if party { "" } else { &f.object }, &day(&f.date), source.id, &quote, "model")? > 0 {
+            let relation = crate::ontology::map(&f.relation, &f.family);
+            let detail = FactDetail {
+                phrase: cut(f.relation.trim(), 80),
+                modality: if MODALITIES.contains(&f.modality.as_str()) { f.modality.clone() } else { "stated".into() },
+                amount: cut(&f.amount, 60),
+                role: cut(&f.role, 80),
+                place: cut(&f.place, 90),
+                until: day(&f.until),
+            };
+            if desk.add_fact(subject, &relation, obj, if party { "" } else { &f.object }, &day(&f.date), source.id, &quote, "model", Some(&detail))? > 0 {
                 added += 1;
+            }
+            desk.set_fine(subject, &crate::ontology::fine(&f.subject_type, if is_kind(&f.subject_kind) { &f.subject_kind } else { "thing" }))?;
+            if party {
+                desk.set_fine(obj, &crate::ontology::fine(&f.object_type, &f.object_kind))?;
             }
         }
         Ok(added)
@@ -190,12 +214,18 @@ pub fn store_records(desk: &Desk, source: &Article, found: &[RecordFact]) -> Res
             let subject = desk.resolve(&f.subject, &f.subject_kind, source.id)?;
             let party = is_kind(&f.object_kind);
             let obj = if party { desk.resolve(&f.object, &f.object_kind, source.id)? } else { 0 };
-            if desk.add_fact(subject, &f.relation, obj, if party { "" } else { &f.object }, &day(&f.date), source.id, &f.line, "record")? > 0 {
+            if desk.add_fact(subject, &f.relation, obj, if party { "" } else { &f.object }, &day(&f.date), source.id, &f.line, "record", None)? > 0 {
                 added += 1;
             }
         }
         Ok(added)
     })
+}
+
+/// Trimmed and cut to at most n characters (UTF-16 units), trailing white space removed.
+fn cut(s: &str, n: usize) -> String {
+    let s = s.trim();
+    if text::len16(s) > n { text::left16(s, n).trim_end().to_string() } else { s.to_string() }
 }
 
 /// A date as `YYYY`, `YYYY-MM` or `YYYY-MM-DD`, or "" (years 1700–2100).
@@ -340,9 +370,9 @@ pub fn prompt(title: &str, date: &str, body: &str) -> Result<String> {
 }
 
 /// Asks the model for the facts in one piece of text (`Facts.Extract`): one chat call,
-/// `max_tokens` 1600, with the facts schema. Nothing is checked or stored.
+/// `max_tokens` 2800, with the facts schema. Nothing is checked or stored.
 pub fn extract(models: &dyn crate::llm::Chat, title: &str, date: &str, body: &str, cancel: &crate::Cancel) -> Result<Vec<Found>> {
-    let reply = models.chat(&system()?, &prompt(title, date, body)?, cancel, Some(&schema()?), 1600)?;
+    let reply = models.chat(&system()?, &prompt(title, date, body)?, cancel, Some(&schema()?), 2800)?;
     Ok(parse(&reply))
 }
 

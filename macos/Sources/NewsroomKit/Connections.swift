@@ -57,10 +57,15 @@ public enum Connections {
         public func around(_ actor: Int64) -> [Fact] { edges[actor] ?? [] }
     }
 
+    /// The facts connections are made from: all but rejected ones, and those the source says did not happen.
+    public static func usable(_ desk: Desk) throws -> [Fact] {
+        try desk.allFacts().filter { $0.modality != "not" }
+    }
+
     /// Everything worth showing for a case, best first in each kind.
     public static func find(_ desk: Desk, _ caseId: Int64) throws -> [Link] {
         let sources = Set(try desk.caseSources(caseId))
-        let all = try desk.allFacts()
+        let all = try usable(desk)
         let graph = Graph.of(all)
         let inCase = all.filter { sources.contains($0.source) }
         var actors = OrderedIds()
@@ -334,7 +339,7 @@ public enum Connections {
         for f in inCase {
             guard let vector = try desk.vectorOf(true, f.id) else { continue }
             let near = try desk.nearest(true, vector, 10).filter { $0.distance < 0.2 && $0.id != f.id }
-            let others = try desk.factsByIds(near.map(\.id)).filter { !caseSources.contains($0.source) && seen.insert($0.id).inserted }
+            let others = try desk.factsByIds(near.map(\.id)).filter { $0.modality != "not" && !caseSources.contains($0.source) && seen.insert($0.id).inserted }
             if others.isEmpty { continue }
             var places: [String] = []
             for o in others { if let c = caseOf[o.source], !places.contains(where: { DotnetText.ordinalEquals($0, c) }) { places.append(c) } }

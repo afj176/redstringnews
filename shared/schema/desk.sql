@@ -99,13 +99,29 @@ CREATE INDEX IF NOT EXISTS facts_source ON facts(source);
 CREATE TABLE IF NOT EXISTS facts_read(source INTEGER PRIMARY KEY,digest TEXT NOT NULL,model TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS case_sources(case_id INTEGER NOT NULL,source INTEGER NOT NULL,PRIMARY KEY(case_id,source));
 CREATE TABLE IF NOT EXISTS links(id INTEGER PRIMARY KEY,case_id INTEGER NOT NULL,kind TEXT NOT NULL,signature TEXT NOT NULL,title TEXT NOT NULL,detail TEXT NOT NULL,facts TEXT NOT NULL,score REAL NOT NULL,status TEXT DEFAULT 'new',created TEXT DEFAULT CURRENT_TIMESTAMP,UNIQUE(case_id,signature));
+CREATE TABLE IF NOT EXISTS mentions(source INTEGER NOT NULL,kind TEXT NOT NULL,value TEXT NOT NULL,PRIMARY KEY(source,kind,value));
+CREATE INDEX IF NOT EXISTS mentions_value ON mentions(kind,value);
+CREATE TABLE IF NOT EXISTS mentions_read(source INTEGER PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS followups(id INTEGER PRIMARY KEY,case_id INTEGER NOT NULL,link INTEGER NOT NULL DEFAULT 0,question TEXT NOT NULL,tool TEXT NOT NULL,argument TEXT NOT NULL,status TEXT DEFAULT 'open',result TEXT DEFAULT '',UNIQUE(case_id,question));
 --
 -- After this batch (still in OpenMemory):
+--   0) Migrations, in this order, each only when its column is missing
+--      (Check: SELECT name FROM pragma_table_info('<table>') WHERE name='<column>'):
+--        ALTER TABLE facts ADD COLUMN phrase TEXT NOT NULL DEFAULT ''
+--        ALTER TABLE facts ADD COLUMN modality TEXT NOT NULL DEFAULT 'stated'
+--        ALTER TABLE facts ADD COLUMN amount TEXT NOT NULL DEFAULT ''
+--        ALTER TABLE facts ADD COLUMN role TEXT NOT NULL DEFAULT ''
+--        ALTER TABLE facts ADD COLUMN place TEXT NOT NULL DEFAULT ''
+--        ALTER TABLE facts ADD COLUMN ends TEXT NOT NULL DEFAULT ''
+--        ALTER TABLE actors ADD COLUMN fine TEXT NOT NULL DEFAULT ''
+--      (on a new database all seven run, so new and upgraded files are identical).
 --   a) Load sqlite-vec (entry point sqlite3_vec_init). Failure => vector search off.
 --   b) Back-fill passages for articles stored before passages existed, in ONE transaction:
 --        SELECT id,title,body FROM articles WHERE id NOT IN (SELECT article FROM passages)
 --      and for each row run the chunker (spec/data.md "Passage chunking").
+--   c) Read identifiers from articles stored before identifiers were read, in ONE transaction:
+--        SELECT id,title,body FROM articles WHERE id NOT IN (SELECT source FROM mentions_read)
+--      and for each row run Mention(id, title, body) (spec/data.md 7.1).
 
 
 -- -------------------------------------------------------------------------------------

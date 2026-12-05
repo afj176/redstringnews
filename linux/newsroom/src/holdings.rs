@@ -277,6 +277,8 @@ impl Desk {
                 "passages WHERE article",
                 "facts WHERE source",
                 "facts_read WHERE source",
+                "mentions WHERE source",
+                "mentions_read WHERE source",
                 "case_sources WHERE source",
                 "source_info WHERE article",
                 "snapshots WHERE article",
@@ -383,7 +385,7 @@ impl Desk {
 
     /// Facts whose parties or quotation match the words, then those nearest in meaning.
     pub fn find_facts(&self, query: &str, vector: Option<&[f32]>, limit: usize) -> Result<Vec<Fact>> {
-        let base = "SELECT f.id,f.subject,s.name,s.kind,f.relation,f.object,ifnull(o.name,''),ifnull(o.kind,''),f.value,f.date,f.source,f.quote,f.status,f.origin FROM facts f JOIN actors s ON s.id=f.subject LEFT JOIN actors o ON o.id=f.object";
+        let base = crate::memory::FACT_COLUMNS;
         if query.is_empty() {
             let n = limit as i64;
             return self.read_facts(&format!("{base} WHERE f.status<>'rejected' ORDER BY f.id DESC LIMIT $p0"), &[&n]);
@@ -529,7 +531,7 @@ impl Desk {
         if s == 0 || (party && o == 0) || (!party && other.trim().is_empty()) {
             return Err(Error::Argument("Name both parties.".into()));
         }
-        let id = self.add_fact(s, relation, o, if party { "" } else { other }, &crate::facts::day(date), source.id, &exact, "editor")?;
+        let id = self.add_fact(s, relation, o, if party { "" } else { other }, &crate::facts::day(date), source.id, &exact, "editor", None)?;
         if id > 0 {
             self.judge_fact(id, true)?;
         }

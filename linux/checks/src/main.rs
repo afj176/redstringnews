@@ -608,6 +608,9 @@ fn checks(root: &Path, args: &[String]) -> Run<()> {
     drop(zip_path);
     drop(files);
 
+    // 52-57.
+    threads(&db)?;
+
     // Live modes (checks.md section 4), in this fixed order.
     let has = |f: &str| args.iter().any(|a| a == f);
     if has("--pictures") && live_research::pictures(args, root)? {
@@ -649,12 +652,196 @@ fn checks(root: &Path, args: &[String]) -> Run<()> {
         live_models::media(args, root)?;
     }
 
-    // 52.
+    // 58.
     drop(db);
     db = Desk::open(root)?;
     pass("Persistent archive", db.cases()?.iter().any(|c| c.status == "Published" && c.notes == "Reviewed copies"))?;
     drop(db);
     Ok(())
+}
+
+/// Checks 52-57: the relation tree, wordings, fact details and identifiers (research.md 6).
+fn threads(db: &Desk) -> Run<()> {
+    use newsroom::ontology;
+    let relations = ontology::relations();
+    let keys: std::collections::HashSet<&str> = relations.iter().map(|r| r.key.as_str()).collect();
+    // 52.
+    pass(
+        "The relation tree keeps every old relation and places the new ones",
+        facts::COMMON.iter().all(|k| ontology::get(k).is_some())
+            && facts::phrase("paid") == "paid"
+            && facts::phrase("works_for") == "works or worked for"
+            && facts::family("lobbied") == "money"
+            && facts::family("regulates") == "power"
+            && facts::family("knew_of") == "warning"
+            && relations.len() >= 250
+            && ontology::families().len() == 29
+            && relations.iter().all(|r| r.parent.is_empty() || keys.contains(r.parent.as_str()))
+            && ontology::top("awarded_contract_to") == "favor"
+            && ontology::top("paid") == "money"
+            && ontology::top("nonsense") == "other"
+            && ontology::under("bribed", "money")
+            && !ontology::under("paid", "favor")
+            && ontology::fine("Organization/Shell Company", "organization") == "organization/shell company"
+            && ontology::fine("asset/vessel", "thing") == "asset/vessel"
+            && ontology::fine("asset/spaceship", "thing") == "asset"
+            && ontology::fine("person/lobbyist", "organization").is_empty()
+            && ontology::fine("", "person").is_empty(),
+    )?;
+
+    // 53.
+    let wordings: [(&str, &str, &str); 13] = [
+        ("steered the deal to", "favor", "awarded_contract_to"),
+        ("Was told about", "knowledge", "knew_of"),
+        ("went to", "movement", "travelled_to"),
+        ("went to", "education", "studied_at"),
+        ("went to", "", "studied_at"),
+        ("has allegedly wired money to", "money", "transferred_to"),
+        ("is the brother-in-law of", "kinship", "in_law_of"),
+        ("Sits on the board of", "", "board_member_of"),
+        ("did something unusual with", "money", "money"),
+        ("", "harm", "harm"),
+        ("paid", "", "paid"),
+        ("awarded_contract_to", "", "awarded_contract_to"),
+        ("zzz", "nonsense", "other"),
+    ];
+    pass("Relations in a source's own words find their place", wordings.iter().all(|w| ontology::map(w.0, w.1) == w.2))?;
+
+    // 54.
+    let deal = db.keep(
+        "Harbor deal",
+        "https://records.example/harbor-deal",
+        "Kestrel Holdings, a shell company, wired $2 million to Marlow Dredging in May 2021, prosecutors allege. Ann Pike served as chair of the Harbor Authority from 2016 to 2022 in Port Ellis.",
+        "2021-06-01",
+    )?;
+    let stored = facts::store(
+        db,
+        &deal,
+        &[
+            Found {
+                subject_type: "organization/shell company".into(),
+                family: "money".into(),
+                object_type: "organization/company".into(),
+                amount: "$2 million".into(),
+                modality: "alleged".into(),
+                ..Found::new(
+                    "Kestrel Holdings",
+                    "organization",
+                    "wired money to",
+                    "Marlow Dredging",
+                    "organization",
+                    "2021-05",
+                    "Kestrel Holdings, a shell company, wired $2 million to Marlow Dredging in May 2021, prosecutors allege.",
+                )
+            },
+            Found {
+                subject_type: "person/official".into(),
+                family: "governance".into(),
+                until: "2022".into(),
+                role: "chair".into(),
+                place: "Port Ellis".into(),
+                ..Found::new(
+                    "Ann Pike",
+                    "person",
+                    "served as chair of",
+                    "Harbor Authority",
+                    "organization",
+                    "2016",
+                    "Ann Pike served as chair of the Harbor Authority from 2016 to 2022 in Port Ellis.",
+                )
+            },
+        ],
+    )?;
+    let deal_facts = db.facts_from(&[deal.id])?;
+    let wire = deal_facts.iter().find(|f| f.subject_name == "Kestrel Holdings");
+    let chair = deal_facts.iter().find(|f| f.subject_name == "Ann Pike");
+    let ok = match (wire, chair) {
+        (Some(wire), Some(chair)) => {
+            stored == 2
+                && wire.relation == "transferred_to"
+                && wire.modality == "alleged"
+                && wire.amount == "$2 million"
+                && wire.phrase == "wired money to"
+                && wire.sentence() == "Kestrel Holdings transferred money to Marlow Dredging (2021-05) [alleged]"
+                && chair.relation == "chairs"
+                && chair.role == "chair"
+                && chair.place == "Port Ellis"
+                && chair.until == "2022"
+                && chair.date == "2016"
+                && chair.modality == "stated"
+                && chair.sentence() == "Ann Pike chairs Harbor Authority (2016)"
+                && db.fine(wire.subject)? == "organization/shell company"
+                && db.fine(wire.object)? == "organization/company"
+                && db.fine(chair.subject)? == "person/official"
+        }
+        _ => false,
+    };
+    pass("Facts keep how sure the source is, sums, roles, places and end dates", ok)?;
+    let wire_id = wire.map_or(0, |f| f.id);
+
+    // 55.
+    let minutes = db.keep("Meeting minutes", "https://records.example/no-meeting", "Ann Pike did not meet Kestrel Holdings in 2021, the minutes show.", "2021-07-01")?;
+    facts::store(
+        db,
+        &minutes,
+        &[Found {
+            family: "contact".into(),
+            modality: "not".into(),
+            ..Found::new("Ann Pike", "person", "met", "Kestrel Holdings", "organization", "2021", "Ann Pike did not meet Kestrel Holdings in 2021, the minutes show.")
+        }],
+    )?;
+    let never = db.facts_from(&[minutes.id])?.into_iter().next();
+    let usable = connections::usable(db)?;
+    pass(
+        "Facts that did not happen join nothing",
+        never.is_some_and(|n| {
+            n.modality == "not"
+                && n.relation == "met_with"
+                && n.sentence() == "Ann Pike met with Kestrel Holdings (2021) [did not happen]"
+                && !usable.iter().any(|f| f.id == n.id)
+                && usable.iter().any(|f| f.id == wire_id)
+        }),
+    )?;
+
+    // 56.
+    let text = concat!(
+        "Write to Tips@Kestrel-Holdings.com or call +44 20 7946 0958. The US desk is on (212) 555-0187. ",
+        "See https://www.kestrel-holdings.com/about and marlowdredging.co.uk. LEI 5493001KJTIIGC8Y1R12; ",
+        "IBAN GB82 WEST 1234 5698 7654 32, not GB00 WEST 1234 5698 7654 32. The tanker IMO 9074729, not IMO 1234568. ",
+        "EIN 12-3456789, company number 01234567. Payments went to 0x52908400098527886E0F7030069857D2E4169EE7 ",
+        "and bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq in 2019."
+    );
+    let expected = [
+        "company number 01234567",
+        "crypto wallet 0x52908400098527886e0f7030069857d2e4169ee7",
+        "crypto wallet bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq",
+        "email tips@kestrel-holdings.com",
+        "iban GB82WEST12345698765432",
+        "lei 5493001KJTIIGC8Y1R12",
+        "phone +12125550187",
+        "phone +442079460958",
+        "tax number 12-3456789",
+        "vessel imo 9074729",
+        "web domain kestrel-holdings.com",
+        "web domain marlowdredging.co.uk",
+    ];
+    let read: Vec<String> = newsroom::identifiers::read(text).into_iter().map(|m| format!("{} {}", m.kind, m.value)).collect();
+    pass("Identifiers are read exactly from text", read == expected)?;
+
+    // 57.
+    let body = "Kestrel Holdings (company number 01234567) lists tips@kestrel-holdings.com.";
+    let filing = db.keep("Kestrel filing", "https://records.example/kestrel-filing", body, "2021-08-01")?;
+    let again = db.keep("Kestrel filing", "https://records.example/kestrel-filing", body, "2021-08-01")?;
+    let mentioned: Vec<String> = db.mentions(filing.id)?.into_iter().map(|m| format!("{} {}", m.kind, m.value)).collect();
+    let sharing = db.sources_mentioning("email", "tips@kestrel-holdings.com")?;
+    db.forget(filing.id)?;
+    pass(
+        "Sources are scanned for identifiers once",
+        again.id == filing.id
+            && mentioned == ["company number 01234567", "email tips@kestrel-holdings.com", "web domain kestrel-holdings.com"]
+            && sharing == [filing.id]
+            && db.sources_mentioning("email", "tips@kestrel-holdings.com")?.is_empty(),
+    )
 }
 
 /// Check 37's assertions on an evidence pack.

@@ -1,0 +1,28 @@
+{
+ "note": "Each kind has a base: one of the five party kinds the rest of the app uses (person, organization, place, thing, event). A party is stored with its base as kind and 'kind' or 'kind/sub-kind' as its finer kind.",
+ "kinds": [
+  {"key": "person", "base": "person", "subkinds": ["official", "politician", "executive", "employee", "lawyer", "accountant", "lobbyist", "consultant", "journalist", "donor", "investor", "whistleblower", "judge", "prosecutor", "police officer", "soldier", "academic", "scientist", "doctor", "clergy", "activist", "celebrity", "athlete", "criminal", "victim", "witness", "family member", "private individual"]},
+  {"key": "organization", "base": "organization", "subkinds": ["company", "shell company", "holding company", "trust", "foundation", "nonprofit", "charity", "agency", "ministry", "local government", "legislature", "committee", "court", "police force", "prison", "military unit", "intelligence service", "political party", "campaign", "political action committee", "union", "trade association", "think tank", "university", "school", "hospital", "church", "media outlet", "law firm", "accounting firm", "consultancy", "bank", "investment fund", "private equity firm", "hedge fund", "insurer", "state-owned company", "cooperative", "criminal group", "armed group", "international body"]},
+  {"key": "office", "base": "organization", "subkinds": ["elected office", "appointed office", "board seat", "executive post", "judicial post", "military command"]},
+  {"key": "group", "base": "organization", "subkinds": ["family", "community", "class of victims", "alumni network", "network", "faction", "movement"]},
+  {"key": "platform", "base": "organization", "subkinds": ["social network", "forum", "app", "marketplace", "website"]},
+  {"key": "place", "base": "place", "subkinds": ["country", "region", "state", "city", "district", "neighbourhood", "building", "facility", "port", "airport", "border crossing", "site", "body of water", "secrecy jurisdiction"]},
+  {"key": "address", "base": "place", "subkinds": ["street address", "po box", "registered-agent address", "suite", "virtual office"]},
+  {"key": "identifier", "base": "thing", "subkinds": ["phone", "email", "web domain", "ip address", "company number", "tax number", "licence number", "lei", "iban", "vessel imo", "aircraft tail", "crypto wallet", "account number"]},
+  {"key": "asset", "base": "thing", "subkinds": ["property", "land", "vessel", "aircraft", "vehicle", "artwork", "shareholding", "intellectual property", "licence", "permit", "concession", "bank account", "crypto holding"]},
+  {"key": "contract", "base": "thing", "subkinds": ["public contract", "tender", "framework", "lease", "concession agreement", "subcontract", "loan agreement"]},
+  {"key": "program", "base": "thing", "subkinds": ["grant program", "procurement", "project", "bailout", "subsidy scheme", "sanctions program", "benefit program"]},
+  {"key": "law", "base": "thing", "subkinds": ["statute", "bill", "amendment", "regulation", "rule", "licence condition", "treaty", "ordinance", "executive order"]},
+  {"key": "case", "base": "event", "subkinds": ["lawsuit", "prosecution", "inquiry", "arbitration", "complaint", "audit", "investigation"]},
+  {"key": "document", "base": "thing", "subkinds": ["report", "memo", "filing", "email", "minutes", "audit report", "leak", "contract text", "letter", "court record"]},
+  {"key": "product", "base": "thing", "subkinds": ["drug", "device", "chemical", "weapon", "food", "software", "financial product", "vehicle model"]},
+  {"key": "event", "base": "event", "subkinds": ["meeting", "vote", "hearing", "election", "accident", "disaster", "protest", "raid", "transaction", "conference", "trip", "death", "launch", "fundraiser", "deal"]},
+  {"key": "harm", "base": "event", "subkinds": ["illness", "death", "injury", "financial loss", "pollution", "eviction", "fraud loss", "discrimination", "abuse"]},
+  {"key": "time span", "base": "event", "subkinds": ["term in office", "fiscal year", "contract period", "tenure"]},
+  {"key": "industry", "base": "thing", "subkinds": []},
+  {"key": "topic", "base": "thing", "subkinds": []},
+  {"key": "claim", "base": "thing", "subkinds": ["promise", "denial", "assurance", "accusation"]},
+  {"key": "ideology", "base": "thing", "subkinds": ["movement", "doctrine", "campaign line"]},
+  {"key": "thing", "base": "thing", "subkinds": []}
+ ]
+}

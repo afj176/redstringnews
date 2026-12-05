@@ -780,6 +780,17 @@ POST `{local runtime}/v1/chat/completions` with `{"model":"newsroom","messages":
 
 ### 6.1 Relations, phrases and families
 
+Relations come from `shared/ontology/relations.json` (one per line: `key`, `phrase`, `parent`,
+`family`), loaded once in file order. Relations with an empty parent are the 29 top-level
+**families of the tree** (identity, kinship, social, education, employment, governance, ownership,
+membership, office, money, politics, favor, regulation, scrutiny, knowledge, concealment,
+statement, contact, movement, place, production, harm, response, influence, coordination,
+dependence, opposition, topic, other); each is also a relation in its own right (a generic one).
+`family` is the older grouping today's connection finder uses (tie, power, money, favor, scrutiny,
+warning, denial, statement, contact, place, harm, other).
+
+The 30 relations below keep exactly these phrases and families:
+
 | Key | Phrase | Family |
 |---|---|---|
 | works_for | works or worked for | tie |
@@ -813,7 +824,33 @@ POST `{local runtime}/v1/chat/completions` with `{"model":"newsroom","messages":
 | caused | caused | harm |
 | other | is connected to | other |
 
+These 30, in this order, are `Facts.Common`: the relations an editor picks from when adding or
+correcting a fact. `Picker(current)` = Common, plus `current` at the end when it is a known
+relation not among them (so correcting a fact never silently changes its relation).
+
 `Phrase(unknown)` = the key with `_` → space; `Family(unknown)` = `other`.
+
+Tree operations (`Ontology`):
+* `Get(key)`: the relation or none. `Families`: keys with an empty parent, in file order.
+* `Top(key)`: follow parents to the top; unknown → `other`.
+* `Under(key, ancestor)`: true when key is the ancestor or any parent above it is.
+* `Norm(s)`: lower case (invariant), runs of `[^\p{L}\p{N}]+` → one space, trimmed.
+* `Map(wording, family)`: `w = Norm(wording)`; up to two passes while `w` is not empty:
+  1. if `w` with spaces → `_` is a relation key, return it;
+  2. if `shared/ontology/synonyms.json` has `w` (a key, or a list of keys): one key → it; a list →
+     the first whose `Top` equals `family`, else the first;
+  3. remove leading words while more than one word remains and the first is one of `has have had
+     was were is are been be being the a an allegedly reportedly apparently also later then
+     previously formerly once publicly secretly quietly repeatedly personally directly
+     indirectly`.
+
+  Then: `family` when it is a top-level family, else `other`.
+
+Kinds (`shared/ontology/kinds.json`): each kind has a `base` (person, organization, place, thing,
+event) and sub-kinds. `Fine(type, partyKind)`: `type` trimmed, lower case (invariant), split at the
+first `/`; the kind (trimmed) must be in the file **and** its base must equal `partyKind`, else
+`""`. Then `kind/sub` when the trimmed sub-kind is one of its sub-kinds, else `kind`.
+`shared/ontology/industries.json` lists sectors; nothing reads it yet.
 
 Party kinds: person, organization, place, thing, event. Object kinds add `amount` and `text` (a value, not a party).
 
@@ -823,12 +860,12 @@ Fact sentence: `"{subject} {phrase} {target}".Trim()` + ` ({date})` when dated; 
 
 1. digest = first 24 hex characters (uppercase) of SHA-256 of UTF-8 `Title + "\n" + Body`. Skip (0 facts) when this source was already read with this digest, or the body is shorter than 120.
 2. window = `clamp((Context − 2200) × 3, 3000, 24000)`. Up to 3 passes over consecutive windows of the body (start 0, window, 2×window).
-3. Each pass: ask with system `facts-system.txt`, user `facts-extract.txt`, schema `facts-schema.json`, max tokens **1600**; parse; store (6.3).
+3. Each pass: ask with system `facts-system.txt`, user `facts-extract.txt`, schema `facts-schema.json`, max tokens **2800**; parse; store (6.3).
 4. Record the source as read (digest, model file name); return how many facts were new.
 
 `facts-extract.txt` placeholders: `{{title}}` (source title), `{{date}}` (source date as stored), `{{text}}` (the window of body text).
 
-Expected reply: `{"Facts":[{"Subject","SubjectKind","Relation","Object","ObjectKind","Date","Quote"}…]}`, at most 14. Parsing: missing fields default to Subject "", SubjectKind `thing`, Relation `other`, Object "", ObjectKind `text`, Date "", Quote ""; Subject, Object, Date and Quote are trimmed. Invalid JSON → no facts.
+Expected reply: `{"Facts":[{"Subject","SubjectKind","SubjectType","Relation","Family","Object","ObjectKind","ObjectType","Date","Until","Amount","Role","Place","Modality","Quote"}…]}`, at most 14. `Relation` is the source's own wording; `Family` one of the 29 families. Parsing: missing fields default to Subject "", SubjectKind `thing`, Relation `other`, Object "", ObjectKind `text`, Date "", Quote "", Modality `stated`, the others ""; every field but SubjectKind, Relation and ObjectKind is trimmed. Invalid JSON → no facts.
 
 ### 6.3 Validation and storage of model facts
 
@@ -838,7 +875,10 @@ Expected reply: `{"Facts":[{"Subject","SubjectKind","Relation","Object","ObjectK
 3. quote = `Snap(quote, subject + " " + object, source)`; skip if none.
 4. near = the 240 characters of `whole` before the quote's first occurrence (ignore case) through the quote's end (or just the quote if not found). Both parties must be `Named` in `near` (subject always; object when it is a party).
 5. subject ID = `Resolve(subject, kind or thing, source)`; object ID = `Resolve(object, ObjectKind, source)` for parties, else 0. Skip when the subject ID is 0 or **equals the object ID** (a party does not pay, fund or lead itself).
-6. relation = the given key if known, else `other`. `AddFact(subject, relation, object, value = object text for non-parties, Day(date), source, quote, origin "model")`; status `found`. Duplicate (subject, relation, object, value, source) is ignored.
+6. relation = `Map(Relation, Family)` (6.1). detail = (Phrase = `Cut(Relation.Trim(), 80)`, Modality = the given one when it is one of `stated alleged disputed planned reported not`, else `stated`, Amount = `Cut(Amount, 60)`, Role = `Cut(Role, 80)`, Place = `Cut(Place, 90)`, Until = `Day(Until)`). `AddFact(subject, relation, object, value = object text for non-parties, Day(date), source, quote, origin "model", detail)`; status `found`. Duplicate (subject, relation, object, value, source) is ignored.
+7. Whether or not the fact was new: `SetFine(subject ID, Fine(SubjectType, SubjectKind if a party kind else thing))`, and for a party object `SetFine(object ID, Fine(ObjectType, ObjectKind))`.
+
+`Cut(s, n)` = `s` trimmed; if longer than n, the first n characters with trailing white space removed.
 
 `Named(name, text, person = true)`: trimmed name shorter than 2 → false. True when text contains `Bare(name)` (ignore case); or the name has `(...)` and text contains that content (case-sensitive); or text contains `NameKey(name)` (ignore case, key longer than 1); or `Initials(key)` has ≥ 3 letters and text matches `\b{INITIALS}\b` (upper-case, case-sensitive); or, for people only, the key has more than one word, the last word is longer than 3, and text matches `\b{last}\b` (ignore case).
 
@@ -860,13 +900,44 @@ For each `RecordFact`: skip when the trimmed subject is shorter than 2, the trim
 
 Table `facts(id, subject, relation, object (0 = none), value, date, source, quote, status, origin, embedded, created)`, unique on (subject, relation, object, value, source). Status `found` (model), `record` (official record), `accepted`/`rejected` (editor). Rejected facts are excluded from everything below except `FactsByIds` (used by "similar" links). `facts_read(source, digest, model)` records what was read.
 
+### 6.6 Identifiers (`Identifiers.Read(text)`)
+
+Identifiers are read without a model, from every source when it is stored (data.md `Chunk`), so
+exact matches can later join parties that go by different names. Each pattern is applied to the
+whole text; when it has a group 1 that matched, that group is the raw value, else the whole
+match. Then the raw value is cleaned (below); an empty result is dropped. The result is the
+distinct (kind, value) pairs, ordered by kind then value, ordinal.
+
+| Kind | Pattern | Clean |
+|---|---|---|
+| `email` | `[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}` | lower case |
+| `phone` | `\+[1-9][0-9 ().-]{6,18}[0-9]` | `+` and its ASCII digits; kept when 8–15 digits |
+| `phone` | `\([0-9]{3}\) ?[0-9]{3}[-.][0-9]{4}\b` | `+1` and its digits (8–15 digits) |
+| `phone` | `\b[0-9]{3}[-.][0-9]{3}[-.][0-9]{4}\b` | `+1` and its digits (8–15 digits) |
+| `web domain` | `https?://([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)` | lower case; a leading `www.` removed |
+| `web domain` | `\b([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.(?:com\|org\|net\|gov\|edu\|io\|info\|biz\|co\|us\|uk\|ca\|au\|nz\|in\|eu\|de\|fr\|ch\|ru\|cn\|hk\|sg\|ae\|ky\|vg\|pa\|cy\|lu\|li\|me\|tv\|ly\|ai))\b` | as above |
+| `lei` | `\b[A-Z0-9]{18}[0-9]{2}\b` | kept when `Mod97(value) == 1` |
+| `iban` | `\b[A-Z]{2}[0-9]{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b` | spaces removed; kept when 15–34 long and `Mod97(value[4..] + value[..4]) == 1` |
+| `vessel imo` | `\bIMO(?: [Nn]umber\| [Nn]o\.?)?[: ]*([0-9]{7})\b` | kept when the sum of the first six digits × 7, 6, 5, 4, 3, 2, mod 10, is the seventh |
+| `tax number` | `\b(?:EIN\|Employer Identification Number)\b[^0-9\n]{0,12}([0-9]{2}-?[0-9]{7})\b` | `-` removed, then written `NN-NNNNNNN` |
+| `company number` | `\b[Cc]ompany (?:[Nn]umber\|[Nn]o\.?\|[Rr]egistration [Nn]umber)[: ]*([A-Z]{2}[0-9]{6}\|[0-9]{8})\b` | as found |
+| `crypto wallet` | `\b0x[0-9a-fA-F]{40}\b` | lower case |
+| `crypto wallet` | `\bbc1[02-9ac-hj-np-z]{11,71}\b` | lower case |
+
+(`\|` in the table is a plain `|` in the pattern.) Patterns use no look-around and only ASCII
+classes, so .NET, the Rust `regex` crate and ICU read them the same way.
+
+`Mod97(s)` (ISO 7064 MOD 97-10): r = 0; for each character, v = its digit value (`0`–`9`) or
+letter value (`A` = 10 … `Z` = 35), any other character → the result is −1; r = (r × 100 + v)
+mod 97 when v ≥ 10, else (r × 10 + v) mod 97. The result is r.
+
 ---
 
 ## 7. Connections
 
 `Find(caseId)` builds links from stored facts only. Inputs:
 - case sources = the case's recorded sources plus every source its claims cite;
-- all facts (not rejected) in id order → the graph;
+- all usable facts in id order → the graph: `Usable()` = all facts (not rejected) except those with Modality `not` (the source says it did not happen);
 - in-case facts = facts whose source is a case source;
 - actors = subjects and (non-zero) objects of in-case facts (insertion order), plus the board's subjects that resolve to a known party;
 - titles: source → `{title} ({domain})`, or `source {id}` if missing;
@@ -923,7 +994,7 @@ For each actor (actor order): outside = all facts naming it whose source is not 
 
 ### 7.5 Similar
 
-For each in-case fact with a stored vector: the 10 nearest fact vectors, keeping distance < 0.2 and a different ID; those facts (rejected included) from non-case sources not already used by an earlier similar link. None → skip. where = their distinct other-case labels. Title `Similar finding elsewhere: {sentence}`. Detail `In {where joined "; "}.\n` (if any) + `This case: {Line(f)}\n` + first 4 as `Elsewhere: {Line}` joined `\n`. Facts = f then the first 4. Score = `0.4 + 0.2 × count + (where ? 0.5 : 0)`, rounded. Signature `similar:{fact id}`.
+For each in-case fact with a stored vector: the 10 nearest fact vectors, keeping distance < 0.2 and a different ID; those facts (rejected included, Modality `not` excluded) from non-case sources not already used by an earlier similar link. None → skip. where = their distinct other-case labels. Title `Similar finding elsewhere: {sentence}`. Detail `In {where joined "; "}.\n` (if any) + `This case: {Line(f)}\n` + first 4 as `Elsewhere: {Line}` joined `\n`. Facts = f then the first 4. Score = `0.4 + 0.2 × count + (where ? 0.5 : 0)`, rounded. Signature `similar:{fact id}`.
 
 ### 7.6 Saving links and editor rulings
 

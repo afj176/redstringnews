@@ -742,7 +742,7 @@ public sealed partial class DeskWindow
 
     async Task EditFactDialog(Fact f)
     {
-        var relations = Facts.Relations;
+        var relations = Facts.Picker(f.Relation);
         var relation = Choice("Relation", relations.Select(r => r.Phrase), Array.FindIndex(relations, r => r.Key == f.Relation));
         var other = new TextBox { Header = "Whom or what", Text = f.Target };
         var otherKind = Choice("Which is a", ObjectKinds, Array.IndexOf(ObjectKinds, f.Object > 0 ? f.ObjectKind : "text"));
@@ -760,7 +760,7 @@ public sealed partial class DeskWindow
 
     async Task AddFactDialog(Article a)
     {
-        var relations = Facts.Relations;
+        var relations = Facts.Picker();
         var subject = new TextBox { Header = "Who or what", PlaceholderText = "As the source names them" };
         var subjectKind = Choice("Which is a", PartyKinds, 0);
         var relation = Choice("Relation", relations.Select(r => r.Phrase), 0);

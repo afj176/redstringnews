@@ -780,8 +780,23 @@ enum Schema {
         CREATE TABLE IF NOT EXISTS facts_read(source INTEGER PRIMARY KEY,digest TEXT NOT NULL,model TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS case_sources(case_id INTEGER NOT NULL,source INTEGER NOT NULL,PRIMARY KEY(case_id,source));
         CREATE TABLE IF NOT EXISTS links(id INTEGER PRIMARY KEY,case_id INTEGER NOT NULL,kind TEXT NOT NULL,signature TEXT NOT NULL,title TEXT NOT NULL,detail TEXT NOT NULL,facts TEXT NOT NULL,score REAL NOT NULL,status TEXT DEFAULT 'new',created TEXT DEFAULT CURRENT_TIMESTAMP,UNIQUE(case_id,signature));
+        CREATE TABLE IF NOT EXISTS mentions(source INTEGER NOT NULL,kind TEXT NOT NULL,value TEXT NOT NULL,PRIMARY KEY(source,kind,value));
+        CREATE INDEX IF NOT EXISTS mentions_value ON mentions(kind,value);
+        CREATE TABLE IF NOT EXISTS mentions_read(source INTEGER PRIMARY KEY);
         CREATE TABLE IF NOT EXISTS followups(id INTEGER PRIMARY KEY,case_id INTEGER NOT NULL,link INTEGER NOT NULL DEFAULT 0,question TEXT NOT NULL,tool TEXT NOT NULL,argument TEXT NOT NULL,status TEXT DEFAULT 'open',result TEXT DEFAULT '',UNIQUE(case_id,question));
         """
+
+    /// Columns added after the first release, in this order, each only when missing
+    /// (`ALTER TABLE {table} ADD COLUMN {column} {type}`).
+    static let memoryColumns: [(table: String, column: String, type: String)] = [
+        ("facts", "phrase", "TEXT NOT NULL DEFAULT ''"),
+        ("facts", "modality", "TEXT NOT NULL DEFAULT 'stated'"),
+        ("facts", "amount", "TEXT NOT NULL DEFAULT ''"),
+        ("facts", "role", "TEXT NOT NULL DEFAULT ''"),
+        ("facts", "place", "TEXT NOT NULL DEFAULT ''"),
+        ("facts", "ends", "TEXT NOT NULL DEFAULT ''"),
+        ("actors", "fine", "TEXT NOT NULL DEFAULT ''"),
+    ]
 
     static let holdings = """
         PRAGMA secure_delete=ON;

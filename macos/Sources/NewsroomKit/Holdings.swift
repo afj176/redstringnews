@@ -198,7 +198,7 @@ extension Desk {
     /// Removes a source and everything drawn from it. Cases that cite it keep their quotes.
     public func forget(_ article: Int64) throws {
         try batch {
-            for table in ["passages WHERE article", "facts WHERE source", "facts_read WHERE source", "case_sources WHERE source", "source_info WHERE article", "snapshots WHERE article", "exhibits WHERE source", "vectors WHERE source"] {
+            for table in ["passages WHERE article", "facts WHERE source", "facts_read WHERE source", "mentions WHERE source", "mentions_read WHERE source", "case_sources WHERE source", "source_info WHERE article", "snapshots WHERE article", "exhibits WHERE source", "vectors WHERE source"] {
                 try exec("DELETE FROM \(table)=$p0", article)
             }
             try exec("DELETE FROM collection_items WHERE kind='source' AND ref=$p0", article)
@@ -356,6 +356,7 @@ extension Desk {
     public func merge(_ keep: Int64, _ other: Int64) throws {
         if keep == other { return }
         try batch {
+            try exec("UPDATE actors SET fine=(SELECT fine FROM actors WHERE id=$p0) WHERE id=$p1 AND fine=''", other, keep)
             try exec("UPDATE OR IGNORE facts SET subject=$p1 WHERE subject=$p0", other, keep)
             try exec("UPDATE OR IGNORE facts SET object=$p1 WHERE object=$p0", other, keep)
             try exec("DELETE FROM facts WHERE subject=$p0 OR object=$p0", other)

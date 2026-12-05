@@ -4,7 +4,8 @@
 //! Module map: [`desk`] and [`holdings`] (Desk.cs, Holdings.cs),
 //! [`memory`] and [`semantic`] (Memory.cs, Semantic.cs), [`backup`], [`exports`], [`snapshots`],
 //! [`imports`], [`protection`], [`sample`], [`dotnet_json`] (the .NET JSON encoder), [`shared`]
-//! (files under `shared/`), [`facts`] (the storage side of Facts.cs) and [`text`] (string rules
+//! (files under `shared/`), [`ontology`] and [`identifiers`] (Ontology.cs, Identifiers.cs),
+//! [`facts`] (the storage side of Facts.cs) and [`text`] (string rules
 //! that imitate .NET, plus `Wire.Plain`/`Wire.Readable`/`Index.Terms`/`Research.Bare`).
 //!
 //! Conventions every module follows:
@@ -25,12 +26,14 @@ pub mod exports;
 pub mod facts;
 pub mod gguf;
 pub mod holdings;
+pub mod identifiers;
 pub mod imports;
 pub mod investigator;
 pub mod llm;
 pub mod machine;
 pub mod memory;
 pub mod models;
+pub mod ontology;
 pub mod protection;
 pub mod records;
 pub mod research;

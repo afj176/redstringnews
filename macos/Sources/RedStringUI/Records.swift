@@ -170,18 +170,22 @@ public struct Fact: Hashable, Sendable, Identifiable {
     public var id: Int64, subject: Int64, subjectName: String, subjectKind: String, relation: String
     public var object: Int64, objectName: String, objectKind: String, value: String, date: String
     public var source: Int64, quote: String, status: String, origin: String
+    /// How sure the source is (stated, alleged, disputed, planned, reported, not), and the relation's phrase.
+    public var modality: String, said: String
     public init(id: Int64, subject: Int64, subjectName: String, subjectKind: String, relation: String, object: Int64,
                 objectName: String, objectKind: String, value: String, date: String, source: Int64, quote: String,
-                status: String, origin: String) {
+                status: String, origin: String, modality: String = "stated", said: String = "") {
+        self.modality = modality; self.said = said
         self.id = id; self.subject = subject; self.subjectName = subjectName; self.subjectKind = subjectKind
         self.relation = relation; self.object = object; self.objectName = objectName; self.objectKind = objectKind
         self.value = value; self.date = date; self.source = source; self.quote = quote; self.status = status; self.origin = origin
     }
     public var target: String { object > 0 ? objectName : value }
-    /// "{subject} {phrase} {target}" + " ({date})".
+    /// "{subject} {phrase} {target}" + " ({date})" + " [{modality}]" unless stated.
     public var sentence: String {
-        let s = "\(subjectName) \(Fact.phrase(relation)) \(target)".trimmingCharacters(in: .whitespaces)
+        let s = "\(subjectName) \(said.isEmpty ? Fact.phrase(relation) : said) \(target)".trimmingCharacters(in: .whitespaces)
         return s + (date.isEmpty ? "" : " (\(date))")
+            + (modality.isEmpty || modality == "stated" ? "" : modality == "not" ? " [did not happen]" : " [\(modality)]")
     }
     public static func phrase(_ relation: String) -> String {
         Strings.shared.raw("relation." + relation) ?? relation.replacingOccurrences(of: "_", with: " ")

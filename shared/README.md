@@ -15,6 +15,7 @@ Each app is written in its own language and shares no code with the others. What
 | `design/tokens.json` | Colours, fonts, sizes, spacing, radii, control states | Generated into each app's theme. Never hard-code a colour. |
 | `strings/en.json` | Every visible word in the interface | Loaded by macOS and Linux. Windows is the reference the file was taken from. |
 | `prompts/*.txt` | Every prompt, system message and tool description sent to a model | Embedded byte-for-byte. A model must see the same words on every OS. |
+| `ontology/*.json` | The relation tree, the wordings that name relations, kinds of party and industries | Loaded as-is (Windows embeds them). Facts are stated in these terms. |
 | `schema/desk.sql` | The SQLite database | Created identically, so a backup made on one OS restores on another. |
 | `fixtures/` | The sample case, the test story and the check data | Loaded as-is. |
 | `spec/*.md` | Exact behaviour: data, models, research, interface, checks | Followed exactly. |
