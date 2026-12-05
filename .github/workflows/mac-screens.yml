@@ -57,6 +57,7 @@ jobs:
         id: snap
         working-directory: macos
         run: |
+          set +e
           bin="$(swift build -c release --show-bin-path)/RedStringNews"
           out="$RUNNER_TEMP/out"
           home="$RUNNER_TEMP/home"
