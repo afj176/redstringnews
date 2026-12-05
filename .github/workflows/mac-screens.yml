@@ -26,25 +26,6 @@ jobs:
       - name: Swift version
         run: swift --version; sw_vers; system_profiler SPDisplaysDataType | grep -i resolution || true
 
-      - name: Measure the system font
-        run: |
-          mkdir -p "$RUNNER_TEMP/out"
-          cat > "$RUNNER_TEMP/measure.swift" <<'SWIFT'
-          import AppKit
-          let strings: [String] = ["Reservoir contamination report pulled from public archive", "Outbound wire from Water Authority maintenance account", "Pelican Capital LLC filing history", "Compliance analyst last seen at Central Station", "Everything the newsroom has kept: sources, passages, facts and the parties in them.", "Research log", "Source wire", "Investigations run entirely on this PC.", "Fast replies for grading the wire and short follow-ups", "A copy of each source (evidence pack)", "Only checked facts and records", "sentinel.northbrook.example · just now", "Choose a model", "Bring in files", "New collection", "What llama.cpp printed while loading and running"]
-          var out: [String: [Double]] = [:]
-          for (w, weight) in [(400, NSFont.Weight.regular), (600, NSFont.Weight.semibold)] {
-            for size in [10.0, 10.5, 11, 12, 13, 14, 15, 16] {
-              let f = NSFont.systemFont(ofSize: CGFloat(size), weight: weight)
-              out["\(w)/\(size)"] = strings.map { Double(NSAttributedString(string: $0, attributes: [.font: f]).size().width) }
-            }
-          }
-          let data = try! JSONSerialization.data(withJSONObject: out, options: [.sortedKeys])
-          FileManager.default.createFile(atPath: CommandLine.arguments[1], contents: data)
-          SWIFT
-          swift "$RUNNER_TEMP/measure.swift" "$RUNNER_TEMP/out/sf.json"
-          cat "$RUNNER_TEMP/out/sf.json"
-
       - name: Cache the build folder
         uses: actions/cache@v4
         with:
@@ -100,12 +81,10 @@ jobs:
           # The sample is loaded from here on, as in the Linux reference shots.
           shot board      REDSTRING_SNAPSHOT_SAMPLE=0
           shot dossier    REDSTRING_SNAPSHOT_SAMPLE=1
-          shot dossier-plain REDSTRING_SNAPSHOT_SAMPLE=1 REDSTRING_SNAPSHOT_PLAIN_TEXT=1
           shot review     REDSTRING_SNAPSHOT_SAMPLE=2
           shot conn       REDSTRING_SNAPSHOT_SAMPLE=3
           shot mem-search REDSTRING_SNAPSHOT_SECTION=2 REDSTRING_SNAPSHOT_MEMORY_TAB=0
           shot mem-col    REDSTRING_SNAPSHOT_SECTION=2 REDSTRING_SNAPSHOT_MEMORY_TAB=1
-          shot mem-col-plain REDSTRING_SNAPSHOT_SECTION=2 REDSTRING_SNAPSHOT_MEMORY_TAB=1 REDSTRING_SNAPSHOT_PLAIN_TEXT=1
           shot mem-safe   REDSTRING_SNAPSHOT_SECTION=2 REDSTRING_SNAPSHOT_MEMORY_TAB=2
           shot archive    REDSTRING_SNAPSHOT_SECTION=4
           shot models0    REDSTRING_SNAPSHOT_SECTION=5 REDSTRING_SNAPSHOT_MODELS_TAB=0
@@ -115,11 +94,6 @@ jobs:
           shot lock       REDSTRING_SNAPSHOT_LOCK=1
           cp "$home"/crash.log "$out/" 2>/dev/null || true
           echo "failed=$failed" >> "$GITHUB_OUTPUT"
-
-      - name: Release build (universal)
-        id: release
-        continue-on-error: true
-        run: bash macos/build.sh 0.0.0-test "$RUNNER_TEMP/out/dist" 2>&1 | tail -40
 
       - name: Upload the screens
         if: always()
@@ -134,3 +108,18 @@ jobs:
         run: |
           if [ -n "${{ steps.snap.outputs.failed }}" ]; then echo "::error::failed screens:${{ steps.snap.outputs.failed }}"; exit 1; fi
           if [ "${{ steps.checks.outcome }}" != "success" ]; then echo "::error::shared checks failed"; exit 1; fi
+
+  release:
+    name: Universal release build
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build
+        run: bash -x macos/build.sh 0.0.0-test "$RUNNER_TEMP/dist"
+      - name: Check the binary
+        if: always()
+        run: ls -la "$RUNNER_TEMP/dist" || true; find "$RUNNER_TEMP" -name RedStringNews -path "*MacOS*" -exec lipo -info {} \; || true
