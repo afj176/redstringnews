@@ -819,6 +819,10 @@ impl<'a> Investigator<'a> {
         log("Looking for connections");
         let fresh = desk.save_links(case_id, &connections::find(desk, case_id)?)?;
         log(&if fresh.is_empty() { "No new connections.".to_string() } else { format!("{} new possible connection{} to review.", fresh.len(), plural(fresh.len())) });
+        // Watched hypotheses say when they grow stronger or weaker (stories.md 6).
+        for c in desk.rewatch(case_id)? {
+            log(&format!("A watched hypothesis grew {}: {} to {}.", c.change, crate::stories::told(c.before), crate::stories::told(c.after)));
+        }
         // The questions an investigator asks of the case's parties (packs.md 5.3).
         let asked = desk.ask_lenses(case_id)?;
         if asked > 0 {
@@ -835,6 +839,15 @@ impl<'a> Investigator<'a> {
             Ok(_) => {}
             Err(e @ (Error::Http(_) | Error::InvalidData(_) | Error::Other(_) | Error::Io(_))) if !cancel.is_cancelled() => {
                 log(&format!("Ideas could not be brainstormed: {e}"))
+            }
+            Err(e) => return Err(e),
+        }
+        // Every hypothesis meets its sceptic; the doubts become research steps (stories.md 4).
+        match desk.doubt(case_id, &*self.models, cancel) {
+            Ok(doubts) if doubts > 0 => log(&format!("{doubts} doubt{} about the hypotheses to check.", plural(doubts))),
+            Ok(_) => {}
+            Err(e @ (Error::Http(_) | Error::InvalidData(_) | Error::Other(_) | Error::Io(_))) if !cancel.is_cancelled() => {
+                log(&format!("The sceptic could not be asked: {e}"))
             }
             Err(e) => return Err(e),
         }
