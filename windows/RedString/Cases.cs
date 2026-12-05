@@ -147,6 +147,7 @@ public sealed partial class DeskWindow
                 ("Dossier", ""),
                 ("Review", ""),
                 ("Connections", ""),
+                ("Hypotheses", ""),
             }
         )
             tabs.Items.Add(
@@ -191,7 +192,8 @@ public sealed partial class DeskWindow
                 {
                     1 => Dossier(fresh, article, exhibits),
                     2 => Review(fresh),
-                    _ => ConnectionsTab(fresh, article),
+                    3 => ConnectionsTab(fresh, article),
+                    _ => HypothesesTab(fresh, article),
                 },
                 Padding = new Thickness(0, 4, 14, 20),
             };

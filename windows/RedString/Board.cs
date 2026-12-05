@@ -32,9 +32,12 @@ sealed partial class Board : Grid
         public Point Pin => new(X + Width / 2, Y + 9);
     }
 
-    sealed class Yarn(Node from, Node to, bool lead = false)
+    /// <summary>A connection drawn between two subjects (board.md 1).</summary>
+    public sealed record Lead(string A, string B, string Title, uint Color, double Width, bool Accepted);
+
+    sealed class Yarn(Node from, Node to, Lead? lead = null)
     {
-        public bool Lead => lead;
+        public bool Lead => lead != null;
         public Node From => from;
         public Node To => to;
         public readonly Path Shadow = Rope(Hex(0x000000, 120), 4.2);
@@ -76,15 +79,20 @@ sealed partial class Board : Grid
             path.Data = shape;
         }
 
-        /// <summary>A possible link: thin amber thread, dashed, so it never reads as established.</summary>
+        /// <summary>
+        /// A connection: the colour of its layer and the weight of its confidence, dashed until
+        /// an editor accepts it, so a lead never reads as established.
+        /// </summary>
         public void Dash()
         {
-            Main.Stroke = Hex(0xE8A33A, 230);
-            Main.StrokeThickness = 2;
+            Main.Stroke = Hex(lead!.Color, 230);
+            Main.StrokeThickness = lead.Width;
+            Fiber.Opacity = 0;
+            Shadow.StrokeThickness = lead.Width + 1;
+            if (lead.Accepted)
+                return;
             Main.StrokeDashArray = [4, 3];
             Main.StrokeDashCap = PenLineCap.Round;
-            Fiber.Opacity = 0;
-            Shadow.StrokeThickness = 3;
             Shadow.StrokeDashArray = [4, 3];
         }
 
@@ -93,7 +101,9 @@ sealed partial class Board : Grid
             var opacity = dim ? .16 : 1;
             Shadow.Opacity = Main.Opacity = opacity;
             Fiber.Opacity = Lead ? 0 : opacity;
-            Main.Stroke = Lead ? (hot ? Hex(0xFFC14D) : Hex(0xE8A33A, 230)) : hot ? Hex(0xFF4A3D) : Hex(0xC8302A, 215);
+            Main.Stroke = Lead ? Hex(lead!.Color, hot ? (byte)255 : (byte)230) : hot ? Hex(0xFF4A3D) : Hex(0xC8302A, 215);
+            if (Lead)
+                Main.StrokeThickness = lead!.Width + (hot ? 1 : 0);
         }
     }
 
@@ -118,7 +128,7 @@ sealed partial class Board : Grid
         Action<Dictionary<string, Spot>> save,
         Action<string> open,
         Action addSubject,
-        IReadOnlyList<(string A, string B, string Title)>? leads = null
+        IReadOnlyList<Lead>? leads = null
     )
     {
         this.save = save;
@@ -239,7 +249,7 @@ sealed partial class Board : Grid
         Func<long, Article> article,
         IReadOnlyList<Exhibit> exhibits,
         IReadOnlyList<Figure> figures,
-        IReadOnlyList<(string A, string B, string Title)> leads
+        IReadOnlyList<Lead> leads
     )
     {
         var claims = file.Draft.Claims;
@@ -315,11 +325,11 @@ sealed partial class Board : Grid
                 n.Kind is "person" or "subject" && Desk.NameKey(n.Id[1..]) == key
             );
         }
-        foreach (var (a, b, _) in leads)
-            if (Subject(a) is { } from && Subject(b) is { } to && from != to
+        foreach (var lead in leads)
+            if (Subject(lead.A) is { } from && Subject(lead.B) is { } to && from != to
                 && !strings.Any(s => s.Lead && (s.From == from && s.To == to || s.From == to && s.To == from)))
             {
-                var yarn = new Yarn(from, to, true);
+                var yarn = new Yarn(from, to, lead);
                 yarn.Dash();
                 strings.Add(yarn);
             }
