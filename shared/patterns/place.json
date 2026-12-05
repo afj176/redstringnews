@@ -365,6 +365,52 @@
     "count(was_at, o, v, dates) >= 2"
    ],
    "fixture": "patterns/place.same-venue.json"
+  },
+  {
+   "id": "place.dark-period",
+   "title": "{v} was reported dark near {p} ({g.date}) and {m.phrase} {q} within three days ({m.date})",
+   "why": "Off the record: a vessel or aircraft that stops transmitting, then turns up at a port, crossing or secrecy jurisdiction. Coverage gaps and faults also make ships go dark.",
+   "strength": 1.2,
+   "dated": true,
+   "match": [
+    {
+     "as": "g",
+     "relation": [
+      "went_dark"
+     ],
+     "subject": "v",
+     "object": "p",
+     "party": true
+    },
+    {
+     "as": "m",
+     "relation": [
+      "was_at",
+      "entered",
+      "departed_from"
+     ],
+     "subject": "v",
+     "object": "q",
+     "party": true
+    }
+   ],
+   "where": [
+    "within-days(g, m, 3)",
+    {
+     "any": [
+      [
+       "fine(q) is place/port"
+      ],
+      [
+       "fine(q) is place/border crossing"
+      ],
+      [
+       "fine(q) is place/secrecy jurisdiction"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/place.dark-period.json"
   }
  ]
 }

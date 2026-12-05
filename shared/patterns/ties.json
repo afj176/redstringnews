@@ -184,6 +184,50 @@
     "either(any, x, y, dates) >= 3"
    ],
    "fixture": "patterns/tie.last-contact.json"
+  },
+  {
+   "id": "tie.hidden-direction",
+   "title": "{x} disclosed a tie with {y} ({a.date}); a disclosure by {y} ({b.date}) does not mention {x}",
+   "why": "What one party prefers not to say. The other side may not have had to disclose it; check what its rules required.",
+   "strength": 1.1,
+   "key": [
+    "x",
+    "y"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "disclosed"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "disclosed"
+     ],
+     "subject": "y"
+    },
+    {
+     "as": "e",
+     "relation": [
+      "disclosed"
+     ],
+     "subject": "y",
+     "object": "x",
+     "party": true,
+     "absent": true
+    }
+   ],
+   "where": [
+    "x is not y",
+    "b.object is not x",
+    "within(a, b, 1)"
+   ],
+   "fixture": "patterns/tie.hidden-direction.json"
   }
  ]
 }

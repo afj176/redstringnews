@@ -688,6 +688,41 @@
     "circle(o at b) has y"
    ],
    "fixture": "patterns/rule.licence-transfer.json"
+  },
+  {
+   "id": "rule.loophole-users",
+   "title": "{o} {c.phrase} {r} ({c.date}); within a year {x}, in {o}'s circle, used an exemption in it ({u.date})",
+   "why": "Who knew it was coming: early use of a new exemption by those close to its author. Others may have used it as soon; look at who else did.",
+   "strength": 1.3,
+   "match": [
+    {
+     "as": "c",
+     "relation": [
+      "amended",
+      "drafted_for",
+      "sponsored_bill"
+     ],
+     "subject": "o",
+     "object": "r",
+     "party": true
+    },
+    {
+     "as": "u",
+     "relation": [
+      "uses_exemption"
+     ],
+     "subject": "x",
+     "object": "r",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not o",
+    "u after c",
+    "within(c, u, 1)",
+    "circle(o at u) has x"
+   ],
+   "fixture": "patterns/rule.loophole-users.json"
   }
  ]
 }
