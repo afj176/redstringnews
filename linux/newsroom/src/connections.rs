@@ -104,15 +104,26 @@ pub fn find(desk: &Desk, case_id: i64) -> Result<Vec<Link>> {
     let shared = fine.clone();
     c.fine = Box::new(move |id| shared(id));
     c.evidence = Some(breakers::Evidence::new(stored, described, move |id| fine(id), desk.rulings()?));
-    let mut sets = Vec::new();
-    for set in patterns::sets()? {
-        sets.push(patterns::run_set(set, &c)?);
-    }
-    let mut found = capped(sets);
+    // The newsroom's named patterns run first (generate.md 3).
+    let named = desk.named_patterns()?;
+    let own = if named.is_empty() { None } else { Some(patterns::named(&named)?) };
+    let mut found = capped(run_sets(own.iter().chain(patterns::sets()?.iter()), &c)?);
     for l in &mut found {
         l.case = case_id;
     }
     Ok(found)
+}
+
+/// Every set's links, set by set; each set's links are known to the sets after it, so a shape a
+/// pattern already showed is not shown again (generate.md 1).
+pub fn run_sets<'s>(sets: impl IntoIterator<Item = &'s patterns::Set>, c: &patterns::Context) -> Result<Vec<Vec<Link>>> {
+    let mut all = Vec::new();
+    for set in sets {
+        let links = patterns::run_set(set, c)?;
+        c.taken.borrow_mut().extend(links.iter().map(|l| l.facts.iter().copied().collect::<HashSet<i64>>()));
+        all.push(links);
+    }
+    Ok(all)
 }
 
 /// At most this many links are shown for a case (patterns.md 1).
