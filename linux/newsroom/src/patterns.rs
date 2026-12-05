@@ -98,6 +98,16 @@ pub struct Context<'a> {
     wide: RefCell<HashMap<(i64, String), Rc<HashSet<i64>>>>,
     kinds: OnceCell<HashMap<i64, String>>,
     touching: OnceCell<HashMap<i64, Vec<usize>>>,
+    by_relation: OnceCell<HashMap<String, Vec<usize>>>,
+    subjects: OnceCell<HashMap<(String, String), usize>>,
+    /// What measures keep for the rest of the search (the case network, its groups).
+    pub cache: RefCell<HashMap<String, Rc<dyn std::any::Any>>>,
+    /// The fact ids of every link earlier sets made: shapes inside one of them are not shown again.
+    pub taken: RefCell<Vec<HashSet<i64>>>,
+    /// Each pattern's plan, by the pattern's address and the roles it is given.
+    plans: RefCell<HashMap<(usize, String), Rc<Plan>>>,
+    /// Each rule's pattern with the slots it is given, by the rule's address, link facts and given slots.
+    layouts: RefCell<HashMap<(usize, String), Rc<Pattern>>>,
 }
 
 impl<'a> Context<'a> {
@@ -130,7 +140,59 @@ impl<'a> Context<'a> {
             wide: RefCell::new(HashMap::new()),
             kinds: OnceCell::new(),
             touching: OnceCell::new(),
+            by_relation: OnceCell::new(),
+            subjects: OnceCell::new(),
+            cache: RefCell::new(HashMap::new()),
+            taken: RefCell::new(Vec::new()),
+            plans: RefCell::new(HashMap::new()),
+            layouts: RefCell::new(HashMap::new()),
         }
+    }
+
+    /// True when the party is one of the case's.
+    pub fn is_actor(&self, id: i64) -> bool {
+        self.actor_set.contains(&id)
+    }
+
+    /// Usable facts whose relation fits one of the entries, in fact order.
+    pub fn with_relation(&self, entries: &[String]) -> Vec<&Fact> {
+        if entries.iter().any(|e| e == "any") {
+            return self.graph.facts.iter().collect();
+        }
+        let by = self.by_relation.get_or_init(|| {
+            let mut map: HashMap<String, Vec<usize>> = HashMap::new();
+            for (i, f) in self.graph.facts.iter().enumerate() {
+                map.entry(f.relation.clone()).or_default().push(i);
+            }
+            map
+        });
+        let mut at: Vec<usize> = by.iter().filter(|(r, _)| fits(r, entries)).flat_map(|(_, l)| l.iter().copied()).collect();
+        at.sort_unstable();
+        at.into_iter().map(|i| &self.graph.facts[i]).collect()
+    }
+
+    /// How many distinct parties are the subject of a usable fact with this subject kind and,
+    /// unless `relation` is "", this relation.
+    pub fn subjects(&self, kind: &str, relation: &str) -> usize {
+        let map = self.subjects.get_or_init(|| {
+            let mut sets: HashMap<(String, String), HashSet<i64>> = HashMap::new();
+            for f in &self.graph.facts {
+                sets.entry((f.subject_kind.clone(), String::new())).or_default().insert(f.subject);
+                sets.entry((f.subject_kind.clone(), f.relation.clone())).or_default().insert(f.subject);
+            }
+            sets.into_iter().map(|(k, v)| (k, v.len())).collect()
+        });
+        map.get(&(kind.to_string(), relation.to_string())).copied().unwrap_or(0)
+    }
+
+    /// Usable facts naming any of the parties, each once, in fact order.
+    pub fn touching_any(&self, parties: &HashSet<i64>) -> Vec<&Fact> {
+        let mut at: Vec<usize> = parties.iter().flat_map(|&p| self.touching_at(p).iter().copied()).collect();
+        if parties.len() > 1 {
+            at.sort_unstable();
+            at.dedup();
+        }
+        at.into_iter().map(|i| &self.graph.facts[i]).collect()
     }
 
     /// A party's finer kind; "" when unknown.
@@ -169,6 +231,11 @@ impl<'a> Context<'a> {
 
     /// Usable facts naming the party as subject or object, in fact order.
     pub fn touching(&self, party: i64) -> impl Iterator<Item = &Fact> {
+        self.touching_at(party).iter().map(|&i| &self.graph.facts[i])
+    }
+
+    /// The indexes of [`Context::touching`] in the usable facts.
+    pub(crate) fn touching_at(&self, party: i64) -> &[usize] {
         let touching = self.touching.get_or_init(|| {
             let mut map: HashMap<i64, Vec<usize>> = HashMap::new();
             for (i, f) in self.graph.facts.iter().enumerate() {
@@ -179,7 +246,7 @@ impl<'a> Context<'a> {
             }
             map
         });
-        touching.get(&party).map(Vec::as_slice).unwrap_or(&[]).iter().map(|&i| &self.graph.facts[i])
+        touching.get(&party).map(Vec::as_slice).unwrap_or(&[])
     }
 }
 
@@ -257,6 +324,71 @@ pub fn read_rule(o: &Value) -> Result<Rule> {
 }
 
 const KNOWN: [&str; 11] = ["id", "name", "title", "why", "strength", "dated", "match", "where", "operator", "fixture", "key"];
+
+/// The newsroom's own patterns (generate.md 3): a set run before the library.
+pub fn named(patterns: &[Value]) -> Result<Set> {
+    Ok(Set { kind: "chain".into(), limit: 10, order: "score".into(), patterns: patterns.iter().map(|p| read_pattern(p, &HashSet::new())).collect::<Result<_>>()? })
+}
+
+/// A link's facts as a pattern an editor names (generate.md 3): one slot per fact in order with
+/// its relation, parties as roles in order of first appearance with their kinds, and every
+/// order between two facts that is certain. `None` when the name has no letters or digits.
+pub fn generalise(name: &str, facts: &[Fact]) -> Option<Value> {
+    let clean = name.replace(['{', '}'], "");
+    let clean = clean.trim();
+    let slug = re!("[^a-z0-9]+").replace_all(&crate::text::lower(clean), "-").trim_matches('-').to_string();
+    if slug.is_empty() || facts.is_empty() {
+        return None;
+    }
+    let mut roles: Vec<(i64, String)> = Vec::new();
+    let mut role = |id: i64, kind: &str| -> String {
+        let i = match roles.iter().position(|r| r.0 == id) {
+            Some(i) => i,
+            None => {
+                roles.push((id, kind.to_string()));
+                roles.len() - 1
+            }
+        };
+        format!("p{}", i + 1)
+    };
+    let mut match_ = Vec::new();
+    for (i, f) in facts.iter().enumerate() {
+        let mut slot = Map::new();
+        slot.insert("as".into(), Value::from(format!("a{}", i + 1)));
+        slot.insert("relation".into(), Value::from(vec![f.relation.clone()]));
+        slot.insert("subject".into(), Value::from(role(f.subject, &f.subject_kind)));
+        if f.object > 0 {
+            slot.insert("object".into(), Value::from(role(f.object, &f.object_kind)));
+        }
+        match_.push(Value::Object(slot));
+    }
+    let mut where_ = Vec::new();
+    for (i, r) in roles.iter().enumerate() {
+        if re!(r"^\w+$").is_match(&r.1) {
+            where_.push(Value::from(format!("kind(p{}) is {}", i + 1, r.1)));
+        }
+    }
+    for i in 0..facts.len() {
+        for j in i + 1..facts.len() {
+            if connections::before(&facts[i].date, &facts[j].date) {
+                where_.push(Value::from(format!("a{} before a{}", i + 1, j + 1)));
+            } else if connections::before(&facts[j].date, &facts[i].date) {
+                where_.push(Value::from(format!("a{} before a{}", j + 1, i + 1)));
+            }
+        }
+    }
+    let title = (0..facts.len()).map(|i| format!("{{a{n}.subject}} {{a{n}.phrase}} {{a{n}.target}}", n = i + 1)).collect::<Vec<_>>().join("; ");
+    Some(serde_json::json!({
+        "id": format!("named.{slug}"),
+        "name": format!("named.{slug}"),
+        "title": format!("{clean}: {title}"),
+        "why": format!("A shape an editor named “{clean}”. Like every lead, it is a reason to look, not a finding."),
+        "strength": 1.0,
+        "dated": facts.iter().all(|f| crate::text::len16(&f.date) >= 4),
+        "match": match_,
+        "where": where_,
+    }))
+}
 
 /// Reads a pattern; `preset` names slots a breaker rule is given (breakers.md 6).
 fn read_pattern(p: &Value, preset: &HashSet<String>) -> Result<Pattern> {
@@ -475,16 +607,18 @@ pub fn run(set: &Set, p: &Pattern, c: &Context) -> Result<Vec<Link>> {
             None => Ok(Vec::new()),
             Some(desk) => connections::similar(desk, &c.in_case, &c.case_sources, &c.titles, &c.case_of, param_f64(p, "distance", 0.2)),
         },
+        "network" => crate::network::run(&set.kind, p, c),
+        "shape" => Ok(crate::shapes::run(&set.kind, p, c)),
         "" => Ok(matches(set, p, c)),
         other => Err(Error::InvalidData(format!("Unknown operator {other}"))),
     }
 }
 
-fn param_int(p: &Pattern, key: &str, fallback: i32) -> i32 {
+pub(crate) fn param_int(p: &Pattern, key: &str, fallback: i32) -> i32 {
     p.params.get(key).and_then(Value::as_i64).map_or(fallback, |v| v as i32)
 }
 
-fn param_f64(p: &Pattern, key: &str, fallback: f64) -> f64 {
+pub(crate) fn param_f64(p: &Pattern, key: &str, fallback: f64) -> f64 {
     p.params.get(key).and_then(Value::as_f64).unwrap_or(fallback)
 }
 
@@ -509,10 +643,11 @@ fn names_of(match_: &[Slot]) -> HashMap<String, usize> {
 fn matches(set: &Set, p: &Pattern, c: &Context) -> Vec<Link> {
     let names = names_of(&p.match_);
     let mut links: Vec<Link> = Vec::new();
+    let mut seen = HashSet::new();
     let pinned = vec![None; p.match_.len()];
     for (slots, roles) in search(p, c, &pinned, &HashMap::new(), true, usize::MAX) {
         let link = make(set, p, &slots, &names, &roles, c);
-        if !links.iter().any(|l| l.signature == link.signature) {
+        if seen.insert(link.signature.clone()) {
             links.push(link);
         }
     }
@@ -520,6 +655,164 @@ fn matches(set: &Set, p: &Pattern, c: &Context) -> Vec<Link> {
 }
 
 type Found<'x> = (Vec<&'x Fact>, HashMap<String, i64>);
+
+/// What a search knows before it starts: which tests run after which slot, and what each slot must touch.
+pub(crate) struct Plan {
+    present: usize,
+    names: HashMap<String, usize>,
+    after: Vec<Vec<Test>>,
+    touches: Vec<Option<Test>>,
+    absent: Vec<Vec<Test>>,
+    dead: bool,
+}
+
+/// Every argument of a test and of the tests in its groups.
+fn tokens<'t>(t: &'t Test, out: &mut Vec<&'t str>) {
+    out.extend(t.args.iter().map(String::as_str));
+    for g in &t.groups {
+        for x in g {
+            tokens(x, out);
+        }
+    }
+}
+
+fn bare(op: &str, args: Vec<String>, groups: Vec<Vec<Test>>) -> Test {
+    Test { op: op.to_string(), args, n: 0.0, groups, slot_args: Vec::new() }
+}
+
+struct Planner<'p> {
+    p: &'p Pattern,
+    given: &'p HashSet<String>,
+    names: HashMap<String, usize>,
+    role_names: HashSet<&'p str>,
+    present: usize,
+}
+
+impl Planner<'_> {
+    fn bound(&self, role: &str) -> i64 {
+        if self.given.contains(role) {
+            return -1;
+        }
+        for k in 0..self.present {
+            if self.p.match_[k].subject == role || self.p.match_[k].object == role {
+                return k as i64;
+            }
+        }
+        self.present as i64
+    }
+
+    /// The slot after which every slot and role the tokens name is known.
+    fn ready_of(&self, xs: &[&str]) -> i64 {
+        let mut at = 0i64;
+        for x in xs {
+            let name = match x.strip_prefix('=') {
+                Some(r) => r,
+                None => x.find('.').map_or(*x, |i| &x[..i]),
+            };
+            if let Some(&k) = self.names.get(name) {
+                at = at.max(k as i64);
+            } else if self.role_names.contains(name) {
+                at = at.max(self.bound(name));
+            }
+        }
+        at
+    }
+
+    fn ready(&self, t: &Test) -> i64 {
+        let mut xs = Vec::new();
+        tokens(t, &mut xs);
+        self.ready_of(&xs)
+    }
+
+    fn end(&self, x: &str, k: usize) -> bool {
+        let a = &self.p.match_[k].as_;
+        x.strip_prefix(a.as_str()).is_some_and(|rest| rest == ".subject" || rest == ".object")
+    }
+
+    fn known(&self, k: usize, xs: &[&str]) -> bool {
+        xs.iter().all(|x| x.find('.').is_none_or(|i| self.names.contains_key(&x[..i]))) && self.ready_of(xs) < k.min(self.present) as i64
+    }
+
+    fn touch(&self, t: &Test, k: usize) -> Option<Test> {
+        let a = &t.args;
+        match t.op.as_str() {
+            "is" => {
+                if self.end(&a[0], k) && self.known(k, &[&a[1]]) {
+                    Some(bare("is", vec![a[1].clone()], Vec::new()))
+                } else if self.end(&a[1], k) && self.known(k, &[&a[0]]) {
+                    Some(bare("is", vec![a[0].clone()], Vec::new()))
+                } else {
+                    None
+                }
+            }
+            "circle" => (self.end(&a[1], k) && self.known(k, &[&a[0]])).then(|| t.clone()),
+            // The circle at the slot's own date is unknown until it is filled, but it lies
+            // within the circle at no date, where every tie holds.
+            "circle-at" => {
+                if !self.end(&a[2], k) || !self.known(k, &[&a[0]]) {
+                    None
+                } else if a[1] == self.p.match_[k].as_ {
+                    Some(bare("circle-at", vec![a[0].clone(), String::new()], Vec::new()))
+                } else if self.known(k, &[&a[1]]) {
+                    Some(t.clone())
+                } else {
+                    None
+                }
+            }
+            "any" => {
+                let each: Vec<Option<Test>> = t.groups.iter().map(|g| g.iter().find_map(|x| self.touch(x, k))).collect();
+                if each.iter().all(Option::is_some) { Some(bare("any", Vec::new(), vec![each.into_iter().flatten().collect()])) } else { None }
+            }
+            _ => None,
+        }
+    }
+}
+
+fn make_plan(p: &Pattern, given: &HashSet<String>) -> Plan {
+    let present = p.match_.iter().filter(|s| !s.absent).count();
+    let names = names_of(&p.match_);
+    let absent_names: HashSet<&str> = p.match_.iter().filter(|s| s.absent).map(|s| s.as_.as_str()).collect();
+    let plain: Vec<&Test> = p.where_.iter().filter(|t| !slots_of(t).iter().any(|x| absent_names.contains(x.as_str()))).collect();
+    let role_names: HashSet<&str> =
+        p.match_.iter().flat_map(|m| [m.subject.as_str(), m.object.as_str()]).filter(|r| !r.is_empty()).chain(given.iter().map(String::as_str)).collect();
+    let planner = Planner { p, given, names, role_names, present };
+
+    // Each plain test runs as soon as every slot it names is filled and every role it names
+    // is bound; tests are pure, so the matches are the same, found sooner.
+    let mut after: Vec<Vec<Test>> = vec![Vec::new(); present + 1];
+    for t in &plain {
+        let at = planner.ready(t).min(present as i64).max(0) as usize;
+        after[at].push((*t).clone());
+    }
+
+    // A slot with no bound end may still have to touch known parties: when a plain test says
+    // one of its ends is a party known before it, or is in a known circle (in every branch of
+    // an "any" group), only facts touching those parties can fit.
+    let mut absent: Vec<Vec<Test>> = vec![Vec::new(); p.match_.len()];
+    for (k, item) in absent.iter_mut().enumerate().skip(present) {
+        *item = p.where_.iter().filter(|t| slots_of(t).contains(&p.match_[k].as_)).cloned().collect();
+    }
+    let touches = (0..p.match_.len())
+        .map(|k| if k < present { plain.iter().find_map(|t| planner.touch(t, k)) } else { absent[k].iter().find_map(|t| planner.touch(t, k)) })
+        .collect();
+    // A test naming a slot with no fact fails, so nothing can match.
+    let dead = plain.iter().any(|t| t.slot_args.iter().any(|x| !planner.names.contains_key(x)));
+    Plan { present, names: planner.names, after, touches, absent, dead }
+}
+
+impl Context<'_> {
+    fn plan(&self, p: &Pattern, given: &HashMap<String, i64>) -> Rc<Plan> {
+        let mut roles: Vec<&String> = given.keys().collect();
+        roles.sort();
+        let key = (p as *const Pattern as usize, roles.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(","));
+        if let Some(plan) = self.plans.borrow().get(&key) {
+            return plan.clone();
+        }
+        let plan = Rc::new(make_plan(p, &roles.into_iter().cloned().collect()));
+        self.plans.borrow_mut().insert(key, plan.clone());
+        plan
+    }
+}
 
 struct Search<'s, 'x, 'c> {
     p: &'s Pattern,
@@ -531,9 +824,7 @@ struct Search<'s, 'x, 'c> {
     present: usize,
     slots: Vec<Option<&'x Fact>>,
     roles: HashMap<String, i64>,
-    names: HashMap<String, usize>,
-    plain: Vec<&'s Test>,
-    absent_tests: Vec<Vec<&'s Test>>,
+    plan: Rc<Plan>,
     found: Vec<Found<'x>>,
 }
 
@@ -543,10 +834,10 @@ struct Search<'s, 'x, 'c> {
 /// start bound. With `anchor` the first slot's fact must touch the case's parties. Stops after
 /// `max` results.
 fn search<'x>(p: &Pattern, c: &'x Context, pinned: &[Option<&'x Fact>], given: &HashMap<String, i64>, anchor: bool, max: usize) -> Vec<Found<'x>> {
-    let names = names_of(&p.match_);
-    let absent_names: HashSet<&str> = p.match_.iter().filter(|s| s.absent).map(|s| s.as_.as_str()).collect();
-    let plain = p.where_.iter().filter(|t| !slots_of(t).iter().any(|x| absent_names.contains(x.as_str()))).collect();
-    let absent_tests = p.match_.iter().map(|s| if s.absent { p.where_.iter().filter(|t| slots_of(t).contains(&s.as_)).collect() } else { Vec::new() }).collect();
+    let plan = c.plan(p, given);
+    if plan.dead {
+        return Vec::new();
+    }
     let mut s = Search {
         p,
         c,
@@ -554,12 +845,10 @@ fn search<'x>(p: &Pattern, c: &'x Context, pinned: &[Option<&'x Fact>], given: &
         anchor,
         max,
         everything: vec![None; p.match_.len()],
-        present: p.match_.iter().filter(|s| !s.absent).count(),
+        present: plan.present,
         slots: vec![None; p.match_.len()],
         roles: given.clone(),
-        names,
-        plain,
-        absent_tests,
+        plan,
         found: Vec::new(),
     };
     s.bind(0);
@@ -575,9 +864,31 @@ impl<'s, 'x, 'c> Search<'s, 'x, 'c> {
             && (!self.anchor || i > 0 || self.c.actor_set.contains(&f.subject) || self.c.actor_set.contains(&f.object))
     }
 
+    /// The parties a touch test says a slot's fact must name.
+    fn near(&self, t: &Test, into: &mut HashSet<i64>) {
+        let names = &self.plan.names;
+        match t.op.as_str() {
+            "is" => {
+                into.insert(party(&t.args[0], &self.slots, names, &self.roles));
+            }
+            "circle" => into.extend(self.c.circle(self.roles.get(&t.args[0]).copied().unwrap_or(0)).iter().copied()),
+            "circle-at" => {
+                let date = if t.args[1].is_empty() { "" } else { self.slots[names[&t.args[1]]].expect("bound slot").date.as_str() };
+                into.extend(self.c.circle_at(self.roles.get(&t.args[0]).copied().unwrap_or(0), date).iter().copied());
+            }
+            "any" => {
+                for x in &t.groups[0] {
+                    self.near(x, into);
+                }
+            }
+            _ => {}
+        }
+    }
+
     /// A slot's candidates, in fact order. When its subject or object role is already bound
     /// only facts touching that party can fit, so only those are looked at: the search finds
-    /// the same things in the same order.
+    /// the same things in the same order. Likewise when a test says one end of the slot's
+    /// fact is a party already known, or in a known circle.
     fn candidates(&mut self, i: usize) -> Vec<&'x Fact> {
         if let Some(f) = self.pinned[i] {
             return vec![f];
@@ -595,8 +906,14 @@ impl<'s, 'x, 'c> Search<'s, 'x, 'c> {
         if let Some(party) = bound {
             return c.touching(party).filter(|f| self.fit(i, f)).collect();
         }
+        let plan = self.plan.clone();
+        if let Some(touch) = &plan.touches[i] {
+            let mut near = HashSet::new();
+            self.near(touch, &mut near);
+            return c.touching_any(&near).into_iter().filter(|f| self.fit(i, f)).collect();
+        }
         if self.everything[i].is_none() {
-            let all = c.graph.facts.iter().filter(|f| self.fit(i, f)).collect();
+            let all = c.with_relation(&p.match_[i].relation).into_iter().filter(|f| self.fit(i, f)).collect();
             self.everything[i] = Some(all);
         }
         self.everything[i].clone().unwrap_or_default()
@@ -638,11 +955,12 @@ impl<'s, 'x, 'c> Search<'s, 'x, 'c> {
         self.slots[..before].iter().any(|x| x.is_some_and(|x| x.id == f.id))
     }
 
-    fn passes_all(&self, tests: &[&Test]) -> bool {
-        tests.iter().all(|t| passes(t, &self.slots, &self.names, &self.roles, self.c))
+    fn passes_all(&self, tests: &[Test]) -> bool {
+        tests.iter().all(|t| passes(t, &self.slots, &self.plan.names, &self.roles, self.c))
     }
 
     fn exists(&mut self, k: usize) -> bool {
+        let plan = self.plan.clone();
         let candidates = self.candidates(k);
         for (f, flip) in self.ways(k, candidates) {
             if self.taken(self.present, f) {
@@ -652,7 +970,7 @@ impl<'s, 'x, 'c> Search<'s, 'x, 'c> {
             let mut ok = self.try_bind(k, f, flip, &mut bound);
             if ok {
                 self.slots[k] = Some(f);
-                ok = self.passes_all(&self.absent_tests[k]);
+                ok = self.passes_all(&plan.absent[k]);
             }
             for r in bound {
                 self.roles.remove(&r);
@@ -668,8 +986,9 @@ impl<'s, 'x, 'c> Search<'s, 'x, 'c> {
         if self.found.len() >= self.max {
             return;
         }
+        let plan = self.plan.clone();
         if i == self.present {
-            if self.passes_all(&self.plain) && (self.present..self.slots.len()).all(|k| !self.exists(k)) {
+            if self.passes_all(&plan.after[self.present]) && (self.present..self.slots.len()).all(|k| !self.exists(k)) {
                 self.found.push((self.slots[..self.present].iter().map(|f| f.expect("bound slot")).collect(), self.roles.clone()));
             }
             return;
@@ -682,7 +1001,9 @@ impl<'s, 'x, 'c> Search<'s, 'x, 'c> {
             let mut bound = Vec::new();
             if self.try_bind(i, f, flip, &mut bound) {
                 self.slots[i] = Some(f);
-                self.bind(i + 1);
+                if self.passes_all(&plan.after[i]) {
+                    self.bind(i + 1);
+                }
             }
             for r in bound {
                 self.roles.remove(&r);
@@ -1013,15 +1334,24 @@ pub fn rule_lines(r: &Rule, text: &str, link: &Link, facts: &[&Fact], parties: &
     }
 
     for (given, roles) in tries {
-        let match_: Vec<Slot> = head.iter().cloned().chain(given.iter().map(|g| any_slot(g.0))).chain(r.pattern.match_.iter().cloned()).collect();
-        let mut pinned: Vec<Option<&Fact>> = vec![None; match_.len()];
+        let key = (r as *const Rule as usize, format!("{}:{}", head.len(), given.iter().map(|g| g.0).collect::<Vec<_>>().join(",")));
+        let had = c.layouts.borrow().get(&key).cloned();
+        let pattern = match had {
+            Some(p) => p,
+            None => {
+                let match_: Vec<Slot> = head.iter().cloned().chain(given.iter().map(|g| any_slot(g.0))).chain(r.pattern.match_.iter().cloned()).collect();
+                let p = Rc::new(Pattern { match_, ..r.pattern.clone() });
+                c.layouts.borrow_mut().insert(key, p.clone());
+                p
+            }
+        };
+        let mut pinned: Vec<Option<&Fact>> = vec![None; pattern.match_.len()];
         for i in 0..head.len() {
             pinned[i] = Some(facts[i]);
         }
         for (i, g) in given.iter().enumerate() {
             pinned[head.len() + i] = Some(g.1);
         }
-        let pattern = Pattern { match_, ..r.pattern.clone() };
         let found = search(&pattern, c, &pinned, &roles, false, 1);
         if !found.is_empty() == r.none {
             continue;
@@ -1060,7 +1390,7 @@ mod tests {
     fn shared_patterns_load() {
         let sets = sets().unwrap();
         assert_eq!(&sets.iter().map(|s| s.kind.as_str()).collect::<Vec<_>>()[..4], ["chain", "timing", "elsewhere", "similar"]);
-        assert_eq!(sets.len(), 24);
+        assert_eq!(sets.len(), 26);
     }
 
     #[test]

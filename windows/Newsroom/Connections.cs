@@ -61,7 +61,26 @@ public static class Connections
         var fine = new Dictionary<long, string>();
         context.Fine = id => fine.TryGetValue(id, out var k) ? k : fine[id] = desk.Fine(id);
         context.Evidence = new(stored, sources, context.Fine, desk.Rulings());
-        return Capped(Patterns.Sets.Select(set => Patterns.Run(set, context)).ToList()).Select(l => l with { Case = caseId }).ToList();
+        // The newsroom's named patterns run first (generate.md 3).
+        var named = desk.NamedPatterns();
+        var sets = (named.Count > 0 ? [Patterns.Named(named)] : Array.Empty<Patterns.Set>()).Concat(Patterns.Sets);
+        return Capped(RunSets(sets, context)).Select(l => l with { Case = caseId }).ToList();
+    }
+
+    /// <summary>
+    /// Every set's links, set by set; each set's links are known to the sets after it, so a shape a
+    /// pattern already showed is not shown again (generate.md 1).
+    /// </summary>
+    public static List<List<Link>> RunSets(IEnumerable<Patterns.Set> sets, Patterns.Context context)
+    {
+        var all = new List<List<Link>>();
+        foreach (var set in sets)
+        {
+            var links = Patterns.Run(set, context);
+            context.Taken.AddRange(links.Select(l => l.Facts.ToHashSet()));
+            all.Add(links);
+        }
+        return all;
     }
 
     /// <summary>At most this many links are shown for a case (patterns.md 1).</summary>

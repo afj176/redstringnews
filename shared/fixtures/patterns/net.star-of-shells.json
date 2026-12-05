@@ -1,0 +1,149 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Mara Voss",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 2,
+      "objectName": "Shell 1 Ltd",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Mara Voss owns or owned Shell 1 Ltd."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Mara Voss",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 3,
+      "objectName": "Shell 2 Ltd",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Mara Voss owns or owned Shell 2 Ltd."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Mara Voss",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 4,
+      "objectName": "Shell 3 Ltd",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Mara Voss owns or owned Shell 3 Ltd."
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "Mara Voss",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 5,
+      "objectName": "Shell 4 Ltd",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Mara Voss owns or owned Shell 4 Ltd."
+    },
+    {
+      "id": 5,
+      "subject": 1,
+      "subjectName": "Mara Voss",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 6,
+      "objectName": "Shell 5 Ltd",
+      "objectKind": "organization",
+      "date": "",
+      "source": 5,
+      "quote": "Mara Voss owns or owned Shell 5 Ltd."
+    },
+    {
+      "id": 6,
+      "subject": 1,
+      "subjectName": "Mara Voss",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 7,
+      "objectName": "Gull Group",
+      "objectKind": "organization",
+      "date": "",
+      "source": 6,
+      "quote": "Mara Voss owns or owned Gull Group."
+    },
+    {
+      "id": 7,
+      "subject": 8,
+      "subjectName": "Staff 1",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 7,
+      "objectName": "Gull Group",
+      "objectKind": "organization",
+      "date": "",
+      "source": 7,
+      "quote": "Staff 1 works or worked for Gull Group."
+    },
+    {
+      "id": 8,
+      "subject": 9,
+      "subjectName": "Staff 2",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 7,
+      "objectName": "Gull Group",
+      "objectKind": "organization",
+      "date": "",
+      "source": 8,
+      "quote": "Staff 2 works or worked for Gull Group."
+    },
+    {
+      "id": 9,
+      "subject": 10,
+      "subjectName": "Staff 3",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 7,
+      "objectName": "Gull Group",
+      "objectKind": "organization",
+      "date": "",
+      "source": 9,
+      "quote": "Staff 3 works or worked for Gull Group."
+    },
+    {
+      "id": 10,
+      "subject": 11,
+      "subjectName": "Staff 4",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 7,
+      "objectName": "Gull Group",
+      "objectKind": "organization",
+      "date": "",
+      "source": 10,
+      "quote": "Staff 4 works or worked for Gull Group."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:net.star-of-shells:1"
+  ],
+  "expect": [
+    {
+      "signature": "chain:net.star-of-shells:1",
+      "title": "Mara Voss is at the centre of 5 organizations tied to little else",
+      "score": 1.25
+    }
+  ]
+}

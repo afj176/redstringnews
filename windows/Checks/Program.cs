@@ -722,8 +722,11 @@ static void Holdings(Desk db, long caseId, Article tip, Article other)
     Threads(db);
     Patterned();
     Broken();
-    Weighed(db);
+    var berth = Weighed(db);
     Capped();
+    Shaped();
+    Named(db, berth);
+    Quick();
 }
 static System.Text.Json.Nodes.JsonNode Fixture(string path)
 {
@@ -790,7 +793,7 @@ static void Capped()
     var expected = Enumerable.Range(0, 24).SelectMany(i => Enumerable.Range(0, i == 1 ? 1 : i <= 13 ? 3 : 2).Select(j => $"s{i}:{j}")).ToList();
     Check(kept.Count == 60 && kept.Select(l => l.Signature).SequenceEqual(expected), "No more than 60 links show, shared out across the sets");
 }
-static void Weighed(Desk db)
+static long Weighed(Desk db)
 {
     var grant = db.Keep("Port grant record", "https://records.example/port-grant", "Tern Logistics donated $40,000 to Friends of Orrin Marsh in April 2021.", "2021-05-01");
     var minutes = db.Keep("Port council minutes", "https://council.example/minutes-2022", "Orrin Marsh chairs the Port Council. The Port Council awarded Tern Logistics a berth contract in January 2022. Orrin Marsh leads Friends of Orrin Marsh.", "2022-02-01");
@@ -838,6 +841,74 @@ static void Weighed(Desk db)
             && again.Against.Split('\n').Contains("ruling.record\tEditors dismissed 1 of 1 links like this"),
         "Editors' reasons for dismissing teach the finder"
     );
+    return id;
+}
+// Section 3c: a shape nobody wrote a pattern for is found among ordinary facts (generate.md 1).
+static void Shaped()
+{
+    var fixture = Fixture("patterns/shape.unusual.json");
+    var facts = FixtureFacts(fixture);
+    var caseSources = fixture["case"]!.AsArray().Select(n => n!.GetValue<long>()).ToHashSet();
+    var titles = facts.Select(f => f.Source).Distinct().ToDictionary(id => id, id => "source " + id);
+    var sets = Connections.RunSets(Patterns.Sets, Connections.Context(facts, caseSources, [], titles, [], null));
+    var shapes = sets[^1];
+    long[] planted = [1, 2, 3];
+    Check(
+        Patterns.Sets[^1].Patterns.Single().Operator == "shape"
+            && shapes.Count > 0 && shapes[0].Facts.Order().SequenceEqual(planted)
+            && sets.Take(sets.Count - 1).All(s => s.All(l => !planted.All(l.Facts.Contains))),
+        "An unusual shape is found without a pattern for it"
+    );
+}
+// Section 3c: an editor names a link's shape, and the library runs it first (generate.md 3).
+static void Named(Desk db, long berth)
+{
+    var link = db.Links(berth).First(l => l.Pattern == "timing.money-then-favor");
+    var id = db.NamePattern(link.Id, "Berth for {donations}!");
+    var taken = db.NamePattern(link.Id, "berth for donations");
+    var empty = db.NamePattern(link.Id, " !! ");
+    var found = Connections.Find(db, berth);
+    var first = found.FirstOrDefault();
+    Check(
+        id == "named.berth-for-donations" && taken == "" && empty == "" && db.NamedPatterns().Count == 1
+            && first != null && first.Pattern == id && first.Kind == "chain" && first.Facts.Order().SequenceEqual(link.Facts.Order())
+            && first.Title.StartsWith("Berth for donations!: Tern Logistics donated to Friends of Orrin Marsh; Port Council had a contract with Tern Logistics")
+            && found.Count(l => l.Pattern == id) == 2,
+        "An editor names a shape, and the library runs it first"
+    );
+}
+// Section 3c: connections for a case among 100,000 facts are found within the budget (connections.md 11).
+static void Quick()
+{
+    ulong x = 1;
+    int R(int m)
+    {
+        x = x * 6364136223846793005UL + 1442695040888963407UL;
+        return (int)((x >> 33) % (ulong)m);
+    }
+    const int parties = 20000;
+    string[] kinds = ["person", "organization", "person", "organization", "organization", "place", "thing"];
+    var facts = new List<Fact>();
+    for (var i = 1; i <= 100000; i++)
+    {
+        long s = 1 + R(R(parties) + 1);
+        long o = 1 + R(parties);
+        if (o == s)
+            o = s % parties + 1;
+        var relation = Facts.Common[R(Facts.Common.Length - 1)];
+        var year = 2005 + R(18);
+        var month = 1 + R(12);
+        facts.Add(new Fact(i, s, "Party " + s, kinds[s % kinds.Length], relation, o, "Party " + o, kinds[o % kinds.Length], "",
+            $"{year}-{month:00}", 1 + (i - 1) / 4, "q", i % 3 == 0 ? "record" : "found", "model"));
+    }
+    var clock = System.Diagnostics.Stopwatch.StartNew();
+    var titles = facts.Select(f => f.Source).Distinct().ToDictionary(id => id, id => "source " + id);
+    var context = Connections.Context(facts, Enumerable.Range(1, 10).Select(i => (long)i).ToHashSet(), [], titles, [], null);
+    context.Evidence = new(facts, titles.Keys.ToDictionary(id => id, id => new Breakers.Source(id, "source " + id, "", "", false)), _ => "", []);
+    var kept = Connections.Capped(Connections.RunSets(Patterns.Sets, context));
+    var seconds = clock.Elapsed.TotalSeconds;
+    Console.Error.WriteLine($"100,000 facts: {seconds:0.00} s, {kept.Count} links");
+    Check(kept.Count > 0 && seconds < 5, "Connections among 100,000 facts are found in under 5 seconds");
 }
 // Section 3a: every pattern with a fixture finds exactly what the fixture expects (shared/spec/patterns.md 8).
 static void Patterned()

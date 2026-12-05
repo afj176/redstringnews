@@ -1,0 +1,171 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Rill Holdings",
+      "subjectKind": "organization",
+      "relation": "owns",
+      "object": 3,
+      "objectName": "Party 1",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Rill Holdings owns or owned Party 1.",
+      "status": "record"
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Rill Holdings",
+      "subjectKind": "organization",
+      "relation": "owns",
+      "object": 4,
+      "objectName": "Party 2",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Rill Holdings owns or owned Party 2.",
+      "status": "record"
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Rill Holdings",
+      "subjectKind": "organization",
+      "relation": "owns",
+      "object": 5,
+      "objectName": "Party 3",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Rill Holdings owns or owned Party 3.",
+      "status": "record"
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "Rill Holdings",
+      "subjectKind": "organization",
+      "relation": "owns",
+      "object": 6,
+      "objectName": "Party 4",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Rill Holdings owns or owned Party 4.",
+      "status": "record"
+    },
+    {
+      "id": 5,
+      "subject": 1,
+      "subjectName": "Rill Holdings",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 7,
+      "objectName": "Party 5",
+      "objectKind": "organization",
+      "date": "",
+      "source": 10,
+      "quote": "Rill Holdings paid Party 5."
+    },
+    {
+      "id": 6,
+      "subject": 2,
+      "subjectName": "Sedge Capital",
+      "subjectKind": "organization",
+      "relation": "owns",
+      "object": 3,
+      "objectName": "Party 1",
+      "objectKind": "organization",
+      "date": "",
+      "source": 20,
+      "quote": "Sedge Capital owns or owned Party 1.",
+      "status": "record"
+    },
+    {
+      "id": 7,
+      "subject": 2,
+      "subjectName": "Sedge Capital",
+      "subjectKind": "organization",
+      "relation": "owns",
+      "object": 4,
+      "objectName": "Party 2",
+      "objectKind": "organization",
+      "date": "",
+      "source": 20,
+      "quote": "Sedge Capital owns or owned Party 2.",
+      "status": "record"
+    },
+    {
+      "id": 8,
+      "subject": 2,
+      "subjectName": "Sedge Capital",
+      "subjectKind": "organization",
+      "relation": "owns",
+      "object": 5,
+      "objectName": "Party 3",
+      "objectKind": "organization",
+      "date": "",
+      "source": 20,
+      "quote": "Sedge Capital owns or owned Party 3.",
+      "status": "record"
+    },
+    {
+      "id": 9,
+      "subject": 2,
+      "subjectName": "Sedge Capital",
+      "subjectKind": "organization",
+      "relation": "owns",
+      "object": 6,
+      "objectName": "Party 4",
+      "objectKind": "organization",
+      "date": "",
+      "source": 20,
+      "quote": "Sedge Capital owns or owned Party 4.",
+      "status": "record"
+    },
+    {
+      "id": 10,
+      "subject": 2,
+      "subjectName": "Sedge Capital",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 7,
+      "objectName": "Party 5",
+      "objectKind": "organization",
+      "date": "",
+      "source": 21,
+      "quote": "Sedge Capital paid Party 5."
+    },
+    {
+      "id": 11,
+      "subject": 2,
+      "subjectName": "Sedge Capital",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 8,
+      "objectName": "Party 6",
+      "objectKind": "organization",
+      "date": "",
+      "source": 22,
+      "quote": "Sedge Capital paid Party 6."
+    }
+  ],
+  "case": [
+    10,
+    21
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:net.centrality-gap:1"
+  ],
+  "expect": [
+    {
+      "signature": "chain:net.centrality-gap:1",
+      "title": "Rill Holdings is in 4 record lines but barely in the reporting",
+      "score": 0.5
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # Patterns: the language connections are written in
 
-Status: **built** (connections phases 2 and 4). This is the exact contract every engine follows;
+Status: **built** (connections phases 2, 4 and 5). This is the exact contract every engine follows;
 `connections.md` §3 is the design it grows toward. When the language gains a test, it is added
 here first and to every engine in the same pull request.
 
@@ -17,7 +17,9 @@ same way.
   (`paths.json`, `timing.json`, `elsewhere.json`, `similar.json`), then the seed library of phase 4
   (`identity`, `ties`, `routes`, `share`, `exchange`, `revolving`, `knew`, `conceal`, `power`,
   `media`, `influence`, `harm`, `money`, `time`, `office`, `place`, `industry`, `claims`,
-  `documents`, `absence`), about 200 patterns in all.
+  `documents`, `absence`), about 200 patterns in all, then phase 5's `network.json` (13 network
+  measures) and `shapes.json` (the unusual-shape finder), which come last (`generate.md`).
+* A case also runs the newsroom's **named patterns** first, as one more set (`generate.md` §3).
 * Each file is one **set**: links of one kind, with a limit and an order. Until the board shows
   more kinds (phase 10), seed sets use `chain` for structure and `timing` for everything else.
 
@@ -114,9 +116,20 @@ fits the slot (relation, `party`, `dated`, its roles agreeing with those bound, 
 with `either`) and passes every test that names that slot. A test may name at most one absent
 slot. Roles an absent slot binds are not kept.
 
-An engine may skip facts that cannot fit (for example, only look at facts touching a party
-already bound to the slot's subject or object role) as long as it finds the same matches in the
-same order.
+An engine may skip facts that cannot fit as long as it finds the same matches in the same order.
+The Windows engine (and so the ports) does, to keep within the speed budget of `connections.md`
+§11:
+
+* each test runs as soon as every slot it names is filled and every role it names is bound, not
+  only at the end (tests are pure, so this changes nothing but the time);
+* a slot whose subject or object role is already bound looks only at the facts touching that party;
+* a slot with neither bound, when a test says one of its ends `is` a party known before it, or is
+  in the circle of a bound role (the circle at no date when the test's date is the slot's own,
+  since the circle at any date lies within it), looks only at the facts touching those parties;
+  an `any` group narrows this way when each of its branches has such a test;
+* any other slot looks only at the facts whose relation fits it;
+* a pattern with a test that names a slot it has no fact for (a breaker rule's `l3` on a two-fact
+  link) matches nothing, without searching.
 
 ## 4. Tests
 
@@ -231,6 +244,8 @@ other fields are the operator's parameters. Operators keep their output order an
 | `chain` | `depth` (4), `hub` (60) | paths of 2 to `depth` facts between the case's ends, not through parties with more than `hub` facts (`Connections.Chains`) |
 | `elsewhere` | | case parties that appear in sources outside the case (`Connections.Elsewhere`) |
 | `similar` | `distance` (0.2) | facts elsewhere whose meaning vector is within `distance` of a case fact (`Connections.Similar`); needs the vector index, so it has no fixture |
+| `network` | `measure`, `hub` (60), `most` (10) and the measure's own | the structure of the case network: brokers, linchpins, cliques, shell stars and the rest of `connections.md` §4.8 (`generate.md` §2, `Network.cs`) |
+| `shape` | `size` (4), `least` (3), `hub` (60), `max` (20000), `bits` (8), `gain` (2) | small groups of facts around the case that are rare in the memory, whether or not a pattern describes them (`generate.md` §1, `Shapes.cs`) |
 
 ## 8. Fixtures and checks
 

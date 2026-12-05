@@ -13,53 +13,109 @@ public struct Actor: Sendable, Equatable {
 /// Model-read facts start as `found`; facts read straight from an official record start as
 /// `record`. Editors accept or reject either.
 public struct Fact: Sendable, Equatable {
-    public let id: Int64
-    public let subject: Int64
-    public let subjectName: String
-    public let subjectKind: String
-    public let relation: String
+    /// The fields, held once and shared by every copy: a fact is copied often (candidate lists,
+    /// slots, indexes) and a copy is then one reference instead of one per text.
+    private final class Storage: Sendable {
+        let id: Int64
+        let subject: Int64
+        let subjectName: String
+        let subjectKind: String
+        let relation: String
+        let object: Int64
+        let objectName: String
+        let objectKind: String
+        let value: String
+        let date: String
+        let source: Int64
+        let quote: String
+        let status: String
+        let origin: String
+        let modality: String
+        let phrase: String
+        let amount: String
+        let role: String
+        let place: String
+        let until: String
+
+        init(id: Int64, subject: Int64, subjectName: String, subjectKind: String, relation: String, object: Int64, objectName: String, objectKind: String, value: String, date: String, source: Int64, quote: String, status: String, origin: String, modality: String, phrase: String, amount: String, role: String, place: String, until: String) {
+            self.id = id
+            self.subject = subject
+            self.subjectName = subjectName
+            self.subjectKind = subjectKind
+            self.relation = relation
+            self.object = object
+            self.objectName = objectName
+            self.objectKind = objectKind
+            self.value = value
+            self.date = date
+            self.source = source
+            self.quote = quote
+            self.status = status
+            self.origin = origin
+            self.modality = modality
+            self.phrase = phrase
+            self.amount = amount
+            self.role = role
+            self.place = place
+            self.until = until
+        }
+    }
+
+    private let storage: Storage
+
+    public var id: Int64 { storage.id }
+    public var subject: Int64 { storage.subject }
+    public var subjectName: String { storage.subjectName }
+    public var subjectKind: String { storage.subjectKind }
+    public var relation: String { storage.relation }
     /// The other party's id, or 0 when the fact has a value instead.
-    public let object: Int64
-    public let objectName: String
-    public let objectKind: String
-    public let value: String
-    public let date: String
-    public let source: Int64
-    public let quote: String
-    public let status: String
-    public let origin: String
+    public var object: Int64 { storage.object }
+    public var objectName: String { storage.objectName }
+    public var objectKind: String { storage.objectKind }
+    public var value: String { storage.value }
+    public var date: String { storage.date }
+    public var source: Int64 { storage.source }
+    public var quote: String { storage.quote }
+    public var status: String { storage.status }
+    public var origin: String { storage.origin }
     /// How sure the source is: stated, alleged, disputed, planned, reported, or not (did not happen).
-    public let modality: String
+    public var modality: String { storage.modality }
     /// The source's own wording of the relation (model facts).
-    public let phrase: String
-    public let amount: String
-    public let role: String
-    public let place: String
+    public var phrase: String { storage.phrase }
+    public var amount: String { storage.amount }
+    public var role: String { storage.role }
+    public var place: String { storage.place }
     /// When it ended (as `Facts.day`), or "".
-    public let until: String
+    public var until: String { storage.until }
 
     public init(id: Int64, subject: Int64, subjectName: String, subjectKind: String, relation: String, object: Int64, objectName: String, objectKind: String, value: String, date: String, source: Int64, quote: String, status: String, origin: String,
                 modality: String = "stated", phrase: String = "", amount: String = "", role: String = "", place: String = "", until: String = "") {
-        self.id = id
-        self.subject = subject
-        self.subjectName = subjectName
-        self.subjectKind = subjectKind
-        self.relation = relation
-        self.object = object
-        self.objectName = objectName
-        self.objectKind = objectKind
-        self.value = value
-        self.date = date
-        self.source = source
-        self.quote = quote
-        self.status = status
-        self.origin = origin
-        self.modality = modality
-        self.phrase = phrase
-        self.amount = amount
-        self.role = role
-        self.place = place
-        self.until = until
+        storage = Storage(id: id, subject: subject, subjectName: subjectName, subjectKind: subjectKind, relation: relation, object: object, objectName: objectName, objectKind: objectKind, value: value, date: date, source: source, quote: quote, status: status, origin: origin, modality: modality, phrase: phrase, amount: amount, role: role, place: place, until: until)
+    }
+
+    public static func == (a: Fact, b: Fact) -> Bool {
+        if a.storage === b.storage { return true }
+        let x = a.storage, y = b.storage
+        return x.id == y.id
+            && x.subject == y.subject
+            && x.subjectName == y.subjectName
+            && x.subjectKind == y.subjectKind
+            && x.relation == y.relation
+            && x.object == y.object
+            && x.objectName == y.objectName
+            && x.objectKind == y.objectKind
+            && x.value == y.value
+            && x.date == y.date
+            && x.source == y.source
+            && x.quote == y.quote
+            && x.status == y.status
+            && x.origin == y.origin
+            && x.modality == y.modality
+            && x.phrase == y.phrase
+            && x.amount == y.amount
+            && x.role == y.role
+            && x.place == y.place
+            && x.until == y.until
     }
 
     /// The other party's name, or the value.
@@ -687,6 +743,28 @@ extension Desk {
         let s = status == "accepted" || status == "dismissed" ? status : "new"
         try exec("UPDATE links SET status=$p1,reason=$p2 WHERE id=$p0", id, s,
                  s == "dismissed" && Breakers.reasons[Units(reason)] != nil ? reason : "")
+    }
+
+    /// An editor names a link's shape: its facts become a pattern of the newsroom's own library,
+    /// which every later search runs first (generate.md 3). Returns the pattern's id, or "" when
+    /// there is no such link, the name has no letters or digits, or the name is taken.
+    public func namePattern(_ linkId: Int64, _ name: String) throws -> String {
+        guard let link = try linkById(linkId) else { return "" }
+        var byId: [Int64: Fact] = [:]
+        for f in try factsByIds(link.facts) { byId[f.id] = f }
+        let facts = link.facts.compactMap { byId[$0] }
+        let inCase = Set(try caseSources(link.caseId))
+        let ordered = facts.filter { inCase.contains($0.source) } + facts.filter { !inCase.contains($0.source) }
+        guard let pattern = Patterns.generalise(name, ordered) else { return "" }
+        let slug = pattern["name"]?.text ?? ""
+        if try !read("SELECT id FROM named_patterns WHERE name=$p0", slug, map: { $0.int64(0) }).isEmpty { return "" }
+        _ = try exec("INSERT INTO named_patterns(name,pattern,link) VALUES($p0,$p1,$p2)", slug, DotnetJSON.encode(pattern), linkId)
+        return pattern["id"]?.text ?? ""
+    }
+
+    /// The patterns editors have named, oldest first.
+    public func namedPatterns() throws -> [JSONValue] {
+        try read("SELECT pattern FROM named_patterns ORDER BY id") { try DotnetJSON.parse($0.string(0)) }
     }
 
     /// Every link an editor accepted or dismissed, in any case, oldest first.

@@ -1,0 +1,123 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Ann Hale",
+      "subjectKind": "person",
+      "relation": "associate_of",
+      "object": 2,
+      "objectName": "Ben Ruiz",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Ann Hale is an associate of Ben Ruiz."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Ann Hale",
+      "subjectKind": "person",
+      "relation": "associate_of",
+      "object": 3,
+      "objectName": "Cal Ito",
+      "objectKind": "person",
+      "date": "",
+      "source": 2,
+      "quote": "Ann Hale is an associate of Cal Ito."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Ann Hale",
+      "subjectKind": "person",
+      "relation": "associate_of",
+      "object": 4,
+      "objectName": "Dee Park",
+      "objectKind": "person",
+      "date": "",
+      "source": 3,
+      "quote": "Ann Hale is an associate of Dee Park."
+    },
+    {
+      "id": 4,
+      "subject": 2,
+      "subjectName": "Ben Ruiz",
+      "subjectKind": "person",
+      "relation": "associate_of",
+      "object": 3,
+      "objectName": "Cal Ito",
+      "objectKind": "person",
+      "date": "",
+      "source": 4,
+      "quote": "Ben Ruiz is an associate of Cal Ito."
+    },
+    {
+      "id": 5,
+      "subject": 2,
+      "subjectName": "Ben Ruiz",
+      "subjectKind": "person",
+      "relation": "associate_of",
+      "object": 4,
+      "objectName": "Dee Park",
+      "objectKind": "person",
+      "date": "",
+      "source": 5,
+      "quote": "Ben Ruiz is an associate of Dee Park."
+    },
+    {
+      "id": 6,
+      "subject": 3,
+      "subjectName": "Cal Ito",
+      "subjectKind": "person",
+      "relation": "associate_of",
+      "object": 4,
+      "objectName": "Dee Park",
+      "objectKind": "person",
+      "date": "",
+      "source": 6,
+      "quote": "Cal Ito is an associate of Dee Park."
+    },
+    {
+      "id": 7,
+      "subject": 1,
+      "subjectName": "Ann Hale",
+      "subjectKind": "person",
+      "relation": "met_with",
+      "object": 5,
+      "objectName": "Eve Lund",
+      "objectKind": "person",
+      "date": "",
+      "source": 7,
+      "quote": "Ann Hale met with Eve Lund."
+    },
+    {
+      "id": 8,
+      "subject": 2,
+      "subjectName": "Ben Ruiz",
+      "subjectKind": "person",
+      "relation": "met_with",
+      "object": 5,
+      "objectName": "Eve Lund",
+      "objectKind": "person",
+      "date": "",
+      "source": 8,
+      "quote": "Ben Ruiz met with Eve Lund."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:net.clique:1-2-3-4"
+  ],
+  "expect": [
+    {
+      "signature": "chain:net.clique:1-2-3-4",
+      "title": "4 parties all tied to one another: Ann Hale, Ben Ruiz, Cal Ito, Dee Park",
+      "score": 0.8
+    }
+  ]
+}

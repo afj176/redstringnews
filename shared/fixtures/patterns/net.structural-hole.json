@@ -1,0 +1,125 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Atlas Bank",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 4,
+      "objectName": "Mayor Ito",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Atlas Bank donated to Mayor Ito."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Borea Bank",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 4,
+      "objectName": "Mayor Ito",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Borea Bank donated to Mayor Ito."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Atlas Bank",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 5,
+      "objectName": "Judge Park",
+      "objectKind": "person",
+      "date": "",
+      "source": 2,
+      "quote": "Atlas Bank donated to Judge Park."
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "Atlas Bank",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 6,
+      "objectName": "Senator Lund",
+      "objectKind": "person",
+      "date": "",
+      "source": 3,
+      "quote": "Atlas Bank donated to Senator Lund."
+    },
+    {
+      "id": 5,
+      "subject": 2,
+      "subjectName": "Borea Bank",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 5,
+      "objectName": "Judge Park",
+      "objectKind": "person",
+      "date": "",
+      "source": 4,
+      "quote": "Borea Bank donated to Judge Park."
+    },
+    {
+      "id": 6,
+      "subject": 2,
+      "subjectName": "Borea Bank",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 6,
+      "objectName": "Senator Lund",
+      "objectKind": "person",
+      "date": "",
+      "source": 5,
+      "quote": "Borea Bank donated to Senator Lund."
+    },
+    {
+      "id": 7,
+      "subject": 3,
+      "subjectName": "Cirrus Bank",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 4,
+      "objectName": "Mayor Ito",
+      "objectKind": "person",
+      "date": "",
+      "source": 6,
+      "quote": "Cirrus Bank donated to Mayor Ito."
+    },
+    {
+      "id": 8,
+      "subject": 3,
+      "subjectName": "Cirrus Bank",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 5,
+      "objectName": "Judge Park",
+      "objectKind": "person",
+      "date": "",
+      "source": 7,
+      "quote": "Cirrus Bank donated to Judge Park."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [
+    3
+  ],
+  "fine": {},
+  "intend": [
+    "chain:net.structural-hole:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "chain:net.structural-hole:1-2",
+      "title": "Atlas Bank and Borea Bank share 3 contacts but are not tied to each other",
+      "score": 0.75
+    }
+  ]
+}

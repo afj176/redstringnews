@@ -1,0 +1,18 @@
+{
+ "kind": "chain",
+ "limit": 6,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "shape.unusual",
+   "why": "No pattern describes this, but parties like these rarely have ties like these together. Unusual is a reason to look, not a finding.",
+   "operator": "shape",
+   "size": 4,
+   "least": 3,
+   "hub": 60,
+   "max": 20000,
+   "bits": 8,
+   "fixture": "patterns/shape.unusual.json"
+  }
+ ]
+}

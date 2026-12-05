@@ -221,6 +221,7 @@ CREATE TABLE IF NOT EXISTS mentions(source INTEGER NOT NULL,kind TEXT NOT NULL,v
 CREATE INDEX IF NOT EXISTS mentions_value ON mentions(kind,value);
 CREATE TABLE IF NOT EXISTS mentions_read(source INTEGER PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS followups(id INTEGER PRIMARY KEY,case_id INTEGER NOT NULL,link INTEGER NOT NULL DEFAULT 0,question TEXT NOT NULL,tool TEXT NOT NULL,argument TEXT NOT NULL,status TEXT DEFAULT 'open',result TEXT DEFAULT '',UNIQUE(case_id,question));
+CREATE TABLE IF NOT EXISTS named_patterns(id INTEGER PRIMARY KEY,name TEXT UNIQUE NOT NULL,pattern TEXT NOT NULL,link INTEGER NOT NULL DEFAULT 0,created TEXT DEFAULT CURRENT_TIMESTAMP);
 ";
 
 pub(crate) const FACT_COLUMNS: &str = "SELECT f.id,f.subject,s.name,s.kind,f.relation,f.object,ifnull(o.name,''),ifnull(o.kind,''),f.value,f.date,f.source,f.quote,f.status,f.origin,f.modality,f.phrase,f.amount,f.role,f.place,f.ends FROM facts f JOIN actors s ON s.id=f.subject LEFT JOIN actors o ON o.id=f.object";
@@ -848,6 +849,30 @@ impl Desk {
         let reason = if known { reason } else { "" };
         self.exec("UPDATE links SET status=$p1,reason=$p2 WHERE id=$p0", &[&id, &status, &reason])?;
         Ok(())
+    }
+
+    /// An editor names a link's shape: its facts become a pattern of the newsroom's own library,
+    /// which every later search runs first (generate.md 3). Returns the pattern's id, or "" when
+    /// there is no such link, the name has no letters or digits, or the name is taken.
+    pub fn name_pattern(&self, link_id: i64, name: &str) -> Result<String> {
+        let Some(link) = self.link_by_id(link_id)? else { return Ok(String::new()) };
+        let by_id: HashMap<i64, Fact> = self.facts_by_ids(&link.facts)?.into_iter().map(|f| (f.id, f)).collect();
+        let facts: Vec<Fact> = link.facts.iter().filter_map(|id| by_id.get(id).cloned()).collect();
+        let in_case: HashSet<i64> = self.case_sources(link.case)?.into_iter().collect();
+        let facts: Vec<Fact> = facts.iter().filter(|f| in_case.contains(&f.source)).chain(facts.iter().filter(|f| !in_case.contains(&f.source))).cloned().collect();
+        let Some(pattern) = crate::patterns::generalise(name, &facts) else { return Ok(String::new()) };
+        let slug = pattern["name"].as_str().unwrap_or("").to_string();
+        if !self.read("SELECT id FROM named_patterns WHERE name=$p0", &[&slug], |r| r.get::<_, i64>(0))?.is_empty() {
+            return Ok(String::new());
+        }
+        self.exec("INSERT INTO named_patterns(name,pattern,link) VALUES($p0,$p1,$p2)", &[&slug, &pattern.to_string(), &link_id])?;
+        Ok(pattern["id"].as_str().unwrap_or("").to_string())
+    }
+
+    /// The patterns editors have named, oldest first.
+    pub fn named_patterns(&self) -> Result<Vec<serde_json::Value>> {
+        let texts = self.read("SELECT pattern FROM named_patterns ORDER BY id", &[], |r| r.get::<_, String>(0))?;
+        texts.iter().map(|t| Ok(serde_json::from_str(t)?)).collect()
     }
 
     /// Every link an editor accepted or dismissed, in any case, oldest first.

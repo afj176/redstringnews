@@ -3,7 +3,8 @@
 Status: **design**, with phase 1 (the ontology) built (research.md 6 and data.md) and phase 2 (the
 pattern engine) built (patterns.md), phase 3 (breakers and scoring) built (breakers.md), and phase 4
 (the seed library: about 200 patterns and 100 breakers, circles with time, base rates) built
-(patterns.md, breakers.md). Today's finder is described in §0. The rest is the
+(patterns.md, breakers.md), and phase 5 (unusual shapes, the network measures of §4.8 and named
+patterns) built (generate.md). Today's finder is described in §0. The rest is the
 target, built in the phases of §12. When a phase lands, the parts of this document it covers move
 into `data.md`, `research.md` and `checks.md` like every other spec, and this file keeps the parts
 still to come.
@@ -965,7 +966,7 @@ same checks.
 | **2. Engine** (built) | pattern language and engine; today's 4 detectors rewritten as patterns | checks 26–29 pass through the engine; pattern fixture PASS lines match on all platforms |
 | **3. Breakers and scoring** (built) | §6.1–6.4 and 6.11–6.12 breakers; strength and confidence; for and against lists | each breaker's fixture passes; dismissed-reason learning tested |
 | **4. Seed library** (built) | §4.1–4.7 and 4.9–4.15 patterns; circles with time; base rates; §6.5–6.10 breakers | ~200 pattern and ~100 breaker PASS lines identical across platforms |
-| **5. Generate** | motif enumeration ranked by surprise (A); unnamed patterns; naming one adds it to the library; network operators (§4.8) | a planted unusual shape is found without a pattern for it; speed budget met |
+| **5. Generate** (built) | motif enumeration ranked by surprise (A); unnamed patterns; naming one adds it to the library; network operators (§4.8) | a planted unusual shape is found without a pattern for it; speed budget met |
 | **6. Domain packs and lenses** | pack format, import and export, authorship; lens × domain questions (C, D); the first packs | a pack written as data alone finds its fixture cases on all platforms |
 | **7. Harvest** | the scheme harvester over public enforcement records (B); merging templates; counts | harvested templates from fixture press releases match on all platforms |
 | **8. Predict, learn, brainstorm** | link prediction to research steps (E); learned patterns from accepted links (F); free brainstorm that must prove itself (G) | an accepted link becomes a pattern that finds its twin in another case |

@@ -1,0 +1,136 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Ann Hale",
+      "subjectKind": "person",
+      "relation": "donated_to",
+      "object": 4,
+      "objectName": "Party One",
+      "objectKind": "organization",
+      "date": "2018-01",
+      "source": 1,
+      "quote": "Ann Hale donated to Party One."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Ann Hale",
+      "subjectKind": "person",
+      "relation": "lobbied",
+      "object": 5,
+      "objectName": "Lobby Two",
+      "objectKind": "organization",
+      "date": "2018-06",
+      "source": 2,
+      "quote": "Ann Hale lobbied Lobby Two."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Ann Hale",
+      "subjectKind": "person",
+      "relation": "contracted_with",
+      "object": 6,
+      "objectName": "Works Three",
+      "objectKind": "organization",
+      "date": "2019-02",
+      "source": 3,
+      "quote": "Ann Hale had a contract with Works Three."
+    },
+    {
+      "id": 4,
+      "subject": 2,
+      "subjectName": "Ben Ruiz",
+      "subjectKind": "person",
+      "relation": "donated_to",
+      "object": 7,
+      "objectName": "Party Four",
+      "objectKind": "organization",
+      "date": "2010-01",
+      "source": 4,
+      "quote": "Ben Ruiz donated to Party Four."
+    },
+    {
+      "id": 5,
+      "subject": 2,
+      "subjectName": "Ben Ruiz",
+      "subjectKind": "person",
+      "relation": "lobbied",
+      "object": 8,
+      "objectName": "Lobby Five",
+      "objectKind": "organization",
+      "date": "2011-03",
+      "source": 5,
+      "quote": "Ben Ruiz lobbied Lobby Five."
+    },
+    {
+      "id": 6,
+      "subject": 2,
+      "subjectName": "Ben Ruiz",
+      "subjectKind": "person",
+      "relation": "contracted_with",
+      "object": 9,
+      "objectName": "Works Six",
+      "objectKind": "organization",
+      "date": "2012-07",
+      "source": 6,
+      "quote": "Ben Ruiz had a contract with Works Six."
+    },
+    {
+      "id": 7,
+      "subject": 3,
+      "subjectName": "Cal Ito",
+      "subjectKind": "person",
+      "relation": "donated_to",
+      "object": 10,
+      "objectName": "Party Seven",
+      "objectKind": "organization",
+      "date": "2014-01",
+      "source": 7,
+      "quote": "Cal Ito donated to Party Seven."
+    },
+    {
+      "id": 8,
+      "subject": 3,
+      "subjectName": "Cal Ito",
+      "subjectKind": "person",
+      "relation": "contracted_with",
+      "object": 12,
+      "objectName": "Works Nine",
+      "objectKind": "organization",
+      "date": "2014-05",
+      "source": 8,
+      "quote": "Cal Ito had a contract with Works Nine."
+    },
+    {
+      "id": 9,
+      "subject": 3,
+      "subjectName": "Cal Ito",
+      "subjectKind": "person",
+      "relation": "lobbied",
+      "object": 11,
+      "objectName": "Lobby Eight",
+      "objectKind": "organization",
+      "date": "2015-02",
+      "source": 9,
+      "quote": "Cal Ito lobbied Lobby Eight."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:net.mirror:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "chain:net.mirror:1-2",
+      "title": "Ann Hale and Ben Ruiz made the same 3 moves in the same order: donated to, lobbied, had a contract with",
+      "score": 0.861
+    }
+  ]
+}

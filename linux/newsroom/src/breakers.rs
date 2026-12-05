@@ -55,6 +55,8 @@ pub struct Evidence<'a> {
     pub rulings: Vec<Ruling>,
     pub by_id: HashMap<i64, Fact>,
     same: HashMap<Key, Vec<Fact>>,
+    touching: std::cell::OnceCell<HashMap<i64, Vec<usize>>>,
+    per_source: std::cell::OnceCell<HashMap<i64, usize>>,
 }
 
 impl<'a> Evidence<'a> {
@@ -65,7 +67,34 @@ impl<'a> Evidence<'a> {
             by_id.entry(f.id).or_insert_with(|| f.clone());
             same.entry((f.subject, f.relation.clone(), f.object, f.value.clone())).or_default().push(f.clone());
         }
-        Evidence { all, sources, fine: Box::new(fine), rulings, by_id, same }
+        Evidence { all, sources, fine: Box::new(fine), rulings, by_id, same, touching: Default::default(), per_source: Default::default() }
+    }
+
+    /// The facts naming the party as subject or object, in the order of `all`.
+    pub fn touching(&self, party: i64) -> impl Iterator<Item = &Fact> {
+        let map = self.touching.get_or_init(|| {
+            let mut map: HashMap<i64, Vec<usize>> = HashMap::new();
+            for (i, f) in self.all.iter().enumerate() {
+                map.entry(f.subject).or_default().push(i);
+                if f.object > 0 && f.object != f.subject {
+                    map.entry(f.object).or_default().push(i);
+                }
+            }
+            map
+        });
+        map.get(&party).map(Vec::as_slice).unwrap_or(&[]).iter().map(|&i| &self.all[i])
+    }
+
+    /// How many facts come from the source.
+    pub fn facts_from(&self, source: i64) -> usize {
+        let map = self.per_source.get_or_init(|| {
+            let mut map: HashMap<i64, usize> = HashMap::new();
+            for f in &self.all {
+                *map.entry(f.source).or_default() += 1;
+            }
+            map
+        });
+        map.get(&source).copied().unwrap_or(0)
     }
 
     /// A party's finer kind.
@@ -307,8 +336,8 @@ pub fn lines(b: &Breaker, link: &Link, facts: &[&Fact], c: &Context, e: &Evidenc
         "norm.base-rate" => {
             let first = facts[0];
             let kind = &first.subject_kind;
-            let total = text::distinct(c.graph.facts.iter().filter(|f| f.subject_kind == *kind).map(|f| f.subject)).len();
-            let users = text::distinct(c.graph.facts.iter().filter(|f| f.subject_kind == *kind && f.relation == first.relation).map(|f| f.subject)).len();
+            let total = c.subjects(kind, "");
+            let users = c.subjects(kind, &first.relation);
             if users as f64 >= num("min", 5.0) && users as f64 >= num("share", 0.3) * total as f64 {
                 lines.push(fill(
                     &b.text,
@@ -337,7 +366,7 @@ pub fn lines(b: &Breaker, link: &Link, facts: &[&Fact], c: &Context, e: &Evidenc
         }
         "net.size-artifact" => {
             if source_ids.len() == 1 {
-                let count = e.all.iter().filter(|f| f.source == source_ids[0]).count();
+                let count = e.facts_from(source_ids[0]);
                 if count as f64 >= num("facts", 25.0) {
                     lines.push(fill(&b.text, &[("source", &e.source_of(source_ids[0]).title), ("count", &count.to_string())]));
                 }
@@ -390,8 +419,7 @@ pub fn lines(b: &Breaker, link: &Link, facts: &[&Fact], c: &Context, e: &Evidenc
                     for j in i + 1..parties.len() {
                         let (a, z) = (parties[i].id, parties[j].id);
                         let ties: Vec<&Fact> = e
-                            .all
-                            .iter()
+                            .touching(a)
                             .filter(|f| {
                                 !own.contains(&f.id)
                                     && f.modality != "not"

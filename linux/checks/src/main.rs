@@ -846,8 +846,11 @@ fn threads(db: &Desk) -> Run<()> {
     )?;
     patterned()?;
     broken()?;
-    weighed(db)?;
-    capped()
+    let berth = weighed(db)?;
+    capped()?;
+    shaped()?;
+    named(db, berth)?;
+    quick()
 }
 
 /// The facts of a pattern or breaker fixture (patterns.md 8, breakers.md 5), all of them.
@@ -959,7 +962,7 @@ fn capped() -> Run<()> {
 
 /// Section 3c: links on a desk carry strength, confidence, for and against; dismissal reasons
 /// are learned.
-fn weighed(db: &Desk) -> Run<()> {
+fn weighed(db: &Desk) -> Run<i64> {
     use newsroom::memory::Link;
     let grant = db.keep("Port grant record", "https://records.example/port-grant", "Tern Logistics donated $40,000 to Friends of Orrin Marsh in April 2021.", "2021-05-01")?;
     let minutes = db.keep(
@@ -1043,7 +1046,126 @@ fn weighed(db: &Desk) -> Run<()> {
                     && lines(&again.against).iter().any(|l| l == "ruling.reason\tAn editor dismissed a link between Tern Logistics and Friends of Orrin Marsh and Port Council: Same name, different party.")
                     && lines(&again.against).iter().any(|l| l == "ruling.record\tEditors dismissed 1 of 1 links like this")
             }),
+    )?;
+    Ok(id)
+}
+
+/// Section 3c: a shape nobody wrote a pattern for is found among ordinary facts (generate.md 1).
+fn shaped() -> Run<()> {
+    use newsroom::patterns;
+    let fixture = shared::fixture_json("patterns/shape.unusual.json")?;
+    let facts = fixture_facts(&fixture);
+    let case_sources = fixture["case"].as_array().map(|a| a.iter().filter_map(Value::as_i64).collect()).unwrap_or_default();
+    let titles = newsroom::text::distinct(facts.iter().map(|f| f.source)).into_iter().map(|id| (id, format!("source {id}"))).collect();
+    let library = patterns::sets()?;
+    let context = connections::context(facts, case_sources, &[], titles, Default::default(), None);
+    let sets = connections::run_sets(library.iter(), &context)?;
+    let shapes = &sets[sets.len() - 1];
+    let planted = [1i64, 2, 3];
+    let last = &library[library.len() - 1];
+    pass(
+        "An unusual shape is found without a pattern for it",
+        last.patterns.len() == 1
+            && last.patterns[0].operator == "shape"
+            && !shapes.is_empty()
+            && {
+                let mut ids = shapes[0].facts.clone();
+                ids.sort_unstable();
+                ids == planted
+            }
+            && sets[..sets.len() - 1].iter().all(|s| s.iter().all(|l| !planted.iter().all(|id| l.facts.contains(id)))),
     )
+}
+
+/// Section 3c: an editor names a link's shape, and the library runs it first (generate.md 3).
+fn named(db: &Desk, berth: i64) -> Run<()> {
+    let Some(link) = db.links(berth)?.into_iter().find(|l| l.pattern == "timing.money-then-favor") else {
+        return Err(Stop::Error("Sequence contains no matching element".into()));
+    };
+    let id = db.name_pattern(link.id, "Berth for {donations}!")?;
+    let taken = db.name_pattern(link.id, "berth for donations")?;
+    let empty = db.name_pattern(link.id, " !! ")?;
+    let found = connections::find(db, berth)?;
+    let sorted = |v: &[i64]| {
+        let mut v = v.to_vec();
+        v.sort_unstable();
+        v
+    };
+    pass(
+        "An editor names a shape, and the library runs it first",
+        id == "named.berth-for-donations"
+            && taken.is_empty()
+            && empty.is_empty()
+            && db.named_patterns()?.len() == 1
+            && found.first().is_some_and(|first| {
+                first.pattern == id
+                    && first.kind == "chain"
+                    && sorted(&first.facts) == sorted(&link.facts)
+                    && first.title.starts_with("Berth for donations!: Tern Logistics donated to Friends of Orrin Marsh; Port Council had a contract with Tern Logistics")
+            })
+            && found.iter().filter(|l| l.pattern == id).count() == 2,
+    )
+}
+
+/// Section 3c: connections for a case among 100,000 facts are found within the budget
+/// (connections.md 11).
+fn quick() -> Run<()> {
+    use newsroom::breakers::{Evidence, Source};
+    use newsroom::memory::Fact;
+    use newsroom::patterns;
+    use std::collections::{HashMap, HashSet};
+    let mut x: u64 = 1;
+    let mut r = |m: i64| -> i64 {
+        x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        ((x >> 33) % m as u64) as i64
+    };
+    const PARTIES: i64 = 20000;
+    let kinds = ["person", "organization", "person", "organization", "organization", "place", "thing"];
+    let common = newsroom::facts::COMMON;
+    let mut facts = Vec::with_capacity(100000);
+    for i in 1..=100000i64 {
+        let bound = r(PARTIES) + 1;
+        let s = 1 + r(bound);
+        let mut o = 1 + r(PARTIES);
+        if o == s {
+            o = s % PARTIES + 1;
+        }
+        let relation = common[r(common.len() as i64 - 1) as usize];
+        let year = 2005 + r(18);
+        let month = 1 + r(12);
+        facts.push(Fact {
+            id: i,
+            subject: s,
+            subject_name: format!("Party {s}"),
+            subject_kind: kinds[(s % kinds.len() as i64) as usize].into(),
+            relation: relation.into(),
+            object: o,
+            object_name: format!("Party {o}"),
+            object_kind: kinds[(o % kinds.len() as i64) as usize].into(),
+            value: String::new(),
+            date: format!("{year}-{month:02}"),
+            source: 1 + (i - 1) / 4,
+            quote: "q".into(),
+            status: if i % 3 == 0 { "record" } else { "found" }.into(),
+            origin: "model".into(),
+            modality: "stated".into(),
+            phrase: String::new(),
+            amount: String::new(),
+            role: String::new(),
+            place: String::new(),
+            until: String::new(),
+        });
+    }
+    let clock = std::time::Instant::now();
+    let titles: HashMap<i64, String> = newsroom::text::distinct(facts.iter().map(|f| f.source)).into_iter().map(|id| (id, format!("source {id}"))).collect();
+    let sources: HashMap<i64, Source> =
+        titles.keys().map(|&id| (id, Source { id, title: format!("source {id}"), url: String::new(), date: String::new(), confidential: false })).collect();
+    let mut context = connections::context(facts.clone(), (1..=10).collect::<HashSet<i64>>(), &[], titles, Default::default(), None);
+    context.evidence = Some(Evidence::new(facts, sources, |_| String::new(), Vec::new()));
+    let kept = connections::capped(connections::run_sets(patterns::sets()?.iter(), &context)?);
+    let seconds = clock.elapsed().as_secs_f64();
+    eprintln!("100,000 facts: {seconds:.2} s, {} links", kept.len());
+    pass("Connections among 100,000 facts are found in under 5 seconds", !kept.is_empty() && seconds < 5.0)
 }
 
 /// Section 3a: every pattern with a fixture finds exactly what the fixture expects (patterns.md 8).

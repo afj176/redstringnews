@@ -59,6 +59,9 @@ public static class Patterns
         return new(pattern, each, List("kinds"), List("patterns"), o["none"]?.GetValue<bool>() ?? false);
     }
 
+    /// <summary>Each rule's pattern with the slots it is given, by how many link facts and which given slots.</summary>
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Rule, System.Collections.Concurrent.ConcurrentDictionary<string, Pattern>> withSlots = new();
+
     /// <summary>The lines a rule writes for a link, in order: one per item it fires on.</summary>
     public static List<string> RuleLines(Rule r, string text, Link link, List<Fact> facts, List<long> parties, Context c)
     {
@@ -70,13 +73,17 @@ public static class Patterns
 
         void Try(List<(string As, Fact F)> given, Dictionary<string, long> roles)
         {
-            var match = head.Concat(given.Select(g => new Slot(g.As, ["any"], "", "", false, false, false))).Concat(r.Pattern.Match).ToList();
+            var layout = withSlots.GetOrCreateValue(r).GetOrAdd(head.Count + ":" + string.Join(",", given.Select(g => g.As)), _ => r.Pattern with
+            {
+                Match = head.Concat(given.Select(g => new Slot(g.As, ["any"], "", "", false, false, false))).Concat(r.Pattern.Match).ToList(),
+            });
+            var match = layout.Match;
             var pinned = new Fact?[match.Count];
             for (var i = 0; i < head.Count; i++)
                 pinned[i] = facts[i];
             for (var i = 0; i < given.Count; i++)
                 pinned[head.Count + i] = given[i].F;
-            var found = Search(r.Pattern with { Match = match }, c, pinned, roles, false, 1);
+            var found = Search(layout, c, pinned, roles, false, 1);
             if (found.Count > 0 == r.None)
                 return;
             var names = match.Select((s, i) => (s.As, i)).ToDictionary(x => x.As, x => x.i);
@@ -135,6 +142,12 @@ public static class Patterns
         public List<Fact> InCase { get; } = inCase;
         public Desk? Desk { get; } = desk;
 
+        /// <summary>What measures keep for the rest of the search (the case network, its groups).</summary>
+        public Dictionary<string, object> Cache { get; } = [];
+
+        /// <summary>The fact ids of every link earlier sets made: shapes inside one of them are not shown again.</summary>
+        public List<HashSet<long>> Taken { get; } = [];
+
         /// <summary>The parties on the case's board.</summary>
         public HashSet<long> Board { get; init; } = [];
 
@@ -155,6 +168,45 @@ public static class Patterns
         public HashSet<long> Circle(long actor, string date) =>
             wide.TryGetValue((actor, date), out var c) ? c : wide[(actor, date)] = Connections.WideCircle(Graph, actor, date);
 
+        Dictionary<string, List<int>>? byRelation;
+
+        /// <summary>Usable facts whose relation fits one of the entries, in fact order.</summary>
+        public IEnumerable<Fact> WithRelation(string[] entries)
+        {
+            if (entries.Contains("any"))
+                return Graph.Facts;
+            if (byRelation == null)
+            {
+                byRelation = [];
+                for (var i = 0; i < Graph.Facts.Count; i++)
+                    (byRelation.TryGetValue(Graph.Facts[i].Relation, out var l) ? l : byRelation[Graph.Facts[i].Relation] = []).Add(i);
+            }
+            var at = byRelation.Where(r => Fits(r.Key, entries)).SelectMany(r => r.Value).ToList();
+            at.Sort();
+            return at.Select(i => Graph.Facts[i]);
+        }
+
+        Dictionary<(string, string), int>? subjects;
+
+        /// <summary>
+        /// How many distinct parties are the subject of a usable fact with this subject kind and,
+        /// unless <paramref name="relation"/> is "", this relation.
+        /// </summary>
+        public int Subjects(string kind, string relation)
+        {
+            if (subjects == null)
+            {
+                var sets = new Dictionary<(string, string), HashSet<long>>();
+                foreach (var f in Graph.Facts)
+                {
+                    (sets.TryGetValue((f.SubjectKind, ""), out var a) ? a : sets[(f.SubjectKind, "")] = []).Add(f.Subject);
+                    (sets.TryGetValue((f.SubjectKind, f.Relation), out var b) ? b : sets[(f.SubjectKind, f.Relation)] = []).Add(f.Subject);
+                }
+                subjects = sets.ToDictionary(x => x.Key, x => x.Value.Count);
+            }
+            return subjects.GetValueOrDefault((kind, relation));
+        }
+
         /// <summary>A party's kind, from the first usable fact that names it.</summary>
         public string Kind(long party)
         {
@@ -169,6 +221,23 @@ public static class Patterns
                 }
             }
             return kinds.GetValueOrDefault(party, "");
+        }
+
+        Dictionary<Fact, int>? order;
+
+        /// <summary>Usable facts naming any of the parties, each once, in fact order.</summary>
+        public List<Fact> Touching(HashSet<long> parties)
+        {
+            if (parties.Count == 1)
+                return Touching(parties.First());
+            if (order == null)
+            {
+                order = new(ReferenceEqualityComparer.Instance);
+                for (var i = 0; i < Graph.Facts.Count; i++)
+                    order.TryAdd(Graph.Facts[i], i);
+            }
+            var seen = new HashSet<Fact>(ReferenceEqualityComparer.Instance);
+            return parties.SelectMany(Touching).Where(seen.Add).OrderBy(f => order[f]).ToList();
         }
 
         /// <summary>Usable facts naming the party as subject or object, in fact order.</summary>
@@ -208,6 +277,63 @@ public static class Patterns
         new(Str(file, "kind"), (int)file["limit"]!, Str(file, "order"), file["patterns"]!.AsArray().Select(p => ReadPattern(p!.AsObject())).ToList());
 
     static Pattern ReadPattern(JsonObject p) => ReadPattern(p, []);
+
+    /// <summary>The newsroom's own patterns (generate.md 3): a set run before the library.</summary>
+    public static Set Named(IEnumerable<JsonObject> patterns) => new("chain", 10, "score", patterns.Select(ReadPattern).ToList());
+
+    /// <summary>
+    /// A link's facts as a pattern an editor names (generate.md 3): one slot per fact in order with
+    /// its relation, parties as roles in order of first appearance with their kinds, and every
+    /// order between two facts that is certain. Null when the name has no letters or digits.
+    /// </summary>
+    public static JsonObject? Generalise(string name, List<Fact> facts)
+    {
+        var clean = name.Replace("{", "").Replace("}", "").Trim();
+        var slug = Regex.Replace(clean.ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
+        if (slug == "" || facts.Count == 0)
+            return null;
+        var roles = new List<(long Id, string Kind)>();
+        string Role(long id, string kind)
+        {
+            var i = roles.FindIndex(r => r.Id == id);
+            if (i < 0)
+            {
+                roles.Add((id, kind));
+                i = roles.Count - 1;
+            }
+            return "p" + (i + 1);
+        }
+        var match = new JsonArray();
+        for (var i = 0; i < facts.Count; i++)
+        {
+            var f = facts[i];
+            var slot = new JsonObject { ["as"] = "a" + (i + 1), ["relation"] = new JsonArray(f.Relation), ["subject"] = Role(f.Subject, f.SubjectKind) };
+            if (f.Object > 0)
+                slot["object"] = Role(f.Object, f.ObjectKind);
+            match.Add(slot);
+        }
+        var where = new JsonArray();
+        for (var i = 0; i < roles.Count; i++)
+            if (Regex.IsMatch(roles[i].Kind, @"^\w+$"))
+                where.Add($"kind(p{i + 1}) is {roles[i].Kind}");
+        for (var i = 0; i < facts.Count; i++)
+            for (var j = i + 1; j < facts.Count; j++)
+                if (Connections.Before(facts[i].Date, facts[j].Date))
+                    where.Add($"a{i + 1} before a{j + 1}");
+                else if (Connections.Before(facts[j].Date, facts[i].Date))
+                    where.Add($"a{j + 1} before a{i + 1}");
+        return new JsonObject
+        {
+            ["id"] = "named." + slug,
+            ["name"] = "named." + slug,
+            ["title"] = clean + ": " + string.Join("; ", facts.Select((_, i) => $"{{a{i + 1}.subject}} {{a{i + 1}.phrase}} {{a{i + 1}.target}}")),
+            ["why"] = $"A shape an editor named “{clean}”. Like every lead, it is a reason to look, not a finding.",
+            ["strength"] = 1.0,
+            ["dated"] = facts.All(f => f.Date.Length >= 4),
+            ["match"] = match,
+            ["where"] = where,
+        };
+    }
 
     /// <summary>Reads a pattern; <paramref name="preset"/> names slots a breaker rule is given (breakers.md 6).</summary>
     static Pattern ReadPattern(JsonObject p, HashSet<string> preset)
@@ -355,7 +481,10 @@ public static class Patterns
         }
     }
 
-    /// <summary>Every slot a test (and its groups) names, directly or through a role bound only there.</summary>
+    /// <summary>Every argument of a test and of the tests in its groups.</summary>
+    static IEnumerable<string> Tokens(Test t) => t.Args.Concat(t.Groups.SelectMany(g => g.SelectMany(Tokens)));
+
+    /// <summary>Every slot a test (and its groups) names.</summary>
     static HashSet<string> SlotsOf(Test t, HashSet<string> slotNames, bool _)
     {
         var set = SlotArgs(t).ToHashSet();
@@ -390,6 +519,10 @@ public static class Patterns
                 return Connections.Elsewhere(c.Graph, c.Actors, c.CaseSources, c.Titles, c.CaseOf);
             case "similar":
                 return c.Desk == null ? [] : Connections.Similar(c.Desk, c.InCase, c.CaseSources, c.Titles, c.CaseOf, Param(p, "distance", 0.2));
+            case "network":
+                return Network.Run(set.Kind, p, c);
+            case "shape":
+                return Shapes.Run(set.Kind, p, c);
             case "":
                 return Matches(set, p, c);
             default:
@@ -435,9 +568,117 @@ public static class Patterns
     /// <paramref name="given"/> start bound. With <paramref name="anchor"/> the first slot's fact
     /// must touch the case's parties. Stops after <paramref name="max"/> results.
     /// </summary>
+    /// <summary>What a search knows before it starts: which tests run after which slot, and what each slot must touch.</summary>
+    sealed class Plan
+    {
+        public required int Present { get; init; }
+        public required Dictionary<string, int> Names { get; init; }
+        public required List<Test>[] After { get; init; }
+        public required Test?[] Touches { get; init; }
+        public required List<Test>[] Absent { get; init; }
+        public required bool Dead { get; init; }
+    }
+
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Pattern, System.Collections.Concurrent.ConcurrentDictionary<string, Plan>> plans = new();
+
+    static Plan Planned(Pattern p, IEnumerable<string> givenRoles)
+    {
+        var given = givenRoles.Order(StringComparer.Ordinal).ToList();
+        return plans.GetOrCreateValue(p).GetOrAdd(string.Join(",", given), _ => MakePlan(p, given.ToHashSet()));
+    }
+
+    static Plan MakePlan(Pattern p, HashSet<string> given)
+    {
+        var present = p.Match.Count(s => !s.Absent);
+        var names = p.Match.Select((s, i) => (s.As, i)).ToDictionary(x => x.As, x => x.i);
+        var slotNames = names.Keys.ToHashSet();
+        var absentNames = p.Match.Where(s => s.Absent).Select(s => s.As).ToHashSet();
+        var plain = p.Where.Where(t => !SlotsOf(t, slotNames, false).Overlaps(absentNames)).ToList();
+
+        // Each plain test runs as soon as every slot it names is filled and every role it names
+        // is bound; tests are pure, so the matches are the same, found sooner.
+        int Bound(string role)
+        {
+            if (given.Contains(role))
+                return -1;
+            for (var k = 0; k < present; k++)
+                if (p.Match[k].Subject == role || p.Match[k].Object == role)
+                    return k;
+            return present;
+        }
+        var roleNames = p.Match.SelectMany(m => new[] { m.Subject, m.Object }).Where(r => r != "").Concat(given).ToHashSet();
+        int Ready(Test t)
+        {
+            var at = 0;
+            foreach (var x in Tokens(t))
+            {
+                var name = x.StartsWith('=') ? x[1..] : x.Contains('.') ? x[..x.IndexOf('.')] : x;
+                if (names.TryGetValue(name, out var k))
+                    at = Math.Max(at, k);
+                else if (roleNames.Contains(name))
+                    at = Math.Max(at, Bound(name));
+            }
+            return at;
+        }
+        var after = new List<Test>[present + 1];
+        for (var k = 0; k <= present; k++)
+            after[k] = [];
+        foreach (var t in plain)
+            after[Math.Min(Ready(t), present)].Add(t);
+
+        // A slot with no bound end may still have to touch known parties: when a plain test says
+        // one of its ends is a party known before it, or is in a known circle (in every branch of
+        // an "any" group), only facts touching those parties can fit.
+        bool End(string x, int k) => x == p.Match[k].As + ".subject" || x == p.Match[k].As + ".object";
+        bool Known(int k, params string[] xs) =>
+            xs.All(x => !x.Contains('.') || names.ContainsKey(x[..x.IndexOf('.')])) && Ready(new("", xs, 0, [])) < Math.Min(k, present);
+        Test? Touch(Test t, int k)
+        {
+            switch (t.Op)
+            {
+                case "is":
+                    return End(t.Args[0], k) && Known(k, t.Args[1]) ? new("is", [t.Args[1]], 0, [])
+                        : End(t.Args[1], k) && Known(k, t.Args[0]) ? new("is", [t.Args[0]], 0, []) : null;
+                case "circle":
+                    return End(t.Args[1], k) && Known(k, t.Args[0]) ? t : null;
+                // The circle at the slot's own date is unknown until it is filled, but it lies
+                // within the circle at no date, where every tie holds.
+                case "circle-at":
+                    return !End(t.Args[2], k) || !Known(k, t.Args[0]) ? null
+                        : t.Args[1] == p.Match[k].As ? new("circle-at", [t.Args[0], ""], 0, [])
+                        : Known(k, t.Args[1]) ? t : null;
+                case "any":
+                    var each = t.Groups.Select(g => g.Select(x => Touch(x, k)).FirstOrDefault(x => x != null)).ToList();
+                    return each.All(x => x != null) ? new("any", [], 0, [each!]) : null;
+                default:
+                    return null;
+            }
+        }
+        var absent = new List<Test>[p.Match.Count];
+        for (var k = present; k < p.Match.Count; k++)
+            absent[k] = p.Where.Where(t => SlotsOf(t, slotNames, false).Contains(p.Match[k].As)).ToList();
+        var touches = new Test?[p.Match.Count];
+        for (var k = 0; k < p.Match.Count; k++)
+            touches[k] = (k < present ? plain : absent[k]).Select(t => Touch(t, k)).FirstOrDefault(x => x != null);
+        return new()
+        {
+            Present = present,
+            Names = names,
+            After = after,
+            Touches = touches,
+            Absent = absent,
+            // A test naming a slot with no fact fails, so nothing can match.
+            Dead = plain.Any(t => SlotArgs(t).Any(x => !names.ContainsKey(x))),
+        };
+    }
+
     static List<(Fact[] Slots, Dictionary<string, long> Roles)> Search(
         Pattern p, Context c, Fact?[] pinned, Dictionary<string, long> given, bool anchor, int max)
     {
+        var plan = Planned(p, given.Keys);
+        var found = new List<(Fact[] Slots, Dictionary<string, long> Roles)>();
+        if (plan.Dead)
+            return found;
         bool Fit(int i, Fact f)
         {
             var s = p.Match[i];
@@ -447,13 +688,36 @@ public static class Patterns
                 && (!anchor || i > 0 || c.Actors.Contains(f.Subject) || c.Actors.Contains(f.Object));
         }
         var everything = new List<Fact>?[p.Match.Count];
-        var present = p.Match.Count(s => !s.Absent);
+        var present = plan.Present;
         var slots = new Fact[p.Match.Count];
         var roles = new Dictionary<string, long>(given);
+        var names = plan.Names;
+        var after = plan.After;
+        var touches = plan.Touches;
 
+        void Near(Test t, HashSet<long> into)
+        {
+            switch (t.Op)
+            {
+                case "is":
+                    into.Add(Party(t.Args[0], slots, names, roles));
+                    break;
+                case "circle":
+                    into.UnionWith(c.Circle(roles.GetValueOrDefault(t.Args[0])));
+                    break;
+                case "circle-at":
+                    into.UnionWith(c.Circle(roles.GetValueOrDefault(t.Args[0]), t.Args[1] == "" ? "" : slots[names[t.Args[1]]].Date));
+                    break;
+                case "any":
+                    foreach (var x in t.Groups[0])
+                        Near(x, into);
+                    break;
+            }
+        }
         // A slot's candidates, in fact order. When its subject or object role is already bound
         // only facts touching that party can fit, so only those are looked at: the search finds
-        // the same things in the same order.
+        // the same things in the same order. Likewise when a test says one end of the slot's
+        // fact is a party already known, or in a known circle.
         IEnumerable<Fact> Candidates(int i)
         {
             if (pinned[i] is { } fixedFact)
@@ -463,13 +727,14 @@ public static class Patterns
                 return c.Touching(a).Where(f => Fit(i, f));
             if (s.Object != "" && roles.TryGetValue(s.Object, out var b))
                 return c.Touching(b).Where(f => Fit(i, f));
-            return everything[i] ??= c.Graph.Facts.Where(f => Fit(i, f)).ToList();
+            if (touches[i] is { } touch)
+            {
+                var near = new HashSet<long>();
+                Near(touch, near);
+                return c.Touching(near).Where(f => Fit(i, f));
+            }
+            return everything[i] ??= c.WithRelation(p.Match[i].Relation).Where(f => Fit(i, f)).ToList();
         }
-        var names = p.Match.Select((s, i) => (s.As, i)).ToDictionary(x => x.As, x => x.i);
-        var slotNames = names.Keys.ToHashSet();
-        var absentNames = p.Match.Where(s => s.Absent).Select(s => s.As).ToHashSet();
-        var plain = p.Where.Where(t => !SlotsOf(t, slotNames, false).Overlaps(absentNames)).ToList();
-        var found = new List<(Fact[] Slots, Dictionary<string, long> Roles)>();
 
         bool TryBind(Slot slot, Fact f, bool flip, List<string> bound)
         {
@@ -498,7 +763,7 @@ public static class Patterns
         bool Exists(int k)
         {
             var slot = p.Match[k];
-            var tests = p.Where.Where(t => SlotsOf(t, slotNames, false).Contains(slot.As)).ToList();
+            var tests = plan.Absent[k];
             foreach (var (f, flip) in Candidates(k).SelectMany(f => Ways(slot, f)))
             {
                 if (Taken(present, f))
@@ -524,7 +789,7 @@ public static class Patterns
                 return;
             if (i == present)
             {
-                if (plain.All(t => Passes(t, slots, names, roles, c)) && Enumerable.Range(present, slots.Length - present).All(k => !Exists(k)))
+                if (after[present].All(t => Passes(t, slots, names, roles, c)) && Enumerable.Range(present, slots.Length - present).All(k => !Exists(k)))
                     found.Add((slots[..present], new Dictionary<string, long>(roles)));
                 return;
             }
@@ -537,7 +802,8 @@ public static class Patterns
                 if (TryBind(slot, f, flip, bound))
                 {
                     slots[i] = f;
-                    Bind(i + 1);
+                    if (after[i].All(t => Passes(t, slots, names, roles, c)))
+                        Bind(i + 1);
                 }
                 foreach (var r in bound)
                     roles.Remove(r);
