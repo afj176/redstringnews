@@ -1,0 +1,8 @@
+{
+  "kind": "similar",
+  "limit": 8,
+  "order": "found",
+  "patterns": [
+    { "id": "similar.meaning", "operator": "similar", "distance": 0.2 }
+  ]
+}

@@ -608,7 +608,7 @@ fn checks(root: &Path, args: &[String]) -> Run<()> {
     drop(zip_path);
     drop(files);
 
-    // 52-57.
+    // 52-57, then the patterns (section 3a).
     threads(&db)?;
 
     // Live modes (checks.md section 4), in this fixed order.
@@ -660,7 +660,8 @@ fn checks(root: &Path, args: &[String]) -> Run<()> {
     Ok(())
 }
 
-/// Checks 52-57: the relation tree, wordings, fact details and identifiers (research.md 6).
+/// Checks 52-57: the relation tree, wordings, fact details and identifiers (research.md 6), then
+/// a check for each pattern with a fixture.
 fn threads(db: &Desk) -> Run<()> {
     use newsroom::ontology;
     let relations = ontology::relations();
@@ -841,7 +842,63 @@ fn threads(db: &Desk) -> Run<()> {
             && mentioned == ["company number 01234567", "email tips@kestrel-holdings.com", "web domain kestrel-holdings.com"]
             && sharing == [filing.id]
             && db.sources_mentioning("email", "tips@kestrel-holdings.com")?.is_empty(),
-    )
+    )?;
+    patterned()
+}
+
+/// Section 3a: every pattern with a fixture finds exactly what the fixture expects (patterns.md 8).
+fn patterned() -> Run<()> {
+    use newsroom::memory::Fact;
+    use newsroom::patterns;
+    for set in patterns::sets()? {
+        for pattern in set.patterns.iter().filter(|p| !p.fixture.is_empty()) {
+            let fixture = shared::fixture_json(&pattern.fixture)?;
+            let num = |n: &Value, key: &str| n[key].as_i64().unwrap_or(0);
+            let or = |v: &str, fallback: &str| if v.is_empty() { fallback.to_string() } else { v.to_string() };
+            let facts: Vec<Fact> = fixture["facts"]
+                .as_array()
+                .map(Vec::as_slice)
+                .unwrap_or(&[])
+                .iter()
+                .map(|n| Fact {
+                    id: num(n, "id"),
+                    subject: num(n, "subject"),
+                    subject_name: s(n, "subjectName").into(),
+                    subject_kind: s(n, "subjectKind").into(),
+                    relation: s(n, "relation").into(),
+                    object: num(n, "object"),
+                    object_name: s(n, "objectName").into(),
+                    object_kind: s(n, "objectKind").into(),
+                    value: s(n, "value").into(),
+                    date: s(n, "date").into(),
+                    source: num(n, "source"),
+                    quote: s(n, "quote").into(),
+                    status: or(s(n, "status"), "proposed"),
+                    origin: "model".into(),
+                    modality: or(s(n, "modality"), "stated"),
+                    phrase: String::new(),
+                    amount: String::new(),
+                    role: String::new(),
+                    place: String::new(),
+                    until: String::new(),
+                })
+                .filter(|f| f.modality != "not")
+                .collect();
+            let ids = |key: &str| -> Vec<i64> { fixture[key].as_array().map(|a| a.iter().filter_map(Value::as_i64).collect()).unwrap_or_default() };
+            let case_sources = ids("case").into_iter().collect();
+            let board = newsroom::text::distinct(ids("board"));
+            let titles = newsroom::text::distinct(facts.iter().map(|f| f.source)).into_iter().map(|id| (id, format!("source {id}"))).collect();
+            let context = connections::context(facts, case_sources, &board, titles, Default::default(), None);
+            let got = patterns::run(set, pattern, &context)?;
+            let expect = fixture["expect"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+            pass(
+                &format!("Pattern {}", pattern.id),
+                got.len() == expect.len()
+                    && got.iter().zip(expect).all(|(l, e)| l.signature == s(e, "signature") && l.title == s(e, "title") && Some(l.score) == e["score"].as_f64()),
+            )?;
+        }
+    }
+    Ok(())
 }
 
 /// Check 37's assertions on an evidence pack.

@@ -47,21 +47,27 @@ public static class Connections
     /// <summary>Everything worth showing for a case, best first in each kind.</summary>
     public static List<Link> Find(Desk desk, long caseId)
     {
-        var sources = desk.CaseSources(caseId).ToHashSet();
         var all = Usable(desk);
-        var graph = Graph.Of(all);
-        var inCase = all.Where(f => sources.Contains(f.Source)).ToList();
-        var actors = inCase.SelectMany(f => f.Object > 0 ? new[] { f.Subject, f.Object } : [f.Subject]).ToHashSet();
         var board = desk.Figures(caseId).Select(f => desk.Known(f.Name)?.Id ?? 0).Where(id => id > 0).ToHashSet();
+        var context = Context(all, desk.CaseSources(caseId).ToHashSet(), board, SourceTitles(desk, all), CaseOfSource(desk, caseId), desk);
+        return Patterns.Sets.SelectMany(set => Patterns.Run(set, context)).Select(l => l with { Case = caseId }).ToList();
+    }
+
+    /// <summary>What the pattern engine works from: the usable facts, the case's sources, and its board.</summary>
+    public static Patterns.Context Context(
+        List<Fact> usable,
+        HashSet<long> caseSources,
+        HashSet<long> board,
+        Dictionary<long, string> titles,
+        Dictionary<long, string> caseOf,
+        Desk? desk
+    )
+    {
+        var graph = Graph.Of(usable);
+        var inCase = usable.Where(f => caseSources.Contains(f.Source)).ToList();
+        var actors = inCase.SelectMany(f => f.Object > 0 ? new[] { f.Subject, f.Object } : [f.Subject]).ToHashSet();
         actors.UnionWith(board);
-        var titles = SourceTitles(desk, all);
-        var caseOf = CaseOfSource(desk, caseId);
-        var found = new List<Link>();
-        found.AddRange(Chains(graph, Ends(graph, inCase, board), sources, titles).Take(12));
-        found.AddRange(Timing(graph, actors, sources, titles).Take(10));
-        found.AddRange(Elsewhere(graph, actors, sources, titles, caseOf).Take(10));
-        found.AddRange(Similar(desk, inCase, sources, titles, caseOf).Take(8));
-        return found.Select(l => l with { Case = caseId }).ToList();
+        return new(graph, actors, Ends(graph, inCase, board), caseSources, titles, caseOf, inCase, desk);
     }
 
     static Dictionary<long, string> SourceTitles(Desk desk, List<Fact> facts) =>
@@ -78,7 +84,7 @@ public static class Connections
     }
 
     /// <summary>The subjects chains should join: the board's, then the case's most-mentioned.</summary>
-    static List<long> Ends(Graph graph, List<Fact> inCase, HashSet<long> board) =>
+    public static List<long> Ends(Graph graph, List<Fact> inCase, HashSet<long> board) =>
         board.Concat(
                 inCase.SelectMany(f => f.Object > 0 ? new[] { f.Subject, f.Object } : [f.Subject])
                     .GroupBy(a => a)
@@ -90,7 +96,7 @@ public static class Connections
             .Take(14)
             .ToList();
 
-    static string Line(Fact f, Dictionary<long, string> titles) =>
+    public static string Line(Fact f, Dictionary<long, string> titles) =>
         $"{f.Sentence}. “{f.Quote}” — {titles.GetValueOrDefault(f.Source, "source " + f.Source)} [fact {f.Id}]";
 
     // ---- Chains ------------------------------------------------------------------------
@@ -100,7 +106,7 @@ public static class Connections
     /// scores higher when the parties in the middle are rare, when its facts come from
     /// several independent sources, and when part of it comes from outside the case.
     /// </summary>
-    public static IEnumerable<Link> Chains(Graph graph, List<long> ends, HashSet<long> caseSources, Dictionary<long, string> titles)
+    public static IEnumerable<Link> Chains(Graph graph, List<long> ends, HashSet<long> caseSources, Dictionary<long, string> titles, int depthLimit = 4, int hub = 60)
     {
         var results = new List<Link>();
         var endSet = ends.ToHashSet();
@@ -109,13 +115,13 @@ public static class Connections
             // Breadth-first, keeping the path of facts that reached each party.
             var reached = new Dictionary<long, List<Fact>> { [start] = [] };
             var frontier = new List<long> { start };
-            for (int depth = 0; depth < 4 && frontier.Count > 0; depth++)
+            for (int depth = 0; depth < depthLimit && frontier.Count > 0; depth++)
             {
                 var next = new List<long>();
                 foreach (var node in frontier)
                 {
                     // Parties tied to everything are not followed past: they explain nothing.
-                    if (node != start && graph.Degree.GetValueOrDefault(node) > 60)
+                    if (node != start && graph.Degree.GetValueOrDefault(node) > hub)
                         continue;
                     foreach (var f in graph.Around(node).Take(200))
                     {
@@ -177,7 +183,7 @@ public static class Connections
             .OrderByDescending(l => l.Score);
     }
 
-    // ---- Timing ------------------------------------------------------------------------
+    // ---- Dates and circles (used by the timing patterns) -----------------------------
 
     /// <summary>A date as comparable parts; null when there is none.</summary>
     public static (int Year, int Month, int Day)? When(string date)
@@ -202,11 +208,11 @@ public static class Connections
         return a.Day > 0 && b.Day > 0 && a.Day < b.Day;
     }
 
-    static double Years(string first, string second) =>
+    public static double Years(string first, string second) =>
         When(first) is { } a && When(second) is { } b ? Math.Abs(b.Year - a.Year + (b.Month - a.Month) / 12.0) : 9;
 
     /// <summary>A party with the organizations it works for or leads, and the people working for it.</summary>
-    static HashSet<long> Circle(Graph graph, long actor)
+    public static HashSet<long> Circle(Graph graph, long actor)
     {
         static bool Tie(Fact f) => f.Relation is "works_for" or "leads" or "member_of" or "owns" or "part_of" or "founded";
         var circle = new HashSet<long> { actor };
@@ -218,60 +224,6 @@ public static class Connections
             foreach (var f in graph.Around(person).Where(f => f.Relation is "works_for" or "leads" && f.Subject == person))
                 circle.Add(f.Object);
         return circle;
-    }
-
-    /// <summary>
-    /// Orders of events reporters look for: money and then a favor between the same circles;
-    /// a warning or knowledge and then a denial or decision; a job and then oversight of the
-    /// former employer (or the reverse).
-    /// </summary>
-    public static IEnumerable<Link> Timing(Graph graph, HashSet<long> actors, HashSet<long> caseSources, Dictionary<long, string> titles)
-    {
-        var dated = graph.Facts.Where(f => f.Date.Length >= 4).ToList();
-        var relevant = dated.Where(f => actors.Contains(f.Subject) || actors.Contains(f.Object)).ToList();
-        var results = new List<Link>();
-        Link Make(string kind, string title, Fact first, Fact second, string why)
-        {
-            var sources = new[] { first.Source, second.Source }.Distinct().Count();
-            var score = (1 / (1 + Years(first.Date, second.Date))) * (sources == 2 ? 1.3 : 1) * graph.Rarity(first.Subject) * 2;
-            return new(
-                0,
-                0,
-                "timing",
-                $"timing:{kind}:{Math.Min(first.Id, second.Id)}-{Math.Max(first.Id, second.Id)}",
-                title,
-                why + "\n" + Line(first, titles) + "\n" + Line(second, titles),
-                [first.Id, second.Id],
-                Math.Round(score, 3),
-                "new",
-                ""
-            );
-        }
-        foreach (var money in relevant.Where(f => Facts.Family(f.Relation) == "money" && f.Object > 0))
-        {
-            var payer = Circle(graph, money.Subject);
-            var payee = Circle(graph, money.Object);
-            foreach (var favor in dated.Where(f => Facts.Family(f.Relation) == "favor" && f.Object > 0 && f.Id != money.Id && Before(money.Date, f.Date) && Years(money.Date, f.Date) <= 4))
-                if ((payee.Contains(favor.Subject) && payer.Contains(favor.Object)) || (payee.Contains(favor.Object) && payer.Contains(favor.Subject)))
-                    results.Add(Make("money-favor", $"{money.SubjectName} {Facts.Phrase(money.Relation)} {money.ObjectName} ({money.Date}), then {favor.SubjectName} {Facts.Phrase(favor.Relation)} {favor.ObjectName} ({favor.Date})", money, favor, "Money, then a favor between the same circles. Timing alone proves nothing; look for who decided and why."));
-        }
-        foreach (var warning in relevant.Where(f => Facts.Family(f.Relation) == "warning"))
-        {
-            var knower = warning.Relation == "warned" && warning.Object > 0 ? warning.Object : warning.Subject;
-            var circle = Circle(graph, knower);
-            foreach (var after in dated.Where(f => f.Relation is "denied" or "said" or "decided" or "approved" && circle.Contains(f.Subject) && f.Id != warning.Id && Before(warning.Date, f.Date) && Years(warning.Date, f.Date) <= 5))
-                results.Add(Make("knew-then", $"{graph.Names.GetValueOrDefault(knower, warning.SubjectName)} was warned or knew ({warning.Date}), then {after.SubjectName} {Facts.Phrase(after.Relation)} {after.Target} ({after.Date})", warning, after, "Knowledge before a public statement or decision. Check what was said or done, and what was known at that moment."));
-        }
-        foreach (var job in relevant.Where(f => f.Relation is "works_for" or "leads" && f.Object > 0))
-            foreach (var oversight in dated.Where(f => f.Relation is "regulates" or "approved" or "decided" or "investigated" && f.Id != job.Id))
-            {
-                bool sameParty = oversight.Object == job.Object && Circle(graph, oversight.Subject).Contains(job.Subject);
-                if (!sameParty || Years(job.Date, oversight.Date) > 6)
-                    continue;
-                if (Before(job.Date, oversight.Date) || Before(oversight.Date, job.Date))
-                    results.Add(Make("revolving-door", $"{job.SubjectName} {Facts.Phrase(job.Relation)} {job.ObjectName} ({job.Date}) and {oversight.SubjectName} {Facts.Phrase(oversight.Relation)} {oversight.ObjectName} ({oversight.Date})", job, oversight, "A job with a party and oversight of the same party, close in time."));
-            }
-        return results.DistinctBy(l => l.Signature).OrderByDescending(l => l.Score);
     }
 
     // ---- Elsewhere ---------------------------------------------------------------------
@@ -309,7 +261,7 @@ public static class Connections
     // ---- Similar -----------------------------------------------------------------------
 
     /// <summary>Facts elsewhere in the newsroom that say nearly the same thing as this case's facts.</summary>
-    public static IEnumerable<Link> Similar(Desk desk, List<Fact> inCase, HashSet<long> caseSources, Dictionary<long, string> titles, Dictionary<long, string> caseOf)
+    public static IEnumerable<Link> Similar(Desk desk, List<Fact> inCase, HashSet<long> caseSources, Dictionary<long, string> titles, Dictionary<long, string> caseOf, double distance = 0.2)
     {
         var seen = new HashSet<long>();
         foreach (var f in inCase)
@@ -317,7 +269,7 @@ public static class Connections
             var vector = desk.VectorOf(true, f.Id);
             if (vector == null)
                 continue;
-            var near = desk.Nearest(true, vector, 10).Where(n => n.Distance < .2 && n.Id != f.Id).ToList();
+            var near = desk.Nearest(true, vector, 10).Where(n => n.Distance < distance && n.Id != f.Id).ToList();
             var others = desk.FactsByIds(near.Select(n => n.Id)).Where(o => o.Modality != "not" && !caseSources.Contains(o.Source) && seen.Add(o.Id)).ToList();
             if (others.Count == 0)
                 continue;

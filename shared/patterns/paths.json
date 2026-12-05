@@ -1,0 +1,8 @@
+{
+  "kind": "chain",
+  "limit": 12,
+  "order": "found",
+  "patterns": [
+    { "id": "path.chain", "operator": "chain", "depth": 4, "hub": 60, "fixture": "patterns/chain.json" }
+  ]
+}

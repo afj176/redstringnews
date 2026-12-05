@@ -1,10 +1,10 @@
 //! Finds and loads the files every app shares (`shared/`): prompts, strings, design tokens, the
-//! ontology and fixtures.
+//! ontology, the connection patterns and fixtures.
 //!
 //! The folder is looked for, in order, at:
 //! 1. `$REDSTRING_SHARED` (when set and not empty);
 //! 2. `../share/redstringnews/` next to the running binary (the installed layout:
-//!    `usr/bin/redstringnews` and `usr/share/redstringnews/{design,strings,prompts,ontology,fixtures}`);
+//!    `usr/bin/redstringnews` and `usr/share/redstringnews/{design,strings,prompts,ontology,patterns,fixtures}`);
 //! 3. the repository's `shared/` folder, found by walking up from the binary and from this
 //!    crate's source folder (development builds).
 

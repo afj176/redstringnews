@@ -854,7 +854,7 @@ public final class Investigator: @unchecked Sendable {
         let text = (evidence.map { $0.title + " " + $0.body } + draft.claims.map(\.text)).joined(separator: "\n")
         var names = Set<FoldedUnits>()
         return Array((draft.subjects ?? []).map { s in
-            Subject(name: DotnetText.trim(Patterns.whitespace.replace(s.name, " ")),
+            Subject(name: DotnetText.trim(Regexes.whitespace.replace(s.name, " ")),
                     kind: Desk.kinds.contains(s.kind) ? s.kind : "thing",
                     role: DotnetText.trim(s.role))
         }.filter { s in

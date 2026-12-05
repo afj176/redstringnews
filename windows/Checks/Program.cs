@@ -719,6 +719,39 @@ static void Holdings(Desk db, long caseId, Article tip, Article other)
         "A model tuned for code is pointed out");
     BroughtIn(db).GetAwaiter().GetResult();
     Threads(db);
+    Patterned();
+}
+// Section 3a: every pattern with a fixture finds exactly what the fixture expects (shared/spec/patterns.md 8).
+static void Patterned()
+{
+    foreach (var set in Patterns.Sets)
+        foreach (var pattern in set.Patterns.Where(p => p.Fixture != ""))
+        {
+            using var stream = typeof(Program).Assembly.GetManifestResourceStream("fixtures/" + pattern.Fixture)
+                ?? throw new InvalidOperationException("Missing fixture " + pattern.Fixture);
+            var fixture = System.Text.Json.Nodes.JsonNode.Parse(stream)!;
+            string Str(System.Text.Json.Nodes.JsonNode n, string key) => n[key]?.ToString() ?? "";
+            long Num(System.Text.Json.Nodes.JsonNode n, string key) => n[key]?.GetValue<long>() ?? 0;
+            var facts = fixture["facts"]!.AsArray()
+                .Select(n => new Fact(Num(n!, "id"), Num(n!, "subject"), Str(n!, "subjectName"), Str(n!, "subjectKind"), Str(n!, "relation"),
+                    Num(n!, "object"), Str(n!, "objectName"), Str(n!, "objectKind"), Str(n!, "value"), Str(n!, "date"), Num(n!, "source"),
+                    Str(n!, "quote"), Str(n!, "status") is "" ? "proposed" : Str(n!, "status"), "model",
+                    Str(n!, "modality") is "" ? "stated" : Str(n!, "modality")))
+                .Where(f => f.Modality != "not")
+                .ToList();
+            var caseSources = fixture["case"]!.AsArray().Select(n => n!.GetValue<long>()).ToHashSet();
+            var board = fixture["board"]!.AsArray().Select(n => n!.GetValue<long>()).ToHashSet();
+            var titles = facts.Select(f => f.Source).Distinct().ToDictionary(id => id, id => "source " + id);
+            var context = Connections.Context(facts, caseSources, board, titles, [], null);
+            var got = Patterns.Run(set, pattern, context).ToList();
+            var expect = fixture["expect"]!.AsArray();
+            Check(
+                got.Count == expect.Count
+                    && got.Zip(expect).All(x => x.First.Signature == Str(x.Second!, "signature") && x.First.Title == Str(x.Second!, "title")
+                        && x.First.Score == x.Second!["score"]!.GetValue<double>()),
+                "Pattern " + pattern.Id
+            );
+        }
 }
 // Checks 52-57: the relation tree, wordings, fact details and identifiers (shared/spec/research.md 6).
 static void Threads(Desk db)

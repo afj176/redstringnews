@@ -504,6 +504,7 @@ var status: Int32 = 0
               && mentioned == ["company number 01234567", "email tips@kestrel-holdings.com", "web domain kestrel-holdings.com"]
               && sharing == [filing.id] && (try desk.sourcesMentioning("email", "tips@kestrel-holdings.com")).isEmpty,
               "Sources are scanned for identifiers once")
+    try patterned()
 
     // ---- Live modes ------------------------------------------------------------------------
     if CommandLine.arguments.contains("--pictures") {
@@ -556,3 +557,33 @@ do {
 db?.close()
 remove(root)
 exit(status)
+
+/// Section 3a: every pattern with a fixture finds exactly what the fixture expects (shared/spec/patterns.md 8).
+func patterned() throws {
+    for set in Patterns.sets {
+        for pattern in set.patterns where !pattern.fixture.isEmpty {
+            let fixture = try Shared.json("fixtures/" + pattern.fixture)
+            func str(_ n: JSONValue, _ key: String) -> String { n[key]?.text ?? "" }
+            func num(_ n: JSONValue, _ key: String) -> Int64 { n[key]?.int ?? 0 }
+            let facts = (fixture["facts"]?.array ?? []).map { n in
+                Fact(id: num(n, "id"), subject: num(n, "subject"), subjectName: str(n, "subjectName"), subjectKind: str(n, "subjectKind"),
+                     relation: str(n, "relation"), object: num(n, "object"), objectName: str(n, "objectName"), objectKind: str(n, "objectKind"),
+                     value: str(n, "value"), date: str(n, "date"), source: num(n, "source"), quote: str(n, "quote"),
+                     status: str(n, "status").isEmpty ? "proposed" : str(n, "status"), origin: "model",
+                     modality: str(n, "modality").isEmpty ? "stated" : str(n, "modality"))
+            }.filter { $0.modality != "not" }
+            let caseSources = (fixture["case"]?.array ?? []).compactMap(\.int)
+            let board = (fixture["board"]?.array ?? []).compactMap(\.int)
+            var titles: [Int64: String] = [:]
+            for f in facts { titles[f.source] = "source \(f.source)" }
+            let context = Connections.context(facts, caseSources, board, titles, [:], nil)
+            let got = try Patterns.run(set, pattern, context)
+            let expect = fixture["expect"]?.array ?? []
+            try check(got.count == expect.count
+                      && zip(got, expect).allSatisfy { g, e in
+                          g.signature == str(e, "signature") && g.title == str(e, "title") && g.score == e["score"]?.double
+                      },
+                      "Pattern " + pattern.id)
+        }
+    }
+}

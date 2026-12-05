@@ -1,0 +1,8 @@
+{
+  "kind": "elsewhere",
+  "limit": 10,
+  "order": "found",
+  "patterns": [
+    { "id": "elsewhere.other-sources", "operator": "elsewhere", "fixture": "patterns/elsewhere.json" }
+  ]
+}

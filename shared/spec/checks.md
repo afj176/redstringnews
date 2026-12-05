@@ -30,7 +30,8 @@ Contents
    standard output, where `<name>` is the check name below, byte for byte (all 58 offline names are
    plain ASCII; the apostrophe in check 29 is U+0027). In offline mode nothing else is printed to
    standard output. Output is UTF-8.
-4. **Order.** Checks run and print in the order of section 3. Checks 1-57 always run first; then any
+4. **Order.** Checks run and print in the order of section 3. Checks 1-57 always run first; then the
+   pattern checks of section 3a; then any
    live modes requested on the command line (section 4), in the fixed order given there; then
    check 58 (`Persistent archive`) last. `--trial`, `--advisor`, and `--pictures … --rest-wikidata`
    end the run early, so check 58 is not run in those modes.
@@ -705,6 +706,24 @@ web domain marlowdredging.co.uk
 - `mentioned` is exactly `company number 01234567`, `email tips@kestrel-holdings.com`, `web domain kestrel-holdings.com`;
 - `sharing` is exactly `[filing.Id]`, and after step 4 `db.SourcesMentioning("email", "tips@kestrel-holdings.com")` is empty.
 
+### 3a. Pattern checks
+
+After check 57, one check per pattern that names a fixture, in the order of
+`shared/patterns/index.json` and then file order (`shared/spec/patterns.md` §8). Each runs the
+pattern alone on its fixture in `shared/fixtures/patterns/` and passes when the links match the
+fixture's `expect` exactly (count, and in order signature, title and score). Its name is
+`Pattern <id>`. Today, in order:
+
+- `Pattern path.chain`
+- `Pattern timing.money-then-favor`
+- `Pattern timing.warned-then-acted`
+- `Pattern timing.knew-then-acted`
+- `Pattern timing.revolving-door`
+- `Pattern elsewhere.other-sources`
+
+Checks 26-29 run through the same engine: `Connections.Find` is every set of
+`shared/patterns/index.json` run on the case (`patterns.md` §1).
+
 ### 58. `Persistent archive`
 
 Operations: close the check desk; open a new desk at the same data root.
@@ -904,6 +923,6 @@ Loads the model with that projector (library at the data root). For each file (m
    is required even though the second loop tolerates its absence.
 9. **`--trial` seconds formatting** uses the current culture on Windows (`{Seconds:0.0}`); ports
    print with a `.` decimal separator. `Trial.Result.Save` always uses the invariant culture.
-10. **Live check order.** Live `PASS` lines appear between check 57 and check 58 in flag order;
+10. **Live check order.** Live `PASS` lines appear between the pattern checks (§3a) and check 58 in flag order;
     `--research` failures continue, all other live failures stop the run.
 11. **Trial story:** resolved. The single copy is `shared/fixtures/test-story.json`.

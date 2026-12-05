@@ -110,6 +110,6 @@ public final class Rx: @unchecked Sendable {
 }
 
 /// Patterns used in several places.
-enum Patterns {
+enum Regexes {
     static let whitespace = Rx(#"\s+"#)
 }

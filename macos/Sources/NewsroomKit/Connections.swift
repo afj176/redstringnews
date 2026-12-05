@@ -62,33 +62,36 @@ public enum Connections {
         try desk.allFacts().filter { $0.modality != "not" }
     }
 
-    /// Everything worth showing for a case, best first in each kind.
+    /// Everything worth showing for a case: every set of shared/patterns run through the pattern
+    /// engine (patterns.md 1), best first in each kind.
     public static func find(_ desk: Desk, _ caseId: Int64) throws -> [Link] {
-        let sources = Set(try desk.caseSources(caseId))
         let all = try usable(desk)
-        let graph = Graph.of(all)
-        let inCase = all.filter { sources.contains($0.source) }
+        var board: [Int64] = []
+        for f in try desk.figures(caseId) {
+            let id = try desk.known(f.name)?.id ?? 0
+            if id > 0 { board.append(id) }
+        }
+        let c = context(all, try desk.caseSources(caseId), board, try sourceTitles(desk, all), try caseOfSource(desk, caseId), desk)
+        return try Patterns.sets.flatMap { try Patterns.run($0, c) }.map { l in
+            Link(id: l.id, caseId: caseId, kind: l.kind, signature: l.signature, title: l.title, detail: l.detail, facts: l.facts, score: l.score, status: l.status, created: l.created)
+        }
+    }
+
+    /// What the pattern engine works from: the usable facts, the case's sources, and its board.
+    public static func context(_ usable: [Fact], _ caseSources: [Int64], _ board: [Int64], _ titles: [Int64: String],
+                               _ caseOf: [Int64: String], _ desk: Desk?) -> Patterns.Context {
+        let sources = Set(caseSources)
+        let boardIds = OrderedIds(board)
+        let graph = Graph.of(usable)
+        let inCase = usable.filter { sources.contains($0.source) }
         var actors = OrderedIds()
         for f in inCase {
             actors.insert(f.subject)
             if f.object > 0 { actors.insert(f.object) }
         }
-        var board = OrderedIds()
-        for f in try desk.figures(caseId) {
-            let id = try desk.known(f.name)?.id ?? 0
-            if id > 0 { board.insert(id) }
-        }
-        for b in board.items { actors.insert(b) }
-        let titles = try sourceTitles(desk, all)
-        let caseOf = try caseOfSource(desk, caseId)
-        var found: [Link] = []
-        found += chains(graph, ends(graph, inCase, board), sources, titles).prefix(12)
-        found += timing(graph, actors, sources, titles).prefix(10)
-        found += elsewhere(graph, actors, sources, titles, caseOf).prefix(10)
-        found += try similar(desk, inCase, sources, titles, caseOf).prefix(8)
-        return found.map { l in
-            Link(id: l.id, caseId: caseId, kind: l.kind, signature: l.signature, title: l.title, detail: l.detail, facts: l.facts, score: l.score, status: l.status, created: l.created)
-        }
+        for b in boardIds.items { actors.insert(b) }
+        return Patterns.Context(graph: graph, actors: actors, ends: ends(graph, inCase, boardIds), caseSources: sources,
+                                titles: titles, caseOf: caseOf, inCase: inCase, desk: desk)
     }
 
     static func sourceTitles(_ desk: Desk, _ facts: [Fact]) throws -> [Int64: String] {
@@ -128,7 +131,7 @@ public enum Connections {
         return Array(seen.items.filter { graph.edges[$0] != nil }.prefix(14))
     }
 
-    static func line(_ f: Fact, _ titles: [Int64: String]) -> String {
+    public static func line(_ f: Fact, _ titles: [Int64: String]) -> String {
         "\(f.sentence). “\(f.quote)” — \(titles[f.source] ?? "source \(f.source)") [fact \(f.id)]"
     }
 
@@ -143,19 +146,20 @@ public enum Connections {
 
     // ---- Chains ---------------------------------------------------------------------
 
-    /// Paths of two to four facts between subjects that no single fact connects.
-    public static func chains(_ graph: Graph, _ ends: [Int64], _ caseSources: Set<Int64>, _ titles: [Int64: String]) -> [Link] {
+    /// Paths of two to `depth` facts between subjects that no single fact connects, not through
+    /// parties with more than `hub` facts.
+    public static func chains(_ graph: Graph, _ ends: [Int64], _ caseSources: Set<Int64>, _ titles: [Int64: String], depth depthLimit: Int = 4, hub: Int = 60) -> [Link] {
         var results: [Link] = []
         for start in ends {
             // Breadth-first, keeping the path of facts that reached each party.
             var reached: [Int64: [Fact]] = [start: []]
             var frontier = [start]
             var depth = 0
-            while depth < 4 && !frontier.isEmpty {
+            while depth < depthLimit && !frontier.isEmpty {
                 var next: [Int64] = []
                 for node in frontier {
                     // Parties tied to everything are not followed past: they explain nothing.
-                    if node != start && (graph.degree[node] ?? 0) > 60 { continue }
+                    if node != start && (graph.degree[node] ?? 0) > hub { continue }
                     for f in graph.around(node).prefix(200) {
                         let other = f.subject == node ? f.object : f.subject
                         if reached[other] != nil { continue }
@@ -206,7 +210,7 @@ public enum Connections {
         return byScore(order.flatMap { groups[$0]!.prefix(3) })
     }
 
-    // ---- Timing ---------------------------------------------------------------------
+    // ---- Dates and circles (used by the timing patterns) ------------------------------
 
     /// A date as comparable parts; nil when there is none.
     public static func when(_ date: String) -> (year: Int, month: Int, day: Int)? {
@@ -233,13 +237,13 @@ public enum Connections {
         return a.day > 0 && b.day > 0 && a.day < b.day
     }
 
-    static func years(_ first: String, _ second: String) -> Double {
+    public static func years(_ first: String, _ second: String) -> Double {
         guard let a = when(first), let b = when(second) else { return 9 }
         return abs(Double(b.year - a.year) + Double(b.month - a.month) / 12.0)
     }
 
     /// A party with the organizations it works for or leads, and the people working for it.
-    static func circle(_ graph: Graph, _ actor: Int64) -> Set<Int64> {
+    public static func circle(_ graph: Graph, _ actor: Int64) -> Set<Int64> {
         func tie(_ f: Fact) -> Bool { ["works_for", "leads", "member_of", "owns", "part_of", "founded"].contains(f.relation) }
         var circle: Set<Int64> = [actor]
         let near = graph.around(actor).filter(tie).map { $0.subject == actor ? $0.object : $0.subject }
@@ -251,55 +255,6 @@ public enum Connections {
             }
         }
         return circle
-    }
-
-    /// Orders of events reporters look for: money then a favor; a warning then a denial or
-    /// decision; a job then oversight of the same party (or the reverse).
-    static func timing(_ graph: Graph, _ actors: OrderedIds, _ caseSources: Set<Int64>, _ titles: [Int64: String]) -> [Link] {
-        let dated = graph.facts.filter { DotnetText.length($0.date) >= 4 }
-        let relevant = dated.filter { actors.contains($0.subject) || actors.contains($0.object) }
-        var results: [Link] = []
-        func link(_ kind: String, _ title: String, _ first: Fact, _ second: Fact, _ why: String) -> Link {
-            let sources = Set([first.source, second.source]).count
-            let score = (1 / (1 + years(first.date, second.date))) * (sources == 2 ? 1.3 : 1) * graph.rarity(first.subject) * 2
-            return make("timing", "timing:\(kind):\(min(first.id, second.id))-\(max(first.id, second.id))", title,
-                        why + "\n" + line(first, titles) + "\n" + line(second, titles), [first.id, second.id], score)
-        }
-        for money in relevant where Facts.family(money.relation) == "money" && money.object > 0 {
-            let payer = circle(graph, money.subject)
-            let payee = circle(graph, money.object)
-            for favor in dated where Facts.family(favor.relation) == "favor" && favor.object > 0 && favor.id != money.id
-                && before(money.date, favor.date) && years(money.date, favor.date) <= 4 {
-                if (payee.contains(favor.subject) && payer.contains(favor.object)) || (payee.contains(favor.object) && payer.contains(favor.subject)) {
-                    results.append(link("money-favor",
-                                        "\(money.subjectName) \(Facts.phrase(money.relation)) \(money.objectName) (\(money.date)), then \(favor.subjectName) \(Facts.phrase(favor.relation)) \(favor.objectName) (\(favor.date))",
-                                        money, favor, "Money, then a favor between the same circles. Timing alone proves nothing; look for who decided and why."))
-                }
-            }
-        }
-        for warning in relevant where Facts.family(warning.relation) == "warning" {
-            let knower = warning.relation == "warned" && warning.object > 0 ? warning.object : warning.subject
-            let around = circle(graph, knower)
-            for after in dated where ["denied", "said", "decided", "approved"].contains(after.relation) && around.contains(after.subject)
-                && after.id != warning.id && before(warning.date, after.date) && years(warning.date, after.date) <= 5 {
-                results.append(link("knew-then",
-                                    "\(graph.names[knower] ?? warning.subjectName) was warned or knew (\(warning.date)), then \(after.subjectName) \(Facts.phrase(after.relation)) \(after.target) (\(after.date))",
-                                    warning, after, "Knowledge before a public statement or decision. Check what was said or done, and what was known at that moment."))
-            }
-        }
-        for job in relevant where (job.relation == "works_for" || job.relation == "leads") && job.object > 0 {
-            for oversight in dated where ["regulates", "approved", "decided", "investigated"].contains(oversight.relation) && oversight.id != job.id {
-                let sameParty = oversight.object == job.object && circle(graph, oversight.subject).contains(job.subject)
-                if !sameParty || years(job.date, oversight.date) > 6 { continue }
-                if before(job.date, oversight.date) || before(oversight.date, job.date) {
-                    results.append(link("revolving-door",
-                                        "\(job.subjectName) \(Facts.phrase(job.relation)) \(job.objectName) (\(job.date)) and \(oversight.subjectName) \(Facts.phrase(oversight.relation)) \(oversight.objectName) (\(oversight.date))",
-                                        job, oversight, "A job with a party and oversight of the same party, close in time."))
-                }
-            }
-        }
-        var seen = Set<Units>()
-        return byScore(results.filter { seen.insert(Units($0.signature)).inserted })
     }
 
     // ---- Elsewhere ------------------------------------------------------------------
@@ -333,12 +288,12 @@ public enum Connections {
     // ---- Similar --------------------------------------------------------------------
 
     /// Facts elsewhere in the newsroom that say nearly the same thing as this case's facts.
-    public static func similar(_ desk: Desk, _ inCase: [Fact], _ caseSources: Set<Int64>, _ titles: [Int64: String], _ caseOf: [Int64: String]) throws -> [Link] {
+    public static func similar(_ desk: Desk, _ inCase: [Fact], _ caseSources: Set<Int64>, _ titles: [Int64: String], _ caseOf: [Int64: String], distance: Double = 0.2) throws -> [Link] {
         var seen = Set<Int64>()
         var out: [Link] = []
         for f in inCase {
             guard let vector = try desk.vectorOf(true, f.id) else { continue }
-            let near = try desk.nearest(true, vector, 10).filter { $0.distance < 0.2 && $0.id != f.id }
+            let near = try desk.nearest(true, vector, 10).filter { $0.distance < distance && $0.id != f.id }
             let others = try desk.factsByIds(near.map(\.id)).filter { $0.modality != "not" && !caseSources.contains($0.source) && seen.insert($0.id).inserted }
             if others.isEmpty { continue }
             var places: [String] = []

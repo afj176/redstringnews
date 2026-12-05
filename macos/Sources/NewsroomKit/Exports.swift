@@ -173,7 +173,7 @@ public enum Exports {
         if !b.passages.isEmpty {
             md.appendLine("\n## Passages\n")
             for (p, note) in b.passages {
-                md.appendLine("> \(DotnetText.trim(Patterns.whitespace.replace(p.text, " "))) [\(b.number(p.article))]\n")
+                md.appendLine("> \(DotnetText.trim(Regexes.whitespace.replace(p.text, " "))) [\(b.number(p.article))]\n")
                 if !note.isEmpty { md.appendLine("Note: \(note)\n") }
             }
         }
