@@ -1,0 +1,10 @@
+{
+  "kind": "chain",
+  "limit": 6,
+  "order": "score",
+  "patterns": [
+    { "id": "chain.all-short", "operator": "routes", "most": 3, "fixture": "patterns/chain.all-short.json" },
+    { "id": "chain.cross-case", "operator": "crosscase", "most": 3, "fixture": "patterns/chain.cross-case.json" },
+    { "id": "chain.board-closure", "operator": "closure", "most": 3, "fixture": "patterns/chain.board-closure.json" }
+  ]
+}

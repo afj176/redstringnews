@@ -45,6 +45,7 @@ pub mod ontology;
 pub mod packs;
 pub mod patterns;
 pub mod protection;
+pub mod reach;
 pub mod records;
 pub mod research;
 pub mod sample;

@@ -984,6 +984,7 @@ same checks.
 | **12. Deferred patterns: the language as it is** (built) | `time.gap`, `office.vacancy-exploit`, `topic.topic-migration`, `doc.leak-match`, written in the phase 2 language with no engine change | each pattern's fixture, with its near misses, passes on all platforms |
 | **13. Deferred patterns: new relations** (built) | `due_by`, `uses_exemption`, `disclosed`, `cites`, `version_of`, `went_dark` in `relations.json` with their wordings; `time.just-before-deadline`, `time.just-after-deadline`, `place.dark-period`, `doc.citation-loop`, `doc.version-drift`, `tie.hidden-direction`, `rule.loophole-users`; the `time.regular-cycle` breaker (§6.2) | each fixture passes on all platforms; the tree still has 29 families |
 | **14. Deferred patterns: names and source kinds** (built) | the tests `name(x) fits name(y)` (with `nicknames.json`) and `s.source is k`; `identity.initials-match`, `absent.coverage`; fixtures may give their sources | both fixtures pass on all platforms |
+| **15. Deferred patterns: paths** (built) | the operators `routes`, `crosscase`, `closure` (`patterns.md` §7.1) in `reach.json`: `chain.all-short`, `chain.cross-case`, `chain.board-closure`; fixtures may say which other case holds a source | the three fixtures pass on all platforms |
 
 Phase 4 built most of §4.1–4.7 and 4.9–4.15 under the ids listed there, plus a few more of its
 own (`shared/patterns/`). It left 19 for later, because they needed what the app did not yet read.
@@ -1009,9 +1010,14 @@ Phase 14 gave the language two tests (`patterns.md` §4):
 - `s.source is k`: `absent.coverage`, a large sum, favor or harm from a public record that no news or
   web source on file covers.
 
+Phase 15 added three path operators (`patterns.md` §7.1):
+- `routes`: `chain.all-short`, two ends joined by two or more shortest routes, named together.
+- `crosscase`: `chain.cross-case`, a case party's shortest route to a party that only other cases'
+  sources name, with that case's label.
+- `closure`: `chain.board-closure`, two board parties nothing joins, and one source that names a
+  party near each. It never adds the missing tie (§13); it says which source to read for one.
+
 Still left:
-- Need path operators: other cases and missing paths (`chain.cross-case`, `chain.board-closure`,
-  `chain.all-short`).
 - Need inputs the app does not read at all:
   - pictures tied to the party they show (`identity.same-photo`);
   - unnamed parties kept by extraction (`identity.unnamed-official`);

@@ -72,6 +72,8 @@ pub struct Rule {
     pub kinds: Vec<String>,
     pub prefixes: Vec<String>,
     pub none: bool,
+    /// Pattern id prefixes the rule never runs on.
+    pub except: Vec<String>,
 }
 
 const LINK_SLOTS: [&str; 9] = ["l1", "l2", "l3", "l4", "l5", "l6", "l7", "l8", "l9"];
@@ -346,7 +348,7 @@ pub fn read_rule(o: &Value) -> Result<Rule> {
     if pattern.match_.iter().any(|m| preset.contains(&m.as_)) {
         return Err(Error::InvalidData(format!("A rule slot takes a given name in {id}")));
     }
-    Ok(Rule { pattern, each, kinds: strings_of(o, "kinds"), prefixes: strings_of(o, "patterns"), none: o.get("none").and_then(Value::as_bool).unwrap_or(false) })
+    Ok(Rule { pattern, each, kinds: strings_of(o, "kinds"), prefixes: strings_of(o, "patterns"), none: o.get("none").and_then(Value::as_bool).unwrap_or(false), except: strings_of(o, "except") })
 }
 
 const KNOWN: [&str; 11] = ["id", "name", "title", "why", "strength", "dated", "match", "where", "operator", "fixture", "key"];
@@ -637,6 +639,9 @@ pub fn run(set: &Set, p: &Pattern, c: &Context) -> Result<Vec<Link>> {
         },
         "network" => crate::network::run(&set.kind, p, c),
         "shape" => Ok(crate::shapes::run(&set.kind, p, c)),
+        "routes" => Ok(crate::reach::routes(&set.kind, c, param_int(p, "most", 3) as usize)),
+        "crosscase" => Ok(crate::reach::cross_case(&set.kind, c, param_int(p, "most", 3) as usize)),
+        "closure" => Ok(crate::reach::closure(&set.kind, c, param_int(p, "most", 3) as usize)),
         "" => Ok(matches(set, p, c)),
         other => Err(Error::InvalidData(format!("Unknown operator {other}"))),
     }
@@ -1335,7 +1340,10 @@ fn ends(f: &Fact, suffix: &str) -> HashMap<String, i64> {
 /// The lines a rule writes for a link, in order: one per item it fires on.
 pub fn rule_lines(r: &Rule, text: &str, link: &Link, facts: &[&Fact], parties: &[i64], c: &Context) -> Vec<String> {
     let mut lines = Vec::new();
-    if (!r.kinds.is_empty() && !r.kinds.contains(&link.kind)) || (!r.prefixes.is_empty() && !r.prefixes.iter().any(|x| link.pattern.starts_with(x.as_str()))) {
+    if (!r.kinds.is_empty() && !r.kinds.contains(&link.kind))
+        || (!r.prefixes.is_empty() && !r.prefixes.iter().any(|x| link.pattern.starts_with(x.as_str())))
+        || r.except.iter().any(|x| link.pattern.starts_with(x.as_str()))
+    {
         return lines;
     }
     let any_slot = |name: &str| Slot { as_: name.to_string(), relation: vec!["any".into()], subject: String::new(), object: String::new(), party: false, absent: false, either: false };

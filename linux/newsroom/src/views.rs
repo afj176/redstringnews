@@ -206,7 +206,7 @@ pub fn why_not(c: &Context, a: i64, b: i64) -> Result<Vec<Path>> {
 
 /// Every shortest path from a to b of at most [`DEPTH`] facts, each hop by its lowest fact id;
 /// ordered by fact ids (one by one, then by length). Each is its parties and its facts.
-fn shortest(c: &Context, a: i64, b: i64, hubs: bool) -> Vec<(Vec<i64>, Vec<i64>)> {
+pub(crate) fn shortest(c: &Context, a: i64, b: i64, hubs: bool) -> Vec<(Vec<i64>, Vec<i64>)> {
     let g = &c.graph;
     let mut near: HashMap<i64, BTreeMap<i64, i64>> = HashMap::new();
     let mut near_of = |p: i64| -> BTreeMap<i64, i64> {

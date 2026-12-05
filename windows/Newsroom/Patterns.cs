@@ -33,7 +33,7 @@ public static class Patterns
     public sealed record Set(string Kind, int Limit, string Order, List<Pattern> Patterns);
 
     /// <summary>A breaker written as data (breakers.md 6): a search run for each link, fact, pair or party.</summary>
-    public sealed record Rule(Pattern Pattern, string Each, string[] Kinds, string[] Prefixes, bool None);
+    public sealed record Rule(Pattern Pattern, string Each, string[] Kinds, string[] Prefixes, bool None, string[] Except);
 
     static readonly string[] linkSlots = ["l1", "l2", "l3", "l4", "l5", "l6", "l7", "l8", "l9"];
 
@@ -56,7 +56,7 @@ public static class Patterns
         if (pattern.Match.Any(m => preset.Contains(m.As)))
             throw new InvalidDataException("A rule slot takes a given name in " + o["id"]);
         string[] List(string key) => o[key]?.AsArray().Select(x => x!.ToString()).ToArray() ?? [];
-        return new(pattern, each, List("kinds"), List("patterns"), o["none"]?.GetValue<bool>() ?? false);
+        return new(pattern, each, List("kinds"), List("patterns"), o["none"]?.GetValue<bool>() ?? false, List("except"));
     }
 
     /// <summary>Each rule's pattern with the slots it is given, by how many link facts and which given slots.</summary>
@@ -67,7 +67,8 @@ public static class Patterns
     {
         var lines = new List<string>();
         if (r.Kinds.Length > 0 && !r.Kinds.Contains(link.Kind)
-            || r.Prefixes.Length > 0 && !r.Prefixes.Any(x => link.Pattern.StartsWith(x, StringComparison.Ordinal)))
+            || r.Prefixes.Length > 0 && !r.Prefixes.Any(x => link.Pattern.StartsWith(x, StringComparison.Ordinal))
+            || r.Except.Any(x => link.Pattern.StartsWith(x, StringComparison.Ordinal)))
             return lines;
         var head = facts.Take(linkSlots.Length).Select((f, i) => new Slot(linkSlots[i], ["any"], "", "", false, false, false)).ToList();
 
@@ -539,6 +540,12 @@ public static class Patterns
                 return Network.Run(set.Kind, p, c);
             case "shape":
                 return Shapes.Run(set.Kind, p, c);
+            case "routes":
+                return Reach.Routes(set.Kind, c, Param(p, "most", 3));
+            case "crosscase":
+                return Reach.CrossCase(set.Kind, c, Param(p, "most", 3));
+            case "closure":
+                return Reach.Closure(set.Kind, c, Param(p, "most", 3));
             case "":
                 return Matches(set, p, c);
             default:

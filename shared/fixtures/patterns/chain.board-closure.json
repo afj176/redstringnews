@@ -1,0 +1,133 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Ann Pike",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Acme Builders paid Ann Pike."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Ann Pike",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 5,
+      "objectName": "Port Council",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Ann Pike works for the Port Council."
+    },
+    {
+      "id": 3,
+      "subject": 10,
+      "subjectName": "Delta Shipping",
+      "subjectKind": "organization",
+      "relation": "contracted_with",
+      "object": 7,
+      "objectName": "Tern Logistics",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Delta Shipping contracted with Tern Logistics."
+    },
+    {
+      "id": 4,
+      "subject": 8,
+      "subjectName": "Rook Partners",
+      "subjectKind": "organization",
+      "relation": "owns",
+      "object": 7,
+      "objectName": "Tern Logistics",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Rook Partners owns Tern Logistics."
+    },
+    {
+      "id": 5,
+      "subject": 2,
+      "subjectName": "Ann Pike",
+      "subjectKind": "person",
+      "relation": "said",
+      "object": 0,
+      "objectName": "",
+      "objectKind": "",
+      "date": "",
+      "source": 5,
+      "quote": "Ann Pike told the harbor forum the berth plan was settled.",
+      "value": "the berth plan was settled"
+    },
+    {
+      "id": 6,
+      "subject": 8,
+      "subjectName": "Rook Partners",
+      "subjectKind": "organization",
+      "relation": "said",
+      "object": 0,
+      "objectName": "",
+      "objectKind": "",
+      "date": "",
+      "source": 5,
+      "quote": "Rook Partners told the same forum it would bid.",
+      "value": "it would bid"
+    },
+    {
+      "id": 7,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "said",
+      "object": 0,
+      "objectName": "",
+      "objectKind": "",
+      "date": "",
+      "source": 6,
+      "quote": "Acme Builders said at the trade fair it wanted the berth.",
+      "value": "it wanted the berth"
+    },
+    {
+      "id": 8,
+      "subject": 7,
+      "subjectName": "Tern Logistics",
+      "subjectKind": "organization",
+      "relation": "said",
+      "object": 0,
+      "objectName": "",
+      "objectKind": "",
+      "date": "",
+      "source": 6,
+      "quote": "Tern Logistics said at the trade fair it would expand.",
+      "value": "it would expand"
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [
+    1,
+    5,
+    10
+  ],
+  "fine": {},
+  "expect": [
+    {
+      "signature": "chain:closure:1-10",
+      "title": "No sourced path joins Acme Builders and Delta Shipping; Acme Builders and Tern Logistics are both named in source 6, and a tie between them would close the gap",
+      "score": 0.3
+    },
+    {
+      "signature": "chain:closure:5-10",
+      "title": "No sourced path joins Port Council and Delta Shipping; Ann Pike and Rook Partners are both named in source 5, and a tie between them would close the gap",
+      "score": 0.15
+    }
+  ]
+}

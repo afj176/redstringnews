@@ -141,7 +141,7 @@ public static class WhyNot
     }
 
     /// <summary>Every shortest path from a to b of at most <see cref="Depth"/> facts, each hop by its lowest fact id; ordered by fact ids.</summary>
-    static List<(long[] Parties, long[] Facts)> Shortest(Patterns.Context c, long a, long b, bool hubs)
+    internal static List<(long[] Parties, long[] Facts)> Shortest(Patterns.Context c, long a, long b, bool hubs)
     {
         var g = c.Graph;
         var near = new Dictionary<long, SortedDictionary<long, long>>();
@@ -207,6 +207,148 @@ public static class WhyNot
                 return x.Length.CompareTo(y.Length);
             }))
             .ToList();
+    }
+}
+
+/// <summary>
+/// The path operators of patterns.md 7.1: every shortest route between two ends, a case party's
+/// routes into parties only other cases know, and, for board parties nothing joins, the one source
+/// that names a party on each side.
+/// </summary>
+public static class Reach
+{
+    static string Name(Connections.Graph g, long p) => g.Names.GetValueOrDefault(p, "?");
+
+    static string Lines(Patterns.Context c, IEnumerable<long> facts)
+    {
+        var byId = c.Graph.Facts.ToDictionary(f => f.Id);
+        return string.Join("\n", facts.Select(id => Connections.Line(byId[id], c.Titles)));
+    }
+
+    /// <summary>How many facts each party is from a, up to max, never passing through a party with more than <see cref="WhyNot.Hub"/> facts other than a.</summary>
+    public static Dictionary<long, int> Distances(Patterns.Context c, long a, int max)
+    {
+        var g = c.Graph;
+        var depth = new Dictionary<long, int> { [a] = 0 };
+        var frontier = new List<long> { a };
+        for (var d = 1; d <= max && frontier.Count > 0; d++)
+        {
+            var next = new List<long>();
+            foreach (var p in frontier)
+            {
+                if (p != a && g.Degree.GetValueOrDefault(p) > WhyNot.Hub)
+                    continue;
+                foreach (var q in g.Around(p).Select(f => f.Subject == p ? f.Object : f.Subject).Where(q => q != p).Distinct().Order())
+                    if (depth.TryAdd(q, d))
+                        next.Add(q);
+            }
+            frontier = next;
+        }
+        return depth;
+    }
+
+    /// <summary>chain.all-short: for each pair of ends with two or more shortest routes of 2 to 4 facts, one link naming them.</summary>
+    public static IEnumerable<Link> Routes(string kind, Patterns.Context c, int most)
+    {
+        var g = c.Graph;
+        var links = new List<Link>();
+        for (var i = 0; i < c.Ends.Count; i++)
+            for (var j = i + 1; j < c.Ends.Count; j++)
+            {
+                var (a, b) = (c.Ends[i], c.Ends[j]);
+                var paths = WhyNot.Shortest(c, a, b, false).Where(p => p.Facts.Length >= 2).ToList();
+                if (paths.Count < 2)
+                    continue;
+                var shown = paths.Take(most).ToList();
+                var through = string.Join("; ", shown.Select(p => string.Join(" and ", p.Parties[1..^1].Select(m => Name(g, m)))));
+                var more = paths.Count > most ? $"; and {paths.Count - most} more" : "";
+                var facts = shown.SelectMany(p => p.Facts).Distinct().ToArray();
+                links.Add(new(0, 0, kind, $"{kind}:routes:{Math.Min(a, b)}-{Math.Max(a, b)}",
+                    $"{Name(g, a)} ↔ {Name(g, b)}: {paths.Count} routes of {paths[0].Facts.Length} facts, through {through}{more}",
+                    "Every shortest route between them:\n" + Lines(c, facts),
+                    facts, Math.Round(Math.Min(paths.Count, most) / (2.0 * paths[0].Facts.Length), 3), "new", ""));
+            }
+        return links;
+    }
+
+    /// <summary>chain.cross-case: for each end, the nearest parties that only other cases' sources name: no fact from the case or from a source of no case.</summary>
+    public static IEnumerable<Link> CrossCase(string kind, Patterns.Context c, int most)
+    {
+        var g = c.Graph;
+        var elsewhere = new HashSet<long>();
+        var label = new Dictionary<long, string>();
+        foreach (var f in g.Facts)
+            foreach (var p in f.Object > 0 ? new[] { f.Subject, f.Object } : [f.Subject])
+                if (!c.CaseSources.Contains(f.Source) && c.CaseOf.TryGetValue(f.Source, out var l))
+                    label.TryAdd(p, l);
+                else
+                    elsewhere.Add(p);
+        var links = new List<Link>();
+        foreach (var a in c.Ends)
+        {
+            var found = Distances(c, a, WhyNot.Depth)
+                .Where(e => e.Value > 0 && !elsewhere.Contains(e.Key) && label.ContainsKey(e.Key))
+                .OrderBy(e => e.Value).ThenBy(e => e.Key).Take(most).Select(e => e.Key).ToList();
+            foreach (var b in found)
+            {
+                var (parties, facts) = WhyNot.Shortest(c, a, b, false)[0];
+                var middle = string.Join(", ", parties[1..^1].Select(m => Name(g, m)));
+                links.Add(new(0, 0, kind, $"{kind}:cross-case:{a}-{b}",
+                    facts.Length == 1 ? $"{Name(g, a)} is tied directly to {Name(g, b)}, of {label[b]}" : $"{Name(g, a)} reaches {Name(g, b)}, of {label[b]}, through {middle}",
+                    $"Only other cases' sources name {Name(g, b)}, first {label[b]}:\n" + Lines(c, facts),
+                    facts, Math.Round(1.5 * g.Rarity(b) / facts.Length, 3), "new", ""));
+            }
+        }
+        return links;
+    }
+
+    /// <summary>chain.board-closure: for board parties no path joins, a party near each that one source names, with no fact between them.</summary>
+    public static IEnumerable<Link> Closure(string kind, Patterns.Context c, int most)
+    {
+        var g = c.Graph;
+        var named = new Dictionary<long, SortedDictionary<long, long>>();
+        var sourcesOf = new Dictionary<long, SortedSet<long>>();
+        foreach (var f in g.Facts)
+            foreach (var p in f.Object > 0 ? new[] { f.Subject, f.Object } : [f.Subject])
+            {
+                var at = named.TryGetValue(f.Source, out var n) ? n : named[f.Source] = [];
+                if (!at.TryGetValue(p, out var id) || f.Id < id)
+                    at[p] = f.Id;
+                (sourcesOf.TryGetValue(p, out var s) ? s : sourcesOf[p] = []).Add(f.Source);
+            }
+        var board = c.Board.Where(g.Names.ContainsKey).Order().ToList();
+        var links = new List<Link>();
+        for (var i = 0; i < board.Count && links.Count < most; i++)
+            for (var j = i + 1; j < board.Count && links.Count < most; j++)
+            {
+                var (a, b) = (board[i], board[j]);
+                if (WhyNot.Shortest(c, a, b, false).Count > 0)
+                    continue;
+                var (da, db) = (Distances(c, a, 2), Distances(c, b, 2));
+                (int Gap, long S, long X, long Y)? best = null;
+                foreach (var (x, dx) in da.OrderBy(e => e.Key))
+                    foreach (var s in sourcesOf.GetValueOrDefault(x) ?? [])
+                        foreach (var y in named[s].Keys)
+                        {
+                            if (y == x || !db.TryGetValue(y, out var dy) || dx + dy + 1 > WhyNot.Depth || g.Around(x).Any(f => f.Subject == y || f.Object == y))
+                                continue;
+                            var here = (dx + dy, s, x, y);
+                            if (best is not { } w || here.CompareTo(w) < 0)
+                                best = here;
+                        }
+                if (best is not { } k)
+                    continue;
+                var facts = (k.X == a ? [] : WhyNot.Shortest(c, a, k.X, false)[0].Facts)
+                    .Append(named[k.S][k.X]).Append(named[k.S][k.Y])
+                    .Concat(k.Y == b ? [] : WhyNot.Shortest(c, k.Y, b, false)[0].Facts)
+                    .Distinct().ToArray();
+                var title = c.Titles.GetValueOrDefault(k.S, "source " + k.S);
+                links.Add(new(0, 0, kind, $"{kind}:closure:{a}-{b}",
+                    $"No sourced path joins {Name(g, a)} and {Name(g, b)}; {Name(g, k.X)} and {Name(g, k.Y)} are both named in {title}, and a tie between them would close the gap",
+                    $"Read {title} for a tie between {Name(g, k.X)} and {Name(g, k.Y)}; nothing on file joins them yet.\n" + Lines(c, facts),
+                    facts, Math.Round(0.6 / (1 + k.Gap), 3), "new", ""));
+            }
+        return links;
     }
 }
 

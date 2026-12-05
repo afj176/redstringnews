@@ -1915,7 +1915,11 @@ fn matched(set: &newsroom::patterns::Set, pattern: &newsroom::patterns::Pattern,
     let case_sources = ids("case").into_iter().collect();
     let board = newsroom::text::distinct(ids("board"));
     let titles = newsroom::text::distinct(facts.iter().map(|f| f.source)).into_iter().map(|id| (id, format!("source {id}"))).collect();
-    let mut context = connections::context(facts, case_sources, &board, titles, Default::default(), None);
+    let case_of = fixture["cases"]
+        .as_object()
+        .map(|o| o.iter().filter_map(|(k, v)| Some((k.parse::<i64>().ok()?, v.as_str().unwrap_or("").to_string()))).collect())
+        .unwrap_or_default();
+    let mut context = connections::context(facts, case_sources, &board, titles, case_of, None);
     let fine: std::collections::HashMap<i64, String> = fixture["fine"]
         .as_object()
         .map(|o| o.iter().filter_map(|(k, v)| Some((k.parse::<i64>().ok()?, v.as_str().unwrap_or("").to_string()))).collect())

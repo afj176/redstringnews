@@ -121,6 +121,8 @@ public enum Patterns {
         public let kinds: [String]
         public let prefixes: [String]
         public let none: Bool
+        /// Pattern id prefixes the rule never runs on.
+        public let except: [String]
         /// The rule's pattern with the slots it is given, by how many link facts and which given slots.
         var layouts = Memo<Pattern>()
     }
@@ -161,14 +163,15 @@ public enum Patterns {
             throw NewsroomError.invalidData("A rule slot takes a given name in " + id)
         }
         func list(_ key: String) -> [String] { o[key]?.array?.map(\.text) ?? [] }
-        return Rule(pattern: pattern, each: each, kinds: list("kinds"), prefixes: list("patterns"), none: o["none"]?.bool ?? false)
+        return Rule(pattern: pattern, each: each, kinds: list("kinds"), prefixes: list("patterns"), none: o["none"]?.bool ?? false, except: list("except"))
     }
 
     /// The lines a rule writes for a link, in order: one per item it fires on.
     public static func ruleLines(_ r: Rule, _ text: String, _ link: Link, _ facts: [Fact], _ parties: [Int64], _ c: Context) -> [String] {
         var lines: [String] = []
         if (!r.kinds.isEmpty && !r.kinds.contains(link.kind))
-            || (!r.prefixes.isEmpty && !r.prefixes.contains(where: { DotnetText.startsWithOrdinal(link.pattern, $0) })) {
+            || (!r.prefixes.isEmpty && !r.prefixes.contains(where: { DotnetText.startsWithOrdinal(link.pattern, $0) }))
+            || r.except.contains(where: { DotnetText.startsWithOrdinal(link.pattern, $0) }) {
             return lines
         }
         let head = facts.prefix(linkSlots.count).enumerated().map { (i, _) in
@@ -719,6 +722,12 @@ public enum Patterns {
             return try Network.run(set.kind, p, c)
         case "shape":
             return Shapes.run(set.kind, p, c)
+        case "routes":
+            return Reach.routes(set.kind, c, Int(p.param("most")?.int ?? 3))
+        case "crosscase":
+            return Reach.crossCase(set.kind, c, Int(p.param("most")?.int ?? 3))
+        case "closure":
+            return Reach.closure(set.kind, c, Int(p.param("most")?.int ?? 3))
         case "":
             return matches(set, p, c)
         default:
