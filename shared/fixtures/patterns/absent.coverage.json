@@ -1,0 +1,141 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Port Authority",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 2,
+      "objectName": "Marlow Dredging",
+      "objectKind": "organization",
+      "date": "2021-03",
+      "source": 1,
+      "quote": "The Port Authority awarded Marlow Dredging a $12 million dredging contract.",
+      "amount": "$12 million"
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Kestrel Holdings",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 4,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "2021-04",
+      "source": 2,
+      "quote": "Kestrel Holdings paid Gull Dredging $3 million.",
+      "amount": "$3 million"
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Kestrel Holdings",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 4,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "2021-04",
+      "source": 3,
+      "quote": "Kestrel Holdings paid Gull Dredging $3 million, filings show.",
+      "amount": "$3 million"
+    },
+    {
+      "id": 4,
+      "subject": 5,
+      "subjectName": "Tern Logistics",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 6,
+      "objectName": "Ann Pike",
+      "objectKind": "person",
+      "date": "2021-06",
+      "source": 4,
+      "quote": "Tern Logistics paid Ann Pike $5,000.",
+      "amount": "$5,000"
+    },
+    {
+      "id": 5,
+      "subject": 1,
+      "subjectName": "Port Authority",
+      "subjectKind": "organization",
+      "relation": "granted_permit_to",
+      "object": 5,
+      "objectName": "Tern Logistics",
+      "objectKind": "organization",
+      "date": "2021-07",
+      "source": 5,
+      "quote": "The Port Authority granted Tern Logistics a berth permit."
+    },
+    {
+      "id": 6,
+      "subject": 5,
+      "subjectName": "Tern Logistics",
+      "subjectKind": "organization",
+      "relation": "received_from",
+      "object": 1,
+      "objectName": "Port Authority",
+      "objectKind": "organization",
+      "date": "2021-07",
+      "source": 6,
+      "quote": "Tern Logistics received a berth permit from the Port Authority, a local blog noted."
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Contract award",
+      "url": "https://www.usaspending.gov/award/PORT-1",
+      "date": "2021-03-15"
+    },
+    {
+      "id": 2,
+      "title": "Kestrel 10-K",
+      "url": "https://www.sec.gov/Archives/kestrel-10k",
+      "date": "2021-05-01"
+    },
+    {
+      "id": 3,
+      "title": "Kestrel paid Gull",
+      "url": "https://news.example/2021/05/kestrel-gull",
+      "date": "2021-05-03"
+    },
+    {
+      "id": 4,
+      "title": "Tern filing",
+      "url": "https://www.sec.gov/Archives/tern",
+      "date": "2021-07-01"
+    },
+    {
+      "id": 5,
+      "title": "Permit register",
+      "url": "https://www.federalregister.gov/permits/tern",
+      "date": "2021-07-02"
+    },
+    {
+      "id": 6,
+      "title": "Harbor notes",
+      "url": "https://blog.example/harbor-notes",
+      "date": ""
+    }
+  ],
+  "case": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "board": [],
+  "fine": {},
+  "expect": [
+    {
+      "signature": "timing:absent.coverage:1",
+      "title": "On the public record, and in no news source on file: Port Authority awarded a contract to Marlow Dredging (2021-03)",
+      "score": 0.345
+    }
+  ]
+}

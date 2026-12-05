@@ -1,6 +1,6 @@
 # Patterns: the language connections are written in
 
-Status: **built** (connections phases 2, 4, 5 and 6). This is the exact contract every engine follows;
+Status: **built** (connections phases 2, 4, 5, 6 and 14). This is the exact contract every engine follows;
 `connections.md` §3 is the design it grows toward. When the language gains a test, it is added
 here first and to every engine in the same pull request.
 
@@ -172,6 +172,8 @@ is "full" when it has 10 characters. Text tests lower-case the field and look fo
 | `kind(x) is k` | the party's kind is `k` (from the first usable fact naming it, as subject kind or object kind) |
 | `kind(x) is kind(y)` | both kinds are known and equal |
 | `fine(x) is k` | the party's finer kind (`actors.fine`) is `k` or starts with `k/` |
+| `name(x) fits name(y)` | both are parties above 0, they differ, and their names fit (§4.3) |
+| `s.source is k or k` | the kind of slot `s`'s source (`SourceKinds.Of`, `data.md` §11) is one of the words |
 | `x in case` | the party is one of the case's parties |
 | `x on board` | the party is on the case's board |
 | `degree(x) >= n`, `degree(x) <= n` | the number of usable facts touching the party |
@@ -192,6 +194,9 @@ comma and a space. A test the engine cannot read, or one that names a slot the p
 have, stops the pattern files from loading. When a test names a slot that has no fact (a breaker
 rule's `l3` on a two-fact link, `breakers.md` §6), it fails.
 
+A source's kind is read from the source as the desk keeps it, or, in a fixture, from its `sources`
+(§8). A source known neither way is read with an empty URL and date, so it is `web`.
+
 ### 4.1 Circle
 
 The circle of a party: the party; every party joined to it by a usable fact whose relation is
@@ -206,6 +211,21 @@ that **held** at the date (either direction); and from each of those parties wit
 facts, every party joined to it by a usable fact under `identity` or `ownership` that held at the
 date. A tie holds at a date when the date is empty, or the tie is not dated certainly after it and
 has no `until` certainly before it (`Connections.Held`).
+
+### 4.3 Names that fit
+
+`Ontology.NamesFit(a, b)`. Each name is split into words after `Ontology.Norm`, so dots and hyphens
+separate words. The two names fit when:
+- each has at least two words;
+- their last words (the surnames) are equal;
+- the word lists are not equal;
+- the given names agree: the first given name of the name with fewer words (the first name, on a
+  tie) agrees with the other's first given name, and each of its further given names agrees with a
+  later given name of the other, in order (each one searched for from just after the last agreed).
+
+Two given names agree when they are equal, when one is a single letter that begins the other, or
+when some group of `shared/ontology/nicknames.json` (`{"nicknames": [[names…], …]}`) holds both. A
+name may be in more than one group.
 
 ## 5. Templates
 
@@ -266,7 +286,8 @@ A fixture is JSON:
 ```
 
 `case` is the case's source ids, `board` the party ids on its board, `fine` the finer kinds of
-parties by id. Fields left out take `""`, `0` or `"stated"`; other fields (the seed library's
+parties by id. An optional `sources`, `[{"id", "title", "url", "date"}]`, gives the sources the
+`source` test reads. Fields left out take `""`, `0` or `"stated"`; other fields (the seed library's
 `intend`, the signatures its author meant) are ignored. The fixture holds facts that should match and facts that should not (the
 wrong order, too far apart, outside the circle).
 

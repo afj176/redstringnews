@@ -983,6 +983,7 @@ same checks.
 | **11. Website** (built) | the site describes the engine as it now is | copy only claims what the app does |
 | **12. Deferred patterns: the language as it is** (built) | `time.gap`, `office.vacancy-exploit`, `topic.topic-migration`, `doc.leak-match`, written in the phase 2 language with no engine change | each pattern's fixture, with its near misses, passes on all platforms |
 | **13. Deferred patterns: new relations** (built) | `due_by`, `uses_exemption`, `disclosed`, `cites`, `version_of`, `went_dark` in `relations.json` with their wordings; `time.just-before-deadline`, `time.just-after-deadline`, `place.dark-period`, `doc.citation-loop`, `doc.version-drift`, `tie.hidden-direction`, `rule.loophole-users`; the `time.regular-cycle` breaker (§6.2) | each fixture passes on all platforms; the tree still has 29 families |
+| **14. Deferred patterns: names and source kinds** (built) | the tests `name(x) fits name(y)` (with `nicknames.json`) and `s.source is k`; `identity.initials-match`, `absent.coverage`; fixtures may give their sources | both fixtures pass on all platforms |
 
 Phase 4 built most of §4.1–4.7 and 4.9–4.15 under the ids listed there, plus a few more of its
 own (`shared/patterns/`). It left 19 for later, because they needed what the app did not yet read.
@@ -1002,8 +1003,13 @@ Phase 13 added six relations, so that seven more could be written:
 - `disclosed`: `tie.hidden-direction`.
 - `uses_exemption`: `rule.loophole-users`.
 
+Phase 14 gave the language two tests (`patterns.md` §4):
+- `name(x) fits name(y)`: `identity.initials-match`, two person parties tied to one organization
+  whose names fit by initials or nicknames.
+- `s.source is k`: `absent.coverage`, a large sum, favor or harm from a public record that no news or
+  web source on file covers.
+
 Still left:
-- Need a new test: name parsing (`identity.initials-match`) and source kinds (`absent.coverage`).
 - Need path operators: other cases and missing paths (`chain.cross-case`, `chain.board-closure`,
   `chain.all-short`).
 - Need inputs the app does not read at all:

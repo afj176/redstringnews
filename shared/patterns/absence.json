@@ -274,6 +274,51 @@
     "kind(x) is person"
    ],
    "fixture": "patterns/absent.party.json"
+  },
+  {
+   "id": "absent.coverage",
+   "title": "On the public record, and in no news source on file: {a.subject} {a.phrase} {a.target} ({a.date})",
+   "why": "Under-reported, or the coverage was not read yet. Search the news before calling it unreported.",
+   "strength": 0.8,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "family:money",
+      "family:favor",
+      "family:harm"
+     ],
+     "subject": "x",
+     "object": "o",
+     "party": true
+    },
+    {
+     "as": "e",
+     "relation": [
+      "any"
+     ],
+     "subject": "x",
+     "object": "o",
+     "party": true,
+     "either": true,
+     "absent": true
+    }
+   ],
+   "where": [
+    "a.source is record",
+    {
+     "any": [
+      [
+       "amount(a) >= 1000000"
+      ],
+      [
+       "a.relation in family:favor or family:harm"
+      ]
+     ]
+    },
+    "e.source is wire or web"
+   ],
+   "fixture": "patterns/absent.coverage.json"
   }
  ]
 }
