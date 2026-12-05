@@ -1,0 +1,109 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gov. Hale",
+      "subjectKind": "person",
+      "relation": "leads",
+      "object": 2,
+      "objectName": "State Works",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Gov. Hale leads or led State Works."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Gov. Hale",
+      "subjectKind": "person",
+      "relation": "shareholder_of",
+      "object": 3,
+      "objectName": "Gull Energy",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Gov. Hale holds shares in Gull Energy."
+    },
+    {
+      "id": 3,
+      "subject": 2,
+      "subjectName": "State Works",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 3,
+      "objectName": "Gull Energy",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 3,
+      "quote": "State Works awarded a contract to Gull Energy."
+    },
+    {
+      "id": 4,
+      "subject": 5,
+      "subjectName": "Una Bell",
+      "subjectKind": "person",
+      "relation": "leads",
+      "object": 6,
+      "objectName": "Port Works",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Una Bell leads or led Port Works."
+    },
+    {
+      "id": 5,
+      "subject": 5,
+      "subjectName": "Una Bell",
+      "subjectKind": "person",
+      "relation": "shareholder_of",
+      "object": 4,
+      "objectName": "Ridge Farms",
+      "objectKind": "organization",
+      "date": "",
+      "source": 5,
+      "quote": "Una Bell holds shares in Ridge Farms."
+    },
+    {
+      "id": 6,
+      "subject": 6,
+      "subjectName": "Port Works",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 4,
+      "objectName": "Ridge Farms",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 6,
+      "quote": "Port Works awarded a contract to Ridge Farms."
+    },
+    {
+      "id": 7,
+      "subject": 5,
+      "subjectName": "Una Bell",
+      "subjectKind": "person",
+      "relation": "said",
+      "value": "I declared my interest in Ridge Farms",
+      "date": "2019",
+      "source": 7,
+      "quote": "Una Bell said I declared my interest in Ridge Farms."
+    }
+  ],
+  "case": [
+    3,
+    6
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:office.recusal-missing:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "timing:office.recusal-missing:1-2-3",
+      "title": "Gov. Hale leads State Works, which awarded a contract to Gull Energy; Gov. Hale holds a stake and no disclosure is on record",
+      "score": 1.04
+    }
+  ]
+}

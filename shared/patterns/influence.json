@@ -1,0 +1,124 @@
+{
+ "kind": "timing",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "influence.research-funding-then-finding",
+   "title": "{x} {a.phrase} {u} ({a.date}), then {u} {b.phrase} {b.target} ({b.date})",
+   "why": "Bought science: a funded study finds for the funder.",
+   "strength": 1.2,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "funded",
+      "sponsored_research_by",
+      "paid"
+     ],
+     "subject": "x",
+     "object": "u",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "cleared",
+      "praised",
+      "said",
+      "claimed",
+      "certified"
+     ],
+     "subject": "u"
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 3)",
+    {
+     "any": [
+      [
+       "b.object is x"
+      ],
+      [
+       "b.value has safe or no link or no evidence"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/influence.research-funding-then-finding.json"
+  },
+  {
+   "id": "influence.think-tank-then-bill",
+   "title": "{x} funded {t} ({a.date}), then {t} {b.phrase} {b.target} ({b.date})",
+   "why": "Laundered policy: funding, then a think tank's push on the same lines.",
+   "strength": 1.2,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "funded_think_tank",
+      "funded",
+      "donated_to"
+     ],
+     "subject": "x",
+     "object": "t",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "testified_before",
+      "lobbied",
+      "drafted_for",
+      "sponsored_bill",
+      "pushed_for",
+      "placed_op_ed_in"
+     ],
+     "subject": "t"
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 3)",
+    "fine(t) is organization/think tank"
+   ],
+   "fixture": "patterns/influence.think-tank-then-bill.json"
+  },
+  {
+   "id": "influence.astroturf",
+   "title": "{g} was founded ({f.date}) and funded by {x} within the year ({a.date})",
+   "why": "Fake grassroots: a new group, funded by an interested party.",
+   "strength": 1.3,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "funded",
+      "donated_to",
+      "astroturfed"
+     ],
+     "subject": "x",
+     "object": "g",
+     "party": true
+    },
+    {
+     "as": "f",
+     "relation": [
+      "founded"
+     ],
+     "object": "g",
+     "party": true
+    }
+   ],
+   "where": [
+    "within(f, a, 1)",
+    "fine(g) is group"
+   ],
+   "fixture": "patterns/influence.astroturf.json"
+  }
+ ]
+}

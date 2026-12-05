@@ -1,0 +1,59 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gus Pryor",
+      "subjectKind": "person",
+      "relation": "leads",
+      "object": 2,
+      "objectName": "Pryor Builders",
+      "objectKind": "organization",
+      "date": "2010",
+      "source": 1,
+      "quote": "Gus Pryor leads or led Pryor Builders.",
+      "until": "2018"
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Gus Pryor",
+      "subjectKind": "person",
+      "relation": "leads",
+      "object": 3,
+      "objectName": "Pryor Construction",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 2,
+      "quote": "Gus Pryor leads or led Pryor Construction."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Gus Pryor",
+      "subjectKind": "person",
+      "relation": "leads",
+      "object": 4,
+      "objectName": "Fern Homes",
+      "objectKind": "organization",
+      "date": "2015",
+      "source": 3,
+      "quote": "Gus Pryor leads or led Fern Homes."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:identity.phoenix-company:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "chain:identity.phoenix-company:1-2",
+      "title": "Gus Pryor left Pryor Builders (2018), then led Pryor Construction (2019)",
+      "score": 0.56
+    }
+  ]
+}

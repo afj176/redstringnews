@@ -1,0 +1,424 @@
+{
+ "kind": "chain",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "chain.through-family",
+   "title": "{x} ↔ {y} through {m} and {n}, who are family",
+   "why": "Business routed through relatives.",
+   "strength": 1.0,
+   "key": [
+    "x",
+    "y"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "any"
+     ],
+     "subject": "x",
+     "object": "m",
+     "party": true,
+     "either": true
+    },
+    {
+     "as": "k",
+     "relation": [
+      "under:kinship"
+     ],
+     "subject": "m",
+     "object": "n",
+     "party": true,
+     "either": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "any"
+     ],
+     "subject": "n",
+     "object": "y",
+     "party": true,
+     "either": true
+    }
+   ],
+   "where": [
+    "x on board",
+    "y on board",
+    "x is not y",
+    "x is not n",
+    "y is not m"
+   ],
+   "fixture": "patterns/chain.through-family.json"
+  },
+  {
+   "id": "chain.through-office",
+   "title": "{x} ↔ {y} through the office of {o}",
+   "why": "An institutional tie, not a personal one: it holds whoever sits in the chair.",
+   "strength": 1.0,
+   "key": [
+    "x",
+    "y",
+    "o"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "any"
+     ],
+     "subject": "x",
+     "object": "o",
+     "party": true,
+     "either": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "any"
+     ],
+     "subject": "o",
+     "object": "y",
+     "party": true,
+     "either": true
+    }
+   ],
+   "where": [
+    "x on board",
+    "y on board",
+    "x is not y",
+    "fine(o) is office"
+   ],
+   "fixture": "patterns/chain.through-office.json"
+  },
+  {
+   "id": "chain.money-only",
+   "title": "Money from {x} reaches {y} through {m}",
+   "why": "Funds that move in hops.",
+   "strength": 1.2,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "family:money"
+     ],
+     "subject": "x",
+     "object": "m",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "family:money"
+     ],
+     "subject": "m",
+     "object": "y",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not y"
+   ],
+   "fixture": "patterns/chain.money-only.json"
+  },
+  {
+   "id": "chain.circular-money",
+   "title": "Money leaves {x} and comes back through {m} and {n}",
+   "why": "Round-tripping: the same money dressed as new.",
+   "strength": 1.5,
+   "key": [
+    "x",
+    "m",
+    "n"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "family:money"
+     ],
+     "subject": "x",
+     "object": "m",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "family:money"
+     ],
+     "subject": "m",
+     "object": "n",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "family:money"
+     ],
+     "subject": "n",
+     "object": "x",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not m",
+    "m is not n",
+    "n is not x"
+   ],
+   "fixture": "patterns/chain.circular-money.json"
+  },
+  {
+   "id": "chain.layered-money",
+   "title": "{x} → {m} → {n} → {y}: similar sums within weeks",
+   "why": "Layering: money through hops, fast, in similar amounts.",
+   "strength": 1.6,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "family:money"
+     ],
+     "subject": "x",
+     "object": "m",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "family:money"
+     ],
+     "subject": "m",
+     "object": "n",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "family:money"
+     ],
+     "subject": "n",
+     "object": "y",
+     "party": true
+    }
+   ],
+   "where": [
+    "a before b",
+    "b before c",
+    "within-days(a, c, 90)",
+    "amount(a) near amount(b)",
+    "amount(b) near amount(c)",
+    "x is not y"
+   ],
+   "fixture": "patterns/chain.layered-money.json"
+  },
+  {
+   "id": "chain.time-respecting",
+   "title": "{x} → {m} → {y}, each step after the last ({a.date}, {b.date})",
+   "why": "A path something could actually have passed along.",
+   "strength": 1.0,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "any"
+     ],
+     "subject": "x",
+     "object": "m",
+     "party": true,
+     "either": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "any"
+     ],
+     "subject": "m",
+     "object": "y",
+     "party": true,
+     "either": true
+    }
+   ],
+   "where": [
+    "x on board",
+    "y on board",
+    "x is not y",
+    "a before b"
+   ],
+   "fixture": "patterns/chain.time-respecting.json"
+  },
+  {
+   "id": "chain.cross-jurisdiction",
+   "title": "{x} {a.phrase} {m}, registered in {j}",
+   "why": "Offshore routing: the trail passes through a secrecy jurisdiction.",
+   "strength": 1.3,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "family:money",
+      "under:ownership"
+     ],
+     "subject": "x",
+     "object": "m",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "registered_in",
+      "located_in",
+      "banks_in"
+     ],
+     "subject": "m",
+     "object": "j",
+     "party": true
+    }
+   ],
+   "where": [
+    "fine(j) is place/secrecy jurisdiction"
+   ],
+   "fixture": "patterns/chain.cross-jurisdiction.json"
+  },
+  {
+   "id": "chain.through-rare",
+   "title": "{x} and {y} are joined through {m}, a little-known go-between",
+   "why": "A rare intermediary means more than a famous one.",
+   "strength": 1.0,
+   "key": [
+    "x",
+    "m",
+    "y"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "any"
+     ],
+     "subject": "x",
+     "object": "m",
+     "party": true,
+     "either": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "any"
+     ],
+     "subject": "m",
+     "object": "y",
+     "party": true,
+     "either": true
+    }
+   ],
+   "where": [
+    "x on board",
+    "y on board",
+    "x is not y",
+    "degree(m) <= 3"
+   ],
+   "fixture": "patterns/chain.through-rare.json"
+  },
+  {
+   "id": "chain.through-address",
+   "title": "{x} and {y} on the board share an address or identifier: {d}",
+   "why": "Hidden common control.",
+   "strength": 1.0,
+   "key": [
+    "x",
+    "y",
+    "d"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "has_address",
+      "registered_in",
+      "headquartered_at",
+      "shares_identifier_with"
+     ],
+     "subject": "x",
+     "object": "d",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "has_address",
+      "registered_in",
+      "headquartered_at",
+      "shares_identifier_with"
+     ],
+     "subject": "y",
+     "object": "d",
+     "party": true
+    }
+   ],
+   "where": [
+    "x on board",
+    "y on board",
+    "x is not y",
+    {
+     "any": [
+      [
+       "kind(d) is place"
+      ],
+      [
+       "kind(d) is thing"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/chain.through-address.json"
+  },
+  {
+   "id": "chain.through-lawyer",
+   "title": "{x} and {y} use the same gatekeeper: {f}",
+   "why": "Gatekeepers: the same lawyer, accountant or consultant.",
+   "strength": 1.0,
+   "key": [
+    "x",
+    "y",
+    "f"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "represented",
+      "consulted_for",
+      "audited",
+      "advised",
+      "registered_agent_of"
+     ],
+     "subject": "f",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "represented",
+      "consulted_for",
+      "audited",
+      "advised",
+      "registered_agent_of"
+     ],
+     "subject": "f",
+     "object": "y",
+     "party": true
+    }
+   ],
+   "where": [
+    "x on board",
+    "y on board",
+    "x is not y"
+   ],
+   "fixture": "patterns/chain.through-lawyer.json"
+  }
+ ]
+}

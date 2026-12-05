@@ -1,0 +1,139 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 2,
+      "subjectName": "Gull Energy",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 1,
+      "objectName": "Rep. Vance",
+      "objectKind": "person",
+      "date": "2019",
+      "source": 1,
+      "quote": "Gull Energy donated to Rep. Vance."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Rep. Vance",
+      "subjectKind": "person",
+      "relation": "voted_for",
+      "object": 2,
+      "objectName": "Gull Energy",
+      "objectKind": "organization",
+      "date": "2020",
+      "source": 2,
+      "quote": "Rep. Vance voted for Gull Energy."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Rep. Vance",
+      "subjectKind": "person",
+      "relation": "voted_for",
+      "object": 2,
+      "objectName": "Gull Energy",
+      "objectKind": "organization",
+      "date": "2015",
+      "source": 3,
+      "quote": "Rep. Vance voted for Gull Energy."
+    },
+    {
+      "id": 4,
+      "subject": 3,
+      "subjectName": "Ridge Power",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 1,
+      "objectName": "Rep. Vance",
+      "objectKind": "person",
+      "date": "2019",
+      "source": 4,
+      "quote": "Ridge Power donated to Rep. Vance."
+    },
+    {
+      "id": 5,
+      "subject": 1,
+      "subjectName": "Rep. Vance",
+      "subjectKind": "person",
+      "relation": "voted_for",
+      "object": 3,
+      "objectName": "Ridge Power",
+      "objectKind": "organization",
+      "date": "2020",
+      "source": 5,
+      "quote": "Rep. Vance voted for Ridge Power."
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 3,
+      "title": "Report 3",
+      "url": "https://outlet3.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 4,
+      "title": "Report 4",
+      "url": "https://outlet4.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 5,
+      "title": "Report 5",
+      "url": "https://outlet5.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {},
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "timing",
+      "pattern": "timing.money-then-favor",
+      "facts": [
+        1,
+        2
+      ]
+    },
+    {
+      "kind": "timing",
+      "pattern": "timing.money-then-favor",
+      "facts": [
+        4,
+        5
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0
+  ],
+  "expect": [
+    [
+      "Rep. Vance did the same before the tie (2015)."
+    ],
+    []
+  ]
+}

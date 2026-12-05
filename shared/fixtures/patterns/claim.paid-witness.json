@@ -1,0 +1,60 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gull Sugar",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Dr. Moss",
+      "objectKind": "person",
+      "date": "2018",
+      "source": 1,
+      "quote": "Gull Sugar paid Dr. Moss."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Dr. Moss",
+      "subjectKind": "person",
+      "relation": "testified_before",
+      "object": 3,
+      "objectName": "Senate Health Committee",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 2,
+      "quote": "Dr. Moss testified before Senate Health Committee."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Una Bell",
+      "subjectKind": "person",
+      "relation": "testified_before",
+      "object": 3,
+      "objectName": "Senate Health Committee",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 3,
+      "quote": "Una Bell testified before Senate Health Committee."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "3": "organization/committee"
+  },
+  "intend": [
+    "timing:claim.paid-witness:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:claim.paid-witness:1-2",
+      "title": "Gull Sugar paid Dr. Moss (2018) before Dr. Moss testified to {o} (2019)",
+      "score": 0.492
+    }
+  ]
+}

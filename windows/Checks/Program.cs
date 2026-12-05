@@ -614,7 +614,8 @@ static void Connected(Desk db)
         "Subjects found in reporting outside the case resurface"
     );
     var saved = db.SaveLinks(id, links);
-    db.JudgeLink(saved.First(l => l.Kind == "chain").Id, "dismissed");
+    foreach (var chain in saved.Where(l => l.Kind == "chain"))
+        db.JudgeLink(chain.Id, "dismissed");
     var again = db.SaveLinks(id, Connections.Find(db, id));
     Check(again.Count == 0 && db.Links(id).All(l => l.Kind != "chain"), "Editors' rulings on links survive a new search");
     Check(Connections.Before("2019-03", "2020-06") && !Connections.Before("2019", "2019-06") && !Connections.Before("", "2020"), "Dates are only ordered when the order is certain");
@@ -722,6 +723,7 @@ static void Holdings(Desk db, long caseId, Article tip, Article other)
     Patterned();
     Broken();
     Weighed(db);
+    Capped();
 }
 static System.Text.Json.Nodes.JsonNode Fixture(string path)
 {
@@ -737,7 +739,7 @@ static List<Fact> FixtureFacts(System.Text.Json.Nodes.JsonNode fixture)
         .Select(n => new Fact(Num(n!, "id"), Num(n!, "subject"), Str(n!, "subjectName"), Str(n!, "subjectKind"), Str(n!, "relation"),
             Num(n!, "object"), Str(n!, "objectName"), Str(n!, "objectKind"), Str(n!, "value"), Str(n!, "date"), Num(n!, "source"),
             Str(n!, "quote"), Str(n!, "status") is "" ? "proposed" : Str(n!, "status"), "model",
-            Str(n!, "modality") is "" ? "stated" : Str(n!, "modality"), "", Str(n!, "amount"), "", "", Str(n!, "until")))
+            Str(n!, "modality") is "" ? "stated" : Str(n!, "modality"), "", Str(n!, "amount"), Str(n!, "role"), Str(n!, "place"), Str(n!, "until")))
         .ToList();
 }
 // Section 3b: every breaker writes exactly the lines its fixture expects (shared/spec/breakers.md 5).
@@ -755,6 +757,7 @@ static void Broken()
             n => n!["id"]!.GetValue<long>(),
             n => new Breakers.Source(n!["id"]!.GetValue<long>(), n["title"]!.ToString(), n["url"]!.ToString(), n["date"]!.ToString(), n["confidential"]!.GetValue<bool>()));
         var fine = fixture["fine"]!.AsObject().ToDictionary(p => long.Parse(p.Key), p => p.Value!.ToString());
+        context.Fine = id => fine.GetValueOrDefault(id, "");
         var rulings = fixture["rulings"]!.AsArray().Select(n => new Breakers.Ruling(
             n!["pattern"]!.ToString(), n["status"]!.ToString(), n["reason"]!.ToString(),
             n["facts"]!.AsArray().Select(x => x!.GetValue<long>()).ToArray(), n["against"]!.AsArray().Select(x => x!.ToString()).ToArray())).ToList();
@@ -776,6 +779,17 @@ static void Broken()
     }
 }
 // Section 3c: links on a desk carry strength, confidence, for and against; dismissal reasons are learned.
+// Section 3c: at most 60 links show, shared out across the sets (patterns.md 1).
+static void Capped()
+{
+    var sets = Enumerable.Range(0, 24)
+        .Select(i => Enumerable.Range(0, 5).Select(j => new Link(0, 0, "timing", $"s{i}:{j}", "", "", [], 1, "new", "")).ToList())
+        .ToList();
+    sets[1] = sets[1].Take(1).ToList();
+    var kept = Connections.Capped(sets);
+    var expected = Enumerable.Range(0, 24).SelectMany(i => Enumerable.Range(0, i == 1 ? 1 : i <= 13 ? 3 : 2).Select(j => $"s{i}:{j}")).ToList();
+    Check(kept.Count == 60 && kept.Select(l => l.Signature).SequenceEqual(expected), "No more than 60 links show, shared out across the sets");
+}
 static void Weighed(Desk db)
 {
     var grant = db.Keep("Port grant record", "https://records.example/port-grant", "Tern Logistics donated $40,000 to Friends of Orrin Marsh in April 2021.", "2021-05-01");
@@ -835,18 +849,13 @@ static void Patterned()
                 ?? throw new InvalidOperationException("Missing fixture " + pattern.Fixture);
             var fixture = System.Text.Json.Nodes.JsonNode.Parse(stream)!;
             string Str(System.Text.Json.Nodes.JsonNode n, string key) => n[key]?.ToString() ?? "";
-            long Num(System.Text.Json.Nodes.JsonNode n, string key) => n[key]?.GetValue<long>() ?? 0;
-            var facts = fixture["facts"]!.AsArray()
-                .Select(n => new Fact(Num(n!, "id"), Num(n!, "subject"), Str(n!, "subjectName"), Str(n!, "subjectKind"), Str(n!, "relation"),
-                    Num(n!, "object"), Str(n!, "objectName"), Str(n!, "objectKind"), Str(n!, "value"), Str(n!, "date"), Num(n!, "source"),
-                    Str(n!, "quote"), Str(n!, "status") is "" ? "proposed" : Str(n!, "status"), "model",
-                    Str(n!, "modality") is "" ? "stated" : Str(n!, "modality")))
-                .Where(f => f.Modality != "not")
-                .ToList();
+            var facts = FixtureFacts(fixture).Where(f => f.Modality != "not").ToList();
             var caseSources = fixture["case"]!.AsArray().Select(n => n!.GetValue<long>()).ToHashSet();
             var board = fixture["board"]!.AsArray().Select(n => n!.GetValue<long>()).ToHashSet();
             var titles = facts.Select(f => f.Source).Distinct().ToDictionary(id => id, id => "source " + id);
             var context = Connections.Context(facts, caseSources, board, titles, [], null);
+            var fine = fixture["fine"]?.AsObject().ToDictionary(p => long.Parse(p.Key), p => p.Value!.ToString()) ?? [];
+            context.Fine = id => fine.GetValueOrDefault(id, "");
             var got = Patterns.Run(set, pattern, context).ToList();
             var expect = fixture["expect"]!.AsArray();
             Check(

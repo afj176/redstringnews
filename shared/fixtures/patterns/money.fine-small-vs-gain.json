@@ -1,0 +1,73 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Coast Agency",
+      "subjectKind": "organization",
+      "relation": "fined",
+      "object": 2,
+      "objectName": "Gull Chemicals",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Coast Agency fined Gull Chemicals.",
+      "amount": "$50,000"
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Gull Chemicals",
+      "subjectKind": "organization",
+      "relation": "received_from",
+      "value": "sales",
+      "date": "",
+      "source": 2,
+      "quote": "Gull Chemicals received money from sales.",
+      "amount": "$20 million",
+      "role": "profit from the dumping"
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Coast Agency",
+      "subjectKind": "organization",
+      "relation": "fined",
+      "object": 3,
+      "objectName": "Ridge Farms",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Coast Agency fined Ridge Farms.",
+      "amount": "$50,000"
+    },
+    {
+      "id": 4,
+      "subject": 3,
+      "subjectName": "Ridge Farms",
+      "subjectKind": "organization",
+      "relation": "received_from",
+      "value": "sales",
+      "date": "",
+      "source": 4,
+      "quote": "Ridge Farms received money from sales.",
+      "amount": "$100,000",
+      "role": "profit"
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:money.fine-small-vs-gain:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:money.fine-small-vs-gain:1-2",
+      "title": "Gull Chemicals was fined $50,000 against a gain of $20 million",
+      "score": 0.78
+    }
+  ]
+}

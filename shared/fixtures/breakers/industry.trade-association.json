@@ -1,0 +1,77 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gull Cement",
+      "subjectKind": "organization",
+      "relation": "met_with",
+      "object": 2,
+      "objectName": "Ridge Cement",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 1,
+      "quote": "Gull Cement met Ridge Cement at the trade association meeting."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Gull Cement",
+      "subjectKind": "organization",
+      "relation": "met_with",
+      "object": 2,
+      "objectName": "Ridge Cement",
+      "objectKind": "organization",
+      "date": "2020",
+      "source": 2,
+      "quote": "Gull Cement met with Ridge Cement."
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {},
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "chain",
+      "pattern": "industry.competitors-meet",
+      "facts": [
+        1
+      ]
+    },
+    {
+      "kind": "chain",
+      "pattern": "industry.competitors-meet",
+      "facts": [
+        2
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0
+  ],
+  "expect": [
+    [
+      "Rivals meet routinely at trade association events."
+    ],
+    []
+  ]
+}

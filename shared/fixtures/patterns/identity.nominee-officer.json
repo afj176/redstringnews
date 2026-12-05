@@ -1,0 +1,111 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Ivo Strand",
+      "subjectKind": "person",
+      "relation": "officer_of",
+      "object": 3,
+      "objectName": "Shellco 1 Ltd",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Ivo Strand is an officer of Shellco 1 Ltd."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Ivo Strand",
+      "subjectKind": "person",
+      "relation": "officer_of",
+      "object": 4,
+      "objectName": "Shellco 2 Ltd",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Ivo Strand is an officer of Shellco 2 Ltd."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Ivo Strand",
+      "subjectKind": "person",
+      "relation": "officer_of",
+      "object": 5,
+      "objectName": "Shellco 3 Ltd",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Ivo Strand is an officer of Shellco 3 Ltd."
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "Ivo Strand",
+      "subjectKind": "person",
+      "relation": "officer_of",
+      "object": 6,
+      "objectName": "Shellco 4 Ltd",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Ivo Strand is an officer of Shellco 4 Ltd."
+    },
+    {
+      "id": 5,
+      "subject": 1,
+      "subjectName": "Ivo Strand",
+      "subjectKind": "person",
+      "relation": "officer_of",
+      "object": 7,
+      "objectName": "Shellco 5 Ltd",
+      "objectKind": "organization",
+      "date": "",
+      "source": 5,
+      "quote": "Ivo Strand is an officer of Shellco 5 Ltd."
+    },
+    {
+      "id": 6,
+      "subject": 2,
+      "subjectName": "Mia Hale",
+      "subjectKind": "person",
+      "relation": "officer_of",
+      "object": 8,
+      "objectName": "Shellco 6 Ltd",
+      "objectKind": "organization",
+      "date": "",
+      "source": 6,
+      "quote": "Mia Hale is an officer of Shellco 6 Ltd."
+    },
+    {
+      "id": 7,
+      "subject": 2,
+      "subjectName": "Mia Hale",
+      "subjectKind": "person",
+      "relation": "officer_of",
+      "object": 3,
+      "objectName": "Shellco 1 Ltd",
+      "objectKind": "organization",
+      "date": "",
+      "source": 7,
+      "quote": "Mia Hale is an officer of Shellco 1 Ltd."
+    }
+  ],
+  "case": [
+    1,
+    6
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:identity.nominee-officer:1"
+  ],
+  "expect": [
+    {
+      "signature": "chain:identity.nominee-officer:1",
+      "title": "Ivo Strand is an officer of Shellco 1 Ltd and at least 4 other companies",
+      "score": 0.356
+    }
+  ]
+}

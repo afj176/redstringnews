@@ -1,0 +1,127 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 2,
+      "subjectName": "Sam Pell",
+      "subjectKind": "person",
+      "relation": "child_of",
+      "object": 1,
+      "objectName": "Mayor Pell",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Sam Pell is a child of Mayor Pell."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Sam Pell",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 3,
+      "objectName": "Mill Road lots",
+      "objectKind": "thing",
+      "date": "",
+      "source": 2,
+      "quote": "Sam Pell owns or owned Mill Road lots."
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Mill Road lots",
+      "subjectKind": "thing",
+      "relation": "located_in",
+      "object": 4,
+      "objectName": "North district",
+      "objectKind": "place",
+      "date": "",
+      "source": 3,
+      "quote": "Mill Road lots is located in North district."
+    },
+    {
+      "id": 4,
+      "subject": 5,
+      "subjectName": "New bridge",
+      "subjectKind": "thing",
+      "relation": "located_in",
+      "object": 4,
+      "objectName": "North district",
+      "objectKind": "place",
+      "date": "",
+      "source": 4,
+      "quote": "New bridge is located in North district."
+    },
+    {
+      "id": 5,
+      "subject": 1,
+      "subjectName": "Mayor Pell",
+      "subjectKind": "person",
+      "relation": "chairs",
+      "object": 6,
+      "objectName": "City Council",
+      "objectKind": "organization",
+      "date": "",
+      "source": 5,
+      "quote": "Mayor Pell chairs City Council."
+    },
+    {
+      "id": 6,
+      "subject": 6,
+      "subjectName": "City Council",
+      "subjectKind": "organization",
+      "relation": "approved",
+      "object": 5,
+      "objectName": "New bridge",
+      "objectKind": "thing",
+      "date": "2019",
+      "source": 6,
+      "quote": "City Council approved New bridge."
+    },
+    {
+      "id": 7,
+      "subject": 2,
+      "subjectName": "Sam Pell",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 7,
+      "objectName": "Lake lots",
+      "objectKind": "thing",
+      "date": "",
+      "source": 7,
+      "quote": "Sam Pell owns or owned Lake lots."
+    },
+    {
+      "id": 8,
+      "subject": 7,
+      "subjectName": "Lake lots",
+      "subjectKind": "thing",
+      "relation": "located_in",
+      "object": 8,
+      "objectName": "South district",
+      "objectKind": "place",
+      "date": "",
+      "source": 8,
+      "quote": "Lake lots is located in South district."
+    }
+  ],
+  "case": [
+    6
+  ],
+  "board": [],
+  "fine": {
+    "3": "asset/land",
+    "5": "program/project",
+    "7": "asset/land"
+  },
+  "intend": [
+    "timing:place.property-cluster:2-3-4-6"
+  ],
+  "expect": [
+    {
+      "signature": "timing:place.property-cluster:2-3-4-6",
+      "title": "New bridge approved New bridge in North district, where Sam Pell owns Mill Road lots",
+      "score": 0.585
+    }
+  ]
+}

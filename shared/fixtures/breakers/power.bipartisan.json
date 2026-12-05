@@ -1,0 +1,77 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Senate",
+      "subjectKind": "organization",
+      "relation": "confirmed",
+      "object": 2,
+      "objectName": "Judge Pratt",
+      "objectKind": "person",
+      "date": "2019",
+      "source": 1,
+      "quote": "The Senate confirmed Judge Pratt with bipartisan support."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Senate",
+      "subjectKind": "organization",
+      "relation": "confirmed",
+      "object": 2,
+      "objectName": "Judge Pratt",
+      "objectKind": "person",
+      "date": "2020",
+      "source": 2,
+      "quote": "Senate confirmed Judge Pratt."
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {},
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "timing",
+      "pattern": "power.appointment-then-ruling",
+      "facts": [
+        1
+      ]
+    },
+    {
+      "kind": "timing",
+      "pattern": "power.appointment-then-ruling",
+      "facts": [
+        2
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0
+  ],
+  "expect": [
+    [
+      "The step had support from both sides."
+    ],
+    []
+  ]
+}

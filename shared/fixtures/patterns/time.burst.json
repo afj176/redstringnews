@@ -1,0 +1,124 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 4,
+      "objectName": "Party 0",
+      "objectKind": "organization",
+      "date": "2019-03-01",
+      "source": 1,
+      "quote": "Acme Builders paid Party 0."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 5,
+      "objectName": "Party 1",
+      "objectKind": "organization",
+      "date": "2019-03-04",
+      "source": 2,
+      "quote": "Acme Builders paid Party 1."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 6,
+      "objectName": "Party 2",
+      "objectKind": "organization",
+      "date": "2019-03-08",
+      "source": 3,
+      "quote": "Acme Builders paid Party 2."
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 7,
+      "objectName": "Party 3",
+      "objectKind": "organization",
+      "date": "2019-03-11",
+      "source": 4,
+      "quote": "Acme Builders paid Party 3."
+    },
+    {
+      "id": 5,
+      "subject": 2,
+      "subjectName": "Gull Dredging",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 3,
+      "objectName": "Harbor Authority",
+      "objectKind": "organization",
+      "date": "2019-01-01",
+      "source": 5,
+      "quote": "Gull Dredging paid Harbor Authority."
+    },
+    {
+      "id": 6,
+      "subject": 2,
+      "subjectName": "Gull Dredging",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 3,
+      "objectName": "Harbor Authority",
+      "objectKind": "organization",
+      "date": "2019-06-01",
+      "source": 6,
+      "quote": "Gull Dredging paid Harbor Authority."
+    },
+    {
+      "id": 7,
+      "subject": 2,
+      "subjectName": "Gull Dredging",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 3,
+      "objectName": "Harbor Authority",
+      "objectKind": "organization",
+      "date": "2019-09-01",
+      "source": 7,
+      "quote": "Gull Dredging paid Harbor Authority."
+    },
+    {
+      "id": 8,
+      "subject": 2,
+      "subjectName": "Gull Dredging",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 3,
+      "objectName": "Harbor Authority",
+      "objectKind": "organization",
+      "date": "2019-12-01",
+      "source": 8,
+      "quote": "Gull Dredging paid Harbor Authority."
+    }
+  ],
+  "case": [
+    1,
+    5
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:time.burst:1"
+  ],
+  "expect": [
+    {
+      "signature": "timing:time.burst:1",
+      "title": "Four facts about Acme Builders within two weeks (2019-03-01 to 2019-03-11)",
+      "score": 0.402
+    }
+  ]
+}

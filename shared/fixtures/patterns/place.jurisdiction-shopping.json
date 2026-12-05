@@ -1,0 +1,75 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gull Shipping",
+      "subjectKind": "organization",
+      "relation": "registered_in",
+      "object": 2,
+      "objectName": "Secrecy island",
+      "objectKind": "place",
+      "date": "",
+      "source": 1,
+      "quote": "Gull Shipping is registered in Secrecy island."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Gull Shipping",
+      "subjectKind": "organization",
+      "relation": "operates_in",
+      "object": 3,
+      "objectName": "Ohio",
+      "objectKind": "place",
+      "date": "",
+      "source": 2,
+      "quote": "Gull Shipping operates in Ohio."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Ridge Freight",
+      "subjectKind": "organization",
+      "relation": "registered_in",
+      "object": 2,
+      "objectName": "Secrecy island",
+      "objectKind": "place",
+      "date": "",
+      "source": 3,
+      "quote": "Ridge Freight is registered in Secrecy island."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Ridge Freight",
+      "subjectKind": "organization",
+      "relation": "operates_in",
+      "object": 2,
+      "objectName": "Secrecy island",
+      "objectKind": "place",
+      "date": "",
+      "source": 4,
+      "quote": "Ridge Freight operates in Secrecy island."
+    }
+  ],
+  "case": [
+    1,
+    3
+  ],
+  "board": [],
+  "fine": {
+    "2": "place/secrecy jurisdiction",
+    "3": "place/state"
+  },
+  "intend": [
+    "timing:place.jurisdiction-shopping:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:place.jurisdiction-shopping:1-2",
+      "title": "Gull Shipping is registered in Secrecy island but operates in Ohio",
+      "score": 0.585
+    }
+  ]
+}

@@ -1,0 +1,97 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gull Pharma",
+      "subjectKind": "organization",
+      "relation": "works_on_topic",
+      "object": 3,
+      "objectName": "Sugar labelling",
+      "objectKind": "thing",
+      "date": "",
+      "source": 1,
+      "quote": "Gull Pharma works on Sugar labelling."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Ridge Foods",
+      "subjectKind": "organization",
+      "relation": "works_on_topic",
+      "object": 3,
+      "objectName": "Sugar labelling",
+      "objectKind": "thing",
+      "date": "",
+      "source": 2,
+      "quote": "Ridge Foods works on Sugar labelling."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Gull Pharma",
+      "subjectKind": "organization",
+      "relation": "in_industry",
+      "object": 4,
+      "objectName": "Pharma",
+      "objectKind": "thing",
+      "date": "",
+      "source": 3,
+      "quote": "Gull Pharma is in the industry of Pharma."
+    },
+    {
+      "id": 4,
+      "subject": 2,
+      "subjectName": "Ridge Foods",
+      "subjectKind": "organization",
+      "relation": "in_industry",
+      "object": 5,
+      "objectName": "Food",
+      "objectKind": "thing",
+      "date": "",
+      "source": 4,
+      "quote": "Ridge Foods is in the industry of Food."
+    },
+    {
+      "id": 5,
+      "subject": 6,
+      "subjectName": "Bay Foods",
+      "subjectKind": "organization",
+      "relation": "works_on_topic",
+      "object": 3,
+      "objectName": "Sugar labelling",
+      "objectKind": "thing",
+      "date": "",
+      "source": 5,
+      "quote": "Bay Foods works on Sugar labelling."
+    },
+    {
+      "id": 6,
+      "subject": 6,
+      "subjectName": "Bay Foods",
+      "subjectKind": "organization",
+      "relation": "in_industry",
+      "object": 5,
+      "objectName": "Food",
+      "objectKind": "thing",
+      "date": "",
+      "source": 6,
+      "quote": "Bay Foods is in the industry of Food."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:topic.same-topic-other-industry:3-4-5"
+  ],
+  "expect": [
+    {
+      "signature": "timing:topic.same-topic-other-industry:3-4-5",
+      "title": "Sugar labelling matters to Gull Pharma (Pharma) and to Ridge Foods (Food)",
+      "score": 0.39
+    }
+  ]
+}

@@ -1,0 +1,75 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Gov. Hale",
+      "objectKind": "person",
+      "date": "2019-03-01",
+      "source": 1,
+      "quote": "Acme Builders paid Gov. Hale.",
+      "amount": "$40,000"
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Gov. Hale",
+      "objectKind": "person",
+      "date": "2019-03-01",
+      "source": 2,
+      "quote": "Acme Builders paid Gov. Hale.",
+      "amount": "$41,000"
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Una Bell",
+      "subjectKind": "person",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Gov. Hale",
+      "objectKind": "person",
+      "date": "2019-03-01",
+      "source": 3,
+      "quote": "Una Bell paid Gov. Hale.",
+      "amount": "$40,000"
+    },
+    {
+      "id": 4,
+      "subject": 3,
+      "subjectName": "Una Bell",
+      "subjectKind": "person",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Gov. Hale",
+      "objectKind": "person",
+      "date": "2019-03-05",
+      "source": 4,
+      "quote": "Una Bell paid Gov. Hale.",
+      "amount": "$40,000"
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:money.split-payments:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:money.split-payments:1-2",
+      "title": "Acme Builders paid Gov. Hale twice on 2019-03-01 ($40,000, $41,000)",
+      "score": 0.715
+    }
+  ]
+}

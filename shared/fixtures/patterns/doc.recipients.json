@@ -1,0 +1,75 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 3,
+      "subjectName": "Official 0",
+      "subjectKind": "person",
+      "relation": "copied_on",
+      "object": 1,
+      "objectName": "Pipe memo",
+      "objectKind": "thing",
+      "date": "2014-10",
+      "source": 1,
+      "quote": "Official 0 was copied on Pipe memo."
+    },
+    {
+      "id": 2,
+      "subject": 4,
+      "subjectName": "Official 1",
+      "subjectKind": "person",
+      "relation": "copied_on",
+      "object": 1,
+      "objectName": "Pipe memo",
+      "objectKind": "thing",
+      "date": "2014-10",
+      "source": 2,
+      "quote": "Official 1 was copied on Pipe memo."
+    },
+    {
+      "id": 3,
+      "subject": 5,
+      "subjectName": "Official 2",
+      "subjectKind": "person",
+      "relation": "copied_on",
+      "object": 1,
+      "objectName": "Pipe memo",
+      "objectKind": "thing",
+      "date": "2014-10",
+      "source": 3,
+      "quote": "Official 2 was copied on Pipe memo."
+    },
+    {
+      "id": 4,
+      "subject": 6,
+      "subjectName": "Una Bell",
+      "subjectKind": "person",
+      "relation": "copied_on",
+      "object": 2,
+      "objectName": "Lunch menu",
+      "objectKind": "thing",
+      "date": "",
+      "source": 4,
+      "quote": "Una Bell was copied on Lunch menu."
+    }
+  ],
+  "case": [
+    1,
+    4
+  ],
+  "board": [],
+  "fine": {
+    "1": "document/memo",
+    "2": "document/memo"
+  },
+  "intend": [
+    "timing:doc.recipients:1"
+  ],
+  "expect": [
+    {
+      "signature": "timing:doc.recipients:1",
+      "title": "Pipe memo went to Official 0 and at least two others",
+      "score": 0.568
+    }
+  ]
+}

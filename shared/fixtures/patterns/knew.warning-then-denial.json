@@ -1,0 +1,56 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Tom Hale",
+      "subjectKind": "person",
+      "relation": "copied_on",
+      "object": 2,
+      "objectName": "Pipe memo",
+      "objectKind": "thing",
+      "date": "2014-10",
+      "source": 1,
+      "quote": "Tom Hale was copied on Pipe memo."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Tom Hale",
+      "subjectKind": "person",
+      "relation": "denied",
+      "value": "I was not aware of the risk",
+      "date": "2016-01",
+      "source": 2,
+      "quote": "Tom Hale denied I was not aware of the risk."
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Una Bell",
+      "subjectKind": "person",
+      "relation": "denied",
+      "value": "I was not aware of it",
+      "date": "2016-01",
+      "source": 3,
+      "quote": "Una Bell denied I was not aware of it."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "2": "document/memo"
+  },
+  "intend": [
+    "timing:knew.warning-then-denial:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:knew.warning-then-denial:1-2",
+      "title": "Tom Hale was was copied on {d} (2014-10) and later denied knowing (2016-01)",
+      "score": 0.462
+    }
+  ]
+}

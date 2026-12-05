@@ -1,0 +1,101 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 2,
+      "subjectName": "Alpha Ltd",
+      "subjectKind": "organization",
+      "relation": "has_address",
+      "object": 1,
+      "objectName": "1 Main St",
+      "objectKind": "place",
+      "date": "",
+      "source": 1,
+      "quote": "Alpha Ltd has the address 1 Main St."
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Beta Ltd",
+      "subjectKind": "organization",
+      "relation": "has_address",
+      "object": 1,
+      "objectName": "1 Main St",
+      "objectKind": "place",
+      "date": "",
+      "source": 2,
+      "quote": "Beta Ltd has the address 1 Main St."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Gamma Ltd",
+      "subjectKind": "organization",
+      "relation": "has_address",
+      "object": 1,
+      "objectName": "1 Main St",
+      "objectKind": "place",
+      "date": "",
+      "source": 3,
+      "quote": "Gamma Ltd has the address 1 Main St."
+    },
+    {
+      "id": 4,
+      "subject": 5,
+      "subjectName": "Delta Ltd",
+      "subjectKind": "organization",
+      "relation": "has_address",
+      "object": 1,
+      "objectName": "1 Main St",
+      "objectKind": "place",
+      "date": "",
+      "source": 4,
+      "quote": "Delta Ltd has the address 1 Main St."
+    },
+    {
+      "id": 5,
+      "subject": 6,
+      "subjectName": "Eps Ltd",
+      "subjectKind": "organization",
+      "relation": "has_address",
+      "object": 1,
+      "objectName": "1 Main St",
+      "objectKind": "place",
+      "date": "",
+      "source": 5,
+      "quote": "Eps Ltd has the address 1 Main St."
+    },
+    {
+      "id": 6,
+      "subject": 8,
+      "subjectName": "Oak Shop",
+      "subjectKind": "organization",
+      "relation": "has_address",
+      "object": 7,
+      "objectName": "2 Oak Rd",
+      "objectKind": "place",
+      "date": "",
+      "source": 6,
+      "quote": "Oak Shop has the address 2 Oak Rd."
+    }
+  ],
+  "case": [
+    1,
+    6
+  ],
+  "board": [],
+  "fine": {
+    "1": "address/registered-agent address",
+    "7": "address/street address"
+  },
+  "intend": [
+    "timing:place.mass-address:1"
+  ],
+  "expect": [
+    {
+      "signature": "timing:place.mass-address:1",
+      "title": "1 Main St is the address of Alpha Ltd and many others",
+      "score": 0.568
+    }
+  ]
+}

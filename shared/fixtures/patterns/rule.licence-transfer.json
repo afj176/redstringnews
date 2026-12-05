@@ -1,0 +1,84 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Port Office",
+      "subjectKind": "organization",
+      "relation": "granted_licence_to",
+      "object": 2,
+      "objectName": "Acme Shipping",
+      "objectKind": "organization",
+      "date": "2017",
+      "source": 1,
+      "quote": "Port Office granted a licence to Acme Shipping."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Acme Shipping",
+      "subjectKind": "organization",
+      "relation": "transferred_ownership_to",
+      "object": 3,
+      "objectName": "Hale Lines",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 2,
+      "quote": "Acme Shipping transferred ownership to Hale Lines."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Pat Hale",
+      "subjectKind": "person",
+      "relation": "chairs",
+      "object": 1,
+      "objectName": "Port Office",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Pat Hale chairs Port Office."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Pat Hale",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 3,
+      "objectName": "Hale Lines",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Pat Hale owns or owned Hale Lines."
+    },
+    {
+      "id": 5,
+      "subject": 2,
+      "subjectName": "Acme Shipping",
+      "subjectKind": "organization",
+      "relation": "sold",
+      "object": 5,
+      "objectName": "Gull Lines",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 5,
+      "quote": "Acme Shipping sold Gull Lines."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:rule.licence-transfer:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:rule.licence-transfer:1-2",
+      "title": "A licence Port Office granted to Acme Shipping (2017) moved to Hale Lines (2019), in Port Office's circle",
+      "score": 0.91
+    }
+  ]
+}

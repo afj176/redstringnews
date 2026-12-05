@@ -1,0 +1,58 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "City Council",
+      "subjectKind": "organization",
+      "relation": "waived_rule_for",
+      "object": 2,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "2017",
+      "source": 1,
+      "quote": "City Council waived the rules for Acme Builders."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "City Council",
+      "subjectKind": "organization",
+      "relation": "waived_rule_for",
+      "object": 2,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 2,
+      "quote": "City Council waived the rules for Acme Builders."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "City Council",
+      "subjectKind": "organization",
+      "relation": "waived_rule_for",
+      "object": 3,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 3,
+      "quote": "City Council waived the rules for Gull Dredging."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:rule.waiver-pattern:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:rule.waiver-pattern:1-2",
+      "title": "City Council waived a rule for Acme Builders more than once (2017, 2019)",
+      "score": 0.728
+    }
+  ]
+}

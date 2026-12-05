@@ -1,0 +1,62 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Ray Dunn",
+      "subjectKind": "person",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Gov. Hale",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Ray Dunn paid Gov. Hale.",
+      "amount": "$2 million"
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Una Bell",
+      "subjectKind": "person",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Gov. Hale",
+      "objectKind": "person",
+      "date": "",
+      "source": 2,
+      "quote": "Una Bell paid Gov. Hale.",
+      "amount": "$2 million"
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Bank 1",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 3,
+      "objectName": "Una Bell",
+      "objectKind": "person",
+      "date": "",
+      "source": 3,
+      "quote": "Bank 1 paid Una Bell.",
+      "amount": "$2 million"
+    }
+  ],
+  "case": [
+    1,
+    2
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:absent.party:1"
+  ],
+  "expect": [
+    {
+      "signature": "timing:absent.party:1",
+      "title": "Ray Dunn paid $2 million, and where that money came from is not on record",
+      "score": 0.568
+    }
+  ]
+}

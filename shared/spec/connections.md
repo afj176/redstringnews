@@ -1,7 +1,9 @@
 # Connections: how Red String News joins and separates the threads
 
 Status: **design**, with phase 1 (the ontology) built (research.md 6 and data.md) and phase 2 (the
-pattern engine) built (patterns.md), and phase 3 (breakers and scoring) built (breakers.md). Today's finder is described in §0. The rest is the
+pattern engine) built (patterns.md), phase 3 (breakers and scoring) built (breakers.md), and phase 4
+(the seed library: about 200 patterns and 100 breakers, circles with time, base rates) built
+(patterns.md, breakers.md). Today's finder is described in §0. The rest is the
 target, built in the phases of §12. When a phase lands, the parts of this document it covers move
 into `data.md`, `research.md` and `checks.md` like every other spec, and this file keeps the parts
 still to come.
@@ -962,7 +964,7 @@ same checks.
 | **1. Ontology** (built) | `kinds.json`, `relations.json` (tree), `synonyms.json`, `industries.json`; old relations unchanged; facts gain the source's wording, modality (including "did not happen") and qualifiers; parties gain finer kinds; identifier reader; one-pass extraction with the richer schema | checks 52–57 pass on all three platforms; old memories open unchanged |
 | **2. Engine** (built) | pattern language and engine; today's 4 detectors rewritten as patterns | checks 26–29 pass through the engine; pattern fixture PASS lines match on all platforms |
 | **3. Breakers and scoring** (built) | §6.1–6.4 and 6.11–6.12 breakers; strength and confidence; for and against lists | each breaker's fixture passes; dismissed-reason learning tested |
-| **4. Seed library** | §4.1–4.7 and 4.9–4.15 patterns; circles with time; base rates; §6.5–6.10 breakers | ~200 pattern and ~100 breaker PASS lines identical across platforms |
+| **4. Seed library** (built) | §4.1–4.7 and 4.9–4.15 patterns; circles with time; base rates; §6.5–6.10 breakers | ~200 pattern and ~100 breaker PASS lines identical across platforms |
 | **5. Generate** | motif enumeration ranked by surprise (A); unnamed patterns; naming one adds it to the library; network operators (§4.8) | a planted unusual shape is found without a pattern for it; speed budget met |
 | **6. Domain packs and lenses** | pack format, import and export, authorship; lens × domain questions (C, D); the first packs | a pack written as data alone finds its fixture cases on all platforms |
 | **7. Harvest** | the scheme harvester over public enforcement records (B); merging templates; counts | harvested templates from fixture press releases match on all platforms |
@@ -970,6 +972,17 @@ same checks.
 | **9. Stories** | hypotheses, competing-hypotheses matrix, sceptic pass, settle steps, watching | hypothesis fixtures produce the expected accounts and steps |
 | **10. Board and app** | layered strings, for/against panel, filters, why-not, dismissal reasons, hypotheses tab, packs page | screens match across platforms (the temporary Mac pipeline, or a Mac) |
 | **11. Website** | the site describes the engine as it now is | copy only claims what the app does |
+
+Phase 4 built most of §4.1–4.7 and 4.9–4.15 under the ids listed there, plus a few more of its
+own (`shared/patterns/`). Left for later, because they need what the app does not yet read:
+pictures (`identity.same-photo`), name parsing (`identity.initials-match`,
+`identity.unnamed-official`), document versions and citations (`doc.version-drift`,
+`doc.citation-loop`, `doc.leak-match`, `share.typo`), deadlines and regular records
+(`time.just-before-deadline`, `time.just-after-deadline`, `time.gap`), tracks (`place.dark-period`),
+other cases and missing paths (`chain.cross-case`, `chain.board-closure`, `chain.all-short`), and
+`tie.hidden-direction`, `rule.loophole-users`, `office.vacancy-exploit`, `topic.topic-migration`,
+`absent.coverage`. §6.5–6.10 are built as breakers, most as rules in the pattern language
+(breakers.md §6).
 
 Phase 1 and 2 are the foundation, and nothing in them is visible to an editor except better
 facts. Phases 5 to 8 are what take it past any list, and past any one person.

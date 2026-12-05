@@ -1,0 +1,80 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Alpha Ltd",
+      "subjectKind": "organization",
+      "relation": "has_address",
+      "object": 2,
+      "objectName": "1 Main St",
+      "objectKind": "place",
+      "date": "",
+      "source": 1,
+      "quote": "Alpha Ltd has the address 1 Main St."
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Beta Ltd",
+      "subjectKind": "organization",
+      "relation": "has_address",
+      "object": 4,
+      "objectName": "2 Oak Rd",
+      "objectKind": "place",
+      "date": "",
+      "source": 2,
+      "quote": "Beta Ltd has the address 2 Oak Rd."
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {
+    "2": "address/registered-agent address",
+    "4": "address/street address"
+  },
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "chain",
+      "pattern": "identity.shared-address",
+      "facts": [
+        1
+      ]
+    },
+    {
+      "kind": "chain",
+      "pattern": "identity.shared-address",
+      "facts": [
+        2
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0
+  ],
+  "expect": [
+    [
+      "1 Main St is a mass registration address; many firms share it."
+    ],
+    []
+  ]
+}

@@ -1,0 +1,75 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gov. Hale",
+      "subjectKind": "person",
+      "relation": "holds_office",
+      "object": 2,
+      "objectName": "Governor's office",
+      "objectKind": "organization",
+      "date": "2015",
+      "source": 1,
+      "quote": "Gov. Hale holds the office of Governor's office.",
+      "until": "2019"
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 1,
+      "objectName": "Gov. Hale",
+      "objectKind": "person",
+      "date": "2017",
+      "source": 2,
+      "quote": "Acme Builders paid Gov. Hale.",
+      "amount": "$50,000"
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Gull Dredging",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 1,
+      "objectName": "Gov. Hale",
+      "objectKind": "person",
+      "date": "2021",
+      "source": 3,
+      "quote": "Gull Dredging paid Gov. Hale."
+    },
+    {
+      "id": 4,
+      "subject": 5,
+      "subjectName": "State",
+      "subjectKind": "organization",
+      "relation": "regulates",
+      "object": 3,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "State regulates or oversees Acme Builders."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "2": "office/elected office"
+  },
+  "intend": [
+    "timing:time.overlap-terms:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:time.overlap-terms:1-2",
+      "title": "Acme Builders paid Gov. Hale (2017) while Gov. Hale held office (2015 to 2019)",
+      "score": 0.224
+    }
+  ]
+}

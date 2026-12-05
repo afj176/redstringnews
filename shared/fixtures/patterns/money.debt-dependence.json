@@ -1,0 +1,47 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Crane Capital",
+      "subjectKind": "organization",
+      "relation": "lent_to",
+      "object": 2,
+      "objectName": "Gov. Hale",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Crane Capital lent to Gov. Hale.",
+      "amount": "$3 million"
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Crane Capital",
+      "subjectKind": "organization",
+      "relation": "lent_to",
+      "object": 3,
+      "objectName": "Una Bell",
+      "objectKind": "person",
+      "date": "",
+      "source": 2,
+      "quote": "Crane Capital lent to Una Bell.",
+      "amount": "$30,000"
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:money.debt-dependence:1"
+  ],
+  "expect": [
+    {
+      "signature": "timing:money.debt-dependence:1",
+      "title": "Gov. Hale owes Crane Capital $3 million",
+      "score": 0.5
+    }
+  ]
+}

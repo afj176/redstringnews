@@ -1,0 +1,63 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Gull Consulting",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Acme Builders paid Gull Consulting.",
+      "role": "consulting",
+      "amount": "$900,000"
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Ridge Supply",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 5,
+      "objectName": "Fern Advisers",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Ridge Supply paid Fern Advisers.",
+      "role": "consulting",
+      "amount": "$90,000"
+    },
+    {
+      "id": 3,
+      "subject": 5,
+      "subjectName": "Fern Advisers",
+      "subjectKind": "organization",
+      "relation": "wrote_document",
+      "object": 4,
+      "objectName": "Port study",
+      "objectKind": "thing",
+      "date": "",
+      "source": 3,
+      "quote": "Fern Advisers wrote Port study."
+    }
+  ],
+  "case": [
+    1,
+    2
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:money.consulting-without-work:1"
+  ],
+  "expect": [
+    {
+      "signature": "timing:money.consulting-without-work:1",
+      "title": "Acme Builders paid Gull Consulting $900,000 for consulting, and no work product is on record",
+      "score": 0.694
+    }
+  ]
+}

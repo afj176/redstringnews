@@ -1,0 +1,60 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gull Chemicals",
+      "subjectKind": "organization",
+      "relation": "polluted",
+      "object": 3,
+      "objectName": "Riverside residents",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Gull Chemicals polluted Riverside residents."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Ridge Farms",
+      "subjectKind": "organization",
+      "relation": "polluted",
+      "object": 3,
+      "objectName": "Riverside residents",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Ridge Farms polluted Riverside residents."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Gull Chemicals",
+      "subjectKind": "organization",
+      "relation": "polluted",
+      "object": 4,
+      "objectName": "Hill town",
+      "objectKind": "place",
+      "date": "",
+      "source": 3,
+      "quote": "Gull Chemicals polluted Hill town."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "3": "group/class of victims"
+  },
+  "intend": [
+    "timing:harm.same-victims:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "timing:harm.same-victims:1-2-3",
+      "title": "Gull Chemicals and Ridge Farms both harmed Riverside residents",
+      "score": 0.65
+    }
+  ]
+}

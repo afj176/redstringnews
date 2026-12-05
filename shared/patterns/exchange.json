@@ -1,0 +1,499 @@
+{
+ "kind": "timing",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "exchange.favor-then-money",
+   "title": "{a.subject} {a.phrase} {a.object} ({a.date}), then {b.subject} {b.phrase} {b.object} ({b.date})",
+   "why": "A favor, then money back to the giver's circle: payment after the fact.",
+   "strength": 1.2,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "family:favor"
+     ],
+     "subject": "giver",
+     "object": "taker",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "family:money"
+     ],
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 4)",
+    "circle(taker at b) has b.subject",
+    "circle(giver at b) has b.object"
+   ],
+   "fixture": "patterns/exchange.favor-then-money.json"
+  },
+  {
+   "id": "exchange.favor-then-job",
+   "title": "{a.subject} {a.phrase} {taker} ({a.date}), then {b.subject}, family of {o}, took a job there ({b.date})",
+   "why": "A favor, then a job for a relative of someone behind it: a deferred reward.",
+   "strength": 1.2,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "family:favor"
+     ],
+     "subject": "giver",
+     "object": "taker",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "works_for",
+      "hired",
+      "consulted_for",
+      "board_member_of",
+      "contracted_staff_to",
+      "advised"
+     ],
+     "subject": "r",
+     "object": "taker",
+     "party": true
+    },
+    {
+     "as": "k",
+     "relation": [
+      "under:kinship"
+     ],
+     "subject": "r",
+     "object": "o",
+     "party": true,
+     "either": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 4)",
+    "circle(giver at a) has o"
+   ],
+   "fixture": "patterns/exchange.favor-then-job.json"
+  },
+  {
+   "id": "exchange.job-then-favor",
+   "title": "{a.subject} joined {a.object} ({a.date}), then {b.subject} {b.phrase} {b.object} ({b.date})",
+   "why": "A hire from an official's circle, then a favor to the employer: buying access.",
+   "strength": 1.2,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "works_for",
+      "hired",
+      "consulted_for",
+      "board_member_of",
+      "contracted_staff_to",
+      "advised"
+     ],
+     "subject": "hire",
+     "object": "firm",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "family:favor"
+     ],
+     "object": "firm",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 3)",
+    {
+     "any": [
+      [
+       "circle(hire at b) has b.subject"
+      ],
+      [
+       "either(under:kinship, hire, any, facts) >= 1"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/exchange.job-then-favor.json"
+  },
+  {
+   "id": "exchange.gift-then-vote",
+   "title": "{a.subject} {a.phrase} {a.object} ({a.date}), then {b.subject} {b.phrase} {b.target} ({b.date})",
+   "why": "Gifts, travel or hospitality, then a vote on something the giver wanted.",
+   "strength": 1.2,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "gave_gift_to",
+      "paid_travel_for",
+      "hosted"
+     ],
+     "subject": "giver",
+     "object": "o",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "voted_for",
+      "voted_against",
+      "sponsored_bill",
+      "amended",
+      "blocked"
+     ],
+     "subject": "o"
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 2)",
+    {
+     "any": [
+      [
+       "b.object is giver"
+      ],
+      [
+       "count(any, giver, b.object, facts) >= 1"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/exchange.gift-then-vote.json"
+  },
+  {
+   "id": "exchange.donation-then-appointment",
+   "title": "{a.subject} {a.phrase} {a.object} ({a.date}), then {b.subject} {b.phrase} {b.object} ({b.date})",
+   "why": "Donations, then an appointment: pay to play.",
+   "strength": 1.4,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "donated_to",
+      "raised_money_for",
+      "funded"
+     ],
+     "subject": "donor",
+     "object": "pol",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "appointed",
+      "nominated",
+      "hired"
+     ],
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 4)",
+    "circle(pol at b) has b.subject",
+    "circle(donor at b) has b.object"
+   ],
+   "fixture": "patterns/exchange.donation-then-appointment.json"
+  },
+  {
+   "id": "exchange.donation-then-contract",
+   "title": "{a.subject} {a.phrase} {a.object} ({a.date}), then {b.subject} {b.phrase} {b.object} ({b.date})",
+   "why": "Donations, then a contract award: contracts for contributors.",
+   "strength": 1.5,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "donated_to",
+      "raised_money_for",
+      "funded",
+      "campaigned_for"
+     ],
+     "subject": "donor",
+     "object": "pol",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "awarded_contract_to",
+      "contracted_with"
+     ],
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 4)",
+    "circle(pol at b) has b.subject",
+    "circle(donor at b) has b.object"
+   ],
+   "fixture": "patterns/exchange.donation-then-contract.json"
+  },
+  {
+   "id": "exchange.lobbying-then-amendment",
+   "title": "{a.subject} {a.phrase} {a.object} ({a.date}), then {b.subject} {b.phrase} {b.target} ({b.date})",
+   "why": "Lobbying, then an amendment: check whether the wording matches the lobby's ask.",
+   "strength": 1.2,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "lobbied"
+     ],
+     "subject": "lobby",
+     "object": "o",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "amended",
+      "sponsored_bill",
+      "blocked",
+      "drafted_for",
+      "voted_for"
+     ],
+     "subject": "o"
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 1)"
+   ],
+   "fixture": "patterns/exchange.lobbying-then-amendment.json"
+  },
+  {
+   "id": "exchange.loan-then-forgiveness",
+   "title": "{a.subject} {a.phrase} {a.object} ({a.date}), then forgave it ({b.date})",
+   "why": "A gift dressed as a loan.",
+   "strength": 1.4,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "lent_to",
+      "guaranteed"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "forgave_debt_of"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a"
+   ],
+   "fixture": "patterns/exchange.loan-then-forgiveness.json"
+  },
+  {
+   "id": "exchange.speech-fee-then-decision",
+   "title": "{a.subject} paid {a.object} a {a.role} ({a.date}), then {b.subject} {b.phrase} {b.target} ({b.date})",
+   "why": "Paid talks, then a decision for the payer.",
+   "strength": 1.2,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "family:money"
+     ],
+     "subject": "payer",
+     "object": "o",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "decided",
+      "approved",
+      "awarded_contract_to",
+      "granted_licence_to",
+      "granted_permit_to",
+      "rezoned_for",
+      "granted_subsidy_to",
+      "waived_rule_for",
+      "fast_tracked",
+      "dropped_case_against",
+      "pardoned",
+      "cleared"
+     ],
+     "subject": "o",
+     "object": "payer",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "a.role has speak or lecture or talk or fee or honorari",
+    "within(a, b, 3)"
+   ],
+   "fixture": "patterns/exchange.speech-fee-then-decision.json"
+  },
+  {
+   "id": "exchange.book-deal-then-favor",
+   "title": "{a.subject} paid {a.object} for a {a.role} ({a.date}), then {b.subject} {b.phrase} {b.target} ({b.date})",
+   "why": "Bulk book buys or a book deal, then a favor: indirect payment.",
+   "strength": 1.2,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "family:money"
+     ],
+     "subject": "payer",
+     "object": "o",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "decided",
+      "approved",
+      "awarded_contract_to",
+      "granted_licence_to",
+      "granted_permit_to",
+      "rezoned_for",
+      "granted_subsidy_to",
+      "waived_rule_for",
+      "fast_tracked",
+      "dropped_case_against",
+      "pardoned",
+      "cleared"
+     ],
+     "subject": "o",
+     "object": "payer",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "a.role has book or royalt or advance",
+    "within(a, b, 3)"
+   ],
+   "fixture": "patterns/exchange.book-deal-then-favor.json"
+  },
+  {
+   "id": "exchange.relative-hired",
+   "title": "{r}, family of {o}, works for {x}, which {d.subject} {d.phrase}",
+   "why": "A relative of an official hired by a party the official deals with.",
+   "strength": 1.3,
+   "match": [
+    {
+     "as": "k",
+     "relation": [
+      "under:kinship"
+     ],
+     "subject": "o",
+     "object": "r",
+     "party": true,
+     "either": true
+    },
+    {
+     "as": "h",
+     "relation": [
+      "works_for",
+      "hired",
+      "consulted_for",
+      "board_member_of",
+      "contracted_staff_to",
+      "advised"
+     ],
+     "subject": "r",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "d",
+     "relation": [
+      "regulates",
+      "family:favor",
+      "inspected",
+      "audited"
+     ],
+     "object": "x",
+     "party": true
+    }
+   ],
+   "where": [
+    "o is not x",
+    "circle(o at d) has d.subject"
+   ],
+   "fixture": "patterns/exchange.relative-hired.json"
+  },
+  {
+   "id": "exchange.contract-to-relative",
+   "title": "{c.subject} {c.phrase} {y}, a company of {r}, family of {o}",
+   "why": "Nepotism: a contract to a relative's company.",
+   "strength": 1.6,
+   "match": [
+    {
+     "as": "k",
+     "relation": [
+      "under:kinship"
+     ],
+     "subject": "o",
+     "object": "r",
+     "party": true,
+     "either": true
+    },
+    {
+     "as": "w",
+     "relation": [
+      "owns",
+      "beneficial_owner_of",
+      "leads",
+      "officer_of",
+      "shareholder_of"
+     ],
+     "subject": "r",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "awarded_contract_to",
+      "contracted_with",
+      "granted_subsidy_to",
+      "granted_licence_to"
+     ],
+     "object": "y",
+     "party": true
+    }
+   ],
+   "where": [
+    "circle(o at c) has c.subject",
+    "o is not y"
+   ],
+   "fixture": "patterns/exchange.contract-to-relative.json"
+  }
+ ]
+}

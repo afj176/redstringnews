@@ -1,0 +1,71 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gull Pharma",
+      "subjectKind": "organization",
+      "relation": "injured",
+      "object": 2,
+      "objectName": "Ana Gil",
+      "objectKind": "person",
+      "date": "2018",
+      "source": 1,
+      "quote": "Gull Pharma injured Ana Gil."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Gull Pharma",
+      "subjectKind": "organization",
+      "relation": "settled_confidentially",
+      "object": 2,
+      "objectName": "Ana Gil",
+      "objectKind": "person",
+      "date": "2019",
+      "source": 2,
+      "quote": "Gull Pharma settled confidentially with Ana Gil."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Gull Pharma",
+      "subjectKind": "organization",
+      "relation": "injured",
+      "object": 3,
+      "objectName": "Bo Park",
+      "objectKind": "person",
+      "date": "2018",
+      "source": 3,
+      "quote": "Gull Pharma injured Bo Park."
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "Gull Pharma",
+      "subjectKind": "organization",
+      "relation": "compensated",
+      "object": 3,
+      "objectName": "Bo Park",
+      "objectKind": "person",
+      "date": "2019",
+      "source": 4,
+      "quote": "Gull Pharma compensated Bo Park."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:harm.silenced-victims:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:harm.silenced-victims:1-2",
+      "title": "Gull Pharma injured Ana Gil (2018), then settled confidentially with them (2019)",
+      "score": 0.327
+    }
+  ]
+}

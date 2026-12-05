@@ -1,0 +1,624 @@
+{
+ "kind": "timing",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "office.holder-conflict",
+   "title": "{c.subject}, led by {o}, {c.phrase} {y}, which {o} owns",
+   "why": "Self-dealing: deciding for your own company.",
+   "strength": 1.8,
+   "match": [
+    {
+     "as": "t",
+     "relation": [
+      "leads",
+      "holds_office",
+      "works_for",
+      "board_member_of",
+      "chairs",
+      "officer_of"
+     ],
+     "subject": "o",
+     "object": "body",
+     "party": true
+    },
+    {
+     "as": "w",
+     "relation": [
+      "owns",
+      "beneficial_owner_of",
+      "shareholder_of",
+      "invested_in",
+      "leads",
+      "officer_of",
+      "board_member_of"
+     ],
+     "subject": "o",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "awarded_contract_to",
+      "contracted_with",
+      "granted_subsidy_to",
+      "granted_licence_to",
+      "granted_permit_to",
+      "approved",
+      "paid",
+      "decided"
+     ],
+     "subject": "body",
+     "object": "y",
+     "party": true
+    }
+   ],
+   "fixture": "patterns/office.holder-conflict.json"
+  },
+  {
+   "id": "office.vote-own-interest",
+   "title": "{o} {a.phrase} {b}, which {y} (where {o} holds a stake) lobbied for",
+   "why": "Voting on your own interest.",
+   "strength": 1.6,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "voted_for",
+      "voted_against",
+      "sponsored_bill",
+      "amended",
+      "blocked"
+     ],
+     "subject": "o",
+     "object": "b",
+     "party": true
+    },
+    {
+     "as": "s",
+     "relation": [
+      "owns",
+      "beneficial_owner_of",
+      "shareholder_of",
+      "invested_in",
+      "leads",
+      "officer_of",
+      "board_member_of"
+     ],
+     "subject": "o",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "l",
+     "relation": [
+      "lobbied",
+      "pushed_for",
+      "drafted_for",
+      "pressured"
+     ],
+     "subject": "y",
+     "object": "b",
+     "party": true
+    }
+   ],
+   "fixture": "patterns/office.vote-own-interest.json"
+  },
+  {
+   "id": "office.regulator-holds-stake",
+   "title": "{o} of {reg}, which regulates {x}, holds a stake in {x}",
+   "why": "A regulator with a stake in the regulated.",
+   "strength": 1.7,
+   "match": [
+    {
+     "as": "j",
+     "relation": [
+      "leads",
+      "holds_office",
+      "works_for",
+      "board_member_of",
+      "chairs",
+      "officer_of"
+     ],
+     "subject": "o",
+     "object": "reg",
+     "party": true
+    },
+    {
+     "as": "r",
+     "relation": [
+      "regulates",
+      "inspected",
+      "audited",
+      "licensed_by"
+     ],
+     "subject": "reg",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "s",
+     "relation": [
+      "owns",
+      "beneficial_owner_of",
+      "shareholder_of",
+      "invested_in",
+      "leads",
+      "officer_of",
+      "board_member_of"
+     ],
+     "subject": "o",
+     "object": "x",
+     "party": true
+    }
+   ],
+   "fixture": "patterns/office.regulator-holds-stake.json"
+  },
+  {
+   "id": "office.judge-tied-to-party",
+   "title": "{j} {a.phrase} {y}, which is in {j}'s circle",
+   "why": "A decision-maker who should have stood aside.",
+   "strength": 1.5,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "decided",
+      "dropped_case_against",
+      "acquitted",
+      "cleared",
+      "pardoned",
+      "approved",
+      "certified",
+      "inspected"
+     ],
+     "subject": "j",
+     "object": "y",
+     "party": true
+    }
+   ],
+   "where": [
+    "circle(j at a) has y"
+   ],
+   "fixture": "patterns/office.judge-tied-to-party.json"
+  },
+  {
+   "id": "office.both-sides",
+   "title": "{o} sat on {b.object} ({b.date} to {b.until}) and on {reg}, which regulates it",
+   "why": "Both sides of the table at once.",
+   "strength": 1.6,
+   "match": [
+    {
+     "as": "b",
+     "relation": [
+      "leads",
+      "holds_office",
+      "works_for",
+      "board_member_of",
+      "chairs",
+      "officer_of"
+     ],
+     "subject": "o",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "h",
+     "relation": [
+      "leads",
+      "holds_office",
+      "works_for",
+      "board_member_of",
+      "chairs",
+      "officer_of"
+     ],
+     "subject": "o",
+     "object": "reg",
+     "party": true
+    },
+    {
+     "as": "r",
+     "relation": [
+      "regulates",
+      "inspected",
+      "audited"
+     ],
+     "subject": "reg",
+     "object": "x",
+     "party": true
+    }
+   ],
+   "where": [
+    {
+     "any": [
+      [
+       "h during b"
+      ],
+      [
+       "b during h"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/office.both-sides.json"
+  },
+  {
+   "id": "office.waiver-for-circle",
+   "title": "{o} {a.phrase} {x}, in its own circle",
+   "why": "Rules bent for insiders.",
+   "strength": 1.4,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "waived_rule_for",
+      "fast_tracked",
+      "delayed_action_on",
+      "protected",
+      "granted_permit_to",
+      "rezoned_for"
+     ],
+     "subject": "o",
+     "object": "x",
+     "party": true
+    }
+   ],
+   "where": [
+    "circle(o at a) has x"
+   ],
+   "fixture": "patterns/office.waiver-for-circle.json"
+  },
+  {
+   "id": "office.no-bid",
+   "title": "{o} {a.phrase} {a.object} without competition ({a.role})",
+   "why": "No competition, no price check.",
+   "strength": 1.1,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "awarded_contract_to",
+      "contracted_with",
+      "granted_subsidy_to",
+      "granted_licence_to",
+      "granted_permit_to"
+     ],
+     "subject": "o",
+     "party": true
+    }
+   ],
+   "where": [
+    "a.role has no-bid or no bid or sole source or single source or direct award or without tender or emergency"
+   ],
+   "fixture": "patterns/office.no-bid.json"
+  },
+  {
+   "id": "office.bid-rigging",
+   "title": "{x} and {y} bid against each other but share {p}",
+   "why": "Rival bidders under one hand: a rigged tender.",
+   "strength": 1.7,
+   "key": [
+    "x",
+    "y"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "bid_alongside",
+      "outbid",
+      "competes_with"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true,
+     "either": true
+    },
+    {
+     "as": "p1",
+     "relation": [
+      "officer_of",
+      "owns",
+      "beneficial_owner_of",
+      "leads",
+      "board_member_of",
+      "registered_agent_of"
+     ],
+     "subject": "p",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "p2",
+     "relation": [
+      "officer_of",
+      "owns",
+      "beneficial_owner_of",
+      "leads",
+      "board_member_of",
+      "registered_agent_of"
+     ],
+     "subject": "p",
+     "object": "y",
+     "party": true
+    }
+   ],
+   "fixture": "patterns/office.bid-rigging.json"
+  },
+  {
+   "id": "rule.selective-enforcement",
+   "title": "{o} {a.phrase} {y}, a rival of {x}, which is in its circle",
+   "why": "Power used to clear a rival.",
+   "strength": 1.5,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "blacklisted_party",
+      "banned",
+      "suspended",
+      "fined",
+      "sanctioned",
+      "raided",
+      "audited",
+      "evicted"
+     ],
+     "subject": "o",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "competes_with",
+      "outbid",
+      "opposes"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true,
+     "either": true
+    }
+   ],
+   "where": [
+    "circle(o at a) has x"
+   ],
+   "fixture": "patterns/rule.selective-enforcement.json"
+  },
+  {
+   "id": "office.recusal-missing",
+   "title": "{o} leads {c.subject}, which {c.phrase} {x}; {o} holds a stake and no disclosure is on record",
+   "why": "An interest held, a decision made, nothing declared.",
+   "strength": 1.6,
+   "match": [
+    {
+     "as": "c",
+     "relation": [
+      "awarded_contract_to",
+      "contracted_with",
+      "granted_subsidy_to",
+      "granted_licence_to",
+      "granted_permit_to",
+      "approved",
+      "decided"
+     ],
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "t",
+     "relation": [
+      "leads",
+      "holds_office",
+      "works_for",
+      "board_member_of",
+      "chairs",
+      "officer_of"
+     ],
+     "subject": "o",
+     "party": true
+    },
+    {
+     "as": "s",
+     "relation": [
+      "owns",
+      "beneficial_owner_of",
+      "shareholder_of",
+      "invested_in",
+      "leads",
+      "officer_of",
+      "board_member_of"
+     ],
+     "subject": "o",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "d",
+     "relation": [
+      "said",
+      "claimed",
+      "wrote_document",
+      "resigned_over"
+     ],
+     "subject": "o",
+     "absent": true
+    }
+   ],
+   "where": [
+    "t.object is c.subject",
+    "d.value has disclos or declar or recus or abstain"
+   ],
+   "fixture": "patterns/office.recusal-missing.json"
+  },
+  {
+   "id": "office.successor-continuity",
+   "title": "Successive holders of {g} both {a.phrase} {x} ({a.date}, {b.date})",
+   "why": "Institutional capture: the favor outlives the holder.",
+   "strength": 1.4,
+   "key": [
+    "g",
+    "x"
+   ],
+   "match": [
+    {
+     "as": "h1",
+     "relation": [
+      "holds_office",
+      "leads",
+      "chairs"
+     ],
+     "subject": "o1",
+     "object": "g",
+     "party": true
+    },
+    {
+     "as": "h2",
+     "relation": [
+      "holds_office",
+      "leads",
+      "chairs"
+     ],
+     "subject": "o2",
+     "object": "g",
+     "party": true
+    },
+    {
+     "as": "a",
+     "relation": [
+      "family:favor"
+     ],
+     "subject": "o1",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "family:favor"
+     ],
+     "subject": "o2",
+     "object": "x",
+     "party": true
+    }
+   ],
+   "where": [
+    "o1 is not o2",
+    "b.relation is a.relation",
+    "a during h1",
+    "b during h2"
+   ],
+   "fixture": "patterns/office.successor-continuity.json"
+  },
+  {
+   "id": "rule.waiver-pattern",
+   "title": "{o} waived a rule for {x} more than once ({a.date}, {b.date})",
+   "why": "The rule does not apply to them.",
+   "strength": 1.3,
+   "key": [
+    "o",
+    "x"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "waived_rule_for",
+      "fast_tracked",
+      "delayed_action_on"
+     ],
+     "subject": "o",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "waived_rule_for",
+      "fast_tracked",
+      "delayed_action_on"
+     ],
+     "subject": "o",
+     "object": "x",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a"
+   ],
+   "fixture": "patterns/rule.waiver-pattern.json"
+  },
+  {
+   "id": "rule.author-beneficiary",
+   "title": "{x} drafted {b} ({a.date}) and then gained: {g.subject} {g.phrase} {x} ({g.date})",
+   "why": "Self-written rules.",
+   "strength": 1.4,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "drafted_for",
+      "ghost_wrote_for",
+      "lobbied"
+     ],
+     "subject": "x",
+     "object": "b",
+     "party": true
+    },
+    {
+     "as": "g",
+     "relation": [
+      "family:favor"
+     ],
+     "object": "x",
+     "party": true
+    }
+   ],
+   "where": [
+    "g after a",
+    "within(a, g, 3)",
+    "fine(b) is law"
+   ],
+   "fixture": "patterns/rule.author-beneficiary.json"
+  },
+  {
+   "id": "rule.licence-transfer",
+   "title": "A licence {o} granted to {x} ({a.date}) moved to {y} ({b.date}), in {o}'s circle",
+   "why": "Allocated privilege.",
+   "strength": 1.4,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "granted_licence_to",
+      "granted_permit_to",
+      "holds_licence"
+     ],
+     "subject": "o",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "transferred_ownership_to",
+      "sold",
+      "transferred_to",
+      "merged_with"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "circle(o at b) has y"
+   ],
+   "fixture": "patterns/rule.licence-transfer.json"
+  }
+ ]
+}

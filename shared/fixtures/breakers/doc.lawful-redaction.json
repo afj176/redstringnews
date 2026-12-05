@@ -1,0 +1,78 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Harbor Authority",
+      "subjectKind": "organization",
+      "relation": "redacted",
+      "object": 2,
+      "objectName": "Audit",
+      "objectKind": "thing",
+      "value": "names, for privacy",
+      "date": "2019",
+      "source": 1,
+      "quote": "Harbor Authority redacted Audit."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Harbor Authority",
+      "subjectKind": "organization",
+      "relation": "redacted",
+      "object": 2,
+      "objectName": "Audit",
+      "objectKind": "thing",
+      "date": "2020",
+      "source": 2,
+      "quote": "Harbor Authority redacted Audit."
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {},
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "timing",
+      "pattern": "doc.redaction-pattern",
+      "facts": [
+        1
+      ]
+    },
+    {
+      "kind": "timing",
+      "pattern": "doc.redaction-pattern",
+      "facts": [
+        2
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0
+  ],
+  "expect": [
+    [
+      "The redaction has a lawful reason."
+    ],
+    []
+  ]
+}

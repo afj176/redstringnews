@@ -1,0 +1,73 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "City Council",
+      "subjectKind": "organization",
+      "relation": "rezoned_for",
+      "object": 2,
+      "objectName": "Mill Road parcel",
+      "objectKind": "thing",
+      "date": "2019-02",
+      "source": 1,
+      "quote": "City Council rezoned land for Mill Road parcel."
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Cal Dunn",
+      "subjectKind": "person",
+      "relation": "board_member_of",
+      "object": 1,
+      "objectName": "City Council",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Cal Dunn sits on the board of City Council."
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Cal Dunn",
+      "subjectKind": "person",
+      "relation": "acquired",
+      "object": 2,
+      "objectName": "Mill Road parcel",
+      "objectKind": "thing",
+      "date": "2018-11",
+      "source": 3,
+      "quote": "Cal Dunn acquired Mill Road parcel."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Una Bell",
+      "subjectKind": "person",
+      "relation": "acquired",
+      "object": 2,
+      "objectName": "Mill Road parcel",
+      "objectKind": "thing",
+      "date": "2018-11",
+      "source": 4,
+      "quote": "Una Bell acquired Mill Road parcel."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "2": "asset/land"
+  },
+  "intend": [
+    "timing:power.rezoning-then-sale:1-3"
+  ],
+  "expect": [
+    {
+      "signature": "timing:power.rezoning-then-sale:1-3",
+      "title": "City Council rezoned land for Mill Road parcel (2019-02); Cal Dunn, in its circle, acquired it (2018-11)",
+      "score": 0.832
+    }
+  ]
+}

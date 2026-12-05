@@ -1,0 +1,95 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gov. Hale",
+      "subjectKind": "person",
+      "relation": "denied",
+      "value": "I never met Ray Dunn",
+      "date": "2019-06",
+      "source": 1,
+      "quote": "Read in full, the remarks show Hale went on to say he met Dunn once."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Gov. Hale",
+      "subjectKind": "person",
+      "relation": "met_with",
+      "object": 2,
+      "objectName": "Ray Dunn",
+      "objectKind": "person",
+      "date": "2018-11",
+      "source": 2,
+      "quote": "Gov. Hale met with Ray Dunn."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Gov. Hale",
+      "subjectKind": "person",
+      "relation": "denied",
+      "value": "I never met Ray Dunn",
+      "date": "2019-07",
+      "source": 3,
+      "quote": "Gov. Hale denied I never met Ray Dunn."
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 3,
+      "title": "Report 3",
+      "url": "https://outlet3.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {},
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "timing",
+      "pattern": "claim.denial-before-proof",
+      "facts": [
+        1,
+        2
+      ]
+    },
+    {
+      "kind": "timing",
+      "pattern": "claim.denial-before-proof",
+      "facts": [
+        3,
+        2
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0
+  ],
+  "expect": [
+    [
+      "The full quote may change the meaning."
+    ],
+    []
+  ]
+}

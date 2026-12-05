@@ -406,8 +406,9 @@ fn checks(root: &Path, args: &[String]) -> Run<()> {
 
     // 29.
     let saved = db.save_links(case_id, &links)?;
-    let chain = saved.iter().find(|l| l.kind == "chain").ok_or_else(|| Stop::Error("Sequence contains no matching element".into()))?;
-    db.judge_link(chain.id, "dismissed", "")?;
+    for chain in saved.iter().filter(|l| l.kind == "chain") {
+        db.judge_link(chain.id, "dismissed", "")?;
+    }
     let again = db.save_links(case_id, &connections::find(&db, case_id)?)?;
     pass("Editors' rulings on links survive a new search", again.is_empty() && db.links(case_id)?.iter().all(|l| l.kind != "chain"))?;
 
@@ -845,7 +846,8 @@ fn threads(db: &Desk) -> Run<()> {
     )?;
     patterned()?;
     broken()?;
-    weighed(db)
+    weighed(db)?;
+    capped()
 }
 
 /// The facts of a pattern or breaker fixture (patterns.md 8, breakers.md 5), all of them.
@@ -875,8 +877,8 @@ fn fixture_facts(fixture: &Value) -> Vec<newsroom::memory::Fact> {
             modality: or(s(n, "modality"), "stated"),
             phrase: String::new(),
             amount: s(n, "amount").into(),
-            role: String::new(),
-            place: String::new(),
+            role: s(n, "role").into(),
+            place: s(n, "place").into(),
             until: s(n, "until").into(),
         })
         .collect()
@@ -895,7 +897,7 @@ fn broken() -> Run<()> {
         let usable: Vec<_> = all.iter().filter(|f| f.modality != "not").cloned().collect();
         let case_sources: HashSet<i64> = longs(&fixture["case"]).into_iter().collect();
         let titles = newsroom::text::distinct(all.iter().map(|f| f.source)).into_iter().map(|id| (id, format!("source {id}"))).collect();
-        let context = connections::context(usable, case_sources, &[], titles, Default::default(), None);
+        let mut context = connections::context(usable, case_sources, &[], titles, Default::default(), None);
         let sources: HashMap<i64, Source> = fixture["sources"]
             .as_array()
             .map(Vec::as_slice)
@@ -917,6 +919,8 @@ fn broken() -> Run<()> {
             .iter()
             .map(|n| Ruling { pattern: s(n, "pattern").into(), status: s(n, "status").into(), reason: s(n, "reason").into(), facts: longs(&n["facts"]), against: strings(&n["against"]) })
             .collect();
+        let fine_too = fine.clone();
+        context.fine = Box::new(move |id| fine_too.get(&id).cloned().unwrap_or_default());
         let evidence = Evidence::new(all, sources, move |id| fine.get(&id).cloned().unwrap_or_default(), rulings);
         let links = fixture["links"].as_array().map(Vec::as_slice).unwrap_or(&[]);
         let expect = fixture["expect"].as_array().map(Vec::as_slice).unwrap_or(&[]);
@@ -939,6 +943,18 @@ fn broken() -> Run<()> {
         pass(&format!("Breaker {}", b.id), ok)?;
     }
     Ok(())
+}
+
+/// Section 3c: at most 60 links show, shared out across the sets (patterns.md 1).
+fn capped() -> Run<()> {
+    use newsroom::memory::Link;
+    let mut sets: Vec<Vec<Link>> = (0..24)
+        .map(|i| (0..5).map(|j| Link { kind: "timing".into(), signature: format!("s{i}:{j}"), score: 1.0, status: "new".into(), ..Link::default() }).collect())
+        .collect();
+    sets[1].truncate(1);
+    let kept = connections::capped(sets);
+    let expected: Vec<String> = (0..24).flat_map(|i| (0..if i == 1 { 1 } else if i <= 13 { 3 } else { 2 }).map(move |j| format!("s{i}:{j}"))).collect();
+    pass("No more than 60 links show, shared out across the sets", kept.len() == 60 && kept.iter().map(|l| l.signature.clone()).collect::<Vec<_>>() == expected)
 }
 
 /// Section 3c: links on a desk carry strength, confidence, for and against; dismissal reasons
@@ -1042,7 +1058,12 @@ fn patterned() -> Run<()> {
             let case_sources = ids("case").into_iter().collect();
             let board = newsroom::text::distinct(ids("board"));
             let titles = newsroom::text::distinct(facts.iter().map(|f| f.source)).into_iter().map(|id| (id, format!("source {id}"))).collect();
-            let context = connections::context(facts, case_sources, &board, titles, Default::default(), None);
+            let mut context = connections::context(facts, case_sources, &board, titles, Default::default(), None);
+            let fine: std::collections::HashMap<i64, String> = fixture["fine"]
+                .as_object()
+                .map(|o| o.iter().filter_map(|(k, v)| Some((k.parse::<i64>().ok()?, v.as_str().unwrap_or("").to_string()))).collect())
+                .unwrap_or_default();
+            context.fine = Box::new(move |id| fine.get(&id).cloned().unwrap_or_default());
             let got = patterns::run(set, pattern, &context)?;
             let expect = fixture["expect"].as_array().map(Vec::as_slice).unwrap_or(&[]);
             pass(

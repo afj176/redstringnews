@@ -1,0 +1,84 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 3,
+      "subjectName": "Rep. Vance",
+      "subjectKind": "person",
+      "relation": "chairs",
+      "object": 1,
+      "objectName": "State Works",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Rep. Vance chairs State Works."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "State Works",
+      "subjectKind": "organization",
+      "relation": "granted_subsidy_to",
+      "object": 2,
+      "objectName": "Gull Energy",
+      "objectKind": "organization",
+      "date": "2018",
+      "source": 2,
+      "quote": "State Works granted a subsidy to Gull Energy."
+    },
+    {
+      "id": 3,
+      "subject": 2,
+      "subjectName": "Gull Energy",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 3,
+      "objectName": "Rep. Vance",
+      "objectKind": "person",
+      "date": "2019",
+      "source": 3,
+      "quote": "Gull Energy donated to Rep. Vance."
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "State Works",
+      "subjectKind": "organization",
+      "relation": "granted_subsidy_to",
+      "object": 4,
+      "objectName": "Ridge Farms",
+      "objectKind": "organization",
+      "date": "2018",
+      "source": 4,
+      "quote": "State Works granted a subsidy to Ridge Farms."
+    },
+    {
+      "id": 5,
+      "subject": 4,
+      "subjectName": "Ridge Farms",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 5,
+      "objectName": "Una Bell",
+      "objectKind": "person",
+      "date": "2019",
+      "source": 5,
+      "quote": "Ridge Farms donated to Una Bell."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:money.subsidy-and-donation:2-3"
+  ],
+  "expect": [
+    {
+      "signature": "timing:money.subsidy-and-donation:2-3",
+      "title": "Gull Energy got a subsidy from State Works (2018) and gave to Rep. Vance (2019)",
+      "score": 0.784
+    }
+  ]
+}

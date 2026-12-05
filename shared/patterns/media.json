@@ -1,0 +1,87 @@
+{
+ "kind": "timing",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "media.coverage-then-ad",
+   "title": "{m} praised {x} ({a.date}), then {x} advertised with it ({b.date})",
+   "why": "Paid narratives: friendly coverage, then the subject's money.",
+   "strength": 1.2,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "praised",
+      "endorsed"
+     ],
+     "subject": "m",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "advertised_with",
+      "paid",
+      "sponsored_research_by"
+     ],
+     "subject": "x",
+     "object": "m",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 1)"
+   ],
+   "fixture": "patterns/media.coverage-then-ad.json"
+  },
+  {
+   "id": "media.acquisition-then-tone",
+   "title": "{m} criticised {x} ({c.date}); {x} bought it ({a.date}); then it praised {x} ({b.date})",
+   "why": "Ownership influence on coverage.",
+   "strength": 1.3,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "acquired",
+      "owns_media",
+      "owns"
+     ],
+     "subject": "x",
+     "object": "m",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "criticised",
+      "exposed"
+     ],
+     "subject": "m",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "praised",
+      "endorsed"
+     ],
+     "subject": "m",
+     "object": "x",
+     "party": true
+    }
+   ],
+   "where": [
+    "c before a",
+    "a before b"
+   ],
+   "fixture": "patterns/media.acquisition-then-tone.json"
+  }
+ ]
+}

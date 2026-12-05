@@ -1,0 +1,71 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Kestrel Holdings",
+      "subjectKind": "organization",
+      "relation": "has_address",
+      "object": 5,
+      "objectName": "12 Quay Street, Suite 4",
+      "objectKind": "place",
+      "date": "",
+      "source": 1,
+      "quote": "Kestrel Holdings has the address 12 Quay Street, Suite 4."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Osprey Ventures",
+      "subjectKind": "organization",
+      "relation": "has_address",
+      "object": 5,
+      "objectName": "12 Quay Street, Suite 4",
+      "objectKind": "place",
+      "date": "",
+      "source": 2,
+      "quote": "Osprey Ventures has the address 12 Quay Street, Suite 4."
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Ridge Supply",
+      "subjectKind": "organization",
+      "relation": "has_address",
+      "object": 6,
+      "objectName": "3 Mill Lane",
+      "objectKind": "place",
+      "date": "",
+      "source": 3,
+      "quote": "Ridge Supply has the address 3 Mill Lane."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Helm Mart",
+      "subjectKind": "person",
+      "relation": "has_address",
+      "object": 5,
+      "objectName": "12 Quay Street, Suite 4",
+      "objectKind": "place",
+      "date": "",
+      "source": 4,
+      "quote": "Helm Mart has the address 12 Quay Street, Suite 4."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:identity.shared-address:1-2-5"
+  ],
+  "expect": [
+    {
+      "signature": "chain:identity.shared-address:1-2-5",
+      "title": "Kestrel Holdings and Osprey Ventures are registered at 12 Quay Street, Suite 4",
+      "score": 0.82
+    }
+  ]
+}

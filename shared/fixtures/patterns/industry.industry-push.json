@@ -1,0 +1,87 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gull Mining",
+      "subjectKind": "organization",
+      "relation": "in_industry",
+      "object": 2,
+      "objectName": "Mining",
+      "objectKind": "thing",
+      "date": "",
+      "source": 1,
+      "quote": "Gull Mining is in the industry of Mining."
+    },
+    {
+      "id": 2,
+      "subject": 4,
+      "subjectName": "Ridge Mining",
+      "subjectKind": "organization",
+      "relation": "in_industry",
+      "object": 2,
+      "objectName": "Mining",
+      "objectKind": "thing",
+      "date": "",
+      "source": 2,
+      "quote": "Ridge Mining is in the industry of Mining."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Gull Mining",
+      "subjectKind": "organization",
+      "relation": "lobbied",
+      "object": 5,
+      "objectName": "Mine Act",
+      "objectKind": "thing",
+      "date": "2019",
+      "source": 3,
+      "quote": "Gull Mining lobbied Mine Act."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Ridge Mining",
+      "subjectKind": "organization",
+      "relation": "lobbied",
+      "object": 5,
+      "objectName": "Mine Act",
+      "objectKind": "thing",
+      "date": "2019",
+      "source": 4,
+      "quote": "Ridge Mining lobbied Mine Act."
+    },
+    {
+      "id": 5,
+      "subject": 3,
+      "subjectName": "Rep. Vance",
+      "subjectKind": "person",
+      "relation": "voted_for",
+      "object": 5,
+      "objectName": "Mine Act",
+      "objectKind": "thing",
+      "date": "2019",
+      "source": 5,
+      "quote": "Rep. Vance voted for Mine Act."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "2": "topic/industry",
+    "5": "law/bill"
+  },
+  "intend": [
+    "timing:industry.industry-push:2-5"
+  ],
+  "expect": [
+    {
+      "signature": "timing:industry.industry-push:2-5",
+      "title": "Gull Mining and Ridge Mining, both in Mining, lobbied for Mine Act",
+      "score": 0.585
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 2,
+      "subjectName": "City Council",
+      "subjectKind": "organization",
+      "relation": "approved",
+      "object": 1,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "2019-12-24",
+      "source": 1,
+      "quote": "City Council approved Acme Builders on Christmas Eve."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "City Council",
+      "subjectKind": "organization",
+      "relation": "approved",
+      "object": 3,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "2019-12-11",
+      "source": 2,
+      "quote": "City Council approved Gull Dredging."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:time.weekend-holiday:1"
+  ],
+  "expect": [
+    {
+      "signature": "timing:time.weekend-holiday:1",
+      "title": "City Council approved Acme Builders late in the week or on a holiday (2019-12-24)",
+      "score": 0.25
+    }
+  ]
+}

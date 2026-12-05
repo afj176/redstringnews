@@ -1,0 +1,98 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 3,
+      "subjectName": "Party 0",
+      "subjectKind": "organization",
+      "relation": "works_on_topic",
+      "object": 1,
+      "objectName": "Port dredging",
+      "objectKind": "thing",
+      "date": "",
+      "source": 1,
+      "quote": "Party 0 works on Port dredging."
+    },
+    {
+      "id": 2,
+      "subject": 4,
+      "subjectName": "Party 1",
+      "subjectKind": "organization",
+      "relation": "works_on_topic",
+      "object": 1,
+      "objectName": "Port dredging",
+      "objectKind": "thing",
+      "date": "",
+      "source": 2,
+      "quote": "Party 1 works on Port dredging."
+    },
+    {
+      "id": 3,
+      "subject": 5,
+      "subjectName": "Party 2",
+      "subjectKind": "organization",
+      "relation": "works_on_topic",
+      "object": 1,
+      "objectName": "Port dredging",
+      "objectKind": "thing",
+      "date": "",
+      "source": 3,
+      "quote": "Party 2 works on Port dredging."
+    },
+    {
+      "id": 4,
+      "subject": 6,
+      "subjectName": "Party 3",
+      "subjectKind": "organization",
+      "relation": "works_on_topic",
+      "object": 1,
+      "objectName": "Port dredging",
+      "objectKind": "thing",
+      "date": "",
+      "source": 4,
+      "quote": "Party 3 works on Port dredging."
+    },
+    {
+      "id": 5,
+      "subject": 7,
+      "subjectName": "Party 4",
+      "subjectKind": "organization",
+      "relation": "works_on_topic",
+      "object": 1,
+      "objectName": "Port dredging",
+      "objectKind": "thing",
+      "date": "",
+      "source": 5,
+      "quote": "Party 4 works on Port dredging."
+    },
+    {
+      "id": 6,
+      "subject": 8,
+      "subjectName": "Quill Ltd",
+      "subjectKind": "organization",
+      "relation": "works_on_topic",
+      "object": 2,
+      "objectName": "Bakery rules",
+      "objectKind": "thing",
+      "date": "",
+      "source": 6,
+      "quote": "Quill Ltd works on Bakery rules."
+    }
+  ],
+  "case": [
+    1,
+    6
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:topic.issue-network:1"
+  ],
+  "expect": [
+    {
+      "signature": "timing:topic.issue-network:1",
+      "title": "Party 0 is one of Port dredging's field of five or more",
+      "score": 0.315
+    }
+  ]
+}

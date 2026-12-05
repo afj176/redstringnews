@@ -12,6 +12,8 @@ public enum Breakers {
         public let text: String
         /// Every field but id, weight, veto and text: the breaker's parameters.
         public let params: [JSONMember]
+        /// The rule a breaker with `each` runs (breakers.md 6); nil for a code breaker.
+        public let rule: Patterns.Rule?
 
         func param(_ key: String) -> JSONValue? { params.first { DotnetText.ordinalEquals($0.key, key) }?.value }
     }
@@ -102,6 +104,7 @@ public enum Breakers {
         "fact.alleged", "fact.contradicted", "fact.planned-not-done", "fact.hedged", "fact.rumoured", "fact.amount-mismatch",
         "ruling.dismissed-similar", "ruling.reason",
         "safe.private-individual", "safe.victim", "safe.confidential-source", "safe.protected-traits", "safe.guilt-by-association",
+        "norm.base-rate", "net.hub-only", "net.community-internal", "net.size-artifact", "net.random-baseline",
     ]
 
     static let loaded: (all: [Breaker], reasons: [Units: String]) = {
@@ -129,12 +132,16 @@ public enum Breakers {
             let group = try Shared.json("breakers/" + file.text)
             for o in group["breakers"]?.array ?? [] {
                 let id = o["id"]?.text ?? ""
-                if !known.contains(where: { DotnetText.ordinalEquals($0, id) }) {
+                let extra = (o.members ?? []).filter { !["id", "weight", "veto", "text"].contains($0.key) }
+                let rule = o["each"].map { !$0.isNull } ?? false ? try Patterns.readRule(o) : nil
+                if rule == nil && !known.contains(where: { DotnetText.ordinalEquals($0, id) }) {
                     throw NewsroomError.invalidData("Unknown breaker " + id)
                 }
-                let extra = (o.members ?? []).filter { !["id", "weight", "veto", "text"].contains($0.key) }
+                if all.contains(where: { DotnetText.ordinalEquals($0.id, id) }) {
+                    throw NewsroomError.invalidData("Breaker listed twice: " + id)
+                }
                 all.append(Breaker(id: id, group: group["group"]?.text ?? "", weight: o["weight"]?.double ?? 0,
-                                   veto: o["veto"]?.bool ?? false, text: o["text"]?.text ?? "", params: extra))
+                                   veto: o["veto"]?.bool ?? false, text: o["text"]?.text ?? "", params: extra, rule: rule))
             }
             for r in group["reasons"]?.array ?? [] {
                 reasons[Units(r["key"]?.text ?? "")] = r["text"]?.text ?? ""
@@ -223,10 +230,60 @@ public enum Breakers {
 
     /// The lines one breaker writes for a link; none when it does not fire.
     public static func lines(_ b: Breaker, _ link: Link, _ facts: [Fact], _ c: Patterns.Context, _ e: Evidence) -> [String] {
-        var lines: [String] = []
         let parties = Breakers.parties(facts)
+        if let rule = b.rule {
+            return Patterns.ruleLines(rule, b.text, link, facts, parties.map(\.id), c)
+        }
+        var lines: [String] = []
         let sourceIds = distinct(facts.map(\.source))
+        func num(_ key: String, _ fallback: Double) -> Double { b.param(key)?.double ?? fallback }
         switch b.id {
+        case "norm.base-rate":
+            let first = facts[0]
+            let kind = first.subjectKind
+            let total = Set(c.graph.facts.filter { $0.subjectKind == kind }.map(\.subject)).count
+            let users = Set(c.graph.facts.filter { $0.subjectKind == kind && $0.relation == first.relation }.map(\.subject)).count
+            if Double(users) >= num("min", 5) && Double(users) >= num("share", 0.3) * Double(total) {
+                lines.append(fill(b.text, [("count", String(users)), ("total", String(total)), ("party", first.subjectName),
+                                           ("phrase", Facts.phrase(first.relation))]))
+            }
+        case "net.hub-only":
+            let middle = parties.count >= 2 ? Array(parties[1..<(parties.count - 1)]) : []
+            if link.kind == "chain" && parties.count >= 3 && middle.allSatisfy({ Double(c.graph.degree[$0.id] ?? 0) >= num("degree", 25) }) {
+                lines.append(fill(b.text, [("parties", middle.map(\.name).joined(separator: " and "))]))
+            }
+        case "net.community-internal":
+            if link.kind == "chain" && parties.count >= 3 {
+                let inLink = Set(parties.map(\.id))
+                let shared = c.circle(parties[0].id).intersection(c.circle(parties[parties.count - 1].id)).filter { !inLink.contains($0) }.count
+                if Double(shared) >= num("shared", 3) {
+                    lines.append(fill(b.text, [("parties", parties[0].name + " and " + parties[parties.count - 1].name), ("count", String(shared))]))
+                }
+            }
+        case "net.size-artifact":
+            if sourceIds.count == 1 {
+                let count = e.all.filter { $0.source == sourceIds[0] }.count
+                if Double(count) >= num("facts", 25) {
+                    lines.append(fill(b.text, [("source", e.sourceOf(sourceIds[0]).title), ("count", String(count))]))
+                }
+            }
+        case "net.random-baseline":
+            if link.kind == "chain" && parties.count >= 2 {
+                let start = parties[0].id
+                let near = Set(c.graph.around(start).map { $0.subject == start ? $0.object : $0.subject }.filter { $0 > 0 })
+                var reach = near
+                for n in near {
+                    for f in c.graph.around(n) {
+                        let other = f.subject == n ? f.object : f.subject
+                        if other > 0 { reach.insert(other) }
+                    }
+                }
+                reach.remove(start)
+                let total = c.graph.names.count - 1
+                if Double(total) >= num("min", 20) && Double(reach.count) >= num("share", 0.5) * Double(total) {
+                    lines.append(fill(b.text, [("party", parties[0].name), ("count", String(reach.count)), ("total", String(total))]))
+                }
+            }
         case "id.single-word-name":
             for p in parties where p.kind == "person" && words(p.name).count == 1 {
                 lines.append(fill(b.text, [("party", p.name)]))

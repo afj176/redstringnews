@@ -1,0 +1,60 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "was_at",
+      "object": 3,
+      "objectName": "Pine Lodge",
+      "objectKind": "place",
+      "date": "2019-03-02",
+      "source": 1,
+      "quote": "Acme Builders was at Pine Lodge."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Gov. Hale",
+      "subjectKind": "person",
+      "relation": "was_at",
+      "object": 3,
+      "objectName": "Pine Lodge",
+      "objectKind": "place",
+      "date": "2019-03-02",
+      "source": 2,
+      "quote": "Gov. Hale was at Pine Lodge."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Una Bell",
+      "subjectKind": "person",
+      "relation": "was_at",
+      "object": 3,
+      "objectName": "Pine Lodge",
+      "objectKind": "place",
+      "date": "2019-07-02",
+      "source": 3,
+      "quote": "Una Bell was at Pine Lodge."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "3": "place/building"
+  },
+  "intend": [
+    "timing:place.co-location:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "timing:place.co-location:1-2-3",
+      "title": "Acme Builders and Gov. Hale were both at Pine Lodge on 2019-03-02",
+      "score": 0.902
+    }
+  ]
+}

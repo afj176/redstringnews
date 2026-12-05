@@ -1,0 +1,78 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Dee Grant",
+      "subjectKind": "person",
+      "relation": "sold",
+      "object": 2,
+      "objectName": "Gull Pharma shares",
+      "objectKind": "thing",
+      "date": "2019",
+      "source": 1,
+      "quote": "Dee Grant sold Gull Pharma shares.",
+      "role": "under a 10b5-1 trading plan"
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Dee Grant",
+      "subjectKind": "person",
+      "relation": "sold",
+      "object": 2,
+      "objectName": "Gull Pharma shares",
+      "objectKind": "thing",
+      "date": "2020",
+      "source": 2,
+      "quote": "Dee Grant sold Gull Pharma shares."
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {},
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "timing",
+      "pattern": "knew.sell-before-news",
+      "facts": [
+        1
+      ]
+    },
+    {
+      "kind": "timing",
+      "pattern": "knew.sell-before-news",
+      "facts": [
+        2
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0
+  ],
+  "expect": [
+    [
+      "The trade followed a plan set in advance."
+    ],
+    []
+  ]
+}

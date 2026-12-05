@@ -1,0 +1,71 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Sam Pike",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 2,
+      "objectName": "Energy Board",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Sam Pike works or worked for Energy Board."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Energy Board",
+      "subjectKind": "organization",
+      "relation": "regulates",
+      "object": 3,
+      "objectName": "Coastline Energy",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Energy Board regulates or oversees Coastline Energy."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Sam Pike",
+      "subjectKind": "person",
+      "relation": "shareholder_of",
+      "object": 3,
+      "objectName": "Coastline Energy",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Sam Pike holds shares in Coastline Energy."
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "Sam Pike",
+      "subjectKind": "person",
+      "relation": "shareholder_of",
+      "object": 4,
+      "objectName": "Ridge Power",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Sam Pike holds shares in Ridge Power."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:office.regulator-holds-stake:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "timing:office.regulator-holds-stake:1-2-3",
+      "title": "Sam Pike of Energy Board, which regulates Coastline Energy, holds a stake in Coastline Energy",
+      "score": 0.952
+    }
+  ]
+}

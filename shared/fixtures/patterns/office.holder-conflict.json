@@ -1,0 +1,71 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Jane Roe",
+      "subjectKind": "person",
+      "relation": "leads",
+      "object": 2,
+      "objectName": "Harbor Authority",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Jane Roe leads or led Harbor Authority."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Jane Roe",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 3,
+      "objectName": "Roe Supply",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Jane Roe owns or owned Roe Supply."
+    },
+    {
+      "id": 3,
+      "subject": 2,
+      "subjectName": "Harbor Authority",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 3,
+      "objectName": "Roe Supply",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Harbor Authority awarded a contract to Roe Supply."
+    },
+    {
+      "id": 4,
+      "subject": 2,
+      "subjectName": "Harbor Authority",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 4,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Harbor Authority awarded a contract to Gull Dredging."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:office.holder-conflict:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "timing:office.holder-conflict:1-2-3",
+      "title": "Harbor Authority, led by Jane Roe, awarded a contract to Roe Supply, which Jane Roe owns",
+      "score": 1.17
+    }
+  ]
+}

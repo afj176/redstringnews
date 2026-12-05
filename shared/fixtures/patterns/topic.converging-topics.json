@@ -1,0 +1,84 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gull Energy",
+      "subjectKind": "organization",
+      "relation": "works_on_topic",
+      "object": 3,
+      "objectName": "Water rights",
+      "objectKind": "thing",
+      "date": "",
+      "source": 1,
+      "quote": "Gull Energy works on Water rights."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Gull Energy",
+      "subjectKind": "organization",
+      "relation": "works_on_topic",
+      "object": 4,
+      "objectName": "Data centres",
+      "objectKind": "thing",
+      "date": "",
+      "source": 2,
+      "quote": "Gull Energy works on Data centres."
+    },
+    {
+      "id": 3,
+      "subject": 2,
+      "subjectName": "Ridge Power",
+      "subjectKind": "organization",
+      "relation": "works_on_topic",
+      "object": 3,
+      "objectName": "Water rights",
+      "objectKind": "thing",
+      "date": "",
+      "source": 3,
+      "quote": "Ridge Power works on Water rights."
+    },
+    {
+      "id": 4,
+      "subject": 2,
+      "subjectName": "Ridge Power",
+      "subjectKind": "organization",
+      "relation": "works_on_topic",
+      "object": 4,
+      "objectName": "Data centres",
+      "objectKind": "thing",
+      "date": "",
+      "source": 4,
+      "quote": "Ridge Power works on Data centres."
+    },
+    {
+      "id": 5,
+      "subject": 5,
+      "subjectName": "Bay Gas",
+      "subjectKind": "organization",
+      "relation": "works_on_topic",
+      "object": 3,
+      "objectName": "Water rights",
+      "objectKind": "thing",
+      "date": "",
+      "source": 5,
+      "quote": "Bay Gas works on Water rights."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:topic.converging-topics:3-4"
+  ],
+  "expect": [
+    {
+      "signature": "timing:topic.converging-topics:3-4",
+      "title": "Water rights and Data centres now share parties: Gull Energy and Ridge Power",
+      "score": 0.39
+    }
+  ]
+}

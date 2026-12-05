@@ -1,0 +1,77 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 2,
+      "subjectName": "Ann Lee",
+      "subjectKind": "person",
+      "relation": "board_member_of",
+      "object": 1,
+      "objectName": "Harbor Authority",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Ann Lee sits on the board of Harbor Authority."
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Bo Park",
+      "subjectKind": "person",
+      "relation": "board_member_of",
+      "object": 1,
+      "objectName": "Harbor Authority",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Bo Park sits on the board of Harbor Authority."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Cy Wu",
+      "subjectKind": "person",
+      "relation": "board_member_of",
+      "object": 1,
+      "objectName": "Harbor Authority",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Cy Wu sits on the board of Harbor Authority."
+    },
+    {
+      "id": 4,
+      "subject": 3,
+      "subjectName": "Bo Park",
+      "subjectKind": "person",
+      "relation": "met_with",
+      "object": 4,
+      "objectName": "Cy Wu",
+      "objectKind": "person",
+      "date": "",
+      "source": 4,
+      "quote": "Bo Park met with Cy Wu."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:absent.expected-tie:2-3",
+    "timing:absent.expected-tie:2-4"
+  ],
+  "expect": [
+    {
+      "signature": "timing:absent.expected-tie:2-3",
+      "title": "Ann Lee and Bo Park both sit at Harbor Authority, yet no contact between them is on record",
+      "score": 0.492
+    },
+    {
+      "signature": "timing:absent.expected-tie:2-4",
+      "title": "Ann Lee and Cy Wu both sit at Harbor Authority, yet no contact between them is on record",
+      "score": 0.492
+    }
+  ]
+}

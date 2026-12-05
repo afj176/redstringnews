@@ -1,0 +1,58 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Quayside Formations",
+      "subjectKind": "organization",
+      "relation": "registered_agent_of",
+      "object": 2,
+      "objectName": "Kestrel Holdings",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Quayside Formations is the registered agent of Kestrel Holdings."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Quayside Formations",
+      "subjectKind": "organization",
+      "relation": "registered_agent_of",
+      "object": 3,
+      "objectName": "Osprey Ventures",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Quayside Formations is the registered agent of Osprey Ventures."
+    },
+    {
+      "id": 3,
+      "subject": 5,
+      "subjectName": "Other Agent",
+      "subjectKind": "organization",
+      "relation": "registered_agent_of",
+      "object": 4,
+      "objectName": "Ridge Supply",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Other Agent is the registered agent of Ridge Supply."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:share.agent:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "chain:share.agent:1-2-3",
+      "title": "Kestrel Holdings and Osprey Ventures use the same registered agent, Quayside Formations",
+      "score": 0.65
+    }
+  ]
+}

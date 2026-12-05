@@ -1,0 +1,84 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "bid_alongside",
+      "object": 2,
+      "objectName": "Bay Paving",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Acme Builders bid alongside Bay Paving."
+    },
+    {
+      "id": 2,
+      "subject": 4,
+      "subjectName": "Ray Dunn",
+      "subjectKind": "person",
+      "relation": "officer_of",
+      "object": 1,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Ray Dunn is an officer of Acme Builders."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Ray Dunn",
+      "subjectKind": "person",
+      "relation": "officer_of",
+      "object": 2,
+      "objectName": "Bay Paving",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Ray Dunn is an officer of Bay Paving."
+    },
+    {
+      "id": 4,
+      "subject": 3,
+      "subjectName": "Harbor Authority",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 1,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Harbor Authority awarded a contract to Acme Builders."
+    },
+    {
+      "id": 5,
+      "subject": 5,
+      "subjectName": "Gull Dredging",
+      "subjectKind": "organization",
+      "relation": "bid_alongside",
+      "object": 2,
+      "objectName": "Bay Paving",
+      "objectKind": "organization",
+      "date": "",
+      "source": 5,
+      "quote": "Gull Dredging bid alongside Bay Paving."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:office.bid-rigging:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:office.bid-rigging:1-2",
+      "title": "Acme Builders and Bay Paving bid against each other but share Ray Dunn",
+      "score": 0.952
+    }
+  ]
+}

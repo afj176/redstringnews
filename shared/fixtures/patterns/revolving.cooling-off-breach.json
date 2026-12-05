@@ -1,0 +1,86 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Sam Pike",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 2,
+      "objectName": "Energy Board",
+      "objectKind": "organization",
+      "date": "2012",
+      "source": 1,
+      "quote": "Sam Pike works or worked for Energy Board.",
+      "until": "2018-06"
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Energy Board",
+      "subjectKind": "organization",
+      "relation": "regulates",
+      "object": 3,
+      "objectName": "Coastline Energy",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Energy Board regulates or oversees Coastline Energy."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Sam Pike",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 3,
+      "objectName": "Coastline Energy",
+      "objectKind": "organization",
+      "date": "2018-11",
+      "source": 3,
+      "quote": "Sam Pike works or worked for Coastline Energy."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Lee Ward",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 2,
+      "objectName": "Energy Board",
+      "objectKind": "organization",
+      "date": "2010",
+      "source": 4,
+      "quote": "Lee Ward works or worked for Energy Board.",
+      "until": "2015"
+    },
+    {
+      "id": 5,
+      "subject": 4,
+      "subjectName": "Lee Ward",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 3,
+      "objectName": "Coastline Energy",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 5,
+      "quote": "Lee Ward works or worked for Coastline Energy."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:revolving.cooling-off-breach:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "timing:revolving.cooling-off-breach:1-2-3",
+      "title": "Sam Pike joined Coastline Energy (2018-11) within a year of leaving Energy Board (2018-06), its regulator",
+      "score": 1.04
+    }
+  ]
+}

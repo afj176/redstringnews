@@ -1,0 +1,71 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 4,
+      "subjectName": "Ray Dunn",
+      "subjectKind": "person",
+      "relation": "founded",
+      "object": 2,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "2019-01-10",
+      "source": 1,
+      "quote": "Ray Dunn founded Acme Builders."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Harbor Authority",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 2,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "2019-03-01",
+      "source": 2,
+      "quote": "Harbor Authority awarded a contract to Acme Builders."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Ray Dunn",
+      "subjectKind": "person",
+      "relation": "founded",
+      "object": 3,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "2010-01-10",
+      "source": 3,
+      "quote": "Ray Dunn founded Gull Dredging."
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "Harbor Authority",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 3,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "2019-03-01",
+      "source": 4,
+      "quote": "Harbor Authority awarded a contract to Gull Dredging."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:time.new-firm-wins:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:time.new-firm-wins:1-2",
+      "title": "Acme Builders was founded (2019-01-10) and won from Harbor Authority within months (2019-03-01)",
+      "score": 0.78
+    }
+  ]
+}

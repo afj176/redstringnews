@@ -1,0 +1,61 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "drafted_for",
+      "object": 2,
+      "objectName": "Harbor Act",
+      "objectKind": "thing",
+      "date": "",
+      "source": 1,
+      "quote": "Acme Builders drafted legislation for Harbor Act."
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Senator Vance",
+      "subjectKind": "person",
+      "relation": "sponsored_bill",
+      "object": 2,
+      "objectName": "Harbor Act",
+      "objectKind": "thing",
+      "date": "",
+      "source": 2,
+      "quote": "Senator Vance sponsored Harbor Act."
+    },
+    {
+      "id": 3,
+      "subject": 5,
+      "subjectName": "Gull Dredging",
+      "subjectKind": "organization",
+      "relation": "drafted_for",
+      "object": 4,
+      "objectName": "Clean Water Act",
+      "objectKind": "thing",
+      "date": "",
+      "source": 3,
+      "quote": "Gull Dredging drafted legislation for Clean Water Act."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "2": "law/bill",
+    "4": "law/bill"
+  },
+  "intend": [
+    "chain:share.bill-text:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "chain:share.bill-text:1-2",
+      "title": "Acme Builders drafted Harbor Act, which Senator Vance sponsored",
+      "score": 1.148
+    }
+  ]
+}

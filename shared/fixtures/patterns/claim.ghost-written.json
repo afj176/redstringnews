@@ -1,0 +1,60 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gull PR",
+      "subjectKind": "organization",
+      "relation": "ghost_wrote_for",
+      "object": 2,
+      "objectName": "Dr. Moss",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Gull PR ghost wrote for Dr. Moss."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Dr. Moss",
+      "subjectKind": "person",
+      "relation": "placed_op_ed_in",
+      "object": 3,
+      "objectName": "Gazette",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Dr. Moss placed an op ed in Gazette."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Una Bell",
+      "subjectKind": "person",
+      "relation": "placed_op_ed_in",
+      "object": 3,
+      "objectName": "Gazette",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Una Bell placed an op ed in Gazette."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "3": "organization/media outlet"
+  },
+  "intend": [
+    "timing:claim.ghost-written:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:claim.ghost-written:1-2",
+      "title": "Gull PR ghost-wrote for Dr. Moss, who placed an op-ed in {m}",
+      "score": 0.984
+    }
+  ]
+}

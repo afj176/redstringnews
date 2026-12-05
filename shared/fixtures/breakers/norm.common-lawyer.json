@@ -1,0 +1,237 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Big Law LLP",
+      "subjectKind": "organization",
+      "relation": "represented",
+      "object": 4,
+      "objectName": "Client 0",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Big Law LLP represented Client 0."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Big Law LLP",
+      "subjectKind": "organization",
+      "relation": "represented",
+      "object": 5,
+      "objectName": "Client 1",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Big Law LLP represented Client 1."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Big Law LLP",
+      "subjectKind": "organization",
+      "relation": "represented",
+      "object": 6,
+      "objectName": "Client 2",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Big Law LLP represented Client 2."
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "Big Law LLP",
+      "subjectKind": "organization",
+      "relation": "represented",
+      "object": 7,
+      "objectName": "Client 3",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Big Law LLP represented Client 3."
+    },
+    {
+      "id": 5,
+      "subject": 1,
+      "subjectName": "Big Law LLP",
+      "subjectKind": "organization",
+      "relation": "represented",
+      "object": 8,
+      "objectName": "Client 4",
+      "objectKind": "organization",
+      "date": "",
+      "source": 5,
+      "quote": "Big Law LLP represented Client 4."
+    },
+    {
+      "id": 6,
+      "subject": 1,
+      "subjectName": "Big Law LLP",
+      "subjectKind": "organization",
+      "relation": "represented",
+      "object": 9,
+      "objectName": "Client 5",
+      "objectKind": "organization",
+      "date": "",
+      "source": 6,
+      "quote": "Big Law LLP represented Client 5."
+    },
+    {
+      "id": 7,
+      "subject": 1,
+      "subjectName": "Big Law LLP",
+      "subjectKind": "organization",
+      "relation": "represented",
+      "object": 10,
+      "objectName": "Client 6",
+      "objectKind": "organization",
+      "date": "",
+      "source": 7,
+      "quote": "Big Law LLP represented Client 6."
+    },
+    {
+      "id": 8,
+      "subject": 1,
+      "subjectName": "Big Law LLP",
+      "subjectKind": "organization",
+      "relation": "represented",
+      "object": 11,
+      "objectName": "Client 7",
+      "objectKind": "organization",
+      "date": "",
+      "source": 8,
+      "quote": "Big Law LLP represented Client 7."
+    },
+    {
+      "id": 9,
+      "subject": 1,
+      "subjectName": "Big Law LLP",
+      "subjectKind": "organization",
+      "relation": "represented",
+      "object": 3,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "",
+      "source": 9,
+      "quote": "Big Law LLP represented Acme Builders."
+    },
+    {
+      "id": 10,
+      "subject": 2,
+      "subjectName": "Small Law LLP",
+      "subjectKind": "organization",
+      "relation": "represented",
+      "object": 3,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "",
+      "source": 10,
+      "quote": "Small Law LLP represented Acme Builders."
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 3,
+      "title": "Report 3",
+      "url": "https://outlet3.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 4,
+      "title": "Report 4",
+      "url": "https://outlet4.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 5,
+      "title": "Report 5",
+      "url": "https://outlet5.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 6,
+      "title": "Report 6",
+      "url": "https://outlet6.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 7,
+      "title": "Report 7",
+      "url": "https://outlet7.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 8,
+      "title": "Report 8",
+      "url": "https://outlet8.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 9,
+      "title": "Report 9",
+      "url": "https://outlet9.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 10,
+      "title": "Report 10",
+      "url": "https://outlet10.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {},
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "chain",
+      "pattern": "share.lawyer",
+      "facts": [
+        9
+      ]
+    },
+    {
+      "kind": "chain",
+      "pattern": "share.lawyer",
+      "facts": [
+        10
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0
+  ],
+  "expect": [
+    [
+      "Big Law LLP represents much of the market."
+    ],
+    []
+  ]
+}

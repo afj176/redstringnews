@@ -1,0 +1,86 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "was_at",
+      "object": 3,
+      "objectName": "Pine Lodge",
+      "objectKind": "place",
+      "date": "2019-03-02",
+      "source": 1,
+      "quote": "Acme Builders was at Pine Lodge."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Gov. Hale",
+      "subjectKind": "person",
+      "relation": "was_at",
+      "object": 3,
+      "objectName": "Pine Lodge",
+      "objectKind": "place",
+      "date": "2019-03-02",
+      "source": 2,
+      "quote": "Gov. Hale was at Pine Lodge."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "was_at",
+      "object": 3,
+      "objectName": "Pine Lodge",
+      "objectKind": "place",
+      "date": "2019-08-10",
+      "source": 3,
+      "quote": "Acme Builders was at Pine Lodge."
+    },
+    {
+      "id": 4,
+      "subject": 2,
+      "subjectName": "Gov. Hale",
+      "subjectKind": "person",
+      "relation": "was_at",
+      "object": 3,
+      "objectName": "Pine Lodge",
+      "objectKind": "place",
+      "date": "2019-08-10",
+      "source": 4,
+      "quote": "Gov. Hale was at Pine Lodge."
+    },
+    {
+      "id": 5,
+      "subject": 4,
+      "subjectName": "Una Bell",
+      "subjectKind": "person",
+      "relation": "was_at",
+      "object": 3,
+      "objectName": "Pine Lodge",
+      "objectKind": "place",
+      "date": "2019-03-02",
+      "source": 5,
+      "quote": "Una Bell was at Pine Lodge."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "3": "place/building"
+  },
+  "intend": [
+    "timing:place.same-venue:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "timing:place.same-venue:1-2-3",
+      "title": "Acme Builders and Gov. Hale met at Pine Lodge more than once",
+      "score": 0.78
+    }
+  ]
+}

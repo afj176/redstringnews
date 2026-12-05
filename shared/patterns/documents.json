@@ -1,0 +1,136 @@
+{
+ "kind": "timing",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "doc.report-buried",
+   "title": "{o} commissioned {d} ({a.date}) and then {b.phrase} it ({b.date})",
+   "why": "A report buried by the body that asked for it.",
+   "strength": 1.5,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "commissioned_report_on",
+      "wrote_document",
+      "read_document"
+     ],
+     "subject": "o",
+     "object": "d",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "sealed",
+      "withheld",
+      "removed_report",
+      "redacted",
+      "deleted",
+      "shredded"
+     ],
+     "subject": "o",
+     "object": "d",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a"
+   ],
+   "fixture": "patterns/doc.report-buried.json"
+  },
+  {
+   "id": "doc.drafted-by-interest",
+   "title": "{x} drafted {b}, which {o} sponsored",
+   "why": "Law written by those it governs.",
+   "strength": 1.5,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "drafted_for",
+      "ghost_wrote_for"
+     ],
+     "subject": "x",
+     "object": "b",
+     "party": true
+    },
+    {
+     "as": "s",
+     "relation": [
+      "sponsored_bill",
+      "amended",
+      "voted_for",
+      "pushed_for"
+     ],
+     "subject": "o",
+     "object": "b",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not o"
+   ],
+   "fixture": "patterns/doc.drafted-by-interest.json"
+  },
+  {
+   "id": "doc.redaction-pattern",
+   "title": "{a.subject} redacted {a.value} from {a.object}",
+   "why": "What was hidden tells you where to look.",
+   "strength": 1.0,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "redacted",
+      "withheld",
+      "sealed"
+     ],
+     "party": true
+    }
+   ],
+   "where": [
+    "a.value has name or contractor or recipient or payee or owner or donor"
+   ],
+   "fixture": "patterns/doc.redaction-pattern.json"
+  },
+  {
+   "id": "doc.recipients",
+   "title": "{d} went to {a.subject} and at least two others",
+   "why": "Who knew.",
+   "strength": 0.9,
+   "key": [
+    "d"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "copied_on",
+      "read_document",
+      "briefed",
+      "was_told"
+     ],
+     "object": "d",
+     "party": true
+    }
+   ],
+   "where": [
+    "count(copied_on, any, d, subjects) >= 3",
+    {
+     "any": [
+      [
+       "fine(d) is document"
+      ],
+      [
+       "kind(d) is thing"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/doc.recipients.json"
+  }
+ ]
+}

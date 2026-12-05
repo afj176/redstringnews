@@ -1,0 +1,84 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 2,
+      "subjectName": "Ridge Supply",
+      "subjectKind": "organization",
+      "relation": "supplies",
+      "object": 1,
+      "objectName": "Gull Chemicals",
+      "objectKind": "organization",
+      "date": "2018-01",
+      "source": 1,
+      "quote": "Ridge Supply supplies Gull Chemicals."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Gull Chemicals",
+      "subjectKind": "organization",
+      "relation": "polluted",
+      "object": 3,
+      "objectName": "Riverside",
+      "objectKind": "place",
+      "date": "2018-06",
+      "source": 2,
+      "quote": "Gull Chemicals polluted Riverside."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Gull Chemicals",
+      "subjectKind": "organization",
+      "relation": "polluted",
+      "object": 4,
+      "objectName": "Hill town",
+      "objectKind": "place",
+      "date": "2018-09",
+      "source": 3,
+      "quote": "Gull Chemicals polluted Hill town."
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "Gull Chemicals",
+      "subjectKind": "organization",
+      "relation": "polluted",
+      "object": 5,
+      "objectName": "Bay estate",
+      "objectKind": "place",
+      "date": "2018-11",
+      "source": 4,
+      "quote": "Gull Chemicals polluted Bay estate."
+    },
+    {
+      "id": 5,
+      "subject": 1,
+      "subjectName": "Gull Chemicals",
+      "subjectKind": "organization",
+      "relation": "polluted",
+      "object": 3,
+      "objectName": "Riverside",
+      "objectKind": "place",
+      "date": "2016-01",
+      "source": 5,
+      "quote": "Gull Chemicals polluted Riverside."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:harm.cluster-after-change:1"
+  ],
+  "expect": [
+    {
+      "signature": "timing:harm.cluster-after-change:1",
+      "title": "Three or more harms by Gull Chemicals follow Ridge Supply supplies Gull Chemicals (2018-01)",
+      "score": 0.537
+    }
+  ]
+}

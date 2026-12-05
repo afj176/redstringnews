@@ -1,0 +1,58 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gull Chemicals",
+      "subjectKind": "organization",
+      "relation": "polluted",
+      "object": 2,
+      "objectName": "Riverside",
+      "objectKind": "place",
+      "date": "2015",
+      "source": 1,
+      "quote": "Gull Chemicals polluted Riverside."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Gull Chemicals",
+      "subjectKind": "organization",
+      "relation": "polluted",
+      "object": 3,
+      "objectName": "Hill town",
+      "objectKind": "place",
+      "date": "2019",
+      "source": 2,
+      "quote": "Gull Chemicals polluted Hill town."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Ridge Farms",
+      "subjectKind": "organization",
+      "relation": "polluted",
+      "object": 3,
+      "objectName": "Hill town",
+      "objectKind": "place",
+      "date": "2019",
+      "source": 3,
+      "quote": "Ridge Farms polluted Hill town."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:harm.repeat-offender:1"
+  ],
+  "expect": [
+    {
+      "signature": "timing:harm.repeat-offender:1",
+      "title": "Gull Chemicals polluted Riverside (2015) and Hill town (2019)",
+      "score": 0.78
+    }
+  ]
+}

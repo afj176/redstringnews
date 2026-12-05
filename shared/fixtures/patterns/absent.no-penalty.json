@@ -1,0 +1,85 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Coast Agency",
+      "subjectKind": "organization",
+      "relation": "regulates",
+      "object": 2,
+      "objectName": "Gull Chemicals",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Coast Agency regulates or oversees Gull Chemicals."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Gull Chemicals",
+      "subjectKind": "organization",
+      "relation": "polluted",
+      "object": 3,
+      "objectName": "Riverside",
+      "objectKind": "place",
+      "date": "2018",
+      "source": 2,
+      "quote": "Gull Chemicals polluted Riverside."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Coast Agency",
+      "subjectKind": "organization",
+      "relation": "regulates",
+      "object": 4,
+      "objectName": "Ridge Farms",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Coast Agency regulates or oversees Ridge Farms."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Ridge Farms",
+      "subjectKind": "organization",
+      "relation": "polluted",
+      "object": 3,
+      "objectName": "Riverside",
+      "objectKind": "place",
+      "date": "2018",
+      "source": 4,
+      "quote": "Ridge Farms polluted Riverside."
+    },
+    {
+      "id": 5,
+      "subject": 1,
+      "subjectName": "Coast Agency",
+      "subjectKind": "organization",
+      "relation": "fined",
+      "object": 4,
+      "objectName": "Ridge Farms",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 5,
+      "quote": "Coast Agency fined Ridge Farms."
+    }
+  ],
+  "case": [
+    2,
+    4
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:absent.no-penalty:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:absent.no-penalty:1-2",
+      "title": "Gull Chemicals polluted Riverside (2018) and Coast Agency, its regulator, took no action on record",
+      "score": 0.728
+    }
+  ]
+}

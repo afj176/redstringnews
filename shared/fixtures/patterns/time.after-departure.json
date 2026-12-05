@@ -1,0 +1,88 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gov. Hale",
+      "subjectKind": "person",
+      "relation": "holds_office",
+      "object": 2,
+      "objectName": "Governor's office",
+      "objectKind": "organization",
+      "date": "2015",
+      "source": 1,
+      "quote": "Gov. Hale holds the office of Governor's office.",
+      "until": "2019-01"
+    },
+    {
+      "id": 2,
+      "subject": 4,
+      "subjectName": "State Works",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 3,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "2017",
+      "source": 2,
+      "quote": "State Works awarded a contract to Acme Builders."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Gov. Hale",
+      "subjectKind": "person",
+      "relation": "leads",
+      "object": 4,
+      "objectName": "State Works",
+      "objectKind": "organization",
+      "date": "2015",
+      "source": 3,
+      "quote": "Gov. Hale leads or led State Works.",
+      "until": "2019-01"
+    },
+    {
+      "id": 4,
+      "subject": 3,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "hired",
+      "object": 1,
+      "objectName": "Gov. Hale",
+      "objectKind": "person",
+      "date": "2019-06",
+      "source": 4,
+      "quote": "Acme Builders hired Gov. Hale."
+    },
+    {
+      "id": 5,
+      "subject": 5,
+      "subjectName": "Gull Dredging",
+      "subjectKind": "organization",
+      "relation": "hired",
+      "object": 1,
+      "objectName": "Gov. Hale",
+      "objectKind": "person",
+      "date": "2019-06",
+      "source": 5,
+      "quote": "Gull Dredging hired Gov. Hale."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "2": "office/elected office"
+  },
+  "intend": [
+    "timing:time.after-departure:1-2-4"
+  ],
+  "expect": [
+    {
+      "signature": "timing:time.after-departure:1-2-4",
+      "title": "Gov. Hale left office (2019-01) and was hired by Acme Builders (2019-06), which State Works had favoured",
+      "score": 0.235
+    }
+  ]
+}

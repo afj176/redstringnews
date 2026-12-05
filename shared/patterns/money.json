@@ -1,0 +1,834 @@
+{
+ "kind": "timing",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "money.just-under-threshold",
+   "title": "{x} paid {y} three sums just under 10,000 within a month ({a.amount}, {b.amount}, {c.amount})",
+   "why": "Structuring: payments split to stay under a reporting threshold.",
+   "strength": 1.5,
+   "dated": true,
+   "key": [
+    "x",
+    "y"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "family:money"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "family:money"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "family:money"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "c after b",
+    "within-days(a, c, 31)",
+    "amount(a) under 10000",
+    "amount(b) under 10000",
+    "amount(c) under 10000"
+   ],
+   "fixture": "patterns/money.just-under-threshold.json"
+  },
+  {
+   "id": "money.round-sums",
+   "title": "{a.subject} {a.phrase} {a.object} a round {a.amount}",
+   "why": "Round sums are rarer in ordinary trade than in gifts and kickbacks.",
+   "strength": 0.8,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "family:money"
+     ],
+     "party": true
+    }
+   ],
+   "where": [
+    "amount(a) round",
+    "amount(a) >= 100000"
+   ],
+   "fixture": "patterns/money.round-sums.json"
+  },
+  {
+   "id": "money.price-outlier",
+   "title": "{o} paid {a.object} {a.amount} for {a.role}; {b.object} got {b.amount} for {b.role}",
+   "why": "The same buyer paid one supplier far more than another for like work.",
+   "strength": 1.2,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "awarded_contract_to",
+      "contracted_with",
+      "granted_subsidy_to",
+      "granted_licence_to",
+      "granted_permit_to"
+     ],
+     "subject": "o",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "awarded_contract_to",
+      "contracted_with",
+      "granted_subsidy_to",
+      "granted_licence_to",
+      "granted_permit_to"
+     ],
+     "subject": "o",
+     "party": true
+    }
+   ],
+   "where": [
+    "a.object is not b.object",
+    "within(a, b, 2)",
+    "amount(a) >= 3 x amount(b)",
+    "a.role has dredg"
+   ],
+   "fixture": "patterns/money.price-outlier.json"
+  },
+  {
+   "id": "money.pass-through",
+   "title": "{a.amount} went from {a.subject} to {y} ({a.date}) and {b.amount} on to {b.object} ({b.date})",
+   "why": "Money in, nearly the same money out within days: a conduit.",
+   "strength": 1.4,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "family:money"
+     ],
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "family:money"
+     ],
+     "subject": "y",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "within-days(a, b, 30)",
+    "amount(b) near amount(a)",
+    "a.subject is not b.object"
+   ],
+   "fixture": "patterns/money.pass-through.json"
+  },
+  {
+   "id": "money.round-trip",
+   "title": "{a.amount} went from {x} to {y} ({a.date}) and {b.amount} came back ({b.date})",
+   "why": "Round-tripping: money that returns to where it began.",
+   "strength": 1.2,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "family:money"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "family:money"
+     ],
+     "subject": "y",
+     "object": "x",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "within-days(a, b, 90)",
+    "amount(b) near amount(a)"
+   ],
+   "fixture": "patterns/money.round-trip.json"
+  },
+  {
+   "id": "money.weekend-transfer",
+   "title": "{a.subject} moved {a.amount} to {a.object} on a weekend ({a.date})",
+   "why": "Large sums moved when offices are shut.",
+   "strength": 0.7,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "transferred_to",
+      "paid"
+     ],
+     "party": true
+    }
+   ],
+   "where": [
+    "weekend(a)",
+    "amount(a) >= 100000"
+   ],
+   "fixture": "patterns/money.weekend-transfer.json"
+  },
+  {
+   "id": "money.straw-donors",
+   "title": "{a.subject} and {b.subject}, both of {firm}, gave {c} the same sum on the same day",
+   "why": "Straw donors: employees giving in step, often reimbursed.",
+   "strength": 1.4,
+   "key": [
+    "firm",
+    "c"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "donated_to"
+     ],
+     "object": "c",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "donated_to"
+     ],
+     "object": "c",
+     "party": true
+    },
+    {
+     "as": "e",
+     "relation": [
+      "under:employment"
+     ],
+     "object": "firm",
+     "party": true
+    },
+    {
+     "as": "g",
+     "relation": [
+      "under:employment"
+     ],
+     "object": "firm",
+     "party": true
+    }
+   ],
+   "where": [
+    "a same-day b",
+    "amount(b) near amount(a)",
+    "e.subject is a.subject",
+    "g.subject is b.subject",
+    "a.subject is not b.subject"
+   ],
+   "fixture": "patterns/money.straw-donors.json"
+  },
+  {
+   "id": "money.paid-relative",
+   "title": "{a.subject} {a.phrase} {r}, family of {o}",
+   "why": "Payments to an official's relatives: an indirect route.",
+   "strength": 1.1,
+   "match": [
+    {
+     "as": "k",
+     "relation": [
+      "under:kinship"
+     ],
+     "subject": "r",
+     "object": "o",
+     "party": true,
+     "either": true
+    },
+    {
+     "as": "a",
+     "relation": [
+      "family:money"
+     ],
+     "object": "r",
+     "party": true
+    }
+   ],
+   "where": [
+    "kind(o) is person",
+    "a.subject is not o"
+   ],
+   "fixture": "patterns/money.paid-relative.json"
+  },
+  {
+   "id": "money.large-gift",
+   "title": "{a.subject} gave {o}, who holds office, a gift worth {a.amount}",
+   "why": "Gifts above what officials may usually accept.",
+   "strength": 1.2,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "gave_gift_to",
+      "paid_travel_for",
+      "hosted"
+     ],
+     "object": "o",
+     "party": true
+    },
+    {
+     "as": "h",
+     "relation": [
+      "holds_office",
+      "elected",
+      "appointed"
+     ],
+     "party": true
+    }
+   ],
+   "where": [
+    "amount(a) >= 1000",
+    {
+     "any": [
+      [
+       "h.subject is o"
+      ],
+      [
+       "h.object is o"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/money.large-gift.json"
+  },
+  {
+   "id": "money.soft-loan",
+   "title": "{a.subject} lent {a.object} {a.amount} on soft terms ({a.role})",
+   "why": "A loan on terms no one else gets is a gift.",
+   "strength": 1.2,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "lent_to",
+      "guaranteed"
+     ],
+     "party": true
+    }
+   ],
+   "where": [
+    "a.role has interest-free or zero interest or below market or no repayment"
+   ],
+   "fixture": "patterns/money.soft-loan.json"
+  },
+  {
+   "id": "money.pay-jump",
+   "title": "{x} raised {o}'s pay from {a.amount} ({a.date}) to {b.amount} ({b.date})",
+   "why": "A sudden jump in pay: look at what happened around it.",
+   "strength": 1.0,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "paid_salary_to",
+      "paid",
+      "consulted_for"
+     ],
+     "subject": "x",
+     "object": "o",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "paid_salary_to",
+      "paid"
+     ],
+     "subject": "x",
+     "object": "o",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 2)",
+    "amount(b) >= 3 x amount(a)"
+   ],
+   "fixture": "patterns/money.pay-jump.json"
+  },
+  {
+   "id": "money.consulting-without-work",
+   "title": "{a.subject} paid {y} {a.amount} for {a.role}, and no work product is on record",
+   "why": "Consulting fees with nothing to show for them.",
+   "strength": 1.1,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "family:money"
+     ],
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "e",
+     "relation": [
+      "wrote_document",
+      "commissioned_report_on",
+      "advised",
+      "consulted_for",
+      "testified_before"
+     ],
+     "subject": "y",
+     "absent": true
+    }
+   ],
+   "where": [
+    "a.role has consult or advis or retainer"
+   ],
+   "fixture": "patterns/money.consulting-without-work.json"
+  },
+  {
+   "id": "money.debt-forgiven-official",
+   "title": "{a.subject} forgave a debt of {o}, who holds office",
+   "why": "A forgiven debt is money in hand.",
+   "strength": 1.4,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "forgave_debt_of",
+      "bailed_out"
+     ],
+     "object": "o",
+     "party": true
+    },
+    {
+     "as": "h",
+     "relation": [
+      "holds_office",
+      "elected",
+      "appointed"
+     ],
+     "subject": "o",
+     "party": true
+    }
+   ],
+   "fixture": "patterns/money.debt-forgiven-official.json"
+  },
+  {
+   "id": "money.split-payments",
+   "title": "{x} paid {y} twice on {a.date} ({a.amount}, {b.amount})",
+   "why": "One obligation split to avoid limits.",
+   "strength": 1.1,
+   "dated": true,
+   "key": [
+    "x",
+    "y"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "family:money"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "family:money"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true
+    }
+   ],
+   "where": [
+    "a same-day b",
+    "amount(b) near amount(a)"
+   ],
+   "fixture": "patterns/money.split-payments.json"
+  },
+  {
+   "id": "money.bundling",
+   "title": "{a.subject} raised {a.amount} for {a.object}",
+   "why": "One person collecting many donations: hidden influence.",
+   "strength": 1.0,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "raised_money_for"
+     ],
+     "party": true
+    }
+   ],
+   "where": [
+    "amount(a) >= 100000"
+   ],
+   "fixture": "patterns/money.bundling.json"
+  },
+  {
+   "id": "money.change-orders",
+   "title": "{o} awarded {x} {a.amount} ({a.date}), then paid {b.amount} more in change orders ({b.date})",
+   "why": "Bid low, bill high.",
+   "strength": 1.2,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "awarded_contract_to",
+      "contracted_with"
+     ],
+     "subject": "o",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "family:money"
+     ],
+     "subject": "o",
+     "object": "x",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "b.role has change order or variation or overrun or extra work",
+    "amount(b) >= 0.5 x amount(a)"
+   ],
+   "fixture": "patterns/money.change-orders.json"
+  },
+  {
+   "id": "money.sole-source-repeat",
+   "title": "{o} gave {x} three or more awards without competition",
+   "why": "Captured procurement.",
+   "strength": 1.3,
+   "key": [
+    "o",
+    "x"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "awarded_contract_to",
+      "contracted_with",
+      "granted_subsidy_to",
+      "granted_licence_to",
+      "granted_permit_to"
+     ],
+     "subject": "o",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "awarded_contract_to",
+      "contracted_with",
+      "granted_subsidy_to",
+      "granted_licence_to",
+      "granted_permit_to"
+     ],
+     "subject": "o",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "awarded_contract_to",
+      "contracted_with",
+      "granted_subsidy_to",
+      "granted_licence_to",
+      "granted_permit_to"
+     ],
+     "subject": "o",
+     "object": "x",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "c after b",
+    "a.role has sole source or single source or no-bid or no bid or direct award",
+    "b.role has sole source or single source or no-bid or no bid or direct award",
+    "c.role has sole source or single source or no-bid or no bid or direct award"
+   ],
+   "fixture": "patterns/money.sole-source-repeat.json"
+  },
+  {
+   "id": "money.dark-pool",
+   "title": "{x} gave to {d} ({a.date}), which then funded {b.object} ({b.date})",
+   "why": "Dark money: through a body that need not name its donors.",
+   "strength": 1.3,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "family:money"
+     ],
+     "subject": "x",
+     "object": "d",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "funded",
+      "donated_to",
+      "campaigned_for",
+      "paid"
+     ],
+     "subject": "d",
+     "object": "p",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 2)",
+    {
+     "any": [
+      [
+       "fine(d) is organization/nonprofit"
+      ],
+      [
+       "fine(d) is organization/foundation"
+      ],
+      [
+       "fine(d) is organization/political action committee"
+      ]
+     ]
+    },
+    {
+     "any": [
+      [
+       "fine(p) is organization/campaign"
+      ],
+      [
+       "fine(p) is organization/political party"
+      ],
+      [
+       "fine(p) is organization/political action committee"
+      ],
+      [
+       "kind(p) is person"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/money.dark-pool.json"
+  },
+  {
+   "id": "money.debt-dependence",
+   "title": "{y} owes {x} {a.amount}",
+   "why": "A heavy debt is leverage.",
+   "strength": 1.0,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "lent_to",
+      "guaranteed",
+      "bailed_out"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true
+    }
+   ],
+   "where": [
+    "amount(a) >= 1000000"
+   ],
+   "fixture": "patterns/money.debt-dependence.json"
+  },
+  {
+   "id": "money.unexplained-wealth",
+   "title": "{o} bought {a.target} for {a.amount} on a salary of {b.amount}",
+   "why": "Assets beyond known income.",
+   "strength": 1.3,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "acquired",
+      "owns",
+      "invested_in"
+     ],
+     "subject": "o"
+    },
+    {
+     "as": "b",
+     "relation": [
+      "paid_salary_to"
+     ],
+     "object": "o",
+     "party": true
+    }
+   ],
+   "where": [
+    "amount(a) >= 10 x amount(b)"
+   ],
+   "fixture": "patterns/money.unexplained-wealth.json"
+  },
+  {
+   "id": "money.subsidy-and-donation",
+   "title": "{x} got a subsidy from {g} ({a.date}) and gave to {p} ({b.date})",
+   "why": "Recycled public money.",
+   "strength": 1.4,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "granted_subsidy_to",
+      "bailed_out",
+      "funded"
+     ],
+     "subject": "g",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "donated_to",
+      "raised_money_for",
+      "funded"
+     ],
+     "subject": "x",
+     "object": "p",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 3)",
+    "circle(g at b) has p"
+   ],
+   "fixture": "patterns/money.subsidy-and-donation.json"
+  },
+  {
+   "id": "money.fine-small-vs-gain",
+   "title": "{x} was fined {a.amount} against a gain of {b.amount}",
+   "why": "Crime that pays.",
+   "strength": 1.2,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "fined",
+      "paid_fine_to",
+      "settled_with"
+     ],
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "received_from",
+      "paid",
+      "sold"
+     ],
+     "subject": "x"
+    }
+   ],
+   "where": [
+    "b.role has profit or revenue or gain or earned",
+    "amount(b) >= 10 x amount(a)"
+   ],
+   "fixture": "patterns/money.fine-small-vs-gain.json"
+  },
+  {
+   "id": "money.charity-self-dealing",
+   "title": "{c}, where {t} is a trustee, paid {y}, which {t} owns",
+   "why": "A charity paying its trustees' companies.",
+   "strength": 1.6,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "family:money"
+     ],
+     "subject": "c",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "t",
+     "relation": [
+      "trustee_of",
+      "board_member_of",
+      "leads",
+      "chairs",
+      "founded"
+     ],
+     "subject": "t",
+     "object": "c",
+     "party": true
+    },
+    {
+     "as": "o",
+     "relation": [
+      "owns",
+      "beneficial_owner_of",
+      "shareholder_of",
+      "invested_in",
+      "leads",
+      "officer_of",
+      "board_member_of"
+     ],
+     "subject": "t",
+     "object": "y",
+     "party": true
+    }
+   ],
+   "where": [
+    {
+     "any": [
+      [
+       "fine(c) is organization/charity"
+      ],
+      [
+       "fine(c) is organization/foundation"
+      ],
+      [
+       "fine(c) is organization/nonprofit"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/money.charity-self-dealing.json"
+  }
+ ]
+}

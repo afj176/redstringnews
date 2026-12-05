@@ -1,0 +1,62 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Ray Dunn",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 2,
+      "objectName": "harborjobs.example",
+      "objectKind": "thing",
+      "date": "",
+      "source": 1,
+      "quote": "Ray Dunn owns or owned harborjobs.example."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Ray Dunn",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 3,
+      "objectName": "portfacts.example",
+      "objectKind": "thing",
+      "date": "",
+      "source": 2,
+      "quote": "Ray Dunn owns or owned portfacts.example."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Una Bell",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 5,
+      "objectName": "bellbakes.example",
+      "objectKind": "thing",
+      "date": "",
+      "source": 3,
+      "quote": "Una Bell owns or owned bellbakes.example."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "2": "identifier/web domain",
+    "3": "identifier/web domain",
+    "5": "identifier/web domain"
+  },
+  "intend": [
+    "chain:identity.domain-registrant:2-3"
+  ],
+  "expect": [
+    {
+      "signature": "chain:identity.domain-registrant:2-3",
+      "title": "harborjobs.example and portfacts.example have the same registrant, Ray Dunn",
+      "score": 0.65
+    }
+  ]
+}

@@ -1,0 +1,117 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 3,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 1,
+      "objectName": "Pat Doe",
+      "objectKind": "person",
+      "date": "2019",
+      "source": 1,
+      "quote": "Acme Builders paid Pat Doe."
+    },
+    {
+      "id": 2,
+      "subject": 4,
+      "subjectName": "City Council",
+      "subjectKind": "organization",
+      "relation": "approved",
+      "object": 3,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "2020",
+      "source": 2,
+      "quote": "City Council approved Acme Builders."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Pat Doe",
+      "subjectKind": "person",
+      "relation": "said",
+      "value": "I recused myself from the Acme vote",
+      "date": "2020",
+      "source": 3,
+      "quote": "Pat Doe said I recused myself from the Acme vote."
+    },
+    {
+      "id": 4,
+      "subject": 3,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Una Bell",
+      "objectKind": "person",
+      "date": "2019",
+      "source": 4,
+      "quote": "Acme Builders paid Una Bell."
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 3,
+      "title": "Report 3",
+      "url": "https://outlet3.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 4,
+      "title": "Report 4",
+      "url": "https://outlet4.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {},
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "timing",
+      "pattern": "timing.money-then-favor",
+      "facts": [
+        1,
+        2
+      ]
+    },
+    {
+      "kind": "timing",
+      "pattern": "timing.money-then-favor",
+      "facts": [
+        4,
+        2
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0
+  ],
+  "expect": [
+    [
+      "Pat Doe recused or abstained (2020)."
+    ],
+    []
+  ]
+}

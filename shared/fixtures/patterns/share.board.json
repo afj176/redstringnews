@@ -1,0 +1,84 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Ann Lee",
+      "subjectKind": "person",
+      "relation": "board_member_of",
+      "object": 3,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Ann Lee sits on the board of Acme Builders."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Ann Lee",
+      "subjectKind": "person",
+      "relation": "board_member_of",
+      "object": 4,
+      "objectName": "Harbor Bank",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Ann Lee sits on the board of Harbor Bank."
+    },
+    {
+      "id": 3,
+      "subject": 2,
+      "subjectName": "Bo Park",
+      "subjectKind": "person",
+      "relation": "board_member_of",
+      "object": 3,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Bo Park sits on the board of Acme Builders."
+    },
+    {
+      "id": 4,
+      "subject": 2,
+      "subjectName": "Bo Park",
+      "subjectKind": "person",
+      "relation": "board_member_of",
+      "object": 4,
+      "objectName": "Harbor Bank",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Bo Park sits on the board of Harbor Bank."
+    },
+    {
+      "id": 5,
+      "subject": 5,
+      "subjectName": "Cy Wu",
+      "subjectKind": "person",
+      "relation": "board_member_of",
+      "object": 3,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "",
+      "source": 5,
+      "quote": "Cy Wu sits on the board of Acme Builders."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:share.board:1-2-3-4"
+  ],
+  "expect": [
+    {
+      "signature": "chain:share.board:1-2-3-4",
+      "title": "Ann Lee and Bo Park both sit on the boards of Acme Builders and Harbor Bank",
+      "score": 0.65
+    }
+  ]
+}

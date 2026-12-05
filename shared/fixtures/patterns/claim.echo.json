@@ -1,0 +1,65 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 2,
+      "subjectName": "Coast Institute",
+      "subjectKind": "organization",
+      "relation": "said",
+      "value": "dredging is safe",
+      "date": "2019-03-02",
+      "source": 1,
+      "quote": "Coast Institute said dredging is safe."
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Port Voices",
+      "subjectKind": "organization",
+      "relation": "said",
+      "value": "dredging is safe",
+      "date": "2019-03-02",
+      "source": 2,
+      "quote": "Port Voices said dredging is safe."
+    },
+    {
+      "id": 3,
+      "subject": 2,
+      "subjectName": "Coast Institute",
+      "subjectKind": "organization",
+      "relation": "shared_talking_points_with",
+      "object": 3,
+      "objectName": "Port Voices",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Coast Institute shared talking points with Port Voices."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Una Bell",
+      "subjectKind": "person",
+      "relation": "said",
+      "value": "dredging is safe",
+      "date": "2019-03-02",
+      "source": 4,
+      "quote": "Una Bell said dredging is safe."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:claim.echo:2-3"
+  ],
+  "expect": [
+    {
+      "signature": "timing:claim.echo:2-3",
+      "title": "Coast Institute and Port Voices said the same on 2019-03-02, and share talking points",
+      "score": 0.715
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # Patterns: the language connections are written in
 
-Status: **built** (connections phase 2). This is the exact contract every engine follows;
+Status: **built** (connections phases 2 and 4). This is the exact contract every engine follows;
 `connections.md` §3 is the design it grows toward. When the language gains a test, it is added
 here first and to every engine in the same pull request.
 
@@ -13,9 +13,13 @@ same way.
 
 ## 1. Files
 
-* `shared/patterns/index.json` lists the pattern files in the order they run:
-  `{"files": ["paths.json", "timing.json", "elsewhere.json", "similar.json"]}`.
-* Each file is one **set**: links of one kind, with a limit and an order.
+* `shared/patterns/index.json` lists the pattern files in the order they run: the four of phase 2
+  (`paths.json`, `timing.json`, `elsewhere.json`, `similar.json`), then the seed library of phase 4
+  (`identity`, `ties`, `routes`, `share`, `exchange`, `revolving`, `knew`, `conceal`, `power`,
+  `media`, `influence`, `harm`, `money`, `time`, `office`, `place`, `industry`, `claims`,
+  `documents`, `absence`), about 200 patterns in all.
+* Each file is one **set**: links of one kind, with a limit and an order. Until the board shows
+  more kinds (phase 10), seed sets use `chain` for structure and `timing` for everything else.
 
 ```json
 {
@@ -37,6 +41,11 @@ A set's links are every pattern's links in file order, each marked with its patt
 whose signature was already made by the set is dropped; on a case (not in pattern fixtures) the
 links are then weighed and some left out (`breakers.md` §4); then the set's `order` is applied, by
 the weighed score, then its `limit`.
+
+**Cap.** A case shows at most 60 links. From the sets' lists (each already ordered and limited),
+links are kept round by round: every set's first link in index order, then every set's second,
+and so on, until 60 are kept or none are left. The kept links keep their places: set by set in
+index order, each set in its own order (`Connections.Capped`).
 
 ## 2. A pattern
 
@@ -65,10 +74,11 @@ the weighed score, then its `limit`.
 | Field | Meaning |
 |---|---|
 | `id` | unique across all files; the check runner names the pattern by it |
-| `name` | the middle part of the link signature; patterns that are two halves of one idea share it |
+| `name` | the middle part of the link signature; patterns that are two halves of one idea share it; when left out, the `id` |
 | `title`, `why` | templates (§5) |
 | `strength` | the pattern's base score (§6) |
-| `dated` | when true, every slot only takes facts whose date has at least 4 characters |
+| `dated` | when true, every slot only takes facts whose date has at least 4 characters, and the score counts the time between them (§6) |
+| `key` | role names: when given, a link is one per set of parties bound to them, not one per set of facts (§5) |
 | `match` | 1 to 6 slots, each taking one fact (§3) |
 | `where` | tests every match must pass (§4) |
 | `operator` | instead of `match`, a named operator written in code (§7) |
@@ -86,50 +96,116 @@ A slot takes one fact. Its fields:
   party id; a later slot naming the same role must have the same party there. An `object` role
   only matches a fact whose object is a party (object id above 0).
 * `party`: when true, the fact's object must be a party.
+* `either`: when true, the slot's roles may also bind the other way round: subject role to the
+  fact's object and object role to its subject (only for facts whose object is a party other than
+  the subject). The fact itself stays as written for tests and templates.
+* `absent`: when true, the slot is a fact that must **not** exist (below). Absent slots come last,
+  after at least one other slot.
 
 Facts are the usable facts (`research.md` §7: every fact but those whose modality is `not`).
 Matching is exhaustive and ordered: slot 1 takes each fact in the order of the usable list, slot
-2 each fact in that order, and so on; no fact fills two slots of one match. **Slot 1 is
-anchored**: its fact's subject or object must be one of the case's parties (the parties in the
-case's facts and on its board).
+2 each fact in that order, and so on; each fact is tried as written, then (with `either`)
+reversed; no fact fills two slots of one match. **Slot 1 is anchored**: its fact's subject or
+object must be one of the case's parties (the parties in the case's facts and on its board).
+
+When every present slot is filled, the tests that name no absent slot must pass. Then, for each
+absent slot in order, the match is dropped if any usable fact, other than the present slots' facts,
+fits the slot (relation, `party`, `dated`, its roles agreeing with those bound, either way round
+with `either`) and passes every test that names that slot. A test may name at most one absent
+slot. Roles an absent slot binds are not kept.
+
+An engine may skip facts that cannot fit (for example, only look at facts touching a party
+already bound to the slot's subject or object role) as long as it finds the same matches in the
+same order.
 
 ## 4. Tests
 
-Each entry of `where` is a test string or a group. A match is kept when every entry passes.
+Each entry of `where` is a test string or a group. A match is kept when every entry passes. Below,
+`a`, `b` and `s` are slot names; `r` is a role name; `x` and `y` are a role name, `s.subject` or
+`s.object` (the party at that end of slot `s`'s fact; 0 when the object is not a party). A date
+is "full" when it has 10 characters. Text tests lower-case the field and look for each word
+(the list split on ` or `) as an ordinal substring.
 
 | Test | Passes when |
 |---|---|
 | `a before b` | slot `a`'s date is certainly before slot `b`'s (`Connections.Before`) |
+| `a after b` | `b before a` |
 | `within(a, b, n)` | the years between the two dates (`Years`, which is 9 when either date is missing) are at most `n` |
-| `circle(r) has x` | `x` is in the circle (§4.1) of the party bound to role `r` |
+| `within-days(a, b, n)` | both dates are full and at most `n` days apart |
+| `a same-day b` | `a`'s date is full and equal to `b`'s |
+| `a during b` | both dated; `a` is not certainly before `b`'s date, and `b` has no `until` or `b`'s `until` is not certainly before `a`'s date |
+| `a ended-before b` | `a` has an `until` certainly before `b`'s date |
+| `since-end(a, b) >= n` / `<= n` | `a` has an `until` certainly before `b`'s date, and `Years(a.until, b.date)` is at least / at most `n` |
+| `weekend(a)` | `a`'s date is full and a Saturday or Sunday |
+| `friday(a)` | `a`'s date is full and a Friday |
 | `s.relation is k` | slot `s`'s relation key is `k` |
+| `s.relation in e or e` | the relation fits one entry, as a slot's `relation` does (`any` fits all) |
+| `a.relation is b.relation` | the two slots' relation keys are equal |
+| `s.modality is m`, `s.status is t` | the fact's modality / status is that word |
+| `s.F has w or w` | field `F` (`role`, `phrase`: the source's wording, `quote`, `value`, `place`, `amount`) contains one of the words |
+| `a.place is b.place` | `a`'s place is not empty and equals `b`'s after `Ontology.Norm` |
 | `s has party` | slot `s`'s object is a party |
+| `amount(s) round` | the sum is at least 1,000 and a whole multiple of 1,000 |
+| `amount(s) >= n`, `amount(s) <= n` | the sum compared with `n` |
+| `amount(s) under n` | the sum is below `n` and at least 0.9 × `n` |
+| `amount(a) near amount(b)` | both sums above 0 and at most 10% of the larger apart |
+| `amount(a) >= n x amount(b)` | `b`'s sum is above 0 and `a`'s is at least `n` times it |
+| `currency(a) is not currency(b)` | both sums name a currency and they differ |
+| `circle(r) has x` | `x` is in the circle (§4.1) of the party bound to role `r` |
+| `circle(r at s) has x` | `x` is in the wide circle (§4.2) of the party bound to `r`, at slot `s`'s date |
+| `x is y` | both are the same party, above 0 |
+| `x is not y` | they differ |
+| `kind(x) is k` | the party's kind is `k` (from the first usable fact naming it, as subject kind or object kind) |
+| `kind(x) is kind(y)` | both kinds are known and equal |
+| `fine(x) is k` | the party's finer kind (`actors.fine`) is `k` or starts with `k/` |
+| `x in case` | the party is one of the case's parties |
+| `x on board` | the party is on the case's board |
+| `degree(x) >= n`, `degree(x) <= n` | the number of usable facts touching the party |
+| `count(e, x, y, what) >= n` (or `<=`) | of the usable facts whose relation fits `e` (`=s` means slot `s`'s relation key), with subject `x` and object `y` (`any` for either end), the number of facts, distinct `dates` (non-empty), `families`, `relations`, `subjects`, `objects` (parties) or `sources` |
+| `either(e, x, y, what) …` | as `count`, also counting facts the other way round |
 | `{"any": [[…], […]]}` | every test of at least one inner list passes |
 | `{"not": […]}` | not every test of the list passes |
 
-In `circle(r) has x`, `x` is a role name, `s.subject` or `s.object` (a slot's party id).
+A sum is the first number in the fact's `amount` (commas dropped), times a thousand, million or
+billion when `thousand`/`k`, `million`/`m` or `billion`/`bn`/`b` follows (`Patterns.Amount`);
+a test on a fact with no number fails. A currency is the earliest of these, as a substring of the
+lower-case amount: `$` usd, `€` eur, `£` gbp, `¥` jpy, `₹` inr, `₽` rub, the codes `usd eur gbp jpy
+chf cny inr rub`, and the words dollar, euro, pound, sterling, yen, franc, yuan, renminbi, rupee,
+rouble, ruble (`Patterns.Currency`; ties keep the first in this list).
 
-Tokens are separated by single spaces; inside `within( , , )` the arguments are separated by a
+Tokens are separated by single spaces; inside parentheses the arguments are separated by a
 comma and a space. A test the engine cannot read, or one that names a slot the pattern does not
-have, stops the pattern files from loading.
+have, stops the pattern files from loading. When a test names a slot that has no fact (a breaker
+rule's `l3` on a two-fact link, `breakers.md` §6), it fails.
 
 ### 4.1 Circle
 
 The circle of a party: the party; every party joined to it by a usable fact whose relation is
 `works_for`, `leads`, `member_of`, `owns`, `part_of` or `founded` (either direction); and, for each
-of those parties with at most 60 facts, every party it `works_for` or `leads` (as subject). Phase 4
-replaces this with circles that know when each tie held.
+of those parties with at most 60 facts, every party it `works_for` or `leads` (as subject).
+
+### 4.2 Wide circle
+
+The circle of a party at a date (`Connections.WideCircle`): the party; every party joined to it by
+a usable fact under `identity`, `kinship`, `governance`, `ownership`, `employment` or `membership`
+that **held** at the date (either direction); and from each of those parties with at most 60
+facts, every party joined to it by a usable fact under `identity` or `ownership` that held at the
+date. A tie holds at a date when the date is empty, or the tie is not dated certainly after it and
+has no `until` certainly before it (`Connections.Held`).
 
 ## 5. Templates
 
 `{s.subject}`, `{s.object}`, `{s.target}` (the object's name, or its value when the object is not a
-party), `{s.phrase}` (the relation's phrase), `{s.date}` for slot `s`; `{r}` for the name of the
+party), `{s.phrase}` (the relation's phrase), `{s.date}`, `{s.until}`, `{s.amount}`, `{s.place}`,
+`{s.role}`, `{s.value}` for slot `s` (empty for a slot with no fact); `{r}` for the name of the
 party bound to role `r`. Nothing else in braces is replaced.
 
 A link made by a pattern:
 
 * **Kind**: the set's kind.
-* **Signature**: `{kind}:{name}:{ids}`, the match's fact ids sorted ascending and joined by `-`.
+* **Signature**: `{kind}:{name}:{ids}`, the match's fact ids sorted ascending and joined by `-`;
+  with `key`, the party ids bound to the key's roles instead, sorted ascending. A pattern makes
+  each signature once, from its first match.
 * **Title**: the `title` template.
 * **Detail**: the `why` template, then one line per slot in slot order, each
   `{sentence}. “{quote}” — {source title} [fact {id}]`, joined by `\n`.
@@ -138,12 +214,12 @@ A link made by a pattern:
 
 ## 6. Score
 
-`1 / (1 + years(first, last)) × sources × rarity(subject of the first slot) × strength`, computed
+`time × sources × rarity(subject of the first slot) × strength`, where `time` is
+`1 / (1 + years(first, last))` for a `dated` pattern and 1 otherwise, computed
 left to right in that order in double precision, where `first` and `last` are the first and last
 slots; `sources` is 1.3 when the pattern has two or more slots and every slot's fact comes from a
 different source, else 1; and `rarity(p) = 1 / log2(2 + facts touching p)`. Rounding is to 3
-places, halves to even. Phase 3 replaces this with strength and
-confidence kept apart.
+places, halves to even. On a case this is then weighed (`breakers.md` §4).
 
 ## 7. Operators
 
@@ -165,15 +241,17 @@ A fixture is JSON:
   "facts": [ { "id": 1, "subject": 1, "subjectName": "…", "subjectKind": "organization",
                "relation": "donated_to", "object": 2, "objectName": "…", "objectKind": "organization",
                "value": "", "date": "2019-03", "source": 1, "quote": "…", "status": "proposed",
-               "modality": "stated" } ],
+               "modality": "stated", "amount": "", "role": "", "place": "", "until": "" } ],
   "case": [1],
   "board": [1, 3],
+  "fine": { "3": "organization/campaign" },
   "expect": [ { "signature": "timing:money-favor:1-3", "title": "…", "score": 0.315 } ]
 }
 ```
 
-`case` is the case's source ids, `board` the party ids on its board. Fields left out take
-`""`, `0` or `"stated"`. The fixture holds facts that should match and facts that should not (the
+`case` is the case's source ids, `board` the party ids on its board, `fine` the finer kinds of
+parties by id. Fields left out take `""`, `0` or `"stated"`; other fields (the seed library's
+`intend`, the signatures its author meant) are ignored. The fixture holds facts that should match and facts that should not (the
 wrong order, too far apart, outside the circle).
 
 For every pattern with a fixture, in index and file order, the check runner runs that pattern

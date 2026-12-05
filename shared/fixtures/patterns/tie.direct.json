@@ -1,0 +1,48 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Acme Builders donated to Jane Roe."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "supplies",
+      "object": 3,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Acme Builders supplies Gull Dredging."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [
+    1,
+    2
+  ],
+  "fine": {},
+  "intend": [
+    "chain:tie.direct:1"
+  ],
+  "expect": [
+    {
+      "signature": "chain:tie.direct:1",
+      "title": "Acme Builders donated to Jane Roe",
+      "score": 0.3
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Viktor Lanz",
+      "subjectKind": "person",
+      "relation": "also_known_as",
+      "object": 2,
+      "objectName": "V. Lantz",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Viktor Lanz is also known as V. Lantz."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Viktor Lanz",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 3,
+      "objectName": "Ridge Supply",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Viktor Lanz works or worked for Ridge Supply."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:identity.alias-match:1"
+  ],
+  "expect": [
+    {
+      "signature": "chain:identity.alias-match:1",
+      "title": "Viktor Lanz is also known as V. Lantz",
+      "score": 0.5
+    }
+  ]
+}

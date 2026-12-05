@@ -1,0 +1,85 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Ray Dunn",
+      "subjectKind": "person",
+      "relation": "founded",
+      "object": 2,
+      "objectName": "Shelf Co 9",
+      "objectKind": "organization",
+      "date": "2008",
+      "source": 1,
+      "quote": "Ray Dunn founded Shelf Co 9."
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Harbor Authority",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 2,
+      "objectName": "Shelf Co 9",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 2,
+      "quote": "Harbor Authority awarded a contract to Shelf Co 9."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Ray Dunn",
+      "subjectKind": "person",
+      "relation": "founded",
+      "object": 4,
+      "objectName": "Busy Ltd",
+      "objectKind": "organization",
+      "date": "2008",
+      "source": 3,
+      "quote": "Ray Dunn founded Busy Ltd."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Busy Ltd",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 1,
+      "objectName": "Ray Dunn",
+      "objectKind": "person",
+      "date": "2013",
+      "source": 4,
+      "quote": "Busy Ltd paid Ray Dunn."
+    },
+    {
+      "id": 5,
+      "subject": 3,
+      "subjectName": "Harbor Authority",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 4,
+      "objectName": "Busy Ltd",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 5,
+      "quote": "Harbor Authority awarded a contract to Busy Ltd."
+    }
+  ],
+  "case": [
+    2,
+    5
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:time.dormant-revival:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:time.dormant-revival:1-2",
+      "title": "Shelf Co 9, founded 2008, left no record until Harbor Authority awarded a contract to it (2019)",
+      "score": 0.715
+    }
+  ]
+}

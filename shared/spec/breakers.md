@@ -1,6 +1,6 @@
 # Breakers and scoring: how a connection is weighed
 
-Status: **built** (connections phase 3). The exact contract every engine follows;
+Status: **built** (connections phases 3 and 4). The exact contract every engine follows;
 `connections.md` §6 and §7 are the design it grows toward.
 
 A pattern says a connection might be there. Breakers are the reasons it might not be: each looks
@@ -24,7 +24,8 @@ the evidence holds it up), and two lists: **for** and **against**, in plain word
 
 | Field | Meaning |
 |---|---|
-| `id` | names the breaker and the code that runs it; unique |
+| `id` | names the breaker; unique; without `each`, also the code that runs it |
+| `each` | when present, the breaker is a **rule** written in the pattern language (§6), not code |
 | `weight` | log-odds taken off confidence when it fires (before learning, §4) |
 | `veto` | when true, a link it fires on is not shown at all |
 | `text` | the template for each line it writes (§2) |
@@ -32,7 +33,11 @@ the evidence holds it up), and two lists: **for** and **against**, in plain word
 
 Breakers run in index then file order, every breaker on every link. A breaker fires when it
 writes at least one line; its weight counts once however many lines it writes. An unknown id
-stops the files from loading.
+without `each`, or an id listed twice, stops the files from loading.
+
+The files: `identity`, `time`, `sources`, `facts`, `editors`, `safety` (phase 3, §3), then `norm`,
+`alt`, `net`, `money`, `claims`, `analogy` and `specific` (phase 4: `connections.md` §6.5 to 6.10
+and the pattern-specific ones), about 100 breakers in all.
 
 ## 2. What a breaker sees
 
@@ -117,6 +122,19 @@ Safety (`safety.json`)
 | `safe.protected-traits` | veto | the link has 2 or more facts and every one touches a party whose finer kind is in `kinds` (`{party}` the first such party) |
 | `safe.guilt-by-association` | 0.8 | every fact's relation is under one of `branches` |
 
+Code breakers of phase 4 (the rest of phase 4 are rules, §6):
+
+| id | file | weight | fires |
+|---|---|---|---|
+| `norm.base-rate` | norm | 0.5 | with `kind` the subject kind of the link's first fact: of the distinct subjects of that kind among usable facts (`total`), at least `min` (5) and at least `share` (0.3) × `total` are subjects of a usable fact with the first fact's relation (`count`) |
+| `net.hub-only` | net | 0.7 | link kind `chain`, 3 or more link parties, and every party but the first and last has at least `degree` (25) usable facts (`{parties}` those, joined by ` and `) |
+| `net.community-internal` | net | 0.5 | link kind `chain`, 3 or more link parties, and the circles (`patterns.md` §4.1) of the first and last party share at least `shared` (3) parties that are not link parties (`{parties}` the two, `{count}`) |
+| `net.size-artifact` | net | 0.5 | every link fact comes from one source, and that source has at least `facts` (25) stored facts (`{source}`, `{count}`) |
+| `net.random-baseline` | net | 0.5 | link kind `chain`, 2 or more link parties; with `total` the graph's named parties less one, `total` is at least `min` (20) and the parties within two steps of the first party (not itself; `count`) are at least `share` (0.5) × `total` |
+
+`norm.base-rate` fills `{count}`, `{total}`, `{party}` (the first fact's subject name) and
+`{phrase}` (its relation's phrase). `net.random-baseline` fills `{party}`, `{count}` and `{total}`.
+
 **Dismissal reasons** (`editors.json`, `reasons`): `identity` "Same name, different party",
 `ordinary` "Ordinary for parties like these", `sources` "The sources do not hold it up",
 `timing` "The timing does not work", `explained` "There is a good explanation", `other` "Not
@@ -152,7 +170,38 @@ orders and limits as in `patterns.md` §1, by this score.
 order, each breaker's lines in the order it writes them, then the record line when negative.
 Stored with the link (`links.support`, `links.against`, each joined by `\n`).
 
-## 5. Fixtures and checks
+## 6. Rules: breakers as data
+
+A breaker with `each` is a small search, written in the pattern language (`patterns.md` §3–§5):
+
+```json
+{ "id": "alt.opposite-acts", "weight": 0.6, "each": "fact",
+  "text": "{s} also acted against {o}: {g.phrase} it ({g.date}).",
+  "match": [ { "as": "g", "relation": ["family:scrutiny", "voted_against"], "subject": "s", "object": "o", "party": true } ],
+  "where": [ "f.relation in family:favor" ] }
+```
+
+| Field | Meaning |
+|---|---|
+| `each` | `link` (once), `fact` (each link fact in order), `pair` (each two link facts, in order: first with each later) or `party` (each link party in order, §2) |
+| `match` | extra slots, searched over all usable facts; may be empty; may end with absent slots |
+| `where` | tests, as for patterns |
+| `kinds` | when given, the rule only runs on links of these kinds |
+| `patterns` | when given, the rule only runs on links whose pattern id starts with one of these |
+| `none` | when true, the rule fires when the search finds nothing |
+
+What the search is given: slots `l1` … `l9`, the link's facts in order (as many as it has, at most
+9); with `fact`, slot `f` and roles `s` (its subject) and `o` (its object, when a party); with
+`pair`, slots `f` and `f2` and roles `s`, `o`, `s2`, `o2`; with `party`, role `p`. Given slots
+hold their fact and are never anchored or checked against each other; a `match` slot never takes
+a link fact. The search is not anchored to the case and its slots ignore `dated`. The given slots
+come first (`l1` …, then `f`, `f2`), then the rule's own, so `match` slots may not use those names.
+
+For each item the rule runs the search and stops at the first match. It writes one line, the
+`text` filled as a pattern title is (`patterns.md` §5) from that match, when a match is found (or,
+with `none`, from the given slots and roles alone when none is). Lines come in item order.
+
+## 7. Fixtures and checks
 
 `shared/fixtures/breakers/<id>.json` for every breaker:
 
@@ -171,5 +220,7 @@ Stored with the link (`links.support`, `links.against`, each joined by `\n`).
 
 For each breaker in order the runner runs it alone on each fixture link and compares the lines it
 writes with `expect` (an empty list: it must not fire), then prints `PASS Breaker {id}`. These
-lines follow the pattern checks (`checks.md` §3b). Two more checks (§3c) weigh whole links on a
-desk and test that an editor's dismissal reason is learned.
+lines follow the pattern checks (`checks.md` §3b). Fixtures may give `fine` (finer kinds by party
+id), used by rules' `fine(…)` tests and by the evidence; other fields (`intend`) are ignored. Three
+more checks (§3c) weigh whole links on a desk, test that an editor's dismissal reason is learned,
+and test the cap of 60 links (`patterns.md` §1).

@@ -1,0 +1,54 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gov. Hale",
+      "subjectKind": "person",
+      "relation": "pressured",
+      "object": 2,
+      "objectName": "Ana Gil",
+      "objectKind": "person",
+      "date": "2019-02",
+      "source": 1,
+      "quote": "Gov. Hale pressured Ana Gil."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Ana Gil",
+      "subjectKind": "person",
+      "relation": "retracted",
+      "value": "her account",
+      "date": "2019-03",
+      "source": 2,
+      "quote": "Ana Gil retracted her account."
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Una Bell",
+      "subjectKind": "person",
+      "relation": "retracted",
+      "value": "a post",
+      "date": "2019-03",
+      "source": 3,
+      "quote": "Una Bell retracted a post."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:claim.retracted-under-pressure:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:claim.retracted-under-pressure:1-2",
+      "title": "Gov. Hale pressured Ana Gil (2019-02), then Ana Gil retracted her account (2019-03)",
+      "score": 1.06
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Sam Pike",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 2,
+      "objectName": "Energy Board",
+      "objectKind": "organization",
+      "date": "2012",
+      "source": 1,
+      "quote": "Sam Pike works or worked for Energy Board.",
+      "until": "2018"
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Energy Board",
+      "subjectKind": "organization",
+      "relation": "regulates",
+      "object": 3,
+      "objectName": "Coastline Energy",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Energy Board regulates or oversees Coastline Energy."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Sam Pike",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 3,
+      "objectName": "Coastline Energy",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 3,
+      "quote": "Sam Pike works or worked for Coastline Energy."
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "Sam Pike",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 4,
+      "objectName": "Ridge Power",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 4,
+      "quote": "Sam Pike works or worked for Ridge Power."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:revolving.regulator-to-regulated:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "timing:revolving.regulator-to-regulated:1-2-3",
+      "title": "Sam Pike left Energy Board, which regulates Coastline Energy, and joined Coastline Energy (2019)",
+      "score": 0.784
+    }
+  ]
+}

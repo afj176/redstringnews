@@ -1,0 +1,117 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Pat Doe",
+      "subjectKind": "person",
+      "relation": "shareholder_of",
+      "object": 3,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Pat Doe holds shares in Acme Builders."
+    },
+    {
+      "id": 2,
+      "subject": 4,
+      "subjectName": "City Council",
+      "subjectKind": "organization",
+      "relation": "approved",
+      "object": 3,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "2020",
+      "source": 2,
+      "quote": "City Council approved Acme Builders."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Pat Doe",
+      "subjectKind": "person",
+      "relation": "wrote_document",
+      "value": "a declaration of interests listing Acme Builders",
+      "date": "2019",
+      "source": 3,
+      "quote": "Pat Doe wrote a declaration of interests listing Acme Builders."
+    },
+    {
+      "id": 4,
+      "subject": 2,
+      "subjectName": "Una Bell",
+      "subjectKind": "person",
+      "relation": "shareholder_of",
+      "object": 3,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Una Bell holds shares in Acme Builders."
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 3,
+      "title": "Report 3",
+      "url": "https://outlet3.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 4,
+      "title": "Report 4",
+      "url": "https://outlet4.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {},
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "chain",
+      "pattern": "office.holder-conflict",
+      "facts": [
+        1,
+        2
+      ]
+    },
+    {
+      "kind": "chain",
+      "pattern": "office.holder-conflict",
+      "facts": [
+        4,
+        2
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0
+  ],
+  "expect": [
+    [
+      "Pat Doe declared the interest (2019)."
+    ],
+    []
+  ]
+}

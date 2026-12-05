@@ -1,0 +1,87 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gov. Hale",
+      "subjectKind": "person",
+      "relation": "holds_office",
+      "object": 3,
+      "objectName": "Governor's office",
+      "objectKind": "organization",
+      "date": "2012",
+      "source": 1,
+      "quote": "Gov. Hale holds the office of Governor's office.",
+      "until": "2016"
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Gov. Pell",
+      "subjectKind": "person",
+      "relation": "holds_office",
+      "object": 3,
+      "objectName": "Governor's office",
+      "objectKind": "organization",
+      "date": "2016",
+      "source": 2,
+      "quote": "Gov. Pell holds the office of Governor's office."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Gov. Hale",
+      "subjectKind": "person",
+      "relation": "pardoned",
+      "object": 4,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "2014",
+      "source": 3,
+      "quote": "Gov. Hale pardoned Acme Builders."
+    },
+    {
+      "id": 4,
+      "subject": 2,
+      "subjectName": "Gov. Pell",
+      "subjectKind": "person",
+      "relation": "pardoned",
+      "object": 4,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "2018",
+      "source": 4,
+      "quote": "Gov. Pell pardoned Acme Builders."
+    },
+    {
+      "id": 5,
+      "subject": 2,
+      "subjectName": "Gov. Pell",
+      "subjectKind": "person",
+      "relation": "pardoned",
+      "object": 5,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "2018",
+      "source": 5,
+      "quote": "Gov. Pell pardoned Gull Dredging."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "3": "office/elected office"
+  },
+  "intend": [
+    "timing:office.successor-continuity:3-4"
+  ],
+  "expect": [
+    {
+      "signature": "timing:office.successor-continuity:3-4",
+      "title": "Successive holders of Governor's office both pardoned Acme Builders (2014, 2018)",
+      "score": 0.91
+    }
+  ]
+}

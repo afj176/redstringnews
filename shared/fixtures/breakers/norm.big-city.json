@@ -1,0 +1,80 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "was_at",
+      "object": 3,
+      "objectName": "Chicago",
+      "objectKind": "place",
+      "date": "2019-03-02",
+      "source": 1,
+      "quote": "Acme Builders was at Chicago."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Jane Roe",
+      "subjectKind": "person",
+      "relation": "was_at",
+      "object": 4,
+      "objectName": "Pine Lodge",
+      "objectKind": "place",
+      "date": "2019-03-02",
+      "source": 2,
+      "quote": "Jane Roe was at Pine Lodge."
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {
+    "3": "place/city",
+    "4": "place/building"
+  },
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "timing",
+      "pattern": "timing.money-then-favor",
+      "facts": [
+        1
+      ]
+    },
+    {
+      "kind": "timing",
+      "pattern": "timing.money-then-favor",
+      "facts": [
+        2
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0
+  ],
+  "expect": [
+    [
+      "Chicago is a big place; being there at the same time means little."
+    ],
+    []
+  ]
+}

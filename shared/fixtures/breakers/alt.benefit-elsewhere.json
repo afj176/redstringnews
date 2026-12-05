@@ -1,0 +1,177 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "City Council",
+      "subjectKind": "organization",
+      "relation": "granted_permit_to",
+      "object": 5,
+      "objectName": "Shop 0",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 1,
+      "quote": "City Council granted a permit to Shop 0."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "City Council",
+      "subjectKind": "organization",
+      "relation": "granted_permit_to",
+      "object": 6,
+      "objectName": "Shop 1",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 2,
+      "quote": "City Council granted a permit to Shop 1."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "City Council",
+      "subjectKind": "organization",
+      "relation": "granted_permit_to",
+      "object": 7,
+      "objectName": "Shop 2",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 3,
+      "quote": "City Council granted a permit to Shop 2."
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "City Council",
+      "subjectKind": "organization",
+      "relation": "granted_permit_to",
+      "object": 8,
+      "objectName": "Shop 3",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 4,
+      "quote": "City Council granted a permit to Shop 3."
+    },
+    {
+      "id": 5,
+      "subject": 1,
+      "subjectName": "City Council",
+      "subjectKind": "organization",
+      "relation": "granted_permit_to",
+      "object": 9,
+      "objectName": "Shop 4",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 5,
+      "quote": "City Council granted a permit to Shop 4."
+    },
+    {
+      "id": 6,
+      "subject": 1,
+      "subjectName": "City Council",
+      "subjectKind": "organization",
+      "relation": "granted_permit_to",
+      "object": 2,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 6,
+      "quote": "City Council granted a permit to Acme Builders."
+    },
+    {
+      "id": 7,
+      "subject": 3,
+      "subjectName": "Port Office",
+      "subjectKind": "organization",
+      "relation": "granted_permit_to",
+      "object": 4,
+      "objectName": "Bay Paving",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 7,
+      "quote": "Port Office granted a permit to Bay Paving."
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 3,
+      "title": "Report 3",
+      "url": "https://outlet3.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 4,
+      "title": "Report 4",
+      "url": "https://outlet4.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 5,
+      "title": "Report 5",
+      "url": "https://outlet5.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 6,
+      "title": "Report 6",
+      "url": "https://outlet6.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 7,
+      "title": "Report 7",
+      "url": "https://outlet7.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {},
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "timing",
+      "pattern": "timing.money-then-favor",
+      "facts": [
+        6
+      ]
+    },
+    {
+      "kind": "timing",
+      "pattern": "timing.money-then-favor",
+      "facts": [
+        7
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0
+  ],
+  "expect": [
+    [
+      "City Council did this for many others, not just Acme Builders."
+    ],
+    []
+  ]
+}

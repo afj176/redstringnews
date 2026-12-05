@@ -1,0 +1,84 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 2,
+      "subjectName": "Sam Roe",
+      "subjectKind": "person",
+      "relation": "spouse_of",
+      "object": 1,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Sam Roe is married to Jane Roe."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Sam Roe",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 3,
+      "objectName": "Roe Supply",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Sam Roe owns or owned Roe Supply."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Jane Roe",
+      "subjectKind": "person",
+      "relation": "leads",
+      "object": 4,
+      "objectName": "Harbor Authority",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Jane Roe leads or led Harbor Authority."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Harbor Authority",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 3,
+      "objectName": "Roe Supply",
+      "objectKind": "organization",
+      "date": "2020",
+      "source": 4,
+      "quote": "Harbor Authority awarded a contract to Roe Supply."
+    },
+    {
+      "id": 5,
+      "subject": 4,
+      "subjectName": "Harbor Authority",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 5,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "2020",
+      "source": 5,
+      "quote": "Harbor Authority awarded a contract to Gull Dredging."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:exchange.contract-to-relative:1-2-4"
+  ],
+  "expect": [
+    {
+      "signature": "timing:exchange.contract-to-relative:1-2-4",
+      "title": "Harbor Authority awarded a contract to Roe Supply, a company of Sam Roe, family of Jane Roe",
+      "score": 1.04
+    }
+  ]
+}

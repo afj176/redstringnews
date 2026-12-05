@@ -1,0 +1,619 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 2,
+      "subjectName": "Big State",
+      "subjectKind": "organization",
+      "relation": "regulates",
+      "object": 5,
+      "objectName": "Firm 0",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Big State regulates or oversees Firm 0."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Big State",
+      "subjectKind": "organization",
+      "relation": "regulates",
+      "object": 6,
+      "objectName": "Firm 1",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Big State regulates or oversees Firm 1."
+    },
+    {
+      "id": 3,
+      "subject": 2,
+      "subjectName": "Big State",
+      "subjectKind": "organization",
+      "relation": "regulates",
+      "object": 7,
+      "objectName": "Firm 2",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Big State regulates or oversees Firm 2."
+    },
+    {
+      "id": 4,
+      "subject": 2,
+      "subjectName": "Big State",
+      "subjectKind": "organization",
+      "relation": "regulates",
+      "object": 8,
+      "objectName": "Firm 3",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Big State regulates or oversees Firm 3."
+    },
+    {
+      "id": 5,
+      "subject": 2,
+      "subjectName": "Big State",
+      "subjectKind": "organization",
+      "relation": "regulates",
+      "object": 9,
+      "objectName": "Firm 4",
+      "objectKind": "organization",
+      "date": "",
+      "source": 5,
+      "quote": "Big State regulates or oversees Firm 4."
+    },
+    {
+      "id": 6,
+      "subject": 2,
+      "subjectName": "Big State",
+      "subjectKind": "organization",
+      "relation": "regulates",
+      "object": 10,
+      "objectName": "Firm 5",
+      "objectKind": "organization",
+      "date": "",
+      "source": 6,
+      "quote": "Big State regulates or oversees Firm 5."
+    },
+    {
+      "id": 7,
+      "subject": 2,
+      "subjectName": "Big State",
+      "subjectKind": "organization",
+      "relation": "regulates",
+      "object": 11,
+      "objectName": "Firm 6",
+      "objectKind": "organization",
+      "date": "",
+      "source": 7,
+      "quote": "Big State regulates or oversees Firm 6."
+    },
+    {
+      "id": 8,
+      "subject": 2,
+      "subjectName": "Big State",
+      "subjectKind": "organization",
+      "relation": "regulates",
+      "object": 12,
+      "objectName": "Firm 7",
+      "objectKind": "organization",
+      "date": "",
+      "source": 8,
+      "quote": "Big State regulates or oversees Firm 7."
+    },
+    {
+      "id": 9,
+      "subject": 2,
+      "subjectName": "Big State",
+      "subjectKind": "organization",
+      "relation": "regulates",
+      "object": 13,
+      "objectName": "Firm 8",
+      "objectKind": "organization",
+      "date": "",
+      "source": 9,
+      "quote": "Big State regulates or oversees Firm 8."
+    },
+    {
+      "id": 10,
+      "subject": 2,
+      "subjectName": "Big State",
+      "subjectKind": "organization",
+      "relation": "regulates",
+      "object": 14,
+      "objectName": "Firm 9",
+      "objectKind": "organization",
+      "date": "",
+      "source": 10,
+      "quote": "Big State regulates or oversees Firm 9."
+    },
+    {
+      "id": 11,
+      "subject": 2,
+      "subjectName": "Big State",
+      "subjectKind": "organization",
+      "relation": "regulates",
+      "object": 15,
+      "objectName": "Firm 10",
+      "objectKind": "organization",
+      "date": "",
+      "source": 11,
+      "quote": "Big State regulates or oversees Firm 10."
+    },
+    {
+      "id": 12,
+      "subject": 2,
+      "subjectName": "Big State",
+      "subjectKind": "organization",
+      "relation": "regulates",
+      "object": 16,
+      "objectName": "Firm 11",
+      "objectKind": "organization",
+      "date": "",
+      "source": 12,
+      "quote": "Big State regulates or oversees Firm 11."
+    },
+    {
+      "id": 13,
+      "subject": 2,
+      "subjectName": "Big State",
+      "subjectKind": "organization",
+      "relation": "regulates",
+      "object": 17,
+      "objectName": "Firm 12",
+      "objectKind": "organization",
+      "date": "",
+      "source": 13,
+      "quote": "Big State regulates or oversees Firm 12."
+    },
+    {
+      "id": 14,
+      "subject": 2,
+      "subjectName": "Big State",
+      "subjectKind": "organization",
+      "relation": "regulates",
+      "object": 18,
+      "objectName": "Firm 13",
+      "objectKind": "organization",
+      "date": "",
+      "source": 14,
+      "quote": "Big State regulates or oversees Firm 13."
+    },
+    {
+      "id": 15,
+      "subject": 2,
+      "subjectName": "Big State",
+      "subjectKind": "organization",
+      "relation": "regulates",
+      "object": 19,
+      "objectName": "Firm 14",
+      "objectKind": "organization",
+      "date": "",
+      "source": 15,
+      "quote": "Big State regulates or oversees Firm 14."
+    },
+    {
+      "id": 16,
+      "subject": 2,
+      "subjectName": "Big State",
+      "subjectKind": "organization",
+      "relation": "regulates",
+      "object": 20,
+      "objectName": "Firm 15",
+      "objectKind": "organization",
+      "date": "",
+      "source": 16,
+      "quote": "Big State regulates or oversees Firm 15."
+    },
+    {
+      "id": 17,
+      "subject": 2,
+      "subjectName": "Big State",
+      "subjectKind": "organization",
+      "relation": "regulates",
+      "object": 21,
+      "objectName": "Firm 16",
+      "objectKind": "organization",
+      "date": "",
+      "source": 17,
+      "quote": "Big State regulates or oversees Firm 16."
+    },
+    {
+      "id": 18,
+      "subject": 2,
+      "subjectName": "Big State",
+      "subjectKind": "organization",
+      "relation": "regulates",
+      "object": 22,
+      "objectName": "Firm 17",
+      "objectKind": "organization",
+      "date": "",
+      "source": 18,
+      "quote": "Big State regulates or oversees Firm 17."
+    },
+    {
+      "id": 19,
+      "subject": 2,
+      "subjectName": "Big State",
+      "subjectKind": "organization",
+      "relation": "regulates",
+      "object": 23,
+      "objectName": "Firm 18",
+      "objectKind": "organization",
+      "date": "",
+      "source": 19,
+      "quote": "Big State regulates or oversees Firm 18."
+    },
+    {
+      "id": 20,
+      "subject": 2,
+      "subjectName": "Big State",
+      "subjectKind": "organization",
+      "relation": "regulates",
+      "object": 24,
+      "objectName": "Firm 19",
+      "objectKind": "organization",
+      "date": "",
+      "source": 20,
+      "quote": "Big State regulates or oversees Firm 19."
+    },
+    {
+      "id": 21,
+      "subject": 2,
+      "subjectName": "Big State",
+      "subjectKind": "organization",
+      "relation": "regulates",
+      "object": 25,
+      "objectName": "Firm 20",
+      "objectKind": "organization",
+      "date": "",
+      "source": 21,
+      "quote": "Big State regulates or oversees Firm 20."
+    },
+    {
+      "id": 22,
+      "subject": 2,
+      "subjectName": "Big State",
+      "subjectKind": "organization",
+      "relation": "regulates",
+      "object": 26,
+      "objectName": "Firm 21",
+      "objectKind": "organization",
+      "date": "",
+      "source": 22,
+      "quote": "Big State regulates or oversees Firm 21."
+    },
+    {
+      "id": 23,
+      "subject": 2,
+      "subjectName": "Big State",
+      "subjectKind": "organization",
+      "relation": "regulates",
+      "object": 27,
+      "objectName": "Firm 22",
+      "objectKind": "organization",
+      "date": "",
+      "source": 23,
+      "quote": "Big State regulates or oversees Firm 22."
+    },
+    {
+      "id": 24,
+      "subject": 2,
+      "subjectName": "Big State",
+      "subjectKind": "organization",
+      "relation": "regulates",
+      "object": 28,
+      "objectName": "Firm 23",
+      "objectKind": "organization",
+      "date": "",
+      "source": 24,
+      "quote": "Big State regulates or oversees Firm 23."
+    },
+    {
+      "id": 25,
+      "subject": 2,
+      "subjectName": "Big State",
+      "subjectKind": "organization",
+      "relation": "regulates",
+      "object": 29,
+      "objectName": "Firm 24",
+      "objectKind": "organization",
+      "date": "",
+      "source": 25,
+      "quote": "Big State regulates or oversees Firm 24."
+    },
+    {
+      "id": 26,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Big State",
+      "objectKind": "organization",
+      "date": "",
+      "source": 26,
+      "quote": "Acme Builders paid Big State."
+    },
+    {
+      "id": 27,
+      "subject": 2,
+      "subjectName": "Big State",
+      "subjectKind": "organization",
+      "relation": "hired",
+      "object": 3,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 27,
+      "quote": "Big State hired Jane Roe."
+    },
+    {
+      "id": 28,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 4,
+      "objectName": "Sam Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 28,
+      "quote": "Acme Builders paid Sam Roe."
+    },
+    {
+      "id": 29,
+      "subject": 4,
+      "subjectName": "Sam Roe",
+      "subjectKind": "person",
+      "relation": "sibling_of",
+      "object": 3,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 29,
+      "quote": "Sam Roe is a sibling of Jane Roe."
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 3,
+      "title": "Report 3",
+      "url": "https://outlet3.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 4,
+      "title": "Report 4",
+      "url": "https://outlet4.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 5,
+      "title": "Report 5",
+      "url": "https://outlet5.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 6,
+      "title": "Report 6",
+      "url": "https://outlet6.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 7,
+      "title": "Report 7",
+      "url": "https://outlet7.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 8,
+      "title": "Report 8",
+      "url": "https://outlet8.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 9,
+      "title": "Report 9",
+      "url": "https://outlet9.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 10,
+      "title": "Report 10",
+      "url": "https://outlet10.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 11,
+      "title": "Report 11",
+      "url": "https://outlet11.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 12,
+      "title": "Report 12",
+      "url": "https://outlet12.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 13,
+      "title": "Report 13",
+      "url": "https://outlet13.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 14,
+      "title": "Report 14",
+      "url": "https://outlet14.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 15,
+      "title": "Report 15",
+      "url": "https://outlet15.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 16,
+      "title": "Report 16",
+      "url": "https://outlet16.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 17,
+      "title": "Report 17",
+      "url": "https://outlet17.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 18,
+      "title": "Report 18",
+      "url": "https://outlet18.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 19,
+      "title": "Report 19",
+      "url": "https://outlet19.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 20,
+      "title": "Report 20",
+      "url": "https://outlet20.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 21,
+      "title": "Report 21",
+      "url": "https://outlet21.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 22,
+      "title": "Report 22",
+      "url": "https://outlet22.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 23,
+      "title": "Report 23",
+      "url": "https://outlet23.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 24,
+      "title": "Report 24",
+      "url": "https://outlet24.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 25,
+      "title": "Report 25",
+      "url": "https://outlet25.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 26,
+      "title": "Report 26",
+      "url": "https://outlet26.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 27,
+      "title": "Report 27",
+      "url": "https://outlet27.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 28,
+      "title": "Report 28",
+      "url": "https://outlet28.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 29,
+      "title": "Report 29",
+      "url": "https://outlet29.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {},
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "chain",
+      "pattern": "path.chain",
+      "facts": [
+        26,
+        27
+      ]
+    },
+    {
+      "kind": "chain",
+      "pattern": "path.chain",
+      "facts": [
+        28,
+        29
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0
+  ],
+  "expect": [
+    [
+      "The path runs only through hubs tied to almost everything: Big State."
+    ],
+    []
+  ]
+}

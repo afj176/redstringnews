@@ -1,0 +1,65 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "has_address",
+      "object": 3,
+      "objectName": "9 Quay Lane",
+      "objectKind": "place",
+      "date": "",
+      "source": 1,
+      "quote": "Acme Builders has the address 9 Quay Lane."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Jane Roe",
+      "subjectKind": "person",
+      "relation": "has_address",
+      "object": 3,
+      "objectName": "9 Quay Lane",
+      "objectKind": "place",
+      "date": "",
+      "source": 2,
+      "quote": "Jane Roe has the address 9 Quay Lane."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Gull Dredging",
+      "subjectKind": "organization",
+      "relation": "has_address",
+      "object": 5,
+      "objectName": "4 Hill Rd",
+      "objectKind": "place",
+      "date": "",
+      "source": 3,
+      "quote": "Gull Dredging has the address 4 Hill Rd."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [
+    1,
+    2,
+    4
+  ],
+  "fine": {
+    "3": "address/street address",
+    "5": "address/street address"
+  },
+  "intend": [
+    "chain:chain.through-address:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "chain:chain.through-address:1-2-3",
+      "title": "Acme Builders and Jane Roe on the board share an address or identifier: 9 Quay Lane",
+      "score": 0.82
+    }
+  ]
+}

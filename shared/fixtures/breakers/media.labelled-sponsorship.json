@@ -1,0 +1,78 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gazette",
+      "subjectKind": "organization",
+      "relation": "praised",
+      "object": 2,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 1,
+      "quote": "Gazette praised Acme Builders.",
+      "role": "sponsored content"
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Gazette",
+      "subjectKind": "organization",
+      "relation": "praised",
+      "object": 2,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "2020",
+      "source": 2,
+      "quote": "Gazette praised Acme Builders."
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {},
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "timing",
+      "pattern": "media.coverage-then-ad",
+      "facts": [
+        1
+      ]
+    },
+    {
+      "kind": "timing",
+      "pattern": "media.coverage-then-ad",
+      "facts": [
+        2
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0
+  ],
+  "expect": [
+    [
+      "It was labelled as paid content."
+    ],
+    []
+  ]
+}

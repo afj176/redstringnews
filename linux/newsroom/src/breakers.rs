@@ -22,6 +22,8 @@ pub struct Breaker {
     pub text: String,
     /// Every field but id, weight, veto and text: the breaker's parameters.
     pub params: Map<String, Value>,
+    /// A breaker written as a rule (breakers.md 6); `None` for a code breaker.
+    pub rule: Option<crate::patterns::Rule>,
 }
 
 /// An editor's ruling on a link, as later links are weighed by it.
@@ -94,7 +96,7 @@ pub fn cached_fine<'a>(look: impl Fn(i64) -> String + 'a) -> impl Fn(i64) -> Str
     }
 }
 
-const KNOWN: [&str; 26] = [
+const KNOWN: [&str; 31] = [
     "id.single-word-name",
     "id.common-name",
     "time.uncertain",
@@ -121,6 +123,11 @@ const KNOWN: [&str; 26] = [
     "safe.confidential-source",
     "safe.protected-traits",
     "safe.guilt-by-association",
+    "norm.base-rate",
+    "net.hub-only",
+    "net.community-internal",
+    "net.size-artifact",
+    "net.random-baseline",
 ];
 
 const CIRCLE_TIES: [&str; 6] = ["works_for", "leads", "member_of", "owns", "part_of", "founded"];
@@ -159,8 +166,12 @@ fn load() -> Result<Loaded> {
             let o = b.as_object().ok_or_else(|| Error::InvalidData("A breaker is not an object".into()))?;
             let params: Map<String, Value> = o.iter().filter(|(k, _)| !matches!(k.as_str(), "id" | "weight" | "veto" | "text")).map(|(k, v)| (k.clone(), v.clone())).collect();
             let id = o.get("id").map(str_of).unwrap_or_default();
-            if !KNOWN.contains(&id.as_str()) {
+            let rule = if o.get("each").is_some_and(|v| !v.is_null()) { Some(crate::patterns::read_rule(b)?) } else { None };
+            if rule.is_none() && !KNOWN.contains(&id.as_str()) {
                 return Err(Error::InvalidData(format!("Unknown breaker {id}")));
+            }
+            if all.iter().any(|x: &Breaker| x.id == id) {
+                return Err(Error::InvalidData(format!("Breaker listed twice: {id}")));
             }
             all.push(Breaker {
                 id,
@@ -169,6 +180,7 @@ fn load() -> Result<Loaded> {
                 veto: o.get("veto").and_then(Value::as_bool).unwrap_or(false),
                 text: o.get("text").map(str_of).unwrap_or_default(),
                 params,
+                rule,
             });
         }
         for r in group.get("reasons").and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[]) {
@@ -283,10 +295,67 @@ fn words(s: &str) -> Vec<String> {
 
 /// The lines one breaker writes for a link; none when it does not fire.
 pub fn lines(b: &Breaker, link: &Link, facts: &[&Fact], c: &Context, e: &Evidence) -> Result<Vec<String>> {
-    let mut lines = Vec::new();
     let parties = parties(facts);
+    if let Some(rule) = &b.rule {
+        return Ok(crate::patterns::rule_lines(rule, &b.text, link, facts, &parties.iter().map(|p| p.id).collect::<Vec<_>>(), c));
+    }
+    let mut lines = Vec::new();
     let source_ids = text::distinct(facts.iter().map(|f| f.source));
+    let num = |key: &str, fallback: f64| b.params.get(key).and_then(Value::as_f64).unwrap_or(fallback);
+    let other_end = |f: &Fact, me: i64| if f.subject == me { f.object } else { f.subject };
     match b.id.as_str() {
+        "norm.base-rate" => {
+            let first = facts[0];
+            let kind = &first.subject_kind;
+            let total = text::distinct(c.graph.facts.iter().filter(|f| f.subject_kind == *kind).map(|f| f.subject)).len();
+            let users = text::distinct(c.graph.facts.iter().filter(|f| f.subject_kind == *kind && f.relation == first.relation).map(|f| f.subject)).len();
+            if users as f64 >= num("min", 5.0) && users as f64 >= num("share", 0.3) * total as f64 {
+                lines.push(fill(
+                    &b.text,
+                    &[("count", &users.to_string()), ("total", &total.to_string()), ("party", &first.subject_name), ("phrase", &crate::facts::phrase(&first.relation))],
+                ));
+            }
+        }
+        "net.hub-only" => {
+            if link.kind == "chain" && parties.len() >= 3 {
+                let middle = &parties[1..parties.len() - 1];
+                if middle.iter().all(|p| c.graph.degree.get(&p.id).copied().unwrap_or(0) as f64 >= num("degree", 25.0)) {
+                    lines.push(fill(&b.text, &[("parties", &middle.iter().map(|p| p.name.as_str()).collect::<Vec<_>>().join(" and "))]));
+                }
+            }
+        }
+        "net.community-internal" => {
+            if link.kind == "chain" && parties.len() >= 3 {
+                let in_link: HashSet<i64> = parties.iter().map(|p| p.id).collect();
+                let (first, last) = (&parties[0], &parties[parties.len() - 1]);
+                let (a, z) = (c.circle(first.id), c.circle(last.id));
+                let shared = a.iter().filter(|id| z.contains(id) && !in_link.contains(id)).count();
+                if shared as f64 >= num("shared", 3.0) {
+                    lines.push(fill(&b.text, &[("parties", &format!("{} and {}", first.name, last.name)), ("count", &shared.to_string())]));
+                }
+            }
+        }
+        "net.size-artifact" => {
+            if source_ids.len() == 1 {
+                let count = e.all.iter().filter(|f| f.source == source_ids[0]).count();
+                if count as f64 >= num("facts", 25.0) {
+                    lines.push(fill(&b.text, &[("source", &e.source_of(source_ids[0]).title), ("count", &count.to_string())]));
+                }
+            }
+        }
+        "net.random-baseline" => {
+            if link.kind == "chain" && parties.len() >= 2 {
+                let start = parties[0].id;
+                let near: HashSet<i64> = c.graph.around(start).iter().map(|f| other_end(f, start)).filter(|&id| id > 0).collect();
+                let mut reach: HashSet<i64> = near.iter().flat_map(|&n| c.graph.around(n).iter().map(move |f| other_end(f, n))).filter(|&id| id > 0).collect();
+                reach.extend(near.iter().copied());
+                reach.remove(&start);
+                let total = c.graph.names.len() as i64 - 1;
+                if total as f64 >= num("min", 20.0) && reach.len() as f64 >= num("share", 0.5) * total as f64 {
+                    lines.push(fill(&b.text, &[("party", &parties[0].name), ("count", &reach.len().to_string()), ("total", &total.to_string())]));
+                }
+            }
+        }
         "id.single-word-name" => {
             for p in parties.iter().filter(|p| p.kind == "person" && words(&p.name).len() == 1) {
                 lines.push(fill(&b.text, &[("party", &p.name)]));
@@ -598,7 +667,7 @@ mod tests {
     #[test]
     fn shared_breakers_load() {
         let all = all().unwrap();
-        assert_eq!(all.len(), 26);
+        assert_eq!(all.len(), 31 + all.iter().filter(|b| b.rule.is_some()).count());
         assert_eq!(all[0].id, "id.single-word-name");
         assert!(all.iter().find(|b| b.id == "src.satire-or-fiction").unwrap().veto);
         assert_eq!(reasons().unwrap().len(), 6);

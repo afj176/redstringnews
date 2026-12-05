@@ -1,0 +1,160 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "lobbied",
+      "object": 4,
+      "objectName": "Rep. Vance",
+      "objectKind": "person",
+      "date": "2019",
+      "source": 1,
+      "quote": "Acme Builders lobbied Rep. Vance."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "in_industry",
+      "object": 3,
+      "objectName": "Construction",
+      "objectKind": "thing",
+      "date": "",
+      "source": 2,
+      "quote": "Acme Builders is in the industry of Construction."
+    },
+    {
+      "id": 3,
+      "subject": 2,
+      "subjectName": "Bay Paving",
+      "subjectKind": "organization",
+      "relation": "in_industry",
+      "object": 3,
+      "objectName": "Construction",
+      "objectKind": "thing",
+      "date": "",
+      "source": 3,
+      "quote": "Bay Paving is in the industry of Construction."
+    },
+    {
+      "id": 4,
+      "subject": 2,
+      "subjectName": "Bay Paving",
+      "subjectKind": "organization",
+      "relation": "lobbied",
+      "object": 4,
+      "objectName": "Rep. Vance",
+      "objectKind": "person",
+      "date": "2019",
+      "source": 4,
+      "quote": "Bay Paving lobbied Rep. Vance."
+    },
+    {
+      "id": 5,
+      "subject": 5,
+      "subjectName": "Gull Bakery",
+      "subjectKind": "organization",
+      "relation": "lobbied",
+      "object": 4,
+      "objectName": "Rep. Vance",
+      "objectKind": "person",
+      "date": "2019",
+      "source": 5,
+      "quote": "Gull Bakery lobbied Rep. Vance."
+    },
+    {
+      "id": 6,
+      "subject": 5,
+      "subjectName": "Gull Bakery",
+      "subjectKind": "organization",
+      "relation": "in_industry",
+      "object": 6,
+      "objectName": "Baking",
+      "objectKind": "thing",
+      "date": "",
+      "source": 6,
+      "quote": "Gull Bakery is in the industry of Baking."
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 3,
+      "title": "Report 3",
+      "url": "https://outlet3.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 4,
+      "title": "Report 4",
+      "url": "https://outlet4.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 5,
+      "title": "Report 5",
+      "url": "https://outlet5.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 6,
+      "title": "Report 6",
+      "url": "https://outlet6.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {
+    "3": "topic/industry",
+    "6": "topic/industry"
+  },
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "timing",
+      "pattern": "timing.money-then-favor",
+      "facts": [
+        1
+      ]
+    },
+    {
+      "kind": "timing",
+      "pattern": "timing.money-then-favor",
+      "facts": [
+        5
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0
+  ],
+  "expect": [
+    [
+      "Others in Construction do the same: Bay Paving lobbied Rep. Vance."
+    ],
+    []
+  ]
+}

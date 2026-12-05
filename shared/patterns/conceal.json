@@ -1,0 +1,207 @@
+{
+ "kind": "timing",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "conceal.deletion-after-request",
+   "title": "{a.subject} {a.phrase} {x} ({a.date}), then {b.subject} {b.phrase} {b.target} ({b.date})",
+   "why": "Destruction of evidence after a request or subpoena.",
+   "strength": 1.7,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "subpoenaed",
+      "investigated",
+      "raided",
+      "sued",
+      "audited"
+     ],
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "deleted",
+      "shredded",
+      "withheld",
+      "covered_up",
+      "redacted",
+      "sealed",
+      "removed_report"
+     ]
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 1)",
+    "circle(x at b) has b.subject"
+   ],
+   "fixture": "patterns/conceal.deletion-after-request.json"
+  },
+  {
+   "id": "conceal.backdating",
+   "title": "{a.subject} {a.phrase} {a.target}",
+   "why": "A document dated before it could have existed.",
+   "strength": 1.5,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "backdated"
+     ]
+    }
+   ],
+   "fixture": "patterns/conceal.backdating.json"
+  },
+  {
+   "id": "conceal.settle-before-trial",
+   "title": "{x} {a.phrase} {y} ({a.date}); they settled confidentially ({b.date})",
+   "why": "Buying silence before testimony.",
+   "strength": 1.3,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "sued",
+      "charged",
+      "accused",
+      "complained_about"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "settled_confidentially",
+      "settled_with",
+      "gagged"
+     ],
+     "subject": "y",
+     "object": "x",
+     "party": true,
+     "either": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 2)"
+   ],
+   "fixture": "patterns/conceal.settle-before-trial.json"
+  },
+  {
+   "id": "conceal.nda-then-silence",
+   "title": "{y} {a.phrase} {x} ({a.date}), then {x} {b.phrase} {b.target} ({b.date})",
+   "why": "Gagged: a witness withdraws after an NDA.",
+   "strength": 1.3,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "gagged",
+      "settled_confidentially"
+     ],
+     "subject": "y",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "retracted",
+      "corrected",
+      "denied",
+      "left_group"
+     ],
+     "subject": "x"
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 2)"
+   ],
+   "fixture": "patterns/conceal.nda-then-silence.json"
+  },
+  {
+   "id": "conceal.restructure-before-liability",
+   "title": "{x} {a.phrase} {a.object} ({a.date}), months before {b.subject} {b.phrase} it ({b.date})",
+   "why": "Judgment-proofing: assets moved just before liability.",
+   "strength": 1.4,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "transferred_ownership_to",
+      "sold",
+      "spun_off",
+      "transferred_to",
+      "merged_with"
+     ],
+     "subject": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "sued",
+      "charged",
+      "fined",
+      "convicted",
+      "sanctioned",
+      "investigated"
+     ],
+     "object": "x",
+     "party": true
+    }
+   ],
+   "where": [
+    "a before b",
+    "within(a, b, 1)"
+   ],
+   "fixture": "patterns/conceal.restructure-before-liability.json"
+  },
+  {
+   "id": "conceal.resign-before-finding",
+   "title": "{a.subject} {a.phrase} {x} ({a.date}); {x} {b.phrase} {b.target} ({b.date})",
+   "why": "Escaping accountability: a resignation while an inquiry runs.",
+   "strength": 1.2,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "investigated",
+      "subpoenaed",
+      "audited",
+      "raided"
+     ],
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "resigned_from",
+      "resigned_over",
+      "left_group",
+      "fled_to"
+     ],
+     "subject": "x"
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 2)"
+   ],
+   "fixture": "patterns/conceal.resign-before-finding.json"
+  }
+ ]
+}

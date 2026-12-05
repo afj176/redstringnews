@@ -1,0 +1,9 @@
+{
+  "group": "claim",
+  "breakers": [
+    {"id": "claim.different-scope", "weight": 0.8, "text": "{l1.subject} spoke of the present, but the record is from {l2.date}, years earlier.", "each": "link", "where": ["l1.value has now or currently or at present or today or no longer", "l2 before l1", {"not": ["within(l2, l1, 2)"]}], "patterns": ["claim."]},
+    {"id": "claim.updated-in-good-faith", "weight": 0.8, "text": "{g.subject} updated it openly ({g.date}): {g.value}.", "each": "link", "match": [{"as": "g", "relation": ["corrected", "retracted", "said", "claimed"]}], "where": ["g.subject is l1.subject", "g after l1", {"any": [["g.value has new information or new evidence or in light of or updated"], ["g.quote has new information or new evidence or in light of"]]}], "patterns": ["claim."]},
+    {"id": "claim.paraphrase", "weight": 0.5, "text": "{f.subject}'s words are reported, not quoted; the difference may be wording.", "each": "fact", "where": ["f.relation in said or claimed or denied or promised", "f.modality is reported"], "patterns": ["claim."]},
+    {"id": "claim.quoted-out-of-context", "weight": 0.9, "text": "The full quote may change the meaning.", "each": "fact", "where": [{"any": [["f.quote has out of context or full remarks or full quote or went on to say or the full statement or read in full"]]}]}
+  ]
+}

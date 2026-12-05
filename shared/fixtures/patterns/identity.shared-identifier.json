@@ -1,0 +1,45 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Kestrel Holdings",
+      "subjectKind": "organization",
+      "relation": "shares_identifier_with",
+      "object": 2,
+      "objectName": "Kestrel Trading",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Kestrel Holdings shares an identifier with Kestrel Trading."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Kestrel Holdings",
+      "subjectKind": "organization",
+      "relation": "supplies",
+      "object": 3,
+      "objectName": "Ridge Supply",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Kestrel Holdings supplies Ridge Supply."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:identity.shared-identifier:1"
+  ],
+  "expect": [
+    {
+      "signature": "chain:identity.shared-identifier:1",
+      "title": "Kestrel Holdings and Kestrel Trading share an identifier",
+      "score": 0.6
+    }
+  ]
+}

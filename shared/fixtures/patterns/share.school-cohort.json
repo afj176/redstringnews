@@ -1,0 +1,58 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Ann Lee",
+      "subjectKind": "person",
+      "relation": "studied_at",
+      "object": 3,
+      "objectName": "St Kilda College",
+      "objectKind": "organization",
+      "date": "1998",
+      "source": 1,
+      "quote": "Ann Lee studied at St Kilda College."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Bo Park",
+      "subjectKind": "person",
+      "relation": "studied_at",
+      "object": 3,
+      "objectName": "St Kilda College",
+      "objectKind": "organization",
+      "date": "1999",
+      "source": 2,
+      "quote": "Bo Park studied at St Kilda College."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Cy Wu",
+      "subjectKind": "person",
+      "relation": "studied_at",
+      "object": 3,
+      "objectName": "St Kilda College",
+      "objectKind": "organization",
+      "date": "2010",
+      "source": 3,
+      "quote": "Cy Wu studied at St Kilda College."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:share.school-cohort:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "chain:share.school-cohort:1-2-3",
+      "title": "Ann Lee and Bo Park were at St Kilda College at the same time (1998, 1999)",
+      "score": 0.492
+    }
+  ]
+}
