@@ -154,10 +154,10 @@ pub struct Link {
     pub reason: String,
 }
 
-const LINK_COLUMNS: &str = "id,case_id,kind,signature,title,detail,facts,score,status,created,pattern,strength,confidence,support,against,reason";
+pub(crate) const LINK_COLUMNS: &str = "id,case_id,kind,signature,title,detail,facts,score,status,created,pattern,strength,confidence,support,against,reason";
 
 impl Link {
-    fn from_row(r: &Row) -> rusqlite::Result<Link> {
+    pub(crate) fn from_row(r: &Row) -> rusqlite::Result<Link> {
         let facts: String = r.get(6)?;
         Ok(Link {
             id: r.get(0)?,

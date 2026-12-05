@@ -857,6 +857,7 @@ fn threads(db: &Desk) -> Run<()> {
     harvested(db)?;
     let dock = learnt(db, berth)?;
     told(db, dock)?;
+    viewed(db, dock)?;
     quick()
 }
 
@@ -1140,6 +1141,157 @@ fn told(db: &Desk, dock: i64) -> Run<()> {
             && steps.iter().all(|f| first.links.iter().any(|l| l.id == f.link))
             && db.add_settle(dock, &key)? == 0
             && db.add_settle(dock, "h:0")? == 0,
+    )
+}
+
+/// Section 3c: layers, filters and why not (board.md 5).
+fn viewed(db: &Desk, dock: i64) -> Run<()> {
+    use newsroom::breakers::{Evidence, Source};
+    use newsroom::views::{self, LinkFilter};
+    use std::collections::HashMap;
+    let mut results = Vec::new();
+    for name in fixture_names("whynot")? {
+        let fixture = shared::fixture_json(&format!("whynot/{name}.json"))?;
+        let mut c = fixture_context(&fixture);
+        let all = fixture_facts(&fixture);
+        let sources: HashMap<i64, Source> = fixture["sources"]
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or(&[])
+            .iter()
+            .map(|n| {
+                let id = n["id"].as_i64().unwrap_or(0);
+                (id, Source { id, title: s(n, "title").into(), url: s(n, "url").into(), date: s(n, "date").into(), confidential: n["confidential"].as_bool().unwrap_or(false) })
+            })
+            .collect();
+        let fine: HashMap<i64, String> = fixture["fine"]
+            .as_object()
+            .map(|o| o.iter().filter_map(|(k, v)| Some((k.parse::<i64>().ok()?, v.as_str().map_or_else(|| v.to_string(), str::to_string)))).collect())
+            .unwrap_or_default();
+        c.evidence = Some(Evidence::new(all, sources, move |id| fine.get(&id).cloned().unwrap_or_default(), Vec::new()));
+        // The first party of that name, in the order the graph met them; 0 when none.
+        let id = |party: &str| {
+            c.graph
+                .facts
+                .iter()
+                .flat_map(|f| if f.object != 0 { vec![f.subject, f.object] } else { vec![f.subject] })
+                .find(|p| c.graph.names[p] == party)
+                .unwrap_or(0)
+        };
+        let mut got = Vec::new();
+        for ask in fixture["ask"].as_array().map(Vec::as_slice).unwrap_or(&[]) {
+            let paths = views::why_not(&c, id(ask[0].as_str().unwrap_or("")), id(ask[1].as_str().unwrap_or("")))?;
+            got.push(Value::Array(
+                paths
+                    .iter()
+                    .map(|p| {
+                        let facts = p.facts.iter().map(i64::to_string).collect::<Vec<_>>().join("-");
+                        Value::String(format!("{facts}|{:.3}|{}", p.confidence, p.lines.join(" / ")))
+                    })
+                    .collect(),
+            ));
+        }
+        let got = Value::Array(got);
+        let ok = got == fixture["expect"];
+        if !ok {
+            eprintln!("whynot {name}: got {got}");
+        }
+        results.push((format!("Why not {name}"), ok));
+    }
+    for (name, ok) in &results {
+        pass(name, *ok)?;
+    }
+
+    let fact = |relation: &str| newsroom::memory::Fact {
+        id: 0,
+        subject: 1,
+        subject_name: "A".into(),
+        subject_kind: "organization".into(),
+        relation: relation.into(),
+        object: 2,
+        object_name: "B".into(),
+        object_kind: "organization".into(),
+        value: String::new(),
+        date: String::new(),
+        source: 1,
+        quote: "q".into(),
+        status: "found".into(),
+        origin: "model".into(),
+        modality: "stated".into(),
+        phrase: String::new(),
+        amount: String::new(),
+        role: String::new(),
+        place: String::new(),
+        until: String::new(),
+    };
+    let layers = views::layers()?;
+    let of = |relation: &str| views::layer_of(relation).map(|l| l.id.as_str());
+    pass(
+        "Strings take the colour of their layer and the weight of their confidence",
+        layers.len() == 6
+            && newsroom::ontology::families().iter().all(|f| layers.iter().filter(|l| l.families.iter().any(|x| x == f)).count() == 1)
+            && of("paid")? == "money"
+            && of("awarded_contract_to")? == "power"
+            && of("related_to")? == "people"
+            && of("knew_of")? == "knowledge"
+            && of("located_in")? == "place"
+            && of("works_for")? == "work"
+            && of("nonsense")? == "work"
+            && views::layer_of_facts(&[fact("works_for"), fact("paid"), fact("paid")])?.id == "money"
+            && views::layer_of_facts(&[fact("works_for"), fact("paid")])?.id == "work"
+            && views::width(0.0) == 1.2
+            && views::width(0.5) == 2.4
+            && views::width(1.0) == 3.6
+            && views::width(2.0) == 3.6,
+    )?;
+
+    let links = db.all_links(dock)?;
+    let ids = newsroom::text::distinct(links.iter().flat_map(|l| l.facts.iter().copied()));
+    let facts: HashMap<i64, newsroom::memory::Fact> = db.facts_by_ids(&ids)?.into_iter().map(|f| (f.id, f)).collect();
+    let Some(ivo) = db.known("Ivo Lund")? else { return pass("Filters show only the links an editor asks for", false) };
+    let weakly = |f: LinkFilter| LinkFilter { weak: true, ..f };
+    let shown = LinkFilter::default().apply(&links, &facts)?;
+    let weak = weakly(LinkFilter::default()).apply(&links, &facts)?;
+    let money = weakly(LinkFilter { layer: "money".into(), ..Default::default() }).apply(&links, &facts)?;
+    let party = weakly(LinkFilter { party: ivo.id, ..Default::default() }).apply(&links, &facts)?;
+    let years = weakly(LinkFilter { from: 2021, to: 2021, ..Default::default() }).apply(&links, &facts)?;
+    let sure = weakly(LinkFilter { confidence: 0.8, ..Default::default() }).apply(&links, &facts)?;
+    let pattern = weakly(LinkFilter { pattern: "brainstorm".into(), ..Default::default() }).apply(&links, &facts)?;
+    let Some(first) = shown.first() else { return pass("Filters show only the links an editor asks for", false) };
+    db.judge_link(first.id, "dismissed", "")?;
+    let after = LinkFilter::default().apply(&db.all_links(dock)?, &facts)?;
+    let dismissed = LinkFilter { dismissed: true, ..Default::default() }.apply(&db.all_links(dock)?, &facts)?;
+    db.judge_link(first.id, "new", "")?;
+    pass(
+        "Filters show only the links an editor asks for",
+        links.len() == 6
+            && shown.len() == 1
+            && weak.len() == 6
+            && money.len() == 3
+            && party.len() == 2
+            && years.len() == 4
+            && sure.len() == 5
+            && pattern.len() == 1
+            && after.is_empty()
+            && dismissed.len() == 1
+            && dismissed[0].id == first.id,
+    )?;
+
+    let before = db.all_facts()?.len();
+    let sample = newsroom::sample::load(db)?;
+    let sample_links = db.all_links(sample)?;
+    let sample_stories = db.hypotheses(sample)?;
+    let sample_facts = db.all_facts()?.len() as i64 - before as i64;
+    newsroom::sample::remove(db)?;
+    let gone = !db.cases()?.iter().any(|x| x.model == newsroom::sample::MODEL) && db.all_links(sample)?.is_empty() && db.all_facts()?.len() == before;
+    pass(
+        "The sample case shows its connections, and leaves nothing behind",
+        sample_facts == 8
+            && sample_links.len() == 13
+            && sample_links[0].title == "Northbrook Water Authority is in 6 record lines but barely in the reporting"
+            && sample_stories.len() == 1
+            && sample_stories[0].links.len() == 13
+            && gone,
     )
 }
 
