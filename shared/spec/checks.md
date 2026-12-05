@@ -727,7 +727,7 @@ and go on with every pattern of the seed library (phase 4), file by file in inde
 shape.unusual` (phase 5), then the patterns of the packs that come with the app, pack by pack in
 `shared/packs/index.json` order (`Pattern shells.staffless-winner` … `Pattern
 campaign-money.gift-returned`), each on its fixture in the pack's `fixtures/patterns/` (`packs.md`
-§1), 237 lines in all. The list is the pattern files themselves; no port lists them in code.
+§1), 240 lines in all. The list is the pattern files themselves; no port lists them in code.
 
 Checks 26-29 run through the same engine: `Connections.Find` is every set of
 `shared/patterns/index.json` run on the case (`patterns.md` §1), after the packs' (`packs.md` §4).

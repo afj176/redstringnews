@@ -1340,7 +1340,9 @@ func matched(_ set: Patterns.PatternSet, _ pattern: Patterns.Pattern, _ fixture:
     let board = (fixture["board"]?.array ?? []).compactMap(\.int)
     var titles: [Int64: String] = [:]
     for f in facts { titles[f.source] = "source \(f.source)" }
-    let context = Connections.context(facts, caseSources, board, titles, [:], nil)
+    var caseOf: [Int64: String] = [:]
+    for m in fixture["cases"]?.members ?? [] { if let id = Int64(m.key) { caseOf[id] = m.value.text } }
+    let context = Connections.context(facts, caseSources, board, titles, caseOf, nil)
     let fine = fixtureFine(fixture)
     context.fine = { fine[$0] ?? "" }
     for s in fixture["sources"]?.array ?? [] {

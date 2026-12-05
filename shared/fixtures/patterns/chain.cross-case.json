@@ -1,0 +1,124 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Ann Pike",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Acme Builders paid Ann Pike."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Ann Pike",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 5,
+      "objectName": "Port Council",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Ann Pike works for the Port Council."
+    },
+    {
+      "id": 3,
+      "subject": 5,
+      "subjectName": "Port Council",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 6,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "The Port Council awarded Gull Dredging a contract."
+    },
+    {
+      "id": 4,
+      "subject": 6,
+      "subjectName": "Gull Dredging",
+      "subjectKind": "organization",
+      "relation": "owns",
+      "object": 7,
+      "objectName": "Tern Logistics",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Gull Dredging owns Tern Logistics."
+    },
+    {
+      "id": 5,
+      "subject": 8,
+      "subjectName": "Kestrel Holdings",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Ann Pike",
+      "objectKind": "person",
+      "date": "",
+      "source": 5,
+      "quote": "Kestrel Holdings paid Ann Pike."
+    },
+    {
+      "id": 6,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 9,
+      "objectName": "Friends of Orrin Marsh",
+      "objectKind": "organization",
+      "date": "",
+      "source": 6,
+      "quote": "Acme Builders donated to Friends of Orrin Marsh."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "cases": {
+    "3": "case RSN-002 “Harbor dredging”",
+    "4": "case RSN-002 “Harbor dredging”",
+    "6": "case RSN-003 “Port elections”"
+  },
+  "expect": [
+    {
+      "signature": "chain:cross-case:1-9",
+      "title": "Acme Builders is tied directly to Friends of Orrin Marsh, of case RSN-003 “Port elections”",
+      "score": 0.946
+    },
+    {
+      "signature": "chain:cross-case:1-6",
+      "title": "Acme Builders reaches Gull Dredging, of case RSN-002 “Harbor dredging”, through Ann Pike, Port Council",
+      "score": 0.25
+    },
+    {
+      "signature": "chain:cross-case:1-7",
+      "title": "Acme Builders reaches Tern Logistics, of case RSN-002 “Harbor dredging”, through Ann Pike, Port Council, Gull Dredging",
+      "score": 0.237
+    },
+    {
+      "signature": "chain:cross-case:2-6",
+      "title": "Ann Pike reaches Gull Dredging, of case RSN-002 “Harbor dredging”, through Port Council",
+      "score": 0.375
+    },
+    {
+      "signature": "chain:cross-case:2-9",
+      "title": "Ann Pike reaches Friends of Orrin Marsh, of case RSN-003 “Port elections”, through Acme Builders",
+      "score": 0.473
+    },
+    {
+      "signature": "chain:cross-case:2-7",
+      "title": "Ann Pike reaches Tern Logistics, of case RSN-002 “Harbor dredging”, through Port Council, Gull Dredging",
+      "score": 0.315
+    }
+  ]
+}

@@ -190,6 +190,7 @@ A breaker with `each` is a small search, written in the pattern language (`patte
 | `where` | tests, as for patterns |
 | `kinds` | when given, the rule only runs on links of these kinds |
 | `patterns` | when given, the rule only runs on links whose pattern id starts with one of these |
+| `except` | when given, the rule never runs on links whose pattern id starts with one of these |
 | `none` | when true, the rule fires when the search finds nothing |
 
 What the search is given: slots `l1` … `l9`, the link's facts in order (as many as it has, at most

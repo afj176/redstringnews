@@ -1,0 +1,85 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Ann Pike",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Acme Builders paid Ann Pike."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Ann Pike",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 5,
+      "objectName": "Port Council",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Ann Pike works for the Port Council."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 3,
+      "objectName": "Bo Lind",
+      "objectKind": "person",
+      "date": "",
+      "source": 3,
+      "quote": "Acme Builders paid Bo Lind."
+    },
+    {
+      "id": 4,
+      "subject": 3,
+      "subjectName": "Bo Lind",
+      "subjectKind": "person",
+      "relation": "board_member_of",
+      "object": 5,
+      "objectName": "Port Council",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Bo Lind sits on the Port Council."
+    },
+    {
+      "id": 5,
+      "subject": 2,
+      "subjectName": "Ann Pike",
+      "subjectKind": "person",
+      "relation": "advised",
+      "object": 6,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "",
+      "source": 5,
+      "quote": "Ann Pike advised Gull Dredging."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [
+    1,
+    5,
+    6
+  ],
+  "fine": {},
+  "expect": [
+    {
+      "signature": "chain:routes:1-5",
+      "title": "Acme Builders ↔ Port Council: 2 routes of 2 facts, through Ann Pike; Bo Lind",
+      "score": 0.5
+    }
+  ]
+}

@@ -19,6 +19,7 @@ same way.
   `media`, `influence`, `harm`, `money`, `time`, `office`, `place`, `industry`, `claims`,
   `documents`, `absence`), about 200 patterns in all, then phase 5's `network.json` (13 network
   measures) and `shapes.json` (the unusual-shape finder), which come last (`generate.md`).
+  `reach.json` (the three path operators of §7.1) runs right after `routes.json`.
 * A case also runs the newsroom's **named patterns** first, as one more set (`generate.md` §3), then
   the sets of the **domain packs** (`packs.md` §4), then this library.
 * Each file is one **set**: links of one kind, with a limit and an order. Until the board shows
@@ -267,6 +268,46 @@ other fields are the operator's parameters. Operators keep their output order an
 | `similar` | `distance` (0.2) | facts elsewhere whose meaning vector is within `distance` of a case fact (`Connections.Similar`); needs the vector index, so it has no fixture |
 | `network` | `measure`, `hub` (60), `most` (10) and the measure's own | the structure of the case network: brokers, linchpins, cliques, shell stars and the rest of `connections.md` §4.8 (`generate.md` §2, `Network.cs`) |
 | `shape` | `size` (4), `least` (3), `hub` (60), `max` (20000), `bits` (8), `gain` (2) | small groups of facts around the case that are rare in the memory, whether or not a pattern describes them (`generate.md` §1, `Shapes.cs`) |
+| `routes` | `most` (3) | pairs of ends joined by two or more shortest routes (§7.1, `Reach.Routes`) |
+| `crosscase` | `most` (3) | for each end, the nearest parties only other cases' sources name (§7.1, `Reach.CrossCase`) |
+| `closure` | `most` (3) | for board parties no path joins, a source that names a party near each (§7.1, `Reach.Closure`) |
+
+### 7.1 Paths
+
+All three use the shortest paths of board.md's "why not connected" (`WhyNot.Shortest`): at most 4
+facts, never through a party other than the start with more than 60 facts, each hop by its lowest
+fact id, paths ordered by their fact ids one by one, then by length. `distance(a, p)` is the number
+of facts from a to p by the same rule, neighbours taken in id order.
+
+**`routes`.** For each pair of ends `a`, `b` (`a` before `b` in the case's end order), the shortest
+paths of 2 or more facts. With fewer than 2 there is no link. Otherwise one link:
+signature `{kind}:routes:{min id}-{max id}`; title `{A} ↔ {B}: {n} routes of {len} facts, through
+{routes}`, where `{routes}` is the first `most` paths' middle parties (each path's joined by
+` and `, paths by `; `), then `; and {n − most} more` when there are more; facts the shown paths'
+facts, each once; detail `Every shortest route between them:` and their lines; score
+`min(n, most) / (2 × len)`. The `net.long-path` breaker skips it (`except`): its facts are several short
+routes, not one long one.
+
+**`crosscase`.** A party is *of another case* when every fact naming it comes from a source that
+is not the case's and that another case holds (`cases` in a fixture, `CaseOfSource` on a desk); its
+label is that case's label from the first such fact. For each end `a`, in end order, the parties of
+another case at distance 1 to 4, ordered by distance, then id, the first `most` of them. Each `b`
+gives one link on the first shortest path: signature `{kind}:cross-case:{a}-{b}`; title
+`{A} is tied directly to {B}, of {label}` for one fact, else `{A} reaches {B}, of {label}, through
+{middle parties joined by ", "}`; detail `Only other cases' sources name {B}, first {label}:` and
+the path's lines; score `1.5 × rarity(b) / facts`.
+
+**`closure`.** For each pair of board parties in the graph, in id order, that no shortest path
+joins, until `most` links are made: `x` ranges over parties at distance 0 to 2 from `a`, `y` over
+those at distance 0 to 2 from `b`, and `s` over sources that name both, where `x ≠ y`, no fact joins
+`x` and `y`, and `distance(a, x) + 1 + distance(y, b) ≤ 4`. The least (`distance(a, x) +
+distance(y, b)`, `s`, `x`, `y`) is chosen; with none there is no link. Facts: the first shortest path
+a→x, the lowest fact of `s` naming `x`, the one naming `y`, the first shortest path y→b, each once.
+Signature `{kind}:closure:{a}-{b}`; title `No sourced path joins {A} and {B}; {X} and {Y} are both
+named in {source title}, and a tie between them would close the gap`; detail `Read {source title}
+for a tie between {X} and {Y}; nothing on file joins them yet.` and the lines; score
+`0.6 / (1 + distance(a, x) + distance(y, b))`. It never adds the missing tie (`connections.md`
+§13); it says where to read for one.
 
 ## 8. Fixtures and checks
 
@@ -287,7 +328,8 @@ A fixture is JSON:
 
 `case` is the case's source ids, `board` the party ids on its board, `fine` the finer kinds of
 parties by id. An optional `sources`, `[{"id", "title", "url", "date"}]`, gives the sources the
-`source` test reads. Fields left out take `""`, `0` or `"stated"`; other fields (the seed library's
+`source` test reads, and an optional `cases`, `{"<source id>": "<case label>"}`, says which other
+case holds a source (`crosscase` reads it). Fields left out take `""`, `0` or `"stated"`; other fields (the seed library's
 `intend`, the signatures its author meant) are ignored. The fixture holds facts that should match and facts that should not (the
 wrong order, too far apart, outside the circle).
 

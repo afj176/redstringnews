@@ -1050,7 +1050,8 @@ static void Matched(Patterns.Set set, Patterns.Pattern pattern, System.Text.Json
             var caseSources = fixture["case"]!.AsArray().Select(n => n!.GetValue<long>()).ToHashSet();
             var board = fixture["board"]!.AsArray().Select(n => n!.GetValue<long>()).ToHashSet();
             var titles = facts.Select(f => f.Source).Distinct().ToDictionary(id => id, id => "source " + id);
-            var context = Connections.Context(facts, caseSources, board, titles, [], null);
+            var caseOf = fixture["cases"]?.AsObject().ToDictionary(p => long.Parse(p.Key), p => p.Value!.ToString()) ?? [];
+            var context = Connections.Context(facts, caseSources, board, titles, caseOf, null);
             var fine = fixture["fine"]?.AsObject().ToDictionary(p => long.Parse(p.Key), p => p.Value!.ToString()) ?? [];
             context.Fine = id => fine.GetValueOrDefault(id, "");
             foreach (var s in fixture["sources"]?.AsArray() ?? [])
