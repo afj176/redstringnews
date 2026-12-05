@@ -897,6 +897,9 @@ once and argues both sides of each.
 6. **Draft from it.** An accepted hypothesis feeds the drafting desk with its cited facts and its
    against list, so the draft states the uncertainty as well as the claim.
 
+Built in phase 9: `stories.md` is the contract. The board's hypotheses tab, and the one-click
+settle steps and watching on it, come with phase 10.
+
 ---
 
 ## 9. Normal behaviour
@@ -975,7 +978,7 @@ same checks.
 | **6. Domain packs and lenses** (built) | pack format, import and export, authorship; lens × domain questions (C, D); the first packs | a pack written as data alone finds its fixture cases on all platforms |
 | **7. Harvest** (built) | the scheme harvester over public enforcement records (B); merging templates; counts | harvested templates from fixture press releases match on all platforms |
 | **8. Predict, learn, brainstorm** (built) | link prediction to research steps (E); learned patterns from accepted links (F); free brainstorm that must prove itself (G) | an accepted link becomes a pattern that finds its twin in another case |
-| **9. Stories** | hypotheses, competing-hypotheses matrix, sceptic pass, settle steps, watching | hypothesis fixtures produce the expected accounts and steps |
+| **9. Stories** (built) | hypotheses, competing-hypotheses matrix, sceptic pass, settle steps, watching | hypothesis fixtures produce the expected accounts and steps |
 | **10. Board and app** | layered strings, for/against panel, filters, why-not, dismissal reasons, hypotheses tab, packs page | screens match across platforms (the temporary Mac pipeline, or a Mac) |
 | **11. Website** | the site describes the engine as it now is | copy only claims what the app does |
 

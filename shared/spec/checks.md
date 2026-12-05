@@ -963,6 +963,47 @@ db.AddIdeas(dock, thought)`; `shown` = the links of `Connections.Find(db, dock)`
 - `dock` has a follow-up with question `Does Ivo Lund own shares in Gannet Shipping?` and tool
   `companies`.
 
+#### Hypotheses
+
+After the learn checks, on the same desk. One PASS line per fixture (`stories.md` §8): `Story
+harbor`. Then `db.SaveLinks(dock, Connections.Find(db, dock))` and `hypotheses = db.Hypotheses(dock)`;
+`first` = the first.
+
+#### `Connections that share parties and fit in time become hypotheses`
+
+- `hypotheses` has 1; `first` rests on 6 links, its score is `1.772`, and its account is
+  `Friends of Ivo Lund and Dock Board: 6 connections, 2018–2021. Strongest: Gannet Shipping
+  donated to Friends of Ivo Lund (2020-03), then Dock Board had a contract with Gannet Shipping
+  (2021-05)`;
+- `Stories.Brief(first, {})` starts `Account: <account>\nFacts:\n- `.
+
+#### `A watched hypothesis says when it grows stronger or weaker`
+
+`db.WatchHypothesis(dock, first.Key)`; `quiet = db.Rewatch(dock)`; the link of `first` with the
+lowest score (the first such) is dismissed, `weaker = db.Rewatch(dock)`; it is made new again,
+`stronger = db.Rewatch(dock)`; `db.UnwatchHypothesis(dock, first.Key)`.
+
+- `quiet` is empty; `weaker` is `(first.Key, weaker, 1.772, 1.662)`; `stronger` is one change,
+  `stronger`, back to `1.772`; a further `Rewatch` is empty.
+
+#### `The sceptic's doubts become research steps, never facts`
+
+`doubts` = `("The contract may have been the lowest bid.", "Was Gannet Shipping the lowest bid for
+the Dock Board contract?", documents, "Dock Board Gannet Shipping bids")` and `("Ivo Lund may have
+stood aside.", "Did Ivo Lund vote on the Gannet Shipping contract?", government, "Ivo Lund Dock
+Board vote 2021")`. `db.AddDoubts(dock, first.Key, doubts)` gives 2 and a second time 0;
+`Doubted(dock, first.Key)` and not `Doubted(dock, "h:0")`; the number of facts is unchanged.
+
+#### `Every hypothesis says what would settle it`
+
+`settled = db.AddSettle(dock, first.Key)`; `steps` = the follow-ups of `dock` with a link.
+
+- `settled` and `steps` are 6, each step's link one of `first`'s;
+- the first step asks `Ask Dock Board whether the money from Gannet Shipping was known when the
+  decision on Gannet Shipping was taken.`; the sixth is tool `companies`, argument `Friends of Ivo
+  Lund`;
+- `AddSettle` again, and for `h:0`, gives 0.
+
 #### `Connections among 100,000 facts are found in under 5 seconds`
 
 No desk. Facts made by a generator every port writes the same way: `x` an unsigned 64-bit number,

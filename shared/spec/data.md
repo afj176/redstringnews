@@ -284,6 +284,7 @@ Every reader must treat a missing file as "not set", as Windows does.
 | `harvests` | Schemes read from the public record (`harvest.md` §5). `source` the source, unique; `template` the template as compact JSON, or `''` when the source gave none; `key` its shape key or `''`. |
 | `learned_patterns` | Patterns learned from accepted links (`learn.md` §2). `name` the pattern's id (`learned.{slug}`), unique; `shape` its match and tests, unique; `pattern` its JSON; `link` the link it was learned from. |
 | `ideas` | A case's brainstormed ideas (`learn.md` §4.3). `idea` the idea as compact JSON. |
+| `hypotheses` | Per case and hypothesis key (`stories.md` §6): `watched` and `doubted` 0/1, `score` the score last told. Unique on `(case_id, key)`. |
 | `named_patterns` | Patterns editors named (`generate.md` §3). `name` the pattern's name (`named.{slug}`), unique; `pattern` its JSON; `link` the link it was made from. |
 | `source_info` | `confidential` 0/1, `origin` (absolute import path), `sha256` (lowercase hex of the imported file). |
 | `collections`, `collection_items` | Item `kind` ∈ `source`, `passage`, `fact`, `party`, `link`. `ref` = id. |
@@ -843,6 +844,7 @@ Otherwise one transaction:
 | `Learn(link) → id`, `LearnedPatterns()`, `RuledLinks(case)` | `learn.md` §2; `JudgeLink` learns from an accepted link and forgets one no longer accepted. |
 | `PredictTies(case) → count` | `learn.md` §3: predicted ties added as follow-ups with no link. |
 | `AddIdeas(case, ideas) → count`, `Ideas(case)`, `BrainstormCase(case, models) → count` | `learn.md` §4.3. |
+| `Hypotheses(case)`, `AddSettle(case, key) → count`, `AddDoubts(case, key, doubts) → count`, `Doubted(case, key)`, `Doubt(case, models) → count`, `WatchHypothesis(case, key)`, `UnwatchHypothesis(case, key)`, `Rewatch(case) → changes` | `stories.md`. |
 | `AskLenses(case) → count` | `packs.md` §5.3: the lenses' questions about the case's parties, added as follow-ups with no link. |
 
 `SaveLinks(case, found)`:

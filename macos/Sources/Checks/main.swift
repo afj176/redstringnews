@@ -516,7 +516,8 @@ var status: Int32 = 0
     try exported(desk, berth)
     try asked(desk, berth)
     try harvestedCheck(desk)
-    try learnt(desk, berth)
+    let dock = try learnt(desk, berth)
+    try told(desk, dock)
     try quick()
 
     // ---- Live modes ------------------------------------------------------------------------
@@ -1012,7 +1013,7 @@ func netFixed3(_ value: Double) -> String {
 }
 
 /// Section 3c: predicted ties, brainstormed ideas and learned patterns (learn.md 5).
-func learnt(_ db: Desk, _ berth: Int64) throws {
+func learnt(_ db: Desk, _ berth: Int64) throws -> Int64 {
     var results: [(name: String, ok: Bool)] = []
     for name in try fixtureNames("predict") {
         let fixture = try Shared.json("fixtures/predict/" + name + ".json")
@@ -1105,6 +1106,92 @@ func learnt(_ db: Desk, _ berth: Int64) throws {
               && shown[0].facts.count == 2
               && (try db.followUps(dock)).contains { $0.question == "Does Ivo Lund own shares in Gannet Shipping?" && $0.tool == "companies" },
               "Brainstormed ideas reach the board only when the facts bear them out")
+    return dock
+}
+
+/// Section 3c: hypotheses, the sceptic, settle steps and watching (stories.md 8).
+func told(_ db: Desk, _ dock: Int64) throws {
+    var results: [(name: String, ok: Bool)] = []
+    for name in try fixtureNames("stories") {
+        let fixture = try Shared.json("fixtures/stories/" + name + ".json")
+        let c = fixtureContext(fixture)
+        var facts: [Int64: Fact] = [:]
+        for f in fixtureFacts(fixture) { facts[f.id] = f }
+        let links = (fixture["links"]?.array ?? []).enumerated().map { i, n in
+            Link(id: Int64(i + 1), caseId: 0, kind: n["kind"]?.text ?? "", signature: n["signature"]?.text ?? "", title: n["title"]?.text ?? "", detail: "",
+                 facts: (n["facts"]?.array ?? []).compactMap(\.int), score: n["score"]?.double ?? 0, status: "new", created: "",
+                 pattern: n["pattern"]?.text ?? "", against: (n["against"]?.array ?? []).map(\.text).joined(separator: "\n"))
+        }
+        let got = JSONValue.obj(
+            ("hypotheses", .array(Stories.build(links, facts, c).map { h in
+                JSONValue.obj(
+                    ("key", .string(h.key)),
+                    ("account", .string(h.account)),
+                    ("score", .string(netFixed3(h.score))),
+                    ("cast", JSONValue.strings(h.cast.map { "\($0.name)|\($0.kind)|\($0.links)" })),
+                    ("links", JSONValue.strings(h.links.map(\.signature))),
+                    ("timeline", JSONValue.ints(h.timeline.map(\.id))),
+                    ("money", JSONValue.ints(h.money)),
+                    ("motive", JSONValue.ints(h.motive)),
+                    ("means", JSONValue.ints(h.means)),
+                    ("opportunity", JSONValue.ints(h.opportunity)),
+                    ("innocent", JSONValue.strings(h.innocent)),
+                    ("rival", JSONValue.strings(h.rival)),
+                    ("matrix", JSONValue.strings(h.matrix.map { "\($0.fact)|\($0.guilty)|\($0.innocent)|\($0.rival)" })),
+                    ("settle", JSONValue.strings(h.settle.map { "\($0.link)|\($0.question)|\($0.tool)|\(Desk.followUpArgument($0.tool, $0.argument))" }))
+                )
+            })),
+            ("doubts", JSONValue.strings(Stories.doubts(DotnetJSON.encode(fixture["sceptic"] ?? .null)).map { "\($0.text)|\($0.question)|\($0.tool)|\($0.argument)" }))
+        )
+        let ok = jsonDeepEquals(got, fixture["expect"] ?? .null)
+            && Stories.doubts("[]").isEmpty && Stories.doubts("not json").isEmpty && Stories.doubts("{\"Doubts\": {}}").isEmpty
+        if !ok { FileHandle.standardError.write(Data("stories \(name): got \(DotnetJSON.encode(got))\n".utf8)) }
+        results.append(("Story " + name, ok))
+    }
+    for r in results { try check(r.ok, r.name) }
+
+    _ = try db.saveLinks(dock, try Connections.find(db, dock))
+    let hypotheses = try db.hypotheses(dock)
+    let first = hypotheses.first
+    let account = "Friends of Ivo Lund and Dock Board: 6 connections, 2018\u{2013}2021. Strongest: Gannet Shipping donated to Friends of Ivo Lund (2020-03), then Dock Board had a contract with Gannet Shipping (2021-05)"
+    try check(hypotheses.count == 1 && first != nil && netFixed3(first!.score) == "1.772" && first!.links.count == 6
+              && DotnetText.ordinalEquals(first!.account, account)
+              && DotnetText.startsWithOrdinal(Stories.brief(first!, [:]), "Account: " + first!.account + "\nFacts:\n- "),
+              "Connections that share parties and fit in time become hypotheses")
+    guard let first else { return }
+
+    let key = first.key
+    try db.watchHypothesis(dock, key)
+    let quiet = try db.rewatch(dock)
+    var weakest = first.links[0]
+    for l in first.links where l.score < weakest.score { weakest = l }
+    try db.judgeLink(weakest.id, "dismissed")
+    let weaker = try db.rewatch(dock)
+    try db.judgeLink(weakest.id, "new")
+    let stronger = try db.rewatch(dock)
+    try db.unwatchHypothesis(dock, key)
+    try check(quiet.isEmpty && weaker.count == 1 && weaker[0].key == key && weaker[0].change == "weaker"
+              && netFixed3(weaker[0].before) == "1.772" && netFixed3(weaker[0].after) == "1.662"
+              && stronger.count == 1 && stronger[0].change == "stronger" && stronger[0].after == weaker[0].before && (try db.rewatch(dock)).isEmpty,
+              "A watched hypothesis says when it grows stronger or weaker")
+
+    let factsBefore = try db.allFacts().count
+    let doubts = [
+        Stories.Doubt("The contract may have been the lowest bid.", "Was Gannet Shipping the lowest bid for the Dock Board contract?", "documents", "Dock Board Gannet Shipping bids"),
+        Stories.Doubt("Ivo Lund may have stood aside.", "Did Ivo Lund vote on the Gannet Shipping contract?", "government", "Ivo Lund Dock Board vote 2021"),
+    ]
+    let doubted = try db.addDoubts(dock, key, doubts)
+    let again = try db.addDoubts(dock, key, doubts)
+    try check(doubted == 2 && again == 0 && (try db.doubted(dock, key)) && !(try db.doubted(dock, "h:0")) && (try db.allFacts()).count == factsBefore,
+              "The sceptic's doubts become research steps, never facts")
+
+    let settled = try db.addSettle(dock, key)
+    let steps = try db.followUps(dock).filter { $0.link != 0 }
+    try check(settled == 6 && steps.count == 6 && steps[5].tool == "companies" && steps[5].argument == "Friends of Ivo Lund"
+              && steps[0].question == "Ask Dock Board whether the money from Gannet Shipping was known when the decision on Gannet Shipping was taken."
+              && steps.allSatisfy { s in first.links.contains { $0.id == s.link } }
+              && (try db.addSettle(dock, key)) == 0 && (try db.addSettle(dock, "h:0")) == 0,
+              "Every hypothesis says what would settle it")
 }
 
 /// Section 3c: connections for a case among 100,000 facts are found within the budget (connections.md 11).

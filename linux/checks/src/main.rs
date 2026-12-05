@@ -855,7 +855,8 @@ fn threads(db: &Desk) -> Run<()> {
     exported(db, berth)?;
     asked(db, berth)?;
     harvested(db)?;
-    learnt(db, berth)?;
+    let dock = learnt(db, berth)?;
+    told(db, dock)?;
     quick()
 }
 
@@ -884,7 +885,7 @@ fn fixture_context(fixture: &Value) -> newsroom::patterns::Context<'static> {
 }
 
 /// Section 3c: predicted ties, brainstormed ideas and learned patterns (learn.md 5).
-fn learnt(db: &Desk, berth: i64) -> Run<()> {
+fn learnt(db: &Desk, berth: i64) -> Run<i64> {
     use newsroom::learn::{self, Act, Idea};
     let mut results = Vec::new();
     for name in fixture_names("predict")? {
@@ -1006,6 +1007,139 @@ fn learnt(db: &Desk, berth: i64) -> Run<()> {
             && shown[0].title == "Imagined, then found on the record: The shipper gave to the chair's group and won a contract."
             && shown[0].facts.len() == 2
             && db.follow_ups(dock)?.iter().any(|f| f.question == "Does Ivo Lund own shares in Gannet Shipping?" && f.tool == "companies"),
+    )?;
+    Ok(dock)
+}
+
+/// Section 3c: hypotheses, the sceptic, settle steps and watching (stories.md 8).
+fn told(db: &Desk, dock: i64) -> Run<()> {
+    use newsroom::stories::{self, Doubt};
+    let n = |x: f64| format!("{x:.3}");
+    let strings = |xs: Vec<String>| Value::Array(xs.into_iter().map(Value::String).collect());
+    let ids = |xs: &[i64]| Value::Array(xs.iter().map(|&x| Value::from(x)).collect());
+    let mut results = Vec::new();
+    for name in fixture_names("stories")? {
+        let fixture = shared::fixture_json(&format!("stories/{name}.json"))?;
+        let c = fixture_context(&fixture);
+        let facts: std::collections::HashMap<i64, newsroom::memory::Fact> = fixture_facts(&fixture).into_iter().map(|f| (f.id, f)).collect();
+        let links: Vec<newsroom::memory::Link> = fixture["links"]
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or(&[])
+            .iter()
+            .enumerate()
+            .map(|(i, l)| newsroom::memory::Link {
+                id: i as i64 + 1,
+                case: 0,
+                kind: s(l, "kind").into(),
+                signature: s(l, "signature").into(),
+                title: s(l, "title").into(),
+                facts: l["facts"].as_array().map(|a| a.iter().filter_map(Value::as_i64).collect()).unwrap_or_default(),
+                score: l["score"].as_f64().unwrap_or(0.0),
+                status: "new".into(),
+                pattern: s(l, "pattern").into(),
+                against: l["against"].as_array().map(|a| a.iter().map(|x| x.as_str().unwrap_or("").to_string()).collect::<Vec<_>>().join("\n")).unwrap_or_default(),
+                ..Default::default()
+            })
+            .collect();
+        let hypotheses: Vec<Value> = stories::build(&links, &facts, &c)
+            .iter()
+            .map(|h| {
+                serde_json::json!({
+                    "key": h.key,
+                    "account": h.account,
+                    "score": n(h.score),
+                    "cast": strings(h.cast.iter().map(|m| format!("{}|{}|{}", m.name, m.kind, m.links)).collect()),
+                    "links": strings(h.links.iter().map(|l| l.signature.clone()).collect()),
+                    "timeline": ids(&h.timeline.iter().map(|f| f.id).collect::<Vec<_>>()),
+                    "money": ids(&h.money),
+                    "motive": ids(&h.motive),
+                    "means": ids(&h.means),
+                    "opportunity": ids(&h.opportunity),
+                    "innocent": strings(h.innocent.clone()),
+                    "rival": strings(h.rival.clone()),
+                    "matrix": strings(h.matrix.iter().map(|r| format!("{}|{}|{}|{}", r.fact, r.guilty, r.innocent, r.rival)).collect()),
+                    "settle": strings(h.settle.iter().map(|st| format!("{}|{}|{}|{}", st.link, st.question, st.tool, Desk::follow_up_argument(&st.tool, &st.argument))).collect()),
+                })
+            })
+            .collect();
+        let doubts = strings(stories::doubts(&fixture["sceptic"].to_string()).iter().map(|d| format!("{}|{}|{}|{}", d.text, d.question, d.tool, d.argument)).collect());
+        let got = serde_json::json!({ "hypotheses": hypotheses, "doubts": doubts });
+        let ok = got == fixture["expect"] && stories::doubts("[]").is_empty() && stories::doubts("not json").is_empty() && stories::doubts("{\"Doubts\": {}}").is_empty();
+        if !ok {
+            eprintln!("stories {name}: got {got}");
+        }
+        results.push((format!("Story {name}"), ok));
+    }
+    for (name, ok) in &results {
+        pass(name, *ok)?;
+    }
+
+    db.save_links(dock, &connections::find(db, dock)?)?;
+    let hypotheses = db.hypotheses(dock)?;
+    let Some(first) = hypotheses.first() else { return pass("Connections that share parties and fit in time become hypotheses", false) };
+    pass(
+        "Connections that share parties and fit in time become hypotheses",
+        hypotheses.len() == 1
+            && n(first.score) == "1.772"
+            && first.links.len() == 6
+            && first.account
+                == "Friends of Ivo Lund and Dock Board: 6 connections, 2018–2021. Strongest: Gannet Shipping donated to Friends of Ivo Lund (2020-03), then Dock Board had a contract with Gannet Shipping (2021-05)"
+            && stories::brief(first, &Default::default()).starts_with(&format!("Account: {}\nFacts:\n- ", first.account)),
+    )?;
+
+    let key = first.key.clone();
+    db.watch_hypothesis(dock, &key)?;
+    let quiet = db.rewatch(dock)?;
+    let mut weakest = &first.links[0];
+    for l in &first.links {
+        if l.score < weakest.score {
+            weakest = l;
+        }
+    }
+    db.judge_link(weakest.id, "dismissed", "")?;
+    let weaker = db.rewatch(dock)?;
+    db.judge_link(weakest.id, "new", "")?;
+    let stronger = db.rewatch(dock)?;
+    db.unwatch_hypothesis(dock, &key)?;
+    pass(
+        "A watched hypothesis says when it grows stronger or weaker",
+        quiet.is_empty()
+            && weaker.len() == 1
+            && weaker[0].key == key
+            && weaker[0].change == "weaker"
+            && n(weaker[0].before) == "1.772"
+            && n(weaker[0].after) == "1.662"
+            && stronger.len() == 1
+            && stronger[0].change == "stronger"
+            && stronger[0].after == weaker[0].before
+            && db.rewatch(dock)?.is_empty(),
+    )?;
+
+    let facts_before = db.all_facts()?.len();
+    let doubts = [
+        Doubt::new("The contract may have been the lowest bid.", "Was Gannet Shipping the lowest bid for the Dock Board contract?", "documents", "Dock Board Gannet Shipping bids"),
+        Doubt::new("Ivo Lund may have stood aside.", "Did Ivo Lund vote on the Gannet Shipping contract?", "government", "Ivo Lund Dock Board vote 2021"),
+    ];
+    let doubted = db.add_doubts(dock, &key, &doubts)?;
+    let again = db.add_doubts(dock, &key, &doubts)?;
+    pass(
+        "The sceptic's doubts become research steps, never facts",
+        doubted == 2 && again == 0 && db.doubted(dock, &key)? && !db.doubted(dock, "h:0")? && db.all_facts()?.len() == facts_before,
+    )?;
+
+    let settled = db.add_settle(dock, &key)?;
+    let steps: Vec<_> = db.follow_ups(dock)?.into_iter().filter(|f| f.link != 0).collect();
+    pass(
+        "Every hypothesis says what would settle it",
+        settled == 6
+            && steps.len() == 6
+            && steps[5].tool == "companies"
+            && steps[5].argument == "Friends of Ivo Lund"
+            && steps[0].question == "Ask Dock Board whether the money from Gannet Shipping was known when the decision on Gannet Shipping was taken."
+            && steps.iter().all(|f| first.links.iter().any(|l| l.id == f.link))
+            && db.add_settle(dock, &key)? == 0
+            && db.add_settle(dock, "h:0")? == 0,
     )
 }
 

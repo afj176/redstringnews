@@ -6,7 +6,7 @@
 //! [`imports`], [`protection`], [`sample`], [`dotnet_json`] (the .NET JSON encoder), [`shared`]
 //! (files under `shared/`), [`ontology`] and [`identifiers`] (Ontology.cs, Identifiers.cs),
 //! [`connections`], [`patterns`] and [`breakers`] (Connections.cs, Patterns.cs, Breakers.cs),
-//! [`packs`] and [`lenses`] (Packs.cs, Lenses.cs),
+//! [`packs`] and [`lenses`] (Packs.cs, Lenses.cs), [`learn`] and [`stories`] (Learn.cs, Stories.cs),
 //! [`facts`] (the storage side of Facts.cs) and [`text`] (string rules
 //! that imitate .NET, plus `Wire.Plain`/`Wire.Readable`/`Index.Terms`/`Research.Bare`).
 //!
@@ -52,6 +52,7 @@ pub mod shapes;
 pub mod sensors;
 pub mod shared;
 pub mod snapshots;
+pub mod stories;
 pub mod text;
 pub mod trial;
 pub mod wire;

@@ -533,6 +533,10 @@ public final class Investigator: @unchecked Sendable {
         log("Looking for connections")
         let fresh = try desk.saveLinks(caseId, try Connections.find(desk, caseId))
         log(fresh.isEmpty ? "No new connections." : "\(fresh.count) new possible connection\(fresh.count == 1 ? "" : "s") to review.")
+        // Watched hypotheses say when they grow stronger or weaker (stories.md 6).
+        for c in try desk.rewatch(caseId) {
+            log("A watched hypothesis grew \(c.change): \(Stories.upTo3(c.before)) to \(Stories.upTo3(c.after)).")
+        }
         // The questions an investigator asks of the case's parties (packs.md 5.3).
         let asked = try desk.askLenses(caseId)
         if asked > 0 { log("\(asked) research question\(asked == 1 ? "" : "s") to follow up.") }
@@ -545,6 +549,13 @@ public final class Investigator: @unchecked Sendable {
             if steps > 0 { log("\(steps) brainstormed idea\(steps == 1 ? "" : "s") to check.") }
         } catch where Investigator.readable(error) {
             log("Ideas could not be brainstormed: " + errorMessage(error))
+        }
+        // Every hypothesis meets its sceptic; the doubts become research steps (stories.md 4).
+        do {
+            let doubts = try await desk.doubt(caseId, models)
+            if doubts > 0 { log("\(doubts) doubt\(doubts == 1 ? "" : "s") about the hypotheses to check.") }
+        } catch where Investigator.readable(error) {
+            log("The sceptic could not be asked: " + errorMessage(error))
         }
         do {
             try await missingPieces(caseId, log)
