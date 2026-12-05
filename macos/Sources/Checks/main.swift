@@ -505,6 +505,7 @@ var status: Int32 = 0
               && mentioned == ["company number 01234567", "email tips@kestrel-holdings.com", "web domain kestrel-holdings.com"]
               && sharing == [filing.id] && (try desk.sourcesMentioning("email", "tips@kestrel-holdings.com")).isEmpty,
               "Sources are scanned for identifiers once")
+    try traced()
     try patterned()
     try broken()
     let berth = try weighed(desk)
@@ -1333,6 +1334,70 @@ func patterned() throws {
     }
 }
 
+// Check 57a: unnamed people, misspellings and pictures, on a desk of their own (checks.md 57a).
+func traced() throws {
+    let root = tempPath("rsn-traces-" + DotnetText.guidD())
+    var ok = false
+    do {
+        let side = try Desk(root)
+        defer { side.close() }
+        let u = "an unnamed senior official at the Northbrook Water Authority"
+        let water = "Northbrook Water Authority"
+        let memo = try side.keep("Water memo", "https://nbwater.example/memo-1",
+            "A senior official at the Northbrook Water Authority, who asked not to be named, said the report was pulled. Marcus Hale leads the Northbrook Water Authority. Staff will recieve bids.", "2026-01-10")
+        let brief = try side.keep("Water brief", "https://courier.example/brief",
+            "A senior official at the Northbrook Water Authority said the vote was close.", "2026-01-12")
+        let note = try side.keep("Water note", "https://pelican.example/note",
+            "A senior official at the Northbrook Water Authority, speaking on condition of anonymity, confirmed the award. Maintainance is seperate.", "2026-01-15")
+        func official(_ quote: String) -> Facts.Found {
+            Facts.Found(subject: u, subjectKind: "person", relation: "works for", object: water, objectKind: "organization", date: "2026-01", quote: quote,
+                        family: "employment", role: "senior official")
+        }
+        let inMemo = try Facts.store(side, memo, [
+            official("A senior official at the Northbrook Water Authority, who asked not to be named, said the report was pulled."),
+            Facts.Found(subject: "Marcus Hale", subjectKind: "person", relation: "leads", object: water, objectKind: "organization", date: "",
+                        quote: "Marcus Hale leads the Northbrook Water Authority.", family: "governance"),
+        ])
+        let inBrief = try Facts.store(side, brief, [official("A senior official at the Northbrook Water Authority said the vote was close.")])
+        let inNote = try Facts.store(side, note, [official("A senior official at the Northbrook Water Authority, speaking on condition of anonymity, confirmed the award.")])
+        let m = try side.factsFrom([memo.id]).first { $0.subjectName == u }
+        let n = try side.factsFrom([note.id]).first { $0.subjectName == u }
+        let misspelt = try side.misspelt()
+        let seperate = try side.sourcesMisspelling("seperate")
+        try side.forget(note.id)
+
+        let caseId = try side.saveDraft(
+            Draft(title: "Water memo", summary: "An official spoke.", claims: [Claim(text: "The report was pulled.", source: memo.id, quote: "said the report was pulled")],
+                  openQuestion: "Who pulled it?"),
+            "fixture", [memo])
+        try FileManager.default.createDirectory(atPath: root, withIntermediateDirectories: true)
+        let one = (root as NSString).appendingPathComponent("one.jpg")
+        let two = (root as NSString).appendingPathComponent("two.jpg")
+        let other = (root as NSString).appendingPathComponent("other.jpg")
+        for file in [one, two, other] { try Data([1, 2, 3]).write(to: URL(fileURLWithPath: file)) }
+        for (name, kind, file) in [("Marcus Hale", "person", one), (water, "organization", two), ("Nobody Known", "person", other)] {
+            try side.addFigure(caseId, name, kind, "")
+            try side.setPicture(caseId, name, file, nil, true)
+        }
+        let portraits = try side.portraits().map { p in "\((try side.actorById(p.party))?.name ?? "") \(p.sha) \(p.page)" }
+            .sorted { Array($0.utf16).lexicographicallyPrecedes(Array($1.utf16)) }
+        let sha = "039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81"
+        if let m, let n {
+            let fine = try side.fine(m.subject)
+            let again = try side.resolve(u, "person", memo.id)
+            let left = try side.sourcesMisspelling("seperate")
+            ok = inMemo == 2 && inBrief == 0 && inNote == 1 && m.subject != n.subject
+                && fine == "person/unnamed" && again == m.subject
+                && misspelt[memo.id] == ["recieve"]
+                && misspelt[note.id] == ["maintainance", "seperate"]
+                && seperate == [note.id] && left.isEmpty
+                && portraits == ["Marcus Hale \(sha) ", "\(water) \(sha) "]
+        }
+    }
+    remove(root)
+    try check(ok, "Unnamed people stay apart, and misspellings and pictures are read from what the desk keeps")
+}
+
 func matched(_ set: Patterns.PatternSet, _ pattern: Patterns.Pattern, _ fixture: JSONValue) throws {
     func str(_ n: JSONValue, _ key: String) -> String { n[key]?.text ?? "" }
     let facts = fixtureFacts(fixture).filter { $0.modality != "not" }
@@ -1347,7 +1412,10 @@ func matched(_ set: Patterns.PatternSet, _ pattern: Patterns.Pattern, _ fixture:
     context.fine = { fine[$0] ?? "" }
     for s in fixture["sources"]?.array ?? [] {
         let id = s["id"]?.int ?? 0
-        context.sources[id] = Article(id: id, title: str(s, "title"), url: str(s, "url"), body: "", date: str(s, "date"))
+        context.sources[id] = Article(id: id, title: str(s, "title"), url: str(s, "url"), body: str(s, "body"), date: str(s, "date"))
+    }
+    context.portraits = (fixture["pictures"]?.array ?? []).map { p in
+        Traces.Portrait(party: p["party"]?.int ?? 0, sha: str(p, "sha256"), page: str(p, "page"))
     }
     let got = try Patterns.run(set, pattern, context)
     let expect = fixture["expect"]?.array ?? []

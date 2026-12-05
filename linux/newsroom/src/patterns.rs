@@ -102,6 +102,10 @@ pub struct Context<'a> {
     /// The breakers links are weighed by: the library's, then the domain packs' (packs.md 4);
     /// `None` for the library's alone.
     pub breaker_set: Option<Vec<crate::breakers::Breaker>>,
+    /// The pictures pinned to parties (patterns.md 7.2): a fixture's `pictures`, else the desk's board pictures.
+    portraits: OnceCell<Vec<crate::traces::Portrait>>,
+    /// For each source, the known misspellings it contains (patterns.md 7.2).
+    misspelt: OnceCell<HashMap<i64, Vec<String>>>,
     circles: RefCell<HashMap<i64, Rc<HashSet<i64>>>>,
     wide: RefCell<HashMap<(i64, String), Rc<HashSet<i64>>>>,
     kinds: OnceCell<HashMap<i64, String>>,
@@ -147,6 +151,8 @@ impl<'a> Context<'a> {
             sources: HashMap::new(),
             source_kinds: RefCell::new(HashMap::new()),
             breaker_set: None,
+            portraits: OnceCell::new(),
+            misspelt: OnceCell::new(),
             circles: RefCell::new(HashMap::new()),
             wide: RefCell::new(HashMap::new()),
             kinds: OnceCell::new(),
@@ -226,6 +232,30 @@ impl<'a> Context<'a> {
         let k = crate::holdings::source_kinds::of(&article);
         self.source_kinds.borrow_mut().insert(id, k);
         k
+    }
+
+    /// A source as a fixture names it or the desk keeps it; `None` when neither knows it.
+    pub fn article_of(&self, id: i64) -> Option<crate::desk::Article> {
+        self.sources.get(&id).cloned().or_else(|| self.desk.and_then(|d| d.article_by_id(id).ok().flatten()))
+    }
+
+    /// The pictures pinned to parties (patterns.md 7.2): those set, else the desk's board pictures, else none.
+    pub fn portraits(&self) -> &[crate::traces::Portrait] {
+        self.portraits.get_or_init(|| self.desk.and_then(|d| d.portraits().ok()).unwrap_or_default())
+    }
+
+    /// Sets the pictures pinned to parties (a fixture's `pictures`).
+    pub fn set_portraits(&mut self, portraits: Vec<crate::traces::Portrait>) {
+        self.portraits = OnceCell::from(portraits);
+    }
+
+    /// For each source, the known misspellings it contains (patterns.md 7.2): kept by the desk, else
+    /// read from the fixture's sources.
+    pub fn misspelt(&self) -> &HashMap<i64, Vec<String>> {
+        self.misspelt.get_or_init(|| match self.desk {
+            Some(d) => d.misspelt().unwrap_or_default(),
+            None => self.sources.values().map(|s| (s.id, crate::ontology::misspelt(&format!("{}\n{}", s.title, s.body)))).collect(),
+        })
     }
 
     /// A party's circle ([`connections::circle`]), worked out once.
@@ -529,6 +559,9 @@ static FORMS: LazyLock<Vec<(Regex, &'static str, Vec<usize>, usize)>> = LazyLock
         (format!(r"^fine\({X}\) is ([a-z /-]+)$"), "fine", vec![1, 2], 0),
         (format!(r"^name\({X}\) fits name\({X}\)$"), "name-fits", vec![1, 2], 0),
         (r"^(\w+)\.source is ([a-z]+(?: or [a-z]+)*)$".into(), "source", vec![1, 2], 0),
+        (format!(r"^unnamed\({X}\)$"), "unnamed", vec![1], 0),
+        (r"^role\((\w+)\) fits role\((\w+)\)$".into(), "role-fits", vec![1, 2], 0),
+        (r"^(\w+) same-source (\w+)$".into(), "same-source", vec![1, 2], 0),
         (format!(r"^{X} in case$"), "in-case", vec![1], 0),
         (format!(r"^{X} on board$"), "on-board", vec![1], 0),
         (format!(r"^degree\({X}\) >= {NUM}$"), "degree>=", vec![1], 2),
@@ -587,13 +620,13 @@ fn slot_args(t: &Test) -> Vec<String> {
     let keep = |v: Vec<&str>| v.into_iter().filter(|x| !x.is_empty()).map(str::to_string).collect();
     match t.op.as_str() {
         "before" | "after" | "within" | "within-days" | "same-day" | "during" | "ended-before" | "same-place" | "near" | "same-relation" | "since-end"
-        | "currency-differs" | "times" => vec![a[0].clone(), a[1].clone()],
+        | "currency-differs" | "role-fits" | "same-source" | "times" => vec![a[0].clone(), a[1].clone()],
         "weekend" | "friday" | "relation" | "relation-in" | "modality" | "status" | "has" | "party" | "round" | "amount>=" | "amount<=" | "under" | "source" => {
             vec![a[0].clone()]
         }
         "circle-at" => keep(vec![a[1].as_str(), slot_part(&a[2])]),
         "circle" | "is" | "is-not" | "same-kind" | "name-fits" => keep(vec![slot_part(&a[0]), slot_part(&a[1])]),
-        "kind" | "fine" | "in-case" | "on-board" | "degree>=" | "degree<=" => keep(vec![slot_part(&a[0])]),
+        "kind" | "fine" | "unnamed" | "in-case" | "on-board" | "degree>=" | "degree<=" => keep(vec![slot_part(&a[0])]),
         "count" => keep(vec![slot_part(&a[2]), slot_part(&a[3]), a[1].strip_prefix('=').unwrap_or("")]),
         _ => Vec::new(),
     }
@@ -642,6 +675,8 @@ pub fn run(set: &Set, p: &Pattern, c: &Context) -> Result<Vec<Link>> {
         "routes" => Ok(crate::reach::routes(&set.kind, c, param_int(p, "most", 3) as usize)),
         "crosscase" => Ok(crate::reach::cross_case(&set.kind, c, param_int(p, "most", 3) as usize)),
         "closure" => Ok(crate::reach::closure(&set.kind, c, param_int(p, "most", 3) as usize)),
+        "samephoto" => Ok(crate::traces::same_photo(&set.kind, c)),
+        "typo" => Ok(crate::traces::typo(&set.kind, c, param_int(p, "rare", 4) as usize)),
         "" => Ok(matches(set, p, c)),
         other => Err(Error::InvalidData(format!("Unknown operator {other}"))),
     }
@@ -1258,6 +1293,9 @@ fn passes(t: &Test, slots: &[Option<&Fact>], names: &HashMap<String, usize>, rol
             a > 0 && b > 0 && a != b && crate::ontology::names_fit(name(a), name(b))
         }
         "source" => t.args[1].split(" or ").any(|k| k == c.source_kind(s(0).source)),
+        "unnamed" => p(0) > 0 && (crate::ontology::unnamed(c.graph.names.get(&p(0)).map_or("", String::as_str)) || c.fine(p(0)) == "person/unnamed"),
+        "role-fits" => crate::ontology::roles_fit(&s(0).role, &s(1).role),
+        "same-source" => s(0).source == s(1).source,
         "in-case" => c.actor_set.contains(&p(0)),
         "on-board" => c.board.contains(&p(0)),
         "degree>=" => c.graph.degree.get(&p(0)).copied().unwrap_or(0) as f64 >= t.n,
@@ -1432,7 +1470,7 @@ mod tests {
     fn shared_patterns_load() {
         let sets = sets().unwrap();
         assert_eq!(&sets.iter().map(|s| s.kind.as_str()).collect::<Vec<_>>()[..4], ["chain", "timing", "elsewhere", "similar"]);
-        assert_eq!(sets.len(), 26);
+        assert_eq!(sets.len(), 27);
     }
 
     #[test]

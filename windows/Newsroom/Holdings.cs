@@ -171,7 +171,7 @@ public sealed partial class Desk
     public void Forget(long article) =>
         Batch(() =>
         {
-            foreach (var table in new[] { "passages WHERE article", "facts WHERE source", "facts_read WHERE source", "mentions WHERE source", "mentions_read WHERE source", "case_sources WHERE source", "source_info WHERE article", "snapshots WHERE article", "exhibits WHERE source", "vectors WHERE source" })
+            foreach (var table in new[] { "passages WHERE article", "facts WHERE source", "facts_read WHERE source", "mentions WHERE source", "mentions_read WHERE source", "misspellings WHERE source", "misspellings_read WHERE source", "case_sources WHERE source", "source_info WHERE article", "snapshots WHERE article", "exhibits WHERE source", "vectors WHERE source" })
                 Exec($"DELETE FROM {table}=$p0", article);
             Exec("DELETE FROM collection_items WHERE kind='source' AND ref=$p0", article);
             Exec("DELETE FROM articles WHERE id=$p0", article);

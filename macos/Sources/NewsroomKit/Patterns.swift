@@ -63,7 +63,7 @@ public enum Patterns {
         case currencyDiffers = "currency-differs", sameKind = "same-kind", modality, has, samePlace = "same-place", party, round
         case amountAtLeast = "amount>=", amountAtMost = "amount<=", under, near, times, status, circle, circleAt = "circle-at"
         case isNot = "is-not", `is`, kind, fine, inCase = "in-case", onBoard = "on-board", degreeAtLeast = "degree>=", degreeAtMost = "degree<="
-        case nameFits = "name-fits", source
+        case nameFits = "name-fits", source, unnamed, roleFits = "role-fits", sameSource = "same-source"
         case count, any, not, unknown = "\u{0}"
     }
 
@@ -278,6 +278,35 @@ public enum Patterns {
             sourceKinds[id] = k
             return k
         }
+        /// A source as a fixture names it or the desk keeps it; nil when neither knows it.
+        func articleOf(_ id: Int64) -> Article? { sources[id] ?? ((try? desk?.articleById(id)) ?? nil) }
+
+        /// The pictures pinned to parties (patterns.md 7.2): a fixture's `pictures`, else the desk's board pictures.
+        public var portraits: [Traces.Portrait] {
+            get {
+                if let p = portraitsHeld { return p }
+                let p = (try? desk?.portraits()) ?? []
+                portraitsHeld = p
+                return p
+            }
+            set { portraitsHeld = newValue }
+        }
+        private var portraitsHeld: [Traces.Portrait]?
+
+        /// For each source, the known misspellings it contains (patterns.md 7.2): read from a fixture's sources, else kept by the desk.
+        var misspelt: [Int64: [String]] {
+            if let m = misspeltHeld { return m }
+            var m: [Int64: [String]] = [:]
+            if let desk {
+                m = (try? desk.misspelt()) ?? [:]
+            } else {
+                for s in sources.values { m[s.id] = Ontology.misspelt(s.title + "\n" + s.body) }
+            }
+            misspeltHeld = m
+            return m
+        }
+        private var misspeltHeld: [Int64: [String]]?
+
         /// The breakers links are weighed by: the library's, then the domain packs' (packs.md 4).
         public var breakerSet: [Breakers.Breaker] = Breakers.all
         private var circles: [Int64: Set<Int64>] = [:]
@@ -610,6 +639,9 @@ public enum Patterns {
         (Rx("^fine\\(" + x + "\\) is ([a-z /-]+)$"), "fine", [1, 2], 0),
         (Rx("^name\\(" + x + "\\) fits name\\(" + x + "\\)$"), "name-fits", [1, 2], 0),
         (Rx("^(\\w+)\\.source is ([a-z]+(?: or [a-z]+)*)$"), "source", [1, 2], 0),
+        (Rx("^unnamed\\(" + x + "\\)$"), "unnamed", [1], 0),
+        (Rx("^role\\((\(w)+)\\) fits role\\((\(w)+)\\)$"), "role-fits", [1, 2], 0),
+        (Rx("^(\(w)+) same-source (\(w)+)$"), "same-source", [1, 2], 0),
         (Rx("^" + x + " in case$"), "in-case", [1], 0),
         (Rx("^" + x + " on board$"), "on-board", [1], 0),
         (Rx("^degree\\(" + x + "\\) >= " + num + "$"), "degree>=", [1], 2),
@@ -658,13 +690,13 @@ public enum Patterns {
         func a(_ i: Int) -> String { i < args.count ? args[i] : "" }
         switch op {
         case .before, .after, .within, .withinDays, .sameDay, .during, .endedBefore, .samePlace, .near,
-             .sameRelation, .sinceEnd, .currencyDiffers, .times:
+             .sameRelation, .sinceEnd, .currencyDiffers, .times, .roleFits, .sameSource:
             return [a(0), a(1)]
         case .weekend, .friday, .relation, .relationIn, .modality, .status, .has, .party, .round, .amountAtLeast, .amountAtMost, .under, .source:
             return [a(0)]
         case .circleAt:
             return [a(1), slotOf(a(2))].filter { !$0.isEmpty }
-        case .circle, .is, .isNot, .sameKind, .nameFits, .kind, .fine, .inCase, .onBoard, .degreeAtLeast, .degreeAtMost:
+        case .circle, .is, .isNot, .sameKind, .nameFits, .kind, .fine, .unnamed, .inCase, .onBoard, .degreeAtLeast, .degreeAtMost:
             let take = op == .circle || op == .is || op == .isNot || op == .sameKind || op == .nameFits ? 2 : 1
             return args.prefix(take).map(slotOf).filter { !$0.isEmpty }
         case .count:
@@ -728,6 +760,10 @@ public enum Patterns {
             return Reach.crossCase(set.kind, c, Int(p.param("most")?.int ?? 3))
         case "closure":
             return Reach.closure(set.kind, c, Int(p.param("most")?.int ?? 3))
+        case "samephoto":
+            return Traces.samePhoto(set.kind, c)
+        case "typo":
+            return Traces.typo(set.kind, c, Int(p.param("rare")?.int ?? 4))
         case "":
             return matches(set, p, c)
         default:
@@ -1274,6 +1310,12 @@ public enum Patterns {
         case .fine:
             let fine = c.fine(P(0))
             return DotnetText.ordinalEquals(fine, t.args[1]) || DotnetText.startsWithOrdinal(fine, t.args[1] + "/")
+        case .unnamed:
+            return P(0) > 0 && (Ontology.unnamed(c.graph.names[P(0)] ?? "") || c.fine(P(0)) == "person/unnamed")
+        case .roleFits:
+            return Ontology.rolesFit(S(0).role, S(1).role)
+        case .sameSource:
+            return S(0).source == S(1).source
         case .inCase:
             return c.actors.contains(P(0))
         case .onBoard:

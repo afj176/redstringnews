@@ -56,6 +56,7 @@ pub mod shared;
 pub mod snapshots;
 pub mod stories;
 pub mod text;
+pub mod traces;
 pub mod trial;
 pub mod views;
 pub mod wire;

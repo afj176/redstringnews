@@ -878,6 +878,20 @@ Expected reply: `{"Facts":[{"Subject","SubjectKind","SubjectType","Relation","Fa
 6. relation = `Map(Relation, Family)` (6.1). detail = (Phrase = `Cut(Relation.Trim(), 80)`, Modality = the given one when it is one of `stated alleged disputed planned reported not`, else `stated`, Amount = `Cut(Amount, 60)`, Role = `Cut(Role, 80)`, Place = `Cut(Place, 90)`, Until = `Day(Until)`). `AddFact(subject, relation, object, value = object text for non-parties, Day(date), source, quote, origin "model", detail)`; status `found`. Duplicate (subject, relation, object, value, source) is ignored.
 7. Whether or not the fact was new: `SetFine(subject ID, Fine(SubjectType, SubjectKind if a party kind else thing))`, and for a party object `SetFine(object ID, Fine(ObjectType, ObjectKind))`.
 
+**Unnamed people.** The prompt lets a subject or object be a person the source describes without
+naming, written as the source describes them and starting with "an unnamed" ("an unnamed senior
+official at the Water Authority"), with the post in Role. Such a person is *veiled*: the kind is
+`person` and `Ontology.Unnamed(name)` (`patterns.md` §4.4). Wherever the steps above ask for
+`Named`, a veiled party is asked to be `Described` instead: the lower-case text contains one of
+`unnamed`, `anonymous`, `anonymity`, `not named`, `not be named`, `not to be named`, `not
+authorized`, `not authorised`, `declined to be identified`, `declined to be named`, `not
+identified`, `familiar with` (a source that does not say it keeps a name back is not describing
+someone unnamed), and it holds, as a whole word, a word of `Norm(name)` longer than 2 letters other
+than `a an one the two three several some unnamed anonymous unidentified at of for and in on with
+from who`. In step 7 a veiled party's finer kind is `person/unnamed`. `Resolve` keeps each veiled
+person to its source (data spec §7.2), so two unnamed officials in two sources stay two parties;
+`identity.unnamed-official` asks whether one may be a named person, and never says so.
+
 `Cut(s, n)` = `s` trimmed; if longer than n, the first n characters with trailing white space removed.
 
 `Named(name, text, person = true)`: trimmed name shorter than 2 → false. True when text contains `Bare(name)` (ignore case); or the name has `(...)` and text contains that content (case-sensitive); or text contains `NameKey(name)` (ignore case, key longer than 1); or `Initials(key)` has ≥ 3 letters and text matches `\b{INITIALS}\b` (upper-case, case-sensitive); or, for people only, the key has more than one word, the last word is longer than 3, and text matches `\b{last}\b` (ignore case).

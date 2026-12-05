@@ -905,6 +905,12 @@
     "x is not y"
    ],
    "fixture": "patterns/share.website-infrastructure.json"
+  },
+  {
+   "id": "share.typo",
+   "operator": "typo",
+   "rare": 4,
+   "fixture": "patterns/share.typo.json"
   }
  ]
 }

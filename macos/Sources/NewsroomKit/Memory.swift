@@ -264,6 +264,15 @@ extension Desk {
                 for (id, title, body) in unread { try mention(id, title, body) }
             }
         }
+        // Sources stored before misspellings were read are read once.
+        let unspelt = try read("SELECT id,title,body FROM articles WHERE id NOT IN (SELECT source FROM misspellings_read)") { r in
+            (r.int64(0), r.string(1), r.string(2))
+        }
+        if !unspelt.isEmpty {
+            try batch {
+                for (id, title, body) in unspelt { try misspell(id, title, body) }
+            }
+        }
     }
 
     // ---- Passages ------------------------------------------------------------------------
@@ -312,7 +321,22 @@ extension Desk {
                 try exec("INSERT INTO passages(article,n,text) VALUES($p0,$p1,$p2)", article, i, piece)
             }
             try mention(article, title, body)
+            try misspell(article, title, body)
         }
+    }
+
+    /// Records the known misspellings a source contains (`Ontology.misspelt` of title + newline + body).
+    func misspell(_ article: Int64, _ title: String, _ body: String) throws {
+        try exec("DELETE FROM misspellings WHERE source=$p0", article)
+        for word in Ontology.misspelt(title + "\n" + body) {
+            try exec("INSERT OR IGNORE INTO misspellings(source,word) VALUES($p0,$p1)", article, word)
+        }
+        try exec("INSERT OR IGNORE INTO misspellings_read(source) VALUES($p0)", article)
+    }
+
+    /// The sources that contain a misspelling, oldest first.
+    public func sourcesMisspelling(_ word: String) throws -> [Int64] {
+        try read("SELECT source FROM misspellings WHERE word=$p0 ORDER BY source", word) { $0.int64(0) }
     }
 
     /// Records the identifiers a source contains (`Identifiers.read` of title + newline + body).
@@ -552,6 +576,19 @@ extension Desk {
     public func resolve(_ name: String, _ kind: String, _ source: Int64 = 0) throws -> Int64 {
         let key = Desk.nameKey(name)
         if DotnetText.length(key) < 2 { return 0 }
+        if kind == "person" && source > 0 && Ontology.unnamed(name) {
+            // An unnamed person is someone only within one source: two "unnamed officials" in two
+            // sources are two parties until a pattern or an editor says otherwise (research.md 6.3).
+            let scoped = "~unnamed \(source) \(key)"
+            var known = try alias(scoped)
+            if known == 0 {
+                known = try insert(
+                    "INSERT INTO actors(name,kind,key) VALUES($p0,'person',$p1) ON CONFLICT(key) DO UPDATE SET key=excluded.key",
+                    DotnetText.trim(Research.bare(name)), scoped)
+            }
+            try addAlias(scoped, known)
+            return known
+        }
         var id = try alias(key)
         let acronym = Desk.acronymRx.firstMatch(name)
         let shortKey = acronym.map { Desk.nameKey($0.group(1)) } ?? ""

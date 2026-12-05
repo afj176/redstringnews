@@ -116,6 +116,9 @@ public sealed partial class Desk
             CREATE TABLE IF NOT EXISTS mentions(source INTEGER NOT NULL,kind TEXT NOT NULL,value TEXT NOT NULL,PRIMARY KEY(source,kind,value));
             CREATE INDEX IF NOT EXISTS mentions_value ON mentions(kind,value);
             CREATE TABLE IF NOT EXISTS mentions_read(source INTEGER PRIMARY KEY);
+            CREATE TABLE IF NOT EXISTS misspellings(source INTEGER NOT NULL,word TEXT NOT NULL,PRIMARY KEY(source,word));
+            CREATE INDEX IF NOT EXISTS misspellings_word ON misspellings(word);
+            CREATE TABLE IF NOT EXISTS misspellings_read(source INTEGER PRIMARY KEY);
             CREATE TABLE IF NOT EXISTS followups(id INTEGER PRIMARY KEY,case_id INTEGER NOT NULL,link INTEGER NOT NULL DEFAULT 0,question TEXT NOT NULL,tool TEXT NOT NULL,argument TEXT NOT NULL,status TEXT DEFAULT 'open',result TEXT DEFAULT '',UNIQUE(case_id,question));
             CREATE TABLE IF NOT EXISTS named_patterns(id INTEGER PRIMARY KEY,name TEXT UNIQUE NOT NULL,pattern TEXT NOT NULL,link INTEGER NOT NULL DEFAULT 0,created TEXT DEFAULT CURRENT_TIMESTAMP);
             CREATE TABLE IF NOT EXISTS harvests(id INTEGER PRIMARY KEY,source INTEGER UNIQUE NOT NULL,template TEXT NOT NULL,key TEXT NOT NULL,created TEXT DEFAULT CURRENT_TIMESTAMP);
@@ -180,6 +183,17 @@ public sealed partial class Desk
             {
                 foreach (var (id, title, body) in unread)
                     Mention(id, title, body);
+            });
+        // Sources stored before misspellings were read are read once.
+        var unspelt = Read(
+            "SELECT id,title,body FROM articles WHERE id NOT IN (SELECT source FROM misspellings_read)",
+            r => (r.GetInt64(0), r.GetString(1), r.GetString(2))
+        );
+        if (unspelt.Count > 0)
+            Batch(() =>
+            {
+                foreach (var (id, title, body) in unspelt)
+                    Misspell(id, title, body);
             });
     }
 
@@ -259,8 +273,22 @@ public sealed partial class Desk
             for (int i = 0; i < pieces.Count; i++)
                 Exec("INSERT INTO passages(article,n,text) VALUES($p0,$p1,$p2)", article, i, pieces[i]);
             Mention(article, title, body);
+            Misspell(article, title, body);
         });
     }
+
+    /// <summary>Records the known misspellings a source contains (Ontology.Misspelt of title + newline + body).</summary>
+    void Misspell(long article, string title, string body)
+    {
+        Exec("DELETE FROM misspellings WHERE source=$p0", article);
+        foreach (var word in Ontology.Misspelt(title + "\n" + body))
+            Exec("INSERT OR IGNORE INTO misspellings(source,word) VALUES($p0,$p1)", article, word);
+        Exec("INSERT OR IGNORE INTO misspellings_read(source) VALUES($p0)", article);
+    }
+
+    /// <summary>The sources that contain a misspelling, oldest first.</summary>
+    public List<long> SourcesMisspelling(string word) =>
+        Read("SELECT source FROM misspellings WHERE word=$p0 ORDER BY source", r => r.GetInt64(0), word);
 
     /// <summary>Records the identifiers a source contains (Identifiers.Read of title + newline + body).</summary>
     void Mention(long article, string title, string body)
@@ -484,6 +512,21 @@ public sealed partial class Desk
         var key = NameKey(name);
         if (key.Length < 2)
             return 0;
+        if (kind == "person" && source > 0 && Ontology.Unnamed(name))
+        {
+            // An unnamed person is someone only within one source: two "unnamed officials" in two
+            // sources are two parties until a pattern or an editor says otherwise (research.md 6.3).
+            var scoped = $"~unnamed {source} {key}";
+            var known = Alias(scoped);
+            if (known == 0)
+                known = Insert(
+                    "INSERT INTO actors(name,kind,key) VALUES($p0,'person',$p1) ON CONFLICT(key) DO UPDATE SET key=excluded.key",
+                    Research.Bare(name).Trim(),
+                    scoped
+                );
+            AddAlias(scoped, known);
+            return known;
+        }
         var id = Alias(key);
         var acronym = Regex.Match(name, @"\(([\p{Lu}][\p{L}&.]{1,9})\)");
         var shortKey = acronym.Success ? NameKey(acronym.Groups[1].Value) : "";

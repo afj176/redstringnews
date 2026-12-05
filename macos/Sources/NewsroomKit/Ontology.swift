@@ -27,6 +27,8 @@ public enum Ontology {
         let nickGroups: [String: Set<Int>]
         /// Each relation's key and the keys above it, nearest first, as `under` walks them.
         let lineage: [String: [String]]
+        /// Known misspellings (misspellings.json) and the word each was meant to be.
+        let misspellings: [String: String]
     }
 
     private static let loaded: Loaded = load()
@@ -72,7 +74,10 @@ public enum Ontology {
         for (g, group) in (file("nicknames.json")["nicknames"]?.array ?? []).enumerated() {
             for name in group.array ?? [] { nickGroups[name.text, default: []].insert(g) }
         }
-        return Loaded(relations: relations, byKey: byKey, wordings: wordings, kinds: kinds, industries: industries, nickGroups: nickGroups, lineage: lineage)
+        var misspellings: [String: String] = [:]
+        for m in file("misspellings.json")["misspellings"]?.members ?? [] { misspellings[m.key] = m.value.text }
+        return Loaded(relations: relations, byKey: byKey, wordings: wordings, kinds: kinds, industries: industries, nickGroups: nickGroups, lineage: lineage,
+                      misspellings: misspellings)
     }
 
     /// Every relation, in file order.
@@ -177,5 +182,68 @@ public enum Ontology {
         guard let kind = kinds.first(where: { $0.key == head }), kind.base == partyKind else { return "" }
         let sub = parts.count > 1 ? DotnetText.trim(parts[1]) : ""
         return !sub.isEmpty && kind.subkinds.contains(sub) ? kind.key + "/" + sub : kind.key
+    }
+
+    /// The word a misspelling was meant to be, or "" when it is not a known misspelling.
+    public static func meantFor(_ misspelling: String) -> String { loaded.misspellings[misspelling] ?? "" }
+
+    /// The known misspellings in a text (patterns.md 7.2): runs of ASCII letters, lower-cased, that
+    /// misspellings.json lists; each once, in ordinal order.
+    public static func misspelt(_ text: String) -> [String] {
+        var found = Set<String>()
+        var run: [UInt8] = []
+        func flush() {
+            if !run.isEmpty {
+                let word = String(decoding: run, as: UTF8.self)
+                if loaded.misspellings[word] != nil { found.insert(word) }
+                run.removeAll(keepingCapacity: true)
+            }
+        }
+        for b in text.utf8 {
+            if b >= 0x41 && b <= 0x5A {
+                run.append(b + 0x20)
+            } else if b >= 0x61 && b <= 0x7A {
+                run.append(b)
+            } else {
+                flush()
+            }
+        }
+        flush()
+        return found.sorted { Array($0.utf8).lexicographicallyPrecedes(Array($1.utf8)) }
+    }
+
+    static let counts: Set<String> = ["a", "an", "one", "the", "two", "three", "several", "some"]
+    static let veiled: Set<String> = ["unnamed", "anonymous", "unidentified"]
+
+    static func words(_ s: String) -> [String] { norm(s).split(separator: " ").map(String.init) }
+
+    /// True when a name describes a person without naming them (patterns.md 4.4): after `norm`, an
+    /// optional first word a, an, one, the, two, three, several or some, then unnamed, anonymous
+    /// or unidentified.
+    public static func unnamed(_ name: String) -> Bool {
+        let w = words(name)
+        let at = !w.isEmpty && counts.contains(w[0]) ? 1 : 0
+        return at < w.count && veiled.contains(w[at])
+    }
+
+    static let roleFiller: Set<String> = [
+        "a", "an", "the", "of", "at", "for", "and", "in", "to", "on", "with", "from", "its", "his", "her", "their",
+        "unnamed", "anonymous", "unidentified",
+    ]
+
+    /// Role words that say only that someone works somewhere: such a role fits any other.
+    static let vague: Set<String> = [
+        "senior", "junior", "high", "ranking", "top", "official", "officials", "officer", "staff", "staffer",
+        "employee", "member", "executive", "person", "source", "insider", "aide", "figure", "worker",
+    ]
+
+    /// True when two roles could be one post (patterns.md 4.4): both have a word after `norm` other
+    /// than fillers; and either one has only vague words ("a senior official"), or they share a
+    /// word that is not vague.
+    public static func rolesFit(_ a: String, _ b: String) -> Bool {
+        let wa = Set(words(a).filter { !roleFiller.contains($0) }), wb = Set(words(b).filter { !roleFiller.contains($0) })
+        if wa.isEmpty || wb.isEmpty { return false }
+        if wa.allSatisfy(vague.contains) || wb.allSatisfy(vague.contains) { return true }
+        return wa.contains { !vague.contains($0) && wb.contains($0) }
     }
 }

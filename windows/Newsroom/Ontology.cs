@@ -49,6 +49,69 @@ public static class Ontology
         for (int g = 0; g < groups.Count; g++)
             foreach (var name in groups[g]!.AsArray())
                 (nickGroups.TryGetValue(name!.ToString(), out var held) ? held : nickGroups[name.ToString()] = []).Add(g);
+        misspellings = Load("misspellings.json")["misspellings"]!.AsObject().ToDictionary(p => p.Key, p => p.Value!.ToString());
+    }
+
+    /// <summary>Known misspellings (misspellings.json) and the word each was meant to be.</summary>
+    static readonly Dictionary<string, string> misspellings;
+
+    /// <summary>The word a misspelling was meant to be, or "" when it is not a known misspelling.</summary>
+    public static string MeantFor(string misspelling) => misspellings.GetValueOrDefault(misspelling, "");
+
+    /// <summary>
+    /// The known misspellings in a text (patterns.md 7.2): runs of ASCII letters, lower-cased, that
+    /// misspellings.json lists; each once, in ordinal order.
+    /// </summary>
+    public static List<string> Misspelt(string text)
+    {
+        var found = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (Match m in Regex.Matches(text ?? "", "[A-Za-z]+"))
+        {
+            var word = m.Value.ToLowerInvariant();
+            if (misspellings.ContainsKey(word))
+                found.Add(word);
+        }
+        return [.. found];
+    }
+
+    static readonly HashSet<string> counts = ["a", "an", "one", "the", "two", "three", "several", "some"];
+    static readonly HashSet<string> veiled = ["unnamed", "anonymous", "unidentified"];
+
+    /// <summary>
+    /// True when a name describes a person without naming them (patterns.md 4.4): after
+    /// <see cref="Norm"/>, an optional first word a, an, one, the, two, three, several or some,
+    /// then unnamed, anonymous or unidentified.
+    /// </summary>
+    public static bool Unnamed(string name)
+    {
+        var words = Norm(name).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var at = words.Length > 0 && counts.Contains(words[0]) ? 1 : 0;
+        return at < words.Length && veiled.Contains(words[at]);
+    }
+
+    static readonly HashSet<string> roleFiller = ["a", "an", "the", "of", "at", "for", "and", "in", "to", "on", "with", "from", "its", "his", "her", "their", "unnamed", "anonymous", "unidentified"];
+
+    /// <summary>Role words that say only that someone works somewhere: such a role fits any other.</summary>
+    static readonly HashSet<string> vague =
+    [
+        "senior", "junior", "high", "ranking", "top", "official", "officials", "officer", "staff", "staffer",
+        "employee", "member", "executive", "person", "source", "insider", "aide", "figure", "worker",
+    ];
+
+    /// <summary>
+    /// True when two roles could be one post (patterns.md 4.4): both have a word after <see cref="Norm"/>
+    /// other than fillers; and either one has only vague words ("a senior official"), or they share a
+    /// word that is not vague.
+    /// </summary>
+    public static bool RolesFit(string a, string b)
+    {
+        var wa = Norm(a).Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => !roleFiller.Contains(w)).ToHashSet();
+        var wb = Norm(b).Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => !roleFiller.Contains(w)).ToHashSet();
+        if (wa.Count == 0 || wb.Count == 0)
+            return false;
+        if (wa.All(vague.Contains) || wb.All(vague.Contains))
+            return true;
+        return wa.Any(w => !vague.Contains(w) && wb.Contains(w));
     }
 
     static JsonNode Load(string file)

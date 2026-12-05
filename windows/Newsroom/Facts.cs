@@ -162,10 +162,10 @@ public static class Facts
             foreach (var f in found)
             {
                 bool person = f.SubjectKind == "person";
-                if (!Named(f.Subject, whole, person) || f.Subject.Length < 2)
+                if (!Present(f.Subject, whole, person) || f.Subject.Length < 2)
                     continue;
                 bool party = kinds.Contains(f.ObjectKind);
-                if (party && !Named(f.Object, whole, f.ObjectKind == "person"))
+                if (party && !Present(f.Object, whole, f.ObjectKind == "person"))
                     continue;
                 if (!party && f.Object.Length == 0)
                     continue;
@@ -175,7 +175,7 @@ public static class Facts
                 // The passage the quotation comes from must name both parties: a sentence about
                 // something else, however many words it shares, does not support the fact.
                 var near = Near(whole, quote);
-                if (!Named(f.Subject, near, person) || party && !Named(f.Object, near, f.ObjectKind == "person"))
+                if (!Present(f.Subject, near, person) || party && !Present(f.Object, near, f.ObjectKind == "person"))
                     continue;
                 var subject = desk.Resolve(f.Subject, kinds.Contains(f.SubjectKind) ? f.SubjectKind : "thing", source.Id);
                 var obj = party ? desk.Resolve(f.Object, f.ObjectKind, source.Id) : 0;
@@ -193,9 +193,9 @@ public static class Facts
                 );
                 if (desk.AddFact(subject, relation, obj, party ? "" : f.Object, Day(f.Date), source.Id, quote, "model", detail) > 0)
                     added++;
-                desk.SetFine(subject, Ontology.Fine(f.SubjectType, kinds.Contains(f.SubjectKind) ? f.SubjectKind : "thing"));
+                desk.SetFine(subject, Ontology.Fine(Veiled(f.Subject, person) ? "person/unnamed" : f.SubjectType, kinds.Contains(f.SubjectKind) ? f.SubjectKind : "thing"));
                 if (party)
-                    desk.SetFine(obj, Ontology.Fine(f.ObjectType, f.ObjectKind));
+                    desk.SetFine(obj, Ontology.Fine(Veiled(f.Object, f.ObjectKind == "person") ? "person/unnamed" : f.ObjectType, f.ObjectKind));
             }
         });
         return added;
@@ -242,6 +242,41 @@ public static class Facts
             return quote;
         var start = Math.Max(0, at - 240);
         return whole[start..Math.Min(whole.Length, at + quote.Length)];
+    }
+
+    /// <summary>A person the source describes but does not name (Ontology.Unnamed).</summary>
+    static bool Veiled(string name, bool person) => person && Ontology.Unnamed(name);
+
+    /// <summary>Named, or, for an unnamed person, <see cref="Described"/>.</summary>
+    static bool Present(string name, string text, bool person) =>
+        Veiled(name, person) ? Described(name, text) : Named(name, text, person);
+
+    /// <summary>What says a source keeps someone's name back (research.md 6.3).</summary>
+    static readonly string[] withheld =
+    [
+        "unnamed", "anonymous", "anonymity", "not named", "not be named", "not to be named", "not authorized",
+        "not authorised", "declined to be identified", "declined to be named", "not identified", "familiar with",
+    ];
+
+    static readonly HashSet<string> describing =
+    [
+        "a", "an", "one", "the", "two", "three", "several", "some", "unnamed", "anonymous", "unidentified",
+        "at", "of", "for", "and", "in", "on", "with", "from", "who",
+    ];
+
+    /// <summary>
+    /// True when the text describes an unnamed person (research.md 6.3): it says a name is kept back
+    /// (<see cref="withheld"/>, lower case), and it holds, as a whole word, one word of the
+    /// description longer than two letters that is not an article, count or filler.
+    /// </summary>
+    public static bool Described(string name, string text)
+    {
+        var low = text.ToLowerInvariant();
+        if (!withheld.Any(w => low.Contains(w, StringComparison.Ordinal)))
+            return false;
+        return Ontology.Norm(name).Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Where(w => w.Length > 2 && !describing.Contains(w))
+            .Any(w => Regex.IsMatch(low, $@"\b{Regex.Escape(w)}\b"));
     }
 
     public static bool Named(string name, string text, bool person = true)

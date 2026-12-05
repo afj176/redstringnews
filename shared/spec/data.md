@@ -276,6 +276,8 @@ Every reader must treat a missing file as "not set", as Windows does.
 | `facts` | `relation` = a key of `shared/ontology/relations.json`. `object` = actor id or 0. `value` = text when there is no object party. `status` ∈ `found`, `record`, `accepted`, `rejected`. `origin` ∈ `model`, `record`, `editor`. `phrase` = the source's own wording of the relation (model facts), `modality` ∈ `stated`, `alleged`, `disputed`, `planned`, `reported`, `not`; `amount`, `role`, `place` as the source writes them; `ends` = when it ended (as `Day`). |
 | `mentions` | Identifiers a source contains (`Identifiers.Read`): `kind` ∈ `company number`, `crypto wallet`, `email`, `iban`, `lei`, `phone`, `tax number`, `vessel imo`, `web domain`. |
 | `mentions_read` | Sources whose identifiers have been read. |
+| `misspellings` | Known misspellings a source contains (`Ontology.Misspelt`, `patterns.md` §7.2), one row per source and word. |
+| `misspellings_read` | Sources whose misspellings have been read. |
 | `facts_read` | Source already read for facts: `digest` = first 24 chars of UPPERCASE hex SHA-256 of UTF-8 `title + "\n" + body`, plus the model file name. |
 | `case_sources` | Sources a case drew on. |
 | `links` | Connection-finder findings per case. `facts` = JSON array of fact ids (`[1,2,3]`). `status` ∈ `new`, `accepted`, `dismissed`. `pattern` the pattern id; `strength`, `confidence` 0–1; `support` and `against` the lines for and against, joined by `\n` (against lines are `{breaker id}\t{text}`); `reason` a dismissal reason key or `''` (`breakers.md`). |
@@ -520,13 +522,15 @@ One transaction, in this order:
 3. `DELETE FROM facts_read WHERE source=?`
 4. `DELETE FROM mentions WHERE source=?`
 5. `DELETE FROM mentions_read WHERE source=?`
-6. `DELETE FROM case_sources WHERE source=?`
-7. `DELETE FROM source_info WHERE article=?`
-8. `DELETE FROM snapshots WHERE article=?`
-9. `DELETE FROM exhibits WHERE source=?`
-10. `DELETE FROM vectors WHERE source=?`
-11. `DELETE FROM collection_items WHERE kind='source' AND ref=?`
-12. `DELETE FROM articles WHERE id=?`
+6. `DELETE FROM misspellings WHERE source=?`
+7. `DELETE FROM misspellings_read WHERE source=?`
+8. `DELETE FROM case_sources WHERE source=?`
+9. `DELETE FROM source_info WHERE article=?`
+10. `DELETE FROM snapshots WHERE article=?`
+11. `DELETE FROM exhibits WHERE source=?`
+12. `DELETE FROM vectors WHERE source=?`
+13. `DELETE FROM collection_items WHERE kind='source' AND ref=?`
+14. `DELETE FROM articles WHERE id=?`
 
 Notes:
 
@@ -762,14 +766,19 @@ runs.
 | `Holdings()` | `SELECT (SELECT count(*) FROM articles),(SELECT count(*) FROM passages),(SELECT count(*) FROM passages WHERE embedded=1),(SELECT count(*) FROM facts WHERE status<>'rejected'),(SELECT count(*) FROM actors)` → (Sources, Passages, Embedded, Facts, Actors). |
 | `PassagesOf(ids)` | Distinct ids. Empty → `[]`. Otherwise `SELECT id,article,n,text FROM passages WHERE id IN (…)`. |
 | `PassagesOfArticle(a)` | `… WHERE article=? ORDER BY n`. |
-| `Chunk(article, title, body)` | One transaction. If `passage_vectors` exists, delete each old passage's vector row (`DELETE FROM passage_vectors WHERE rowid=?`). Then `DELETE FROM passages WHERE article=?` (the trigger updates FTS). Then for each piece *i*: `INSERT INTO passages(article,n,text) VALUES(?,i,?)`. Then `Mention(article, title, body)`. |
+| `Chunk(article, title, body)` | One transaction. If `passage_vectors` exists, delete each old passage's vector row (`DELETE FROM passage_vectors WHERE rowid=?`). Then `DELETE FROM passages WHERE article=?` (the trigger updates FTS). Then for each piece *i*: `INSERT INTO passages(article,n,text) VALUES(?,i,?)`. Then `Mention(article, title, body)` and `Misspell(article, title, body)`. |
 | `Mention(article, title, body)` | `DELETE FROM mentions WHERE source=?`; for each of `Identifiers.Read(title + "\n" + body)` (research.md 6.6): `INSERT OR IGNORE INTO mentions(source,kind,value) VALUES(?,?,?)`; then `INSERT OR IGNORE INTO mentions_read(source) VALUES(?)`. |
+| `Misspell(article, title, body)` | `DELETE FROM misspellings WHERE source=?`; for each of `Ontology.Misspelt(title + "\n" + body)`: `INSERT OR IGNORE INTO misspellings(source,word) VALUES(?,?)`; then `INSERT OR IGNORE INTO misspellings_read(source) VALUES(?)`. At open, every article not in `misspellings_read` is read this way, in one transaction. |
+| `Misspelt()` | `SELECT source,word FROM misspellings ORDER BY source,word`, as source → words. |
+| `SourcesMisspelling(word)` | `SELECT source FROM misspellings WHERE word=? ORDER BY source`. |
+| `Portraits()` | `SELECT name,file,page FROM figures WHERE file<>'' ORDER BY id`; for each whose file exists and whose name is a known party (`Known`): (party id, lower-case hex SHA-256 of the file, page). |
 | `Mentions(source)` | `SELECT kind,value FROM mentions WHERE source=? ORDER BY kind,value`. |
 | `SourcesMentioning(kind, value)` | `SELECT source FROM mentions WHERE kind=? AND value=? ORDER BY source`. |
 
 ### 7.2 Actors: `Resolve(name, kind, source = 0) → id`
 
 1. `key = NameKey(name)`. If `key` is shorter than 2, return 0.
+   If kind = `person`, `source > 0` and `Ontology.Unnamed(name)` (an unnamed person, research.md 6.3): `scoped = "~unnamed {source} {key}"`; `id = alias(scoped)`; if 0, insert as in step 7 with `Bare(name).Trim()`, `person` and `scoped`; `AddAlias(scoped, id)`; return `id`. An unnamed person is someone only within one source.
 2. `id = alias(key)`: `SELECT actor FROM aliases WHERE alias=?`, 0 if none.
 3. `acronym` = first match of `\(([\p{Lu}][\p{L}&.]{1,9})\)` in `name`.
    `shortKey = NameKey(group 1)` or `""`. If `id == 0` and `shortKey` is longer than 1,

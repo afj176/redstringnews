@@ -707,9 +707,32 @@ web domain marlowdredging.co.uk
 - `mentioned` is exactly `company number 01234567`, `email tips@kestrel-holdings.com`, `web domain kestrel-holdings.com`;
 - `sharing` is exactly `[filing.Id]`, and after step 4 `db.SourcesMentioning("email", "tips@kestrel-holdings.com")` is empty.
 
+### 57a. `Unnamed people stay apart, and misspellings and pictures are read from what the desk keeps`
+
+On a desk of its own, in a new temporary folder (deleted afterwards), so nothing reaches the checks
+after it. `U` = `an unnamed senior official at the Northbrook Water Authority`, `W` = `Northbrook
+Water Authority`; `Official(quote)` = Found(`U`, person, `works for`, `W`, organization, `2026-01`,
+quote, Family `employment`, Role `senior official`).
+
+1. Keep three sources:
+   - `memo`: `Water memo`, `https://nbwater.example/memo-1`, `A senior official at the Northbrook Water Authority, who asked not to be named, said the report was pulled. Marcus Hale leads the Northbrook Water Authority. Staff will recieve bids.`, `2026-01-10`;
+   - `brief`: `Water brief`, `https://courier.example/brief`, `A senior official at the Northbrook Water Authority said the vote was close.`, `2026-01-12`;
+   - `note`: `Water note`, `https://pelican.example/note`, `A senior official at the Northbrook Water Authority, speaking on condition of anonymity, confirmed the award. Maintainance is seperate.`, `2026-01-15`.
+2. `Facts.Store` into `memo`: `Official` of its first sentence, and Found(`Marcus Hale`, person, `leads`, `W`, organization, ``, its second sentence, Family `governance`). Into `brief`: `Official` of its sentence. Into `note`: `Official` of its first sentence.
+3. `m`, `n` = the facts from `memo` and from `note` whose subject name is `U`. Read `db.Misspelt()` and `db.SourcesMisspelling("seperate")`, then `Forget(note)`.
+4. Save a draft case from `memo`, `Water memo` / `An official spoke.` / one claim `The report was pulled.` quoting `said the report was pulled` / `Who pulled it?`. Write three files of the bytes `1 2 3` in the folder (`one.jpg`, `two.jpg`, `other.jpg`). Add the figures `Marcus Hale` (person), `W` (organization) and `Nobody Known` (person), and set their pictures to those files, in that order, as the editor's.
+5. `portraits` = `db.Portraits()` as `{party name} {sha} {page}`, in ordinal order.
+
+- the stores add 2, 0 (no word says the name is kept back) and 1 facts;
+- `m` and `n` exist and have different subjects (an unnamed person is one party only within a source);
+- `m`'s subject's finer kind is `person/unnamed`, and `Resolve(U, person, memo)` is `m`'s subject again;
+- `Misspelt()` holds `memo` → `[recieve]` and `note` → `[maintainance, seperate]`;
+- the sources misspelling `seperate` were `[note]`, and after the `Forget` there are none;
+- `portraits` is exactly `Marcus Hale {sha} ` and `Northbrook Water Authority {sha} ` (`Nobody Known` is no party), where `{sha}` is `039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81`.
+
 ### 3a. Pattern checks
 
-After check 57, one check per pattern that names a fixture, in the order of
+After check 57a, one check per pattern that names a fixture, in the order of
 `shared/patterns/index.json` and then file order (`shared/spec/patterns.md` §8). Each runs the
 pattern alone on its fixture in `shared/fixtures/patterns/` and passes when the links match the
 fixture's `expect` exactly (count, and in order signature, title and score). Its name is
@@ -727,7 +750,7 @@ and go on with every pattern of the seed library (phase 4), file by file in inde
 shape.unusual` (phase 5), then the patterns of the packs that come with the app, pack by pack in
 `shared/packs/index.json` order (`Pattern shells.staffless-winner` … `Pattern
 campaign-money.gift-returned`), each on its fixture in the pack's `fixtures/patterns/` (`packs.md`
-§1), 240 lines in all. The list is the pattern files themselves; no port lists them in code.
+§1), 243 lines in all. The list is the pattern files themselves; no port lists them in code.
 
 Checks 26-29 run through the same engine: `Connections.Find` is every set of
 `shared/patterns/index.json` run on the case (`patterns.md` §1), after the packs' (`packs.md` §4).

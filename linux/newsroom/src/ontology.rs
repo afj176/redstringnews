@@ -32,6 +32,8 @@ struct Loaded {
     industries: Vec<String>,
     /// For each given name in nicknames.json, the groups that hold it, by index.
     nick_groups: HashMap<String, HashSet<usize>>,
+    /// Known misspellings (misspellings.json) and the word each was meant to be.
+    misspellings: HashMap<String, String>,
 }
 
 /// Words that open a wording without changing the relation ("has allegedly paid").
@@ -100,7 +102,12 @@ fn loaded() -> &'static Loaded {
                 }
             }
         }
-        Loaded { relations, by_key, wordings, kinds, industries, nick_groups }
+        let misspellings = json("misspellings.json")
+            .get("misspellings")
+            .and_then(|m| m.as_object())
+            .map(|m| m.iter().map(|(k, v)| (k.clone(), v.as_str().map_or_else(|| v.to_string(), str::to_string))).collect())
+            .unwrap_or_default();
+        Loaded { relations, by_key, wordings, kinds, industries, nick_groups, misspellings }
     })
 }
 
@@ -246,4 +253,56 @@ pub fn fine(kind_type: &str, party_kind: &str) -> String {
     }
     let sub = sub.map(str::trim).unwrap_or("");
     if !sub.is_empty() && kind.subkinds.iter().any(|s| s == sub) { format!("{}/{sub}", kind.key) } else { kind.key.clone() }
+}
+
+/// The word a misspelling was meant to be, or "" when it is not a known misspelling.
+pub fn meant_for(misspelling: &str) -> String {
+    loaded().misspellings.get(misspelling).cloned().unwrap_or_default()
+}
+
+/// The known misspellings in a text (patterns.md 7.2): runs of ASCII letters, lower-cased, that
+/// misspellings.json lists; each once, in ordinal order.
+pub fn misspelt(text: &str) -> Vec<String> {
+    let known = &loaded().misspellings;
+    let found: std::collections::BTreeSet<String> =
+        re!(r"[A-Za-z]+").find_iter(text).map(|m| m.as_str().to_ascii_lowercase()).filter(|w| known.contains_key(w)).collect();
+    found.into_iter().collect()
+}
+
+const COUNTS: [&str; 8] = ["a", "an", "one", "the", "two", "three", "several", "some"];
+const VEILED: [&str; 3] = ["unnamed", "anonymous", "unidentified"];
+
+/// True when a name describes a person without naming them (patterns.md 4.4): after [`norm`], an
+/// optional first word a, an, one, the, two, three, several or some, then unnamed, anonymous or
+/// unidentified.
+pub fn unnamed(name: &str) -> bool {
+    let n = norm(name);
+    let words: Vec<&str> = n.split(' ').filter(|w| !w.is_empty()).collect();
+    let at = usize::from(words.first().is_some_and(|w| COUNTS.contains(w)));
+    at < words.len() && VEILED.contains(&words[at])
+}
+
+const ROLE_FILLER: [&str; 19] =
+    ["a", "an", "the", "of", "at", "for", "and", "in", "to", "on", "with", "from", "its", "his", "her", "their", "unnamed", "anonymous", "unidentified"];
+
+/// Role words that say only that someone works somewhere: such a role fits any other.
+const VAGUE: [&str; 19] = [
+    "senior", "junior", "high", "ranking", "top", "official", "officials", "officer", "staff", "staffer", "employee", "member", "executive", "person", "source",
+    "insider", "aide", "figure", "worker",
+];
+
+/// True when two roles could be one post (patterns.md 4.4): both have a word after [`norm`] other
+/// than fillers; and either one has only vague words ("a senior official"), or they share a word
+/// that is not vague.
+pub fn roles_fit(a: &str, b: &str) -> bool {
+    let words = |x: &str| -> HashSet<String> { norm(x).split(' ').filter(|w| !w.is_empty() && !ROLE_FILLER.contains(w)).map(str::to_string).collect() };
+    let (wa, wb) = (words(a), words(b));
+    if wa.is_empty() || wb.is_empty() {
+        return false;
+    }
+    let vague = |w: &String| VAGUE.contains(&w.as_str());
+    if wa.iter().all(vague) || wb.iter().all(vague) {
+        return true;
+    }
+    wa.iter().any(|w| !vague(w) && wb.contains(w))
 }

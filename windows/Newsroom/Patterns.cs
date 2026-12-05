@@ -172,6 +172,23 @@ public static class Patterns
                 ? k
                 : sourceKinds[id] = SourceKinds.Of(Sources.GetValueOrDefault(id) ?? Desk?.ArticleById(id) ?? new Article(id, "", "", "", ""));
 
+        /// <summary>A source as a fixture names it or the desk keeps it; null when neither knows it.</summary>
+        public Article? ArticleOf(long id) => Sources.GetValueOrDefault(id) ?? Desk?.ArticleById(id);
+
+        /// <summary>The pictures pinned to parties (patterns.md 7.2): a fixture's <c>pictures</c>, else the desk's board pictures.</summary>
+        public List<Traces.Portrait> Portraits
+        {
+            get => portraits ??= Desk?.Portraits() ?? [];
+            set => portraits = value;
+        }
+        List<Traces.Portrait>? portraits;
+
+        /// <summary>For each source, the known misspellings it contains (patterns.md 7.2): read from a fixture's sources, else kept by the desk.</summary>
+        public Dictionary<long, List<string>> Misspelt =>
+            misspelt ??= Desk?.Misspelt()
+                ?? Sources.Values.ToDictionary(s => s.Id, s => Ontology.Misspelt(s.Title + "\n" + s.Body));
+        Dictionary<long, List<string>>? misspelt;
+
         /// <summary>The breakers links are weighed by: the library's, then the domain packs' (packs.md 4).</summary>
         public IReadOnlyList<Breakers.Breaker> BreakerSet { get; set; } = Newsroom.Breakers.All;
 
@@ -442,6 +459,9 @@ public static class Patterns
         (new(@"^fine\(" + X + @"\) is ([a-z /-]+)$"), "fine", [1, 2], 0),
         (new(@"^name\(" + X + @"\) fits name\(" + X + @"\)$"), "name-fits", [1, 2], 0),
         (new(@"^(\w+)\.source is ([a-z]+(?: or [a-z]+)*)$"), "source", [1, 2], 0),
+        (new(@"^unnamed\(" + X + @"\)$"), "unnamed", [1], 0),
+        (new(@"^role\((\w+)\) fits role\((\w+)\)$"), "role-fits", [1, 2], 0),
+        (new(@"^(\w+) same-source (\w+)$"), "same-source", [1, 2], 0),
         (new("^" + X + " in case$"), "in-case", [1], 0),
         (new("^" + X + " on board$"), "on-board", [1], 0),
         (new(@"^degree\(" + X + @"\) >= " + Num + "$"), "degree>=", [1], 2),
@@ -481,7 +501,7 @@ public static class Patterns
         switch (t.Op)
         {
             case "before" or "after" or "within" or "within-days" or "same-day" or "during" or "ended-before" or "same-place" or "near"
-                or "same-relation" or "since-end" or "currency-differs":
+                or "same-relation" or "since-end" or "currency-differs" or "role-fits" or "same-source":
                 return [t.Args[0], t.Args[1]];
             case "times":
                 return [t.Args[0], t.Args[1]];
@@ -489,7 +509,7 @@ public static class Patterns
                 return [t.Args[0]];
             case "circle-at":
                 return new[] { t.Args[1], SlotOf(t.Args[2]) }.Where(x => x != "");
-            case "circle" or "is" or "is-not" or "same-kind" or "name-fits" or "kind" or "fine" or "in-case" or "on-board" or "degree>=" or "degree<=":
+            case "circle" or "is" or "is-not" or "same-kind" or "name-fits" or "kind" or "fine" or "unnamed" or "in-case" or "on-board" or "degree>=" or "degree<=":
                 return t.Args.Take(t.Op is "circle" or "is" or "is-not" or "same-kind" or "name-fits" ? 2 : 1).Select(SlotOf).Where(x => x != "");
             case "count":
                 return new[] { SlotOf(t.Args[2]), SlotOf(t.Args[3]), t.Args[1].StartsWith('=') ? t.Args[1][1..] : "" }.Where(x => x != "");
@@ -546,6 +566,10 @@ public static class Patterns
                 return Reach.CrossCase(set.Kind, c, Param(p, "most", 3));
             case "closure":
                 return Reach.Closure(set.Kind, c, Param(p, "most", 3));
+            case "samephoto":
+                return Traces.SamePhoto(set.Kind, c);
+            case "typo":
+                return Traces.Typo(set.Kind, c, Param(p, "rare", 4));
             case "":
                 return Matches(set, p, c);
             default:
@@ -1025,6 +1049,12 @@ public static class Patterns
                     && Ontology.NamesFit(c.Graph.Names.GetValueOrDefault(P(0), ""), c.Graph.Names.GetValueOrDefault(P(1), ""));
             case "source":
                 return t.Args[1].Split(" or ").Contains(c.SourceKind(S(0).Source));
+            case "unnamed":
+                return P(0) > 0 && (Ontology.Unnamed(c.Graph.Names.GetValueOrDefault(P(0), "")) || c.Fine(P(0)) == "person/unnamed");
+            case "role-fits":
+                return Ontology.RolesFit(S(0).Role, S(1).Role);
+            case "same-source":
+                return S(0).Source == S(1).Source;
             case "in-case":
                 return c.Actors.Contains(P(0));
             case "on-board":

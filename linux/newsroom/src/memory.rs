@@ -220,6 +220,9 @@ CREATE TABLE IF NOT EXISTS links(id INTEGER PRIMARY KEY,case_id INTEGER NOT NULL
 CREATE TABLE IF NOT EXISTS mentions(source INTEGER NOT NULL,kind TEXT NOT NULL,value TEXT NOT NULL,PRIMARY KEY(source,kind,value));
 CREATE INDEX IF NOT EXISTS mentions_value ON mentions(kind,value);
 CREATE TABLE IF NOT EXISTS mentions_read(source INTEGER PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS misspellings(source INTEGER NOT NULL,word TEXT NOT NULL,PRIMARY KEY(source,word));
+CREATE INDEX IF NOT EXISTS misspellings_word ON misspellings(word);
+CREATE TABLE IF NOT EXISTS misspellings_read(source INTEGER PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS followups(id INTEGER PRIMARY KEY,case_id INTEGER NOT NULL,link INTEGER NOT NULL DEFAULT 0,question TEXT NOT NULL,tool TEXT NOT NULL,argument TEXT NOT NULL,status TEXT DEFAULT 'open',result TEXT DEFAULT '',UNIQUE(case_id,question));
 CREATE TABLE IF NOT EXISTS named_patterns(id INTEGER PRIMARY KEY,name TEXT UNIQUE NOT NULL,pattern TEXT NOT NULL,link INTEGER NOT NULL DEFAULT 0,created TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS harvests(id INTEGER PRIMARY KEY,source INTEGER UNIQUE NOT NULL,template TEXT NOT NULL,key TEXT NOT NULL,created TEXT DEFAULT CURRENT_TIMESTAMP);
@@ -298,6 +301,18 @@ impl Desk {
                 Ok(())
             })?;
         }
+        // Sources stored before misspellings were read are read once.
+        let unspelt = self.read("SELECT id,title,body FROM articles WHERE id NOT IN (SELECT source FROM misspellings_read)", &[], |r| {
+            Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?))
+        })?;
+        if !unspelt.is_empty() {
+            self.batch(|| {
+                for (id, title, body) in &unspelt {
+                    self.misspell(*id, title, body)?;
+                }
+                Ok(())
+            })?;
+        }
         Ok(())
     }
 
@@ -364,8 +379,24 @@ impl Desk {
                 let n = i as i64;
                 self.exec("INSERT INTO passages(article,n,text) VALUES($p0,$p1,$p2)", &[&article, &n, piece])?;
             }
-            self.mention(article, title, body)
+            self.mention(article, title, body)?;
+            self.misspell(article, title, body)
         })
+    }
+
+    /// Records the known misspellings a source contains (`ontology::misspelt` of title + newline + body).
+    fn misspell(&self, article: i64, title: &str, body: &str) -> Result<()> {
+        self.exec("DELETE FROM misspellings WHERE source=$p0", &[&article])?;
+        for word in crate::ontology::misspelt(&format!("{title}\n{body}")) {
+            self.exec("INSERT OR IGNORE INTO misspellings(source,word) VALUES($p0,$p1)", &[&article, &word])?;
+        }
+        self.exec("INSERT OR IGNORE INTO misspellings_read(source) VALUES($p0)", &[&article])?;
+        Ok(())
+    }
+
+    /// The sources that contain a misspelling, oldest first.
+    pub fn sources_misspelling(&self, word: &str) -> Result<Vec<i64>> {
+        self.read("SELECT source FROM misspellings WHERE word=$p0 ORDER BY source", &[&word], |r| r.get::<_, i64>(0))
     }
 
     /// Records the identifiers a source contains (`identifiers::read` of title + newline + body).
@@ -598,6 +629,20 @@ impl Desk {
         let key = Desk::name_key(name);
         if text::len16(&key) < 2 {
             return Ok(0);
+        }
+        if kind == "person" && source > 0 && crate::ontology::unnamed(name) {
+            // An unnamed person is someone only within one source: two "unnamed officials" in two
+            // sources are two parties until a pattern or an editor says otherwise (research.md 6.3).
+            let scoped = format!("~unnamed {source} {key}");
+            let mut known = self.alias(&scoped)?;
+            if known == 0 {
+                known = self.insert(
+                    "INSERT INTO actors(name,kind,key) VALUES($p0,'person',$p1) ON CONFLICT(key) DO UPDATE SET key=excluded.key",
+                    &[&text::bare(name).trim(), &scoped],
+                )?;
+            }
+            self.add_alias(&scoped, known)?;
+            return Ok(known);
         }
         let mut id = self.alias(&key)?;
         let short_key = re!(r"\(([\p{Lu}][\p{L}&.]{1,9})\)").captures(name).map(|m| Desk::name_key(&m[1])).unwrap_or_default();
