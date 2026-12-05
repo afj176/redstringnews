@@ -730,6 +730,7 @@ static void Holdings(Desk db, long caseId, Article tip, Article other)
     Refused(db);
     Exported(db, berth);
     Asked(db, berth);
+    Harvested(db);
     Quick();
 }
 static System.Text.Json.Nodes.JsonNode Fixture(string path)
@@ -1208,6 +1209,91 @@ static async Task BroughtIn(Desk db)
         File.Delete(backup);
         if (Directory.Exists(restoreRoot))
             Directory.Delete(restoreRoot, true);
+    }
+}
+
+// Section 3c: harvested schemes (shared/spec/harvest.md 9).
+static void Harvested(Desk db)
+{
+    string[] names = [.. typeof(Program).Assembly.GetManifestResourceNames()
+        .Where(n => n.StartsWith("fixtures/harvest/", StringComparison.Ordinal)).Select(n => n["fixtures/harvest/".Length..^5]).Order(StringComparer.Ordinal)];
+    var kept = new List<(long Source, Harvest.Template Template)>();
+    var sources = new List<Article>();
+    var results = new List<(string Name, bool Ok)>();
+    foreach (var name in names)
+    {
+        var fixture = Fixture("harvest/" + name + ".json");
+        var t = Harvest.Read(fixture["answer"]!.ToJsonString());
+        var got = t == null ? null : System.Text.Json.Nodes.JsonNode.Parse(Harvest.ToJson(t));
+        var ok = System.Text.Json.Nodes.JsonNode.DeepEquals(got, fixture["expect"]) && (t == null || Harvest.ToJson(Harvest.FromJson(Harvest.ToJson(t))) == Harvest.ToJson(t));
+        if (!ok)
+            Console.Error.WriteLine($"harvest {name}: got {got?.ToJsonString() ?? "null"}");
+        results.Add((name, ok));
+        var a = db.Keep(fixture["title"]!.ToString(), fixture["url"]!.ToString(), fixture["text"]!.ToString(), fixture["date"]!.ToString());
+        db.AddHarvest(a.Id, t);
+        sources.Add(a);
+    }
+
+    foreach (var (name, ok) in results)
+        Check(ok, "Harvest " + name);
+
+    // Templates of one shape merge, count their cases and keep where each came from.
+    var library = db.HarvestLibrary();
+    var first = library.FirstOrDefault();
+    Check(
+        db.Harvests().Count == 4 && sources.All(a => db.Harvested(a.Id)) && library.Count == 3
+            && first is { Id: "harvest.kickbacks-for-county-paving-contracts", Count: 2 }
+            && first.Sources.SequenceEqual([sources[0].Id, sources[1].Id])
+            && string.Join(",", first.Outcomes.Select(o => $"{o.Key}={o.Value}")) == "convicted=1,pleaded=1"
+            && first.Flags.Length == 3 && first.Caught.Length == 2
+            && library.Select(s => s.Id).SequenceEqual(["harvest.kickbacks-for-county-paving-contracts", "harvest.hidden-ownership-of-a-supplier-by-a-purchasing-official", "harvest.straw-donors-reimbursed-by-an-employer"]),
+        "Harvested templates of one shape merge and count their cases"
+    );
+
+    // A harvested scheme finds its twin in a new case, and not the same acts in the other order.
+    Link? Twin(string award, string paid)
+    {
+        var facts = new List<Fact>
+        {
+            new(1, 1, "Dunmore City", "organization", "awarded_contract_to", 2, "Kell Builders", "organization", "", award, 1, "q", "found", "model"),
+            new(2, 2, "Kell Builders", "organization", "paid", 3, "Ray Ashe", "person", "", paid, 1, "q", "found", "model"),
+            new(3, 3, "Ray Ashe", "person", "works_for", 1, "Dunmore City", "organization", "", "", 2, "q", "found", "model"),
+        };
+        var titles = new Dictionary<long, string> { [1] = "source 1", [2] = "source 2" };
+        var context = Connections.Context(facts, [1, 2], [], titles, [], null);
+        return Connections.RunSets([Harvest.Set(library)], context).SelectMany(l => l).FirstOrDefault(l => l.Pattern == "harvest.kickbacks-for-county-paving-contracts");
+    }
+    var twin = Twin("2022-01", "2022-03");
+    Check(
+        twin is { Title: "Kickbacks for county paving contracts (2 cases on the record): Dunmore City awarded a contract to Kell Builders; Kell Builders paid Ray Ashe; Ray Ashe works or worked for Dunmore City" }
+            && twin.Facts.Order().SequenceEqual([1L, 2L, 3L]) && Twin("2022-03", "2022-01") == null,
+        "A harvested scheme finds its twin in a case"
+    );
+
+    Check(
+        Harvest.IsRecord("https://www.justice.gov/opa/pr/x") && Harvest.IsRecord("https://oig.hhs.gov/fraud/x") && Harvest.IsRecord("https://sec.gov/x")
+            && !Harvest.IsRecord("https://justice.gov.example/x") && !Harvest.IsRecord("https://notjustice.gov/x") && !Harvest.IsRecord("https://records.example/press/x")
+            && !Harvest.IsRecord("not a url"),
+        "Only the public record of enforcement is harvested"
+    );
+
+    // The harvested schemes leave as a pack, each traceable to its cases, and come back in.
+    var folder = Path.Combine(Path.GetTempPath(), $"rsn-domain-pack-{Guid.NewGuid():N}");
+    try
+    {
+        var pack = db.ExportHarvest(folder, "harvest-desk", "Harvested schemes", "Harvest Desk", "Schemes from the public record.");
+        var imported = db.ImportPack(folder);
+        db.RemovePack("harvest-desk");
+        Check(
+            pack.Sets.Count == 1 && pack.Sets[0].Patterns.Select(p => p.Id).SequenceEqual(library.Select(s => "harvest-desk." + s.Id["harvest.".Length..]))
+                && pack.Sources.Length == 4 && pack.Sources[0] == sources[0].Title + " (" + sources[0].Url + ")" && imported.Id == "harvest-desk",
+            "Harvested schemes travel as a pack that names their cases"
+        );
+    }
+    finally
+    {
+        if (Directory.Exists(folder))
+            Directory.Delete(folder, true);
     }
 }
 

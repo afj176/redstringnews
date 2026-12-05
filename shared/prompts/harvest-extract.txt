@@ -1,0 +1,10 @@
+The source is a public record of a case: a press release, an indictment, a settlement, an audit or an enforcement notice. Describe the scheme it records, in general words, and list its acts.
+
+Scheme: Name is a short general name for the kind of scheme, without any party's name, such as kickbacks for county paving contracts or straw donors for a Senate campaign. Summary says in one or two sentences, without names, how the scheme worked. Outcome is charged, convicted, pleaded, settled, fined, debarred or audited, as the source records it, else other. Caught says how the scheme came to light, as the source says, or is empty. Flags are the warning signs the source names or that its facts show, in general words. Records are the kinds of records that showed the scheme, such as bank records, invoices or emails. Defences are the explanations the accused gave, as the source reports them.
+
+Facts are the scheme's acts in the order they happened, each between named parties as the source names them: who paid, owned, controlled, awarded, approved, hid or held office. Use the same fields as for any fact. Relation names the act in a few words in the past tense, such as paid, awarded a contract to, owned or is an official of. Leave out acts the source says did not happen, and anything it does not state.
+
+Source title: {{title}}
+Source date: {{date}}
+Source text:
+{{text}}

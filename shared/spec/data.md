@@ -281,6 +281,7 @@ Every reader must treat a missing file as "not set", as Windows does.
 | `links` | Connection-finder findings per case. `facts` = JSON array of fact ids (`[1,2,3]`). `status` ∈ `new`, `accepted`, `dismissed`. `pattern` the pattern id; `strength`, `confidence` 0–1; `support` and `against` the lines for and against, joined by `\n` (against lines are `{breaker id}\t{text}`); `reason` a dismissal reason key or `''` (`breakers.md`). |
 | `followups` | `status` ∈ `open`, `done`. |
 | `packs` | Domain packs the newsroom imported (`packs.md` §6). `id` the pack's id; `name`, `version`, `author`, `about` from its `pack.json`; `sources` a JSON array of texts. The pack's files are in the memory folder under `packs/<id>/`. |
+| `harvests` | Schemes read from the public record (`harvest.md` §5). `source` the source, unique; `template` the template as compact JSON, or `''` when the source gave none; `key` its shape key or `''`. |
 | `named_patterns` | Patterns editors named (`generate.md` §3). `name` the pattern's name (`named.{slug}`), unique; `pattern` its JSON; `link` the link it was made from. |
 | `source_info` | `confidential` 0/1, `origin` (absolute import path), `sha256` (lowercase hex of the imported file). |
 | `collections`, `collection_items` | Item `kind` ∈ `source`, `passage`, `fact`, `party`, `link`. `ref` = id. |
@@ -836,6 +837,7 @@ Otherwise one transaction:
 | `NamedPatterns()` | `SELECT pattern FROM named_patterns ORDER BY id`, each parsed as a JSON object. |
 | `ImportPack(folder) → pack`, `ImportedPacks()`, `AllPacks()`, `RemovePack(id)` | `packs.md` §6. |
 | `ExportPack(folder, id, name, author, about) → pack` | `packs.md` §7. |
+| `AddHarvest(source, template)`, `Harvested(source)`, `Harvests()`, `HarvestLibrary()`, `ExportHarvest(folder, id, name, author, about) → pack` | `harvest.md` §5 and §8. |
 | `AskLenses(case) → count` | `packs.md` §5.3: the lenses' questions about the case's parties, added as follow-ups with no link. |
 
 `SaveLinks(case, found)`:

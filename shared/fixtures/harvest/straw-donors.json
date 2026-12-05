@@ -1,0 +1,155 @@
+{
+  "title": "Developer settles charges over reimbursed campaign donations",
+  "url": "https://records.example/press/straw-donor-settlement",
+  "date": "2022-11-30",
+  "text": "The Harrow Elections Commission announced a settlement with Pell Ventures and its owner, Gareth Pell. In January 2020 Pell paid six employees of Pell Ventures a total of $30,000 in bonuses. In February 2020 the employees donated the same amounts to the campaign of Mayor Ilse Varga. Pell owns Pell Ventures. A journalist matched the donor list to the company's payroll. Pell said the bonuses were ordinary rewards.",
+  "answer": {
+    "Scheme": {
+      "Name": "Straw donors reimbursed by an employer",
+      "Summary": "An owner paid employees bonuses which they gave on as donations to a mayoral campaign.",
+      "Outcome": "settled",
+      "Caught": "A journalist matched the donor list to the company payroll.",
+      "Flags": [
+        "Donations from many employees of one company on the same days",
+        "Bonuses matching donation amounts"
+      ],
+      "Records": [
+        "Campaign finance reports",
+        "Payroll records"
+      ],
+      "Defences": [
+        "The bonuses were ordinary rewards",
+        "the bonuses were ordinary rewards"
+      ]
+    },
+    "Facts": [
+      {
+        "Subject": "Gareth Pell",
+        "SubjectKind": "person",
+        "SubjectType": "person/executive",
+        "Relation": "owns",
+        "Family": "ownership",
+        "Object": "Pell Ventures",
+        "ObjectKind": "organization",
+        "ObjectType": "organization/company",
+        "Date": "",
+        "Until": "",
+        "Amount": "",
+        "Role": "",
+        "Place": "",
+        "Modality": "stated",
+        "Quote": "Pell owns Pell Ventures."
+      },
+      {
+        "Subject": "Gareth Pell",
+        "SubjectKind": "person",
+        "SubjectType": "person/executive",
+        "Relation": "paid",
+        "Family": "money",
+        "Object": "employees of Pell Ventures",
+        "ObjectKind": "person",
+        "ObjectType": "person/employee",
+        "Date": "2020-01",
+        "Until": "",
+        "Amount": "$30,000",
+        "Role": "",
+        "Place": "",
+        "Modality": "stated",
+        "Quote": "In January 2020 Pell paid six employees of Pell Ventures a total of $30,000 in bonuses."
+      },
+      {
+        "Subject": "employees of Pell Ventures",
+        "SubjectKind": "person",
+        "SubjectType": "person/employee",
+        "Relation": "donated to",
+        "Family": "politics",
+        "Object": "Ilse Varga",
+        "ObjectKind": "person",
+        "ObjectType": "person/politician",
+        "Date": "2020-02",
+        "Until": "",
+        "Amount": "",
+        "Role": "",
+        "Place": "",
+        "Modality": "stated",
+        "Quote": "In February 2020 the employees donated the same amounts to the campaign of Mayor Ilse Varga."
+      },
+      {
+        "Subject": "Gareth Pell",
+        "SubjectKind": "person",
+        "SubjectType": "person/executive",
+        "Relation": "planned to donate to",
+        "Family": "politics",
+        "Object": "Ilse Varga",
+        "ObjectKind": "person",
+        "ObjectType": "person/politician",
+        "Date": "2021",
+        "Until": "",
+        "Amount": "",
+        "Role": "",
+        "Place": "",
+        "Modality": "planned",
+        "Quote": "Pell planned to give again in 2021."
+      }
+    ]
+  },
+  "expect": {
+    "Name": "Straw donors reimbursed by an employer",
+    "Summary": "An owner paid employees bonuses which they gave on as donations to a mayoral campaign.",
+    "Outcome": "settled",
+    "Caught": "A journalist matched the donor list to the company payroll.",
+    "Flags": [
+      "Donations from many employees of one company on the same days",
+      "Bonuses matching donation amounts"
+    ],
+    "Records": [
+      "Campaign finance reports",
+      "Payroll records"
+    ],
+    "Defences": [
+      "The bonuses were ordinary rewards"
+    ],
+    "Roles": [
+      {
+        "Kind": "person",
+        "Fine": "person/executive"
+      },
+      {
+        "Kind": "organization",
+        "Fine": "organization/company"
+      },
+      {
+        "Kind": "person",
+        "Fine": "person/employee"
+      },
+      {
+        "Kind": "person",
+        "Fine": "person/politician"
+      }
+    ],
+    "Acts": [
+      {
+        "Relation": "owns",
+        "Subject": 1,
+        "Object": 2,
+        "Date": ""
+      },
+      {
+        "Relation": "paid",
+        "Subject": 1,
+        "Object": 3,
+        "Date": "2020-01"
+      },
+      {
+        "Relation": "donated_to",
+        "Subject": 3,
+        "Object": 4,
+        "Date": "2020-02"
+      }
+    ],
+    "Order": [
+      "a2 before a3"
+    ],
+    "Key": "owns(p1,p2);paid(p1,p3);donated_to(p3,p4)|p1:person,p2:organization,p3:person,p4:person|a2 before a3"
+  }
+}

@@ -1,0 +1,133 @@
+{
+  "title": "Township public works director pleads guilty in contract kickback scheme",
+  "url": "https://records.example/press/works-director-plea",
+  "date": "2023-09-08",
+  "text": "Nora Quill, the former public works director of Fenwick Township, pleaded guilty to accepting kickbacks. Fenwick Township awarded a resurfacing contract to Lowgate Paving on 4 April 2021. Lowgate Paving paid Quill $40,000 on 30 June 2021. Quill was employed by Fenwick Township. A rival bidder complained to the state comptroller. Quill said the money was a personal loan.",
+  "answer": {
+    "Scheme": {
+      "Name": "Kickbacks for township resurfacing contracts",
+      "Summary": "A public works director awarded a contract and was then paid by the winning contractor.",
+      "Outcome": "pleaded",
+      "Caught": "A rival bidder complained to the state comptroller.",
+      "Flags": [
+        "Payments to an official soon after a contract award",
+        "Contract awarded without competitive scoring"
+      ],
+      "Records": [
+        "Bank records",
+        "Bid files"
+      ],
+      "Defences": [
+        "The money was a personal loan"
+      ]
+    },
+    "Facts": [
+      {
+        "Subject": "Fenwick Township",
+        "SubjectKind": "organization",
+        "SubjectType": "organization/local government",
+        "Relation": "awarded a contract to",
+        "Family": "favor",
+        "Object": "Lowgate Paving",
+        "ObjectKind": "organization",
+        "ObjectType": "organization/company",
+        "Date": "2021-04-04",
+        "Until": "",
+        "Amount": "",
+        "Role": "",
+        "Place": "",
+        "Modality": "stated",
+        "Quote": "Fenwick Township awarded a resurfacing contract to Lowgate Paving on 4 April 2021."
+      },
+      {
+        "Subject": "Lowgate Paving",
+        "SubjectKind": "organization",
+        "SubjectType": "organization/company",
+        "Relation": "paid",
+        "Family": "money",
+        "Object": "Nora Quill",
+        "ObjectKind": "person",
+        "ObjectType": "person/official",
+        "Date": "2021-06-30",
+        "Until": "",
+        "Amount": "$40,000",
+        "Role": "",
+        "Place": "",
+        "Modality": "stated",
+        "Quote": "Lowgate Paving paid Quill $40,000 on 30 June 2021."
+      },
+      {
+        "Subject": "Nora Quill",
+        "SubjectKind": "person",
+        "SubjectType": "person/official",
+        "Relation": "works for",
+        "Family": "employment",
+        "Object": "Fenwick Township",
+        "ObjectKind": "organization",
+        "ObjectType": "organization/local government",
+        "Date": "",
+        "Until": "",
+        "Amount": "",
+        "Role": "",
+        "Place": "",
+        "Modality": "stated",
+        "Quote": "Quill was employed by Fenwick Township."
+      }
+    ]
+  },
+  "expect": {
+    "Name": "Kickbacks for township resurfacing contracts",
+    "Summary": "A public works director awarded a contract and was then paid by the winning contractor.",
+    "Outcome": "pleaded",
+    "Caught": "A rival bidder complained to the state comptroller.",
+    "Flags": [
+      "Payments to an official soon after a contract award",
+      "Contract awarded without competitive scoring"
+    ],
+    "Records": [
+      "Bank records",
+      "Bid files"
+    ],
+    "Defences": [
+      "The money was a personal loan"
+    ],
+    "Roles": [
+      {
+        "Kind": "organization",
+        "Fine": "organization/local government"
+      },
+      {
+        "Kind": "organization",
+        "Fine": "organization/company"
+      },
+      {
+        "Kind": "person",
+        "Fine": "person/official"
+      }
+    ],
+    "Acts": [
+      {
+        "Relation": "awarded_contract_to",
+        "Subject": 1,
+        "Object": 2,
+        "Date": "2021-04-04"
+      },
+      {
+        "Relation": "paid",
+        "Subject": 2,
+        "Object": 3,
+        "Date": "2021-06-30"
+      },
+      {
+        "Relation": "works_for",
+        "Subject": 3,
+        "Object": 1,
+        "Date": ""
+      }
+    ],
+    "Order": [
+      "a1 before a2"
+    ],
+    "Key": "awarded_contract_to(p1,p2);paid(p2,p3);works_for(p3,p1)|p1:organization,p2:organization,p3:person|a1 before a2"
+  }
+}

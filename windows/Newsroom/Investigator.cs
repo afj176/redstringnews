@@ -677,6 +677,17 @@ public sealed class Investigator(Desk desk, Models models)
         {
             log("Search by meaning is unavailable, so similar findings are skipped: " + e.Message);
         }
+        // Sources from the public record of enforcement also teach the schemes they describe (harvest.md 7).
+        try
+        {
+            var kept = await Harvest.Run(desk, models, sources, log, ct);
+            if (kept > 0)
+                log($"{kept} scheme{(kept == 1 ? "" : "s")} harvested from the public record.");
+        }
+        catch (Exception e) when (e is HttpRequestException or InvalidDataException or JsonException && !ct.IsCancellationRequested)
+        {
+            log("Schemes could not be read: " + e.Message);
+        }
         log("Looking for connections");
         var fresh = desk.SaveLinks(caseId, Connections.Find(desk, caseId));
         log(fresh.Count == 0 ? "No new connections." : $"{fresh.Count} new possible connection{(fresh.Count == 1 ? "" : "s")} to review.");

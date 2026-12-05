@@ -1,0 +1,152 @@
+{
+  "title": "Former county roads engineer sentenced for paving kickbacks",
+  "url": "https://records.example/press/roads-engineer-sentenced",
+  "date": "2024-02-14",
+  "text": "The Office of the Marlow District Prosecutor announced today that Edwin Strand, a former roads engineer for Marlow County, was sentenced after a jury convicted him of taking kickbacks. Marlow County awarded paving contracts worth $3.1 million to Ridge Asphalt in March 2019. In May 2019 Ridge Asphalt paid Strand $84,000 through invoices for consulting work that was never done. Strand worked for Marlow County as its roads engineer. The scheme came to light when a county auditor noticed the consulting invoices. Strand told investigators the payments were for weekend survey work.",
+  "answer": {
+    "Scheme": {
+      "Name": "Kickbacks for county paving contracts",
+      "Summary": "A county engineer steered paving contracts to a contractor, which paid him through invoices for consulting work never done.",
+      "Outcome": "convicted",
+      "Caught": "A county auditor noticed the consulting invoices.",
+      "Flags": [
+        "Consulting invoices with no work product",
+        "Payments to an official soon after a contract award"
+      ],
+      "Records": [
+        "Invoices",
+        "Bank records",
+        "Contract files"
+      ],
+      "Defences": [
+        "The payments were for weekend survey work"
+      ]
+    },
+    "Facts": [
+      {
+        "Subject": "Marlow County",
+        "SubjectKind": "organization",
+        "SubjectType": "organization/local government",
+        "Relation": "awarded a contract to",
+        "Family": "favor",
+        "Object": "Ridge Asphalt",
+        "ObjectKind": "organization",
+        "ObjectType": "organization/company",
+        "Date": "2019-03",
+        "Until": "",
+        "Amount": "$3.1 million",
+        "Role": "",
+        "Place": "",
+        "Modality": "stated",
+        "Quote": "Marlow County awarded paving contracts worth $3.1 million to Ridge Asphalt in March 2019."
+      },
+      {
+        "Subject": "Ridge Asphalt",
+        "SubjectKind": "organization",
+        "SubjectType": "organization/company",
+        "Relation": "paid",
+        "Family": "money",
+        "Object": "Edwin Strand",
+        "ObjectKind": "person",
+        "ObjectType": "person/official",
+        "Date": "2019-05",
+        "Until": "",
+        "Amount": "$84,000",
+        "Role": "",
+        "Place": "",
+        "Modality": "stated",
+        "Quote": "In May 2019 Ridge Asphalt paid Strand $84,000"
+      },
+      {
+        "Subject": "Edwin Strand",
+        "SubjectKind": "person",
+        "SubjectType": "person/official",
+        "Relation": "works for",
+        "Family": "employment",
+        "Object": "Marlow County",
+        "ObjectKind": "organization",
+        "ObjectType": "organization/local government",
+        "Date": "",
+        "Until": "",
+        "Amount": "",
+        "Role": "",
+        "Place": "",
+        "Modality": "stated",
+        "Quote": "Strand worked for Marlow County as its roads engineer."
+      },
+      {
+        "Subject": "Edwin Strand",
+        "SubjectKind": "person",
+        "SubjectType": "person/official",
+        "Relation": "paid",
+        "Family": "money",
+        "Object": "Ridge Asphalt",
+        "ObjectKind": "organization",
+        "ObjectType": "organization/company",
+        "Date": "",
+        "Until": "",
+        "Amount": "",
+        "Role": "",
+        "Place": "",
+        "Modality": "not",
+        "Quote": "There is no record that Strand repaid Ridge Asphalt."
+      }
+    ]
+  },
+  "expect": {
+    "Name": "Kickbacks for county paving contracts",
+    "Summary": "A county engineer steered paving contracts to a contractor, which paid him through invoices for consulting work never done.",
+    "Outcome": "convicted",
+    "Caught": "A county auditor noticed the consulting invoices.",
+    "Flags": [
+      "Consulting invoices with no work product",
+      "Payments to an official soon after a contract award"
+    ],
+    "Records": [
+      "Invoices",
+      "Bank records",
+      "Contract files"
+    ],
+    "Defences": [
+      "The payments were for weekend survey work"
+    ],
+    "Roles": [
+      {
+        "Kind": "organization",
+        "Fine": "organization/local government"
+      },
+      {
+        "Kind": "organization",
+        "Fine": "organization/company"
+      },
+      {
+        "Kind": "person",
+        "Fine": "person/official"
+      }
+    ],
+    "Acts": [
+      {
+        "Relation": "awarded_contract_to",
+        "Subject": 1,
+        "Object": 2,
+        "Date": "2019-03"
+      },
+      {
+        "Relation": "paid",
+        "Subject": 2,
+        "Object": 3,
+        "Date": "2019-05"
+      },
+      {
+        "Relation": "works_for",
+        "Subject": 3,
+        "Object": 1,
+        "Date": ""
+      }
+    ],
+    "Order": [
+      "a1 before a2"
+    ],
+    "Key": "awarded_contract_to(p1,p2);paid(p2,p3);works_for(p3,p1)|p1:organization,p2:organization,p3:person|a1 before a2"
+  }
+}
