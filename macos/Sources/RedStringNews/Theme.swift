@@ -440,7 +440,7 @@ struct Card<Content: View>: View {
     var body: some View {
         content()
             .frame(maxWidth: .infinity, alignment: .topLeading)
-            .padding(padding)
+            .padding(padding + 1) // + the 1px border, which WinUI lays out outside the padding
             .background(RoundedRectangle(cornerRadius: 6).fill(Th.surface))
             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(border, lineWidth: 1))
     }
@@ -471,7 +471,7 @@ struct Chip: View {
     var body: some View {
         Text(verbatim: Fmt.upper(text)).font(Fonts.mono(10.5)).tracking(10.5 * 0.07).foregroundColor(color)
             .lineLimit(1).monoLine(10.5).fixedSize()
-            .padding(EdgeInsets(top: 2, leading: 7, bottom: 3, trailing: 7))
+            .padding(EdgeInsets(top: 3, leading: 8, bottom: 4, trailing: 8)) // [7, 2, 7, 3] + the 1px border
             .background(RoundedRectangle(cornerRadius: 3).fill(color.opacity(filled ? 0.2 : 0.07)))
             .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(color.opacity(0.45), lineWidth: 1))
     }

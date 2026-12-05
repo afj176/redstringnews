@@ -44,6 +44,7 @@ struct RButtonBody: View {
             .lineLimit(1)
             .winLine(fontSize)
             .padding(padding)
+            .padding(1) // the 1px border, outside the padding as in WinUI
             .frame(maxWidth: fill ? .infinity : nil)
             .background(RoundedRectangle(cornerRadius: 4).fill(Color(s.bg)))
             .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Color(s.border), lineWidth: 1))
@@ -135,6 +136,7 @@ struct TileBody: View {
             .foregroundColor(hover ? Th.white : Th.ink)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(padding)
+            .padding(1) // the 1px border, outside the padding as in WinUI
             .background(RoundedRectangle(cornerRadius: 6).fill(bg))
             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(border, lineWidth: 1))
             .contentShape(Rectangle())
