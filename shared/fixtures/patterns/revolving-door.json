@@ -1,0 +1,113 @@
+{
+ "facts": [
+  {
+   "id": 1,
+   "subject": 1,
+   "subjectName": "Sam Pike",
+   "subjectKind": "person",
+   "relation": "works_for",
+   "object": 2,
+   "objectName": "Coastline Energy",
+   "objectKind": "organization",
+   "date": "2012",
+   "source": 1,
+   "quote": "Sam Pike works for Coastline Energy."
+  },
+  {
+   "id": 2,
+   "subject": 1,
+   "subjectName": "Sam Pike",
+   "subjectKind": "person",
+   "relation": "leads",
+   "object": 3,
+   "objectName": "Energy Board",
+   "objectKind": "organization",
+   "date": "2015",
+   "source": 2,
+   "quote": "Sam Pike leads Energy Board."
+  },
+  {
+   "id": 3,
+   "subject": 3,
+   "subjectName": "Energy Board",
+   "subjectKind": "organization",
+   "relation": "regulates",
+   "object": 2,
+   "objectName": "Coastline Energy",
+   "objectKind": "organization",
+   "date": "2016",
+   "source": 2,
+   "quote": "Energy Board regulates Coastline Energy."
+  },
+  {
+   "id": 4,
+   "subject": 3,
+   "subjectName": "Energy Board",
+   "subjectKind": "organization",
+   "relation": "approved",
+   "object": 4,
+   "objectName": "Ridge Power",
+   "objectKind": "organization",
+   "date": "2016",
+   "source": 3,
+   "quote": "Energy Board approved Ridge Power."
+  },
+  {
+   "id": 5,
+   "subject": 3,
+   "subjectName": "Energy Board",
+   "subjectKind": "organization",
+   "relation": "investigated",
+   "object": 2,
+   "objectName": "Coastline Energy",
+   "objectKind": "organization",
+   "date": "2012",
+   "source": 3,
+   "quote": "Energy Board investigated Coastline Energy."
+  },
+  {
+   "id": 6,
+   "subject": 3,
+   "subjectName": "Energy Board",
+   "subjectKind": "organization",
+   "relation": "approved",
+   "object": 2,
+   "objectName": "Coastline Energy",
+   "objectKind": "organization",
+   "date": "2020",
+   "source": 3,
+   "quote": "Energy Board approved Coastline Energy."
+  },
+  {
+   "id": 7,
+   "subject": 3,
+   "subjectName": "Energy Board",
+   "subjectKind": "organization",
+   "relation": "decided",
+   "object": 2,
+   "objectName": "Coastline Energy",
+   "objectKind": "organization",
+   "date": "2010",
+   "source": 3,
+   "quote": "Energy Board decided Coastline Energy."
+  }
+ ],
+ "case": [
+  1
+ ],
+ "board": [
+  1
+ ],
+ "expect": [
+  {
+   "signature": "timing:revolving-door:1-3",
+   "title": "Sam Pike works or worked for Coastline Energy (2012) and Energy Board regulates or oversees Coastline Energy (2016)",
+   "score": 0.26
+  },
+  {
+   "signature": "timing:revolving-door:1-7",
+   "title": "Sam Pike works or worked for Coastline Energy (2012) and Energy Board decided on Coastline Energy (2010)",
+   "score": 0.433
+  }
+ ]
+}

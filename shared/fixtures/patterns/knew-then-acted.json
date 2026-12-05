@@ -1,0 +1,102 @@
+{
+ "facts": [
+  {
+   "id": 1,
+   "subject": 1,
+   "subjectName": "Ray Doyle",
+   "subjectKind": "person",
+   "relation": "knew_of",
+   "value": "the cracked beam",
+   "date": "2016-04",
+   "source": 1,
+   "quote": "Ray Doyle knew of the cracked beam."
+  },
+  {
+   "id": 2,
+   "subject": 1,
+   "subjectName": "Ray Doyle",
+   "subjectKind": "person",
+   "relation": "said",
+   "value": "the bridge is sound",
+   "date": "2016-09",
+   "source": 2,
+   "quote": "Ray Doyle said the bridge is sound."
+  },
+  {
+   "id": 3,
+   "subject": 1,
+   "subjectName": "Ray Doyle",
+   "subjectKind": "person",
+   "relation": "warned",
+   "value": "the public",
+   "date": "2016-01",
+   "source": 2,
+   "quote": "Ray Doyle warned the public."
+  },
+  {
+   "id": 4,
+   "subject": 2,
+   "subjectName": "Bridge Office",
+   "subjectKind": "organization",
+   "relation": "warned",
+   "object": 1,
+   "objectName": "Ray Doyle",
+   "objectKind": "person",
+   "date": "2016-02",
+   "source": 3,
+   "quote": "Bridge Office warned Ray Doyle."
+  },
+  {
+   "id": 5,
+   "subject": 1,
+   "subjectName": "Ray Doyle",
+   "subjectKind": "person",
+   "relation": "leads",
+   "object": 2,
+   "objectName": "Bridge Office",
+   "objectKind": "organization",
+   "date": "",
+   "source": 2,
+   "quote": "Ray Doyle leads Bridge Office."
+  },
+  {
+   "id": 6,
+   "subject": 2,
+   "subjectName": "Bridge Office",
+   "subjectKind": "organization",
+   "relation": "approved",
+   "value": "the reopening",
+   "date": "2016-11",
+   "source": 3,
+   "quote": "Bridge Office approved the reopening."
+  }
+ ],
+ "case": [
+  1
+ ],
+ "board": [
+  1
+ ],
+ "expect": [
+  {
+   "signature": "timing:knew-then:1-2",
+   "title": "Ray Doyle was warned or knew (2016-04), then Ray Doyle said the bridge is sound (2016-09)",
+   "score": 0.654
+  },
+  {
+   "signature": "timing:knew-then:1-6",
+   "title": "Ray Doyle was warned or knew (2016-04), then Bridge Office approved the reopening (2016-11)",
+   "score": 0.585
+  },
+  {
+   "signature": "timing:knew-then:2-3",
+   "title": "Ray Doyle was warned or knew (2016-01), then Ray Doyle said the bridge is sound (2016-09)",
+   "score": 0.427
+  },
+  {
+   "signature": "timing:knew-then:3-6",
+   "title": "Ray Doyle was warned or knew (2016-01), then Bridge Office approved the reopening (2016-11)",
+   "score": 0.505
+  }
+ ]
+}

@@ -1,0 +1,70 @@
+{
+  "kind": "timing",
+  "limit": 10,
+  "order": "score",
+  "patterns": [
+    {
+      "id": "timing.money-then-favor",
+      "name": "money-favor",
+      "title": "{m.subject} {m.phrase} {m.object} ({m.date}), then {f.subject} {f.phrase} {f.object} ({f.date})",
+      "why": "Money, then a favor between the same circles. Timing alone proves nothing; look for who decided and why.",
+      "strength": 2,
+      "dated": true,
+      "match": [
+        { "as": "m", "relation": ["family:money"], "subject": "payer", "object": "payee", "party": true },
+        { "as": "f", "relation": ["family:favor"], "party": true }
+      ],
+      "where": [
+        "m before f",
+        "within(m, f, 4)",
+        { "any": [
+          ["circle(payee) has f.subject", "circle(payer) has f.object"],
+          ["circle(payee) has f.object", "circle(payer) has f.subject"]
+        ] }
+      ],
+      "fixture": "patterns/money-then-favor.json"
+    },
+    {
+      "id": "timing.warned-then-acted",
+      "name": "knew-then",
+      "title": "{knower} was warned or knew ({w.date}), then {a.subject} {a.phrase} {a.target} ({a.date})",
+      "why": "Knowledge before a public statement or decision. Check what was said or done, and what was known at that moment.",
+      "strength": 2,
+      "dated": true,
+      "match": [
+        { "as": "w", "relation": ["warned"], "object": "knower", "party": true },
+        { "as": "a", "relation": ["denied", "said", "decided", "approved"] }
+      ],
+      "where": ["w before a", "within(w, a, 5)", "circle(knower) has a.subject"],
+      "fixture": "patterns/warned-then-acted.json"
+    },
+    {
+      "id": "timing.knew-then-acted",
+      "name": "knew-then",
+      "title": "{knower} was warned or knew ({w.date}), then {a.subject} {a.phrase} {a.target} ({a.date})",
+      "why": "Knowledge before a public statement or decision. Check what was said or done, and what was known at that moment.",
+      "strength": 2,
+      "dated": true,
+      "match": [
+        { "as": "w", "relation": ["family:warning"], "subject": "knower" },
+        { "as": "a", "relation": ["denied", "said", "decided", "approved"] }
+      ],
+      "where": [{ "not": ["w.relation is warned", "w has party"] }, "w before a", "within(w, a, 5)", "circle(knower) has a.subject"],
+      "fixture": "patterns/knew-then-acted.json"
+    },
+    {
+      "id": "timing.revolving-door",
+      "name": "revolving-door",
+      "title": "{j.subject} {j.phrase} {j.object} ({j.date}) and {o.subject} {o.phrase} {o.object} ({o.date})",
+      "why": "A job with a party and oversight of the same party, close in time.",
+      "strength": 2,
+      "dated": true,
+      "match": [
+        { "as": "j", "relation": ["works_for", "leads"], "subject": "worker", "object": "employer", "party": true },
+        { "as": "o", "relation": ["regulates", "approved", "decided", "investigated"], "subject": "overseer", "object": "employer" }
+      ],
+      "where": ["within(j, o, 6)", "circle(overseer) has worker", { "any": [["j before o"], ["o before j"]] }],
+      "fixture": "patterns/revolving-door.json"
+    }
+  ]
+}
