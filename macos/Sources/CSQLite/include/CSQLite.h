@@ -4,6 +4,11 @@
 //   (SHA-256 0a9c8e34352dad46006aa82836d5383bff9dc6bc9ce5a60553c05aa30e6ad1f9)
 // https://github.com/asg017/sqlite-vec/releases/download/v0.1.9/sqlite-vec-0.1.9-amalgamation.tar.gz
 //   (SHA-256 3acd67cb4aff080c7050926fd3cf8227905fe5b7ee3829d8ee5024ab1283cf61)
+// Everything here is compiled into the package (SQLITE_CORE), also when Swift imports this header:
+// without it sqlite-vec.h would pull in the SDK's sqlite3ext.h and Apple's SQLite3 module.
+#ifndef SQLITE_CORE
+#define SQLITE_CORE 1
+#endif
 #include "sqlite3.h"
 #include "sqlite-vec.h"
 
