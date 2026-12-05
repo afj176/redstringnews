@@ -260,7 +260,7 @@ public static class Brainstorm
         foreach (var f in c.Graph.Facts)
             if (!facts.Contains(f) && (c.Actors.Contains(f.Subject) || f.Object > 0 && c.Actors.Contains(f.Object)))
                 facts.Add(f);
-        return string.Join("\n", facts.Take(60).Select(f => "- " + f.Sentence + (f.Date != "" ? $" ({f.Date})" : "")));
+        return string.Join("\n", facts.Take(60).Select(f => "- " + f.Sentence));
     }
 
     /// <summary>Asks the model to brainstorm about a case (learn.md 4.3).</summary>

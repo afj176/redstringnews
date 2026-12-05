@@ -62,7 +62,7 @@ Otherwise:
 any)**, the packs', the harvested schemes (when any), the library; then the brainstorm's links
 (§4.2, when the case has ideas) as one more set; then the cap (`connections.md`).
 
-The learned set's links whose facts, as a set, are those of a link of the case that an editor
+The learned set's links whose facts, as a set, (sorted fact ids) are those of a link of the case that an editor
 accepted or dismissed (`Desk.RuledLinks(case)`) are dropped: a learned pattern finding the link it
 was learned from is not news.
 
@@ -77,8 +77,9 @@ was learned from is not news.
    neighbours.
 2. The case's parties are those of the case's facts (`InCase`), each subject then object, in order
    of first appearance. Only parties of kind `person` or `organization` (`context.Kind`) predict.
-3. For each such party `a`, in that order, the **candidates** are every neighbour of every
-   neighbour of `a` that is not a hub, ascending by id. A candidate `b` is skipped when it is `a`,
+3. For each such party `a`, in that order, the **candidates** are every neighbour of each
+   neighbour `n` of `a`, skipping `n` when `n` is a hub (the candidate itself may be one), ascending
+   by id. A candidate `b` is skipped when it is `a`,
    a neighbour of `a`, not a `person` or `organization`, or a pair of `a` and `b` (either way
    round) was considered before.
 4. **Common** = the neighbours of `a` (ascending) that are neighbours of `b` and not hubs. With
@@ -155,7 +156,7 @@ not be brainstormed: <message>`, and the case goes on.
 ### 4.4 What the model is shown
 
 The case's facts, then every other usable fact that touches a party of the case (`Actors`), in
-the graph's order, at most 60, each `- <sentence>`, with ` (<date>)` when it has a date, joined by
+the graph's order, at most 60, each `- <sentence>` (the fact's sentence, which carries its date and modality), joined by
 `\n`.
 
 ---
