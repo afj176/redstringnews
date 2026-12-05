@@ -7,12 +7,14 @@ use crate::desk::Desk;
 use crate::memory::{Fact, Link};
 use crate::text::re;
 use crate::{Error, Result};
+use regex::Regex;
 use serde_json::{Map, Value};
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
-use std::sync::OnceLock;
+use std::rc::Rc;
+use std::sync::{LazyLock, OnceLock};
 
-/// One slot of a pattern's `match`: it takes one fact.
+/// One slot of a pattern's `match`: it takes one fact (or, when absent, must find none).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Slot {
     pub as_: String,
@@ -20,25 +22,19 @@ pub struct Slot {
     pub subject: String,
     pub object: String,
     pub party: bool,
+    pub absent: bool,
+    pub either: bool,
 }
 
-/// One test of a pattern's `where`.
+/// One test of a pattern's `where`: an operation with its arguments, or a group (`any`, `not`).
 #[derive(Clone, Debug, PartialEq)]
-pub enum Test {
-    /// `a before b`
-    Before(String, String),
-    /// `within(a, b, n)`
-    Within(String, String, f64),
-    /// `circle(r) has x`
-    Circle(String, String),
-    /// `s.relation is k`
-    Relation(String, String),
-    /// `s has party`
-    Party(String),
-    /// `{"any": [[…], […]]}`
-    Any(Vec<Vec<Test>>),
-    /// `{"not": […]}`
-    Not(Vec<Test>),
+pub struct Test {
+    pub op: String,
+    pub args: Vec<String>,
+    pub n: f64,
+    pub groups: Vec<Vec<Test>>,
+    /// The arguments that must name slots of the pattern.
+    slot_args: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -55,6 +51,8 @@ pub struct Pattern {
     /// Every field the language does not know: an operator's parameters.
     pub params: Map<String, Value>,
     pub fixture: String,
+    /// Roles whose parties make the link's signature (empty: its facts do).
+    pub key: Vec<String>,
 }
 
 /// One pattern file: links of one kind, with a limit and an order.
@@ -65,6 +63,18 @@ pub struct Set {
     pub order: String,
     pub patterns: Vec<Pattern>,
 }
+
+/// A breaker written as data (breakers.md 6): a search run for each link, fact, pair or party.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Rule {
+    pub pattern: Pattern,
+    pub each: String,
+    pub kinds: Vec<String>,
+    pub prefixes: Vec<String>,
+    pub none: bool,
+}
+
+const LINK_SLOTS: [&str; 9] = ["l1", "l2", "l3", "l4", "l5", "l6", "l7", "l8", "l9"];
 
 /// What a case gives the engine: the facts, its parties, and how to describe sources.
 pub struct Context<'a> {
@@ -78,9 +88,16 @@ pub struct Context<'a> {
     pub case_of: HashMap<i64, String>,
     pub in_case: Vec<Fact>,
     pub desk: Option<&'a Desk>,
+    /// The parties on the case's board.
+    pub board: HashSet<i64>,
     /// What breakers weigh links by; without it links are not judged (pattern fixtures).
     pub evidence: Option<crate::breakers::Evidence<'a>>,
-    circles: RefCell<HashMap<i64, HashSet<i64>>>,
+    /// A party's finer kind (`actors.fine`); "" when unknown.
+    pub fine: Box<dyn Fn(i64) -> String + 'a>,
+    circles: RefCell<HashMap<i64, Rc<HashSet<i64>>>>,
+    wide: RefCell<HashMap<(i64, String), Rc<HashSet<i64>>>>,
+    kinds: OnceCell<HashMap<i64, String>>,
+    touching: OnceCell<HashMap<i64, Vec<usize>>>,
 }
 
 impl<'a> Context<'a> {
@@ -96,12 +113,73 @@ impl<'a> Context<'a> {
         desk: Option<&'a Desk>,
     ) -> Context<'a> {
         let actor_set = actors.iter().copied().collect();
-        Context { graph, actors, actor_set, ends, case_sources, titles, case_of, in_case, desk, evidence: None, circles: RefCell::new(HashMap::new()) }
+        Context {
+            graph,
+            actors,
+            actor_set,
+            ends,
+            case_sources,
+            titles,
+            case_of,
+            in_case,
+            desk,
+            board: HashSet::new(),
+            evidence: None,
+            fine: Box::new(|_| String::new()),
+            circles: RefCell::new(HashMap::new()),
+            wide: RefCell::new(HashMap::new()),
+            kinds: OnceCell::new(),
+            touching: OnceCell::new(),
+        }
     }
 
-    fn in_circle(&self, actor: i64, party: i64) -> bool {
-        let mut circles = self.circles.borrow_mut();
-        circles.entry(actor).or_insert_with(|| connections::circle(&self.graph, actor)).contains(&party)
+    /// A party's finer kind; "" when unknown.
+    pub fn fine(&self, id: i64) -> String {
+        (self.fine)(id)
+    }
+
+    /// A party's circle ([`connections::circle`]), worked out once.
+    pub fn circle(&self, actor: i64) -> Rc<HashSet<i64>> {
+        self.circles.borrow_mut().entry(actor).or_insert_with(|| Rc::new(connections::circle(&self.graph, actor))).clone()
+    }
+
+    /// The time-aware circle of patterns.md 4.2, at a date.
+    pub fn circle_at(&self, actor: i64, date: &str) -> Rc<HashSet<i64>> {
+        self.wide
+            .borrow_mut()
+            .entry((actor, date.to_string()))
+            .or_insert_with(|| Rc::new(connections::wide_circle(&self.graph, actor, date)))
+            .clone()
+    }
+
+    /// A party's kind, from the first usable fact that names it.
+    pub fn kind(&self, party: i64) -> &str {
+        let kinds = self.kinds.get_or_init(|| {
+            let mut kinds = HashMap::new();
+            for f in &self.graph.facts {
+                kinds.entry(f.subject).or_insert_with(|| f.subject_kind.clone());
+                if f.object > 0 {
+                    kinds.entry(f.object).or_insert_with(|| f.object_kind.clone());
+                }
+            }
+            kinds
+        });
+        kinds.get(&party).map_or("", String::as_str)
+    }
+
+    /// Usable facts naming the party as subject or object, in fact order.
+    pub fn touching(&self, party: i64) -> impl Iterator<Item = &Fact> {
+        let touching = self.touching.get_or_init(|| {
+            let mut map: HashMap<i64, Vec<usize>> = HashMap::new();
+            for (i, f) in self.graph.facts.iter().enumerate() {
+                map.entry(f.subject).or_default().push(i);
+                if f.object > 0 && f.object != f.subject {
+                    map.entry(f.object).or_default().push(i);
+                }
+            }
+            map
+        });
+        touching.get(&party).map(Vec::as_slice).unwrap_or(&[]).iter().map(|&i| &self.graph.facts[i])
     }
 }
 
@@ -131,39 +209,113 @@ fn str_of(v: &Value, key: &str) -> String {
     }
 }
 
+fn strings_of(v: &Value, key: &str) -> Vec<String> {
+    v.get(key)
+        .and_then(Value::as_array)
+        .map(|a| a.iter().map(|x| x.as_str().map_or_else(|| x.to_string(), str::to_string)).collect())
+        .unwrap_or_default()
+}
+
 /// One pattern file, parsed.
 pub fn read_set(file: &Value) -> Result<Set> {
     let limit = file.get("limit").and_then(Value::as_u64).ok_or_else(|| Error::InvalidData("A pattern set has no limit".into()))?;
     let patterns = file.get("patterns").and_then(Value::as_array).ok_or_else(|| Error::InvalidData("A pattern set has no patterns".into()))?;
-    Ok(Set { kind: str_of(file, "kind"), limit: limit as usize, order: str_of(file, "order"), patterns: patterns.iter().map(read_pattern).collect::<Result<_>>()? })
+    Ok(Set {
+        kind: str_of(file, "kind"),
+        limit: limit as usize,
+        order: str_of(file, "order"),
+        patterns: patterns.iter().map(|p| read_pattern(p, &HashSet::new())).collect::<Result<_>>()?,
+    })
 }
 
-const KNOWN: [&str; 10] = ["id", "name", "title", "why", "strength", "dated", "match", "where", "operator", "fixture"];
+/// A breaker rule (breakers.md 6), parsed.
+pub fn read_rule(o: &Value) -> Result<Rule> {
+    let id = str_of(o, "id");
+    let each = str_of(o, "each");
+    if !matches!(each.as_str(), "link" | "fact" | "pair" | "party") {
+        return Err(Error::InvalidData(format!("Unknown each {each} in {id}")));
+    }
+    let mut preset: HashSet<String> = LINK_SLOTS.iter().map(|s| s.to_string()).collect();
+    if each == "fact" || each == "pair" {
+        preset.insert("f".into());
+    }
+    if each == "pair" {
+        preset.insert("f2".into());
+    }
+    let pattern = read_pattern(
+        &serde_json::json!({
+            "id": id,
+            "match": o.get("match").cloned().unwrap_or(Value::Array(Vec::new())),
+            "where": o.get("where").cloned().unwrap_or(Value::Array(Vec::new())),
+        }),
+        &preset,
+    )?;
+    if pattern.match_.iter().any(|m| preset.contains(&m.as_)) {
+        return Err(Error::InvalidData(format!("A rule slot takes a given name in {id}")));
+    }
+    Ok(Rule { pattern, each, kinds: strings_of(o, "kinds"), prefixes: strings_of(o, "patterns"), none: o.get("none").and_then(Value::as_bool).unwrap_or(false) })
+}
 
-fn read_pattern(p: &Value) -> Result<Pattern> {
+const KNOWN: [&str; 11] = ["id", "name", "title", "why", "strength", "dated", "match", "where", "operator", "fixture", "key"];
+
+/// Reads a pattern; `preset` names slots a breaker rule is given (breakers.md 6).
+fn read_pattern(p: &Value, preset: &HashSet<String>) -> Result<Pattern> {
     let obj = p.as_object().ok_or_else(|| Error::InvalidData("A pattern is not an object".into()))?;
+    let id = str_of(p, "id");
     let params: Map<String, Value> = obj.iter().filter(|(k, _)| !KNOWN.contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect();
     let mut match_ = Vec::new();
     for s in p.get("match").and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[]) {
         let relation = s
             .get("relation")
             .and_then(Value::as_array)
-            .ok_or_else(|| Error::InvalidData(format!("A slot of {} has no relation", str_of(p, "id"))))?
+            .ok_or_else(|| Error::InvalidData(format!("A slot of {id} has no relation")))?
             .iter()
             .map(|r| r.as_str().map_or_else(|| r.to_string(), str::to_string))
             .collect();
+        let flag = |key: &str| s.get(key).and_then(Value::as_bool).unwrap_or(false);
         match_.push(Slot {
             as_: str_of(s, "as"),
             relation,
             subject: str_of(s, "subject"),
             object: str_of(s, "object"),
-            party: s.get("party").and_then(Value::as_bool).unwrap_or(false),
+            party: flag("party"),
+            absent: flag("absent"),
+            either: flag("either"),
         });
     }
     let where_ = p.get("where").and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[]).iter().map(read_test).collect::<Result<Vec<_>>>()?;
-    let pattern = Pattern {
-        id: str_of(p, "id"),
-        name: str_of(p, "name"),
+    let slot_names: HashSet<&str> = match_.iter().map(|m| m.as_.as_str()).chain(preset.iter().map(String::as_str)).collect();
+    let absent: HashSet<&str> = match_.iter().filter(|m| m.absent).map(|m| m.as_.as_str()).collect();
+    if match_.iter().skip_while(|m| !m.absent).any(|m| !m.absent) || (!match_.is_empty() && match_[0].absent && preset.is_empty()) {
+        return Err(Error::InvalidData(format!("Absent slots come last, after at least one other, in {id}")));
+    }
+    fn known(t: &Test, id: &str, slot_names: &HashSet<&str>, absent: &HashSet<&str>) -> Result<()> {
+        for g in &t.groups {
+            for x in g {
+                known(x, id, slot_names, absent)?;
+            }
+        }
+        let named = slots_of(t);
+        for x in &t.slot_args {
+            if !slot_names.contains(x.as_str()) {
+                return Err(Error::InvalidData(format!("Test names no slot of {id}: {x}")));
+            }
+        }
+        if named.iter().filter(|x| absent.contains(x.as_str())).count() > 1 {
+            return Err(Error::InvalidData(format!("A test names two absent slots in {id}")));
+        }
+        Ok(())
+    }
+    for t in &where_ {
+        known(t, &id, &slot_names, &absent)?;
+    }
+    let name = match str_of(p, "name") {
+        n if n.is_empty() => id.clone(),
+        n => n,
+    };
+    Ok(Pattern {
+        id,
+        name,
         title: str_of(p, "title"),
         why: str_of(p, "why"),
         strength: p.get("strength").and_then(Value::as_f64).unwrap_or(1.0),
@@ -173,27 +325,68 @@ fn read_pattern(p: &Value) -> Result<Pattern> {
         operator: str_of(p, "operator"),
         params,
         fixture: str_of(p, "fixture"),
-    };
-    // A test naming a slot the pattern does not have cannot be read either.
-    let slots: HashSet<&str> = pattern.match_.iter().map(|s| s.as_.as_str()).collect();
-    if !pattern.where_.iter().all(|t| names_ok(t, &slots)) {
-        return Err(Error::InvalidData(format!("A test of {} names a slot it does not have", pattern.id)));
-    }
-    Ok(pattern)
+        key: strings_of(p, "key"),
+    })
 }
 
-fn names_ok(t: &Test, slots: &HashSet<&str>) -> bool {
-    let slot_of = |x: &str| match x.split_once('.') {
-        Some((s, _)) => slots.contains(s),
-        None => true,
-    };
-    match t {
-        Test::Before(a, b) | Test::Within(a, b, _) => slots.contains(a.as_str()) && slots.contains(b.as_str()),
-        Test::Circle(_, x) => slot_of(x),
-        Test::Relation(s, _) | Test::Party(s) => slots.contains(s.as_str()),
-        Test::Any(groups) => groups.iter().flatten().all(|x| names_ok(x, slots)),
-        Test::Not(list) => list.iter().all(|x| names_ok(x, slots)),
-    }
+/// Test forms: a pattern, the operation it reads as, which groups are arguments, and which is
+/// the number.
+static FORMS: LazyLock<Vec<(Regex, &'static str, Vec<usize>, usize)>> = LazyLock::new(|| {
+    const X: &str = r"(\w+(?:\.(?:subject|object))?)";
+    const NUM: &str = r"([0-9]+(?:\.[0-9]+)?)";
+    let forms: Vec<(String, &str, Vec<usize>, usize)> = vec![
+        (r"^(\w+) before (\w+)$".into(), "before", vec![1, 2], 0),
+        (r"^(\w+) after (\w+)$".into(), "after", vec![1, 2], 0),
+        (format!(r"^within\((\w+), (\w+), {NUM}\)$"), "within", vec![1, 2], 3),
+        (format!(r"^within-days\((\w+), (\w+), {NUM}\)$"), "within-days", vec![1, 2], 3),
+        (r"^(\w+) same-day (\w+)$".into(), "same-day", vec![1, 2], 0),
+        (r"^(\w+) during (\w+)$".into(), "during", vec![1, 2], 0),
+        (r"^(\w+) ended-before (\w+)$".into(), "ended-before", vec![1, 2], 0),
+        (r"^weekend\((\w+)\)$".into(), "weekend", vec![1], 0),
+        (r"^friday\((\w+)\)$".into(), "friday", vec![1], 0),
+        (r"^(\w+)\.relation is (\w+)$".into(), "relation", vec![1, 2], 0),
+        (r"^(\w+)\.relation is (\w+)\.relation$".into(), "same-relation", vec![1, 2], 0),
+        (r"^(\w+)\.relation in ([\w:]+(?: or [\w:]+)*)$".into(), "relation-in", vec![1, 2], 0),
+        (format!(r"^since-end\((\w+), (\w+)\) (>=|<=) {NUM}$"), "since-end", vec![1, 2, 3], 4),
+        (r"^currency\((\w+)\) is not currency\((\w+)\)$".into(), "currency-differs", vec![1, 2], 0),
+        (format!(r"^kind\({X}\) is kind\({X}\)$"), "same-kind", vec![1, 2], 0),
+        (r"^(\w+)\.modality is (\w+)$".into(), "modality", vec![1, 2], 0),
+        (r"^(\w+)\.(role|phrase|quote|value|place|amount) has ([a-z0-9 '$.-]+(?: or [a-z0-9 '$.-]+)*)$".into(), "has", vec![1, 2, 3], 0),
+        (r"^(\w+)\.place is (\w+)\.place$".into(), "same-place", vec![1, 2], 0),
+        (r"^(\w+) has party$".into(), "party", vec![1], 0),
+        (r"^amount\((\w+)\) round$".into(), "round", vec![1], 0),
+        (format!(r"^amount\((\w+)\) >= {NUM}$"), "amount>=", vec![1], 2),
+        (format!(r"^amount\((\w+)\) <= {NUM}$"), "amount<=", vec![1], 2),
+        (format!(r"^amount\((\w+)\) under {NUM}$"), "under", vec![1], 2),
+        (r"^amount\((\w+)\) near amount\((\w+)\)$".into(), "near", vec![1, 2], 0),
+        (format!(r"^amount\((\w+)\) >= {NUM} x amount\((\w+)\)$"), "times", vec![1, 3], 2),
+        (r"^(\w+)\.status is (\w+)$".into(), "status", vec![1, 2], 0),
+        (format!(r"^circle\((\w+)\) has {X}$"), "circle", vec![1, 2], 0),
+        (format!(r"^circle\((\w+) at (\w+)\) has {X}$"), "circle-at", vec![1, 2, 3], 0),
+        (format!(r"^{X} is not {X}$"), "is-not", vec![1, 2], 0),
+        (format!(r"^{X} is {X}$"), "is", vec![1, 2], 0),
+        (format!(r"^kind\({X}\) is (\w+)$"), "kind", vec![1, 2], 0),
+        (format!(r"^fine\({X}\) is ([a-z /-]+)$"), "fine", vec![1, 2], 0),
+        (format!(r"^{X} in case$"), "in-case", vec![1], 0),
+        (format!(r"^{X} on board$"), "on-board", vec![1], 0),
+        (format!(r"^degree\({X}\) >= {NUM}$"), "degree>=", vec![1], 2),
+        (format!(r"^degree\({X}\) <= {NUM}$"), "degree<=", vec![1], 2),
+        (
+            format!(
+                r"^(count|either)\(([\w:=]+), (any|\w+(?:\.(?:subject|object))?), (any|\w+(?:\.(?:subject|object))?), (facts|dates|families|relations|subjects|objects|sources)\) (>=|<=) {NUM}$"
+            ),
+            "count",
+            vec![1, 2, 3, 4, 5, 6],
+            7,
+        ),
+    ];
+    forms.into_iter().map(|(f, op, args, n)| (Regex::new(&f).expect("test form"), op, args, n)).collect()
+});
+
+fn new_test(op: &str, args: Vec<String>, n: f64, groups: Vec<Vec<Test>>) -> Test {
+    let mut t = Test { op: op.to_string(), args, n, groups, slot_args: Vec::new() };
+    t.slot_args = slot_args(&t);
+    t
 }
 
 /// One entry of `where`, parsed.
@@ -204,32 +397,55 @@ pub fn read_test(node: &Value) -> Result<Test> {
                 .iter()
                 .map(|l| l.as_array().ok_or_else(|| Error::InvalidData(format!("Unknown test group {node}")))?.iter().map(read_test).collect::<Result<Vec<_>>>())
                 .collect::<Result<Vec<_>>>()?;
-            return Ok(Test::Any(lists));
+            return Ok(new_test("any", Vec::new(), 0.0, lists));
         }
         if let Some(Value::Array(not)) = group.get("not") {
-            return Ok(Test::Not(not.iter().map(read_test).collect::<Result<_>>()?));
+            return Ok(new_test("not", Vec::new(), 0.0, vec![not.iter().map(read_test).collect::<Result<_>>()?]));
         }
         return Err(Error::InvalidData(format!("Unknown test group {node}")));
     }
     let s = node.as_str().map_or_else(|| node.to_string(), str::to_string);
-    let g = |c: &regex::Captures, i: usize| c.get(i).map_or(String::new(), |m| m.as_str().to_string());
-    if let Some(c) = re!(r"^(\w+) before (\w+)$").captures(&s) {
-        return Ok(Test::Before(g(&c, 1), g(&c, 2)));
-    }
-    if let Some(c) = re!(r"^within\((\w+), (\w+), ([0-9]+(?:\.[0-9]+)?)\)$").captures(&s) {
-        let n = g(&c, 3).parse::<f64>().map_err(|_| Error::InvalidData(format!("Unknown test {s}")))?;
-        return Ok(Test::Within(g(&c, 1), g(&c, 2), n));
-    }
-    if let Some(c) = re!(r"^circle\((\w+)\) has (\w+(?:\.(?:subject|object))?)$").captures(&s) {
-        return Ok(Test::Circle(g(&c, 1), g(&c, 2)));
-    }
-    if let Some(c) = re!(r"^(\w+)\.relation is (\w+)$").captures(&s) {
-        return Ok(Test::Relation(g(&c, 1), g(&c, 2)));
-    }
-    if let Some(c) = re!(r"^(\w+) has party$").captures(&s) {
-        return Ok(Test::Party(g(&c, 1)));
+    for (form, op, args, number) in FORMS.iter() {
+        if let Some(m) = form.captures(&s) {
+            let g = |i: usize| m.get(i).map_or(String::new(), |x| x.as_str().to_string());
+            let n = if *number > 0 { g(*number).parse::<f64>().map_err(|_| Error::InvalidData(format!("Unknown test {s}")))? } else { 0.0 };
+            return Ok(new_test(op, args.iter().map(|&i| g(i)).collect(), n, Vec::new()));
+        }
     }
     Err(Error::InvalidData(format!("Unknown test {s}")))
+}
+
+fn slot_part(x: &str) -> &str {
+    x.find('.').map_or("", |i| &x[..i])
+}
+
+/// The arguments of a test that must name slots of the pattern.
+fn slot_args(t: &Test) -> Vec<String> {
+    let a = &t.args;
+    let keep = |v: Vec<&str>| v.into_iter().filter(|x| !x.is_empty()).map(str::to_string).collect();
+    match t.op.as_str() {
+        "before" | "after" | "within" | "within-days" | "same-day" | "during" | "ended-before" | "same-place" | "near" | "same-relation" | "since-end"
+        | "currency-differs" | "times" => vec![a[0].clone(), a[1].clone()],
+        "weekend" | "friday" | "relation" | "relation-in" | "modality" | "status" | "has" | "party" | "round" | "amount>=" | "amount<=" | "under" => {
+            vec![a[0].clone()]
+        }
+        "circle-at" => keep(vec![a[1].as_str(), slot_part(&a[2])]),
+        "circle" | "is" | "is-not" | "same-kind" => keep(vec![slot_part(&a[0]), slot_part(&a[1])]),
+        "kind" | "fine" | "in-case" | "on-board" | "degree>=" | "degree<=" => keep(vec![slot_part(&a[0])]),
+        "count" => keep(vec![slot_part(&a[2]), slot_part(&a[3]), a[1].strip_prefix('=').unwrap_or("")]),
+        _ => Vec::new(),
+    }
+}
+
+/// Every slot a test (and its groups) names.
+fn slots_of(t: &Test) -> HashSet<String> {
+    let mut set: HashSet<String> = t.slot_args.iter().cloned().collect();
+    for g in &t.groups {
+        for x in g {
+            set.extend(slots_of(x));
+        }
+    }
+    set
 }
 
 /// Every link a set makes for the context: in pattern order, each signature once, weighed by
@@ -272,8 +488,9 @@ fn param_f64(p: &Pattern, key: &str, fallback: f64) -> f64 {
     p.params.get(key).and_then(Value::as_f64).unwrap_or(fallback)
 }
 
-fn fits(relation: &str, entries: &[String]) -> bool {
+fn fits<S: AsRef<str>>(relation: &str, entries: &[S]) -> bool {
     entries.iter().any(|e| {
+        let e = e.as_ref();
         e == "any"
             || e == relation
             || e.strip_prefix("family:").is_some_and(|x| crate::facts::family(relation) == x)
@@ -281,149 +498,541 @@ fn fits(relation: &str, entries: &[String]) -> bool {
     })
 }
 
-struct State<'p> {
-    slots: Vec<Fact>,
-    roles: HashMap<String, i64>,
-    names: HashMap<&'p str, usize>,
+fn names_of(match_: &[Slot]) -> HashMap<String, usize> {
+    let mut names = HashMap::new();
+    for (i, s) in match_.iter().enumerate() {
+        names.insert(s.as_.clone(), i);
+    }
+    names
 }
 
 fn matches(set: &Set, p: &Pattern, c: &Context) -> Vec<Link> {
-    let candidates: Vec<Vec<&Fact>> = p
-        .match_
-        .iter()
-        .enumerate()
-        .map(|(i, s)| {
-            c.graph
-                .facts
-                .iter()
-                .filter(|f| {
-                    fits(&f.relation, &s.relation)
-                        && ((!s.party && s.object.is_empty()) || f.object > 0)
-                        && (!p.dated || crate::text::len16(&f.date) >= 4)
-                        && (i > 0 || c.actor_set.contains(&f.subject) || c.actor_set.contains(&f.object))
-                })
-                .collect()
-        })
-        .collect();
-    let mut names = HashMap::new();
-    for (i, s) in p.match_.iter().enumerate() {
-        names.insert(s.as_.as_str(), i);
+    let names = names_of(&p.match_);
+    let mut links: Vec<Link> = Vec::new();
+    let pinned = vec![None; p.match_.len()];
+    for (slots, roles) in search(p, c, &pinned, &HashMap::new(), true, usize::MAX) {
+        let link = make(set, p, &slots, &names, &roles, c);
+        if !links.iter().any(|l| l.signature == link.signature) {
+            links.push(link);
+        }
     }
-    let mut state = State { slots: Vec::with_capacity(p.match_.len()), roles: HashMap::new(), names };
-    let mut links = Vec::new();
-    bind(0, set, p, c, &candidates, &mut state, &mut links);
     links
 }
 
-fn bind(i: usize, set: &Set, p: &Pattern, c: &Context, candidates: &[Vec<&Fact>], st: &mut State, links: &mut Vec<Link>) {
-    if i == p.match_.len() {
-        if p.where_.iter().all(|t| passes(t, st, c)) {
-            links.push(make(set, p, st, c));
-        }
-        return;
+type Found<'x> = (Vec<&'x Fact>, HashMap<String, i64>);
+
+struct Search<'s, 'x, 'c> {
+    p: &'s Pattern,
+    c: &'x Context<'c>,
+    pinned: &'s [Option<&'x Fact>],
+    anchor: bool,
+    max: usize,
+    everything: Vec<Option<Vec<&'x Fact>>>,
+    present: usize,
+    slots: Vec<Option<&'x Fact>>,
+    roles: HashMap<String, i64>,
+    names: HashMap<String, usize>,
+    plain: Vec<&'s Test>,
+    absent_tests: Vec<Vec<&'s Test>>,
+    found: Vec<Found<'x>>,
+}
+
+/// Every way the pattern's present slots fill, in search order: slot by slot, candidate facts in
+/// fact order, each fact as written before reversed. A pinned slot holds the one fact given; a
+/// fact fills one unpinned slot at most and never one a pinned slot holds. Roles in `given`
+/// start bound. With `anchor` the first slot's fact must touch the case's parties. Stops after
+/// `max` results.
+fn search<'x>(p: &Pattern, c: &'x Context, pinned: &[Option<&'x Fact>], given: &HashMap<String, i64>, anchor: bool, max: usize) -> Vec<Found<'x>> {
+    let names = names_of(&p.match_);
+    let absent_names: HashSet<&str> = p.match_.iter().filter(|s| s.absent).map(|s| s.as_.as_str()).collect();
+    let plain = p.where_.iter().filter(|t| !slots_of(t).iter().any(|x| absent_names.contains(x.as_str()))).collect();
+    let absent_tests = p.match_.iter().map(|s| if s.absent { p.where_.iter().filter(|t| slots_of(t).contains(&s.as_)).collect() } else { Vec::new() }).collect();
+    let mut s = Search {
+        p,
+        c,
+        pinned,
+        anchor,
+        max,
+        everything: vec![None; p.match_.len()],
+        present: p.match_.iter().filter(|s| !s.absent).count(),
+        slots: vec![None; p.match_.len()],
+        roles: given.clone(),
+        names,
+        plain,
+        absent_tests,
+        found: Vec::new(),
+    };
+    s.bind(0);
+    s.found
+}
+
+impl<'s, 'x, 'c> Search<'s, 'x, 'c> {
+    fn fit(&self, i: usize, f: &Fact) -> bool {
+        let s = &self.p.match_[i];
+        fits(&f.relation, &s.relation)
+            && ((!s.party && s.object.is_empty()) || f.object > 0)
+            && (!self.p.dated || crate::text::len16(&f.date) >= 4)
+            && (!self.anchor || i > 0 || self.c.actor_set.contains(&f.subject) || self.c.actor_set.contains(&f.object))
     }
-    let slot = &p.match_[i];
-    for &f in &candidates[i] {
-        if st.slots.iter().any(|x| x.id == f.id) {
-            continue;
+
+    /// A slot's candidates, in fact order. When its subject or object role is already bound
+    /// only facts touching that party can fit, so only those are looked at: the search finds
+    /// the same things in the same order.
+    fn candidates(&mut self, i: usize) -> Vec<&'x Fact> {
+        if let Some(f) = self.pinned[i] {
+            return vec![f];
         }
-        let mut bound: Vec<String> = Vec::new();
-        let mut role = |st: &mut State, role: &str, party: i64| -> bool {
+        let p = self.p;
+        let s = &p.match_[i];
+        let bound = if !s.subject.is_empty() && self.roles.contains_key(&s.subject) {
+            Some(self.roles[&s.subject])
+        } else if !s.object.is_empty() && self.roles.contains_key(&s.object) {
+            Some(self.roles[&s.object])
+        } else {
+            None
+        };
+        let c = self.c;
+        if let Some(party) = bound {
+            return c.touching(party).filter(|f| self.fit(i, f)).collect();
+        }
+        if self.everything[i].is_none() {
+            let all = c.graph.facts.iter().filter(|f| self.fit(i, f)).collect();
+            self.everything[i] = Some(all);
+        }
+        self.everything[i].clone().unwrap_or_default()
+    }
+
+    /// A slot that may match either way round binds its roles to the fact as written, then
+    /// reversed; the fact itself stays as written.
+    fn ways(&self, i: usize, facts: Vec<&'x Fact>) -> Vec<(&'x Fact, bool)> {
+        let either = self.p.match_[i].either;
+        let mut out = Vec::with_capacity(facts.len());
+        for f in facts {
+            out.push((f, false));
+            if either && f.object > 0 && f.object != f.subject {
+                out.push((f, true));
+            }
+        }
+        out
+    }
+
+    fn try_bind(&mut self, i: usize, f: &Fact, flip: bool, bound: &mut Vec<String>) -> bool {
+        let p = self.p;
+        let slot = &p.match_[i];
+        let roles = &mut self.roles;
+        let mut role = |role: &str, party: i64| -> bool {
             if role.is_empty() {
                 return true;
             }
-            if let Some(&had) = st.roles.get(role) {
+            if let Some(&had) = roles.get(role) {
                 return had == party;
             }
-            st.roles.insert(role.to_string(), party);
+            roles.insert(role.to_string(), party);
             bound.push(role.to_string());
             true
         };
-        if role(st, &slot.subject, f.subject) && role(st, &slot.object, f.object) {
-            st.slots.push(f.clone());
-            bind(i + 1, set, p, c, candidates, st, links);
-            st.slots.pop();
+        if flip { role(&slot.subject, f.object) && role(&slot.object, f.subject) } else { role(&slot.subject, f.subject) && role(&slot.object, f.object) }
+    }
+
+    fn taken(&self, before: usize, f: &Fact) -> bool {
+        self.slots[..before].iter().any(|x| x.is_some_and(|x| x.id == f.id))
+    }
+
+    fn passes_all(&self, tests: &[&Test]) -> bool {
+        tests.iter().all(|t| passes(t, &self.slots, &self.names, &self.roles, self.c))
+    }
+
+    fn exists(&mut self, k: usize) -> bool {
+        let candidates = self.candidates(k);
+        for (f, flip) in self.ways(k, candidates) {
+            if self.taken(self.present, f) {
+                continue;
+            }
+            let mut bound = Vec::new();
+            let mut ok = self.try_bind(k, f, flip, &mut bound);
+            if ok {
+                self.slots[k] = Some(f);
+                ok = self.passes_all(&self.absent_tests[k]);
+            }
+            for r in bound {
+                self.roles.remove(&r);
+            }
+            if ok {
+                return true;
+            }
         }
-        for r in bound {
-            st.roles.remove(&r);
+        false
+    }
+
+    fn bind(&mut self, i: usize) {
+        if self.found.len() >= self.max {
+            return;
+        }
+        if i == self.present {
+            if self.passes_all(&self.plain) && (self.present..self.slots.len()).all(|k| !self.exists(k)) {
+                self.found.push((self.slots[..self.present].iter().map(|f| f.expect("bound slot")).collect(), self.roles.clone()));
+            }
+            return;
+        }
+        let candidates = self.candidates(i);
+        for (f, flip) in self.ways(i, candidates) {
+            if self.pinned[i].is_none() && self.taken(i, f) {
+                continue;
+            }
+            let mut bound = Vec::new();
+            if self.try_bind(i, f, flip, &mut bound) {
+                self.slots[i] = Some(f);
+                self.bind(i + 1);
+            }
+            for r in bound {
+                self.roles.remove(&r);
+            }
+            if self.found.len() >= self.max {
+                return;
+            }
         }
     }
 }
 
-fn slot<'s>(st: &'s State, name: &str) -> &'s Fact {
-    &st.slots[st.names[name]]
-}
-
-fn party(x: &str, st: &State) -> i64 {
+fn party(x: &str, slots: &[Option<&Fact>], names: &HashMap<String, usize>, roles: &HashMap<String, i64>) -> i64 {
     match x.split_once('.') {
-        None => st.roles.get(x).copied().unwrap_or(0),
+        None => roles.get(x).copied().unwrap_or(0),
         Some((s, part)) => {
-            let f = slot(st, s);
+            let f = slots[names[s]].expect("bound slot");
             if part == "subject" { f.subject } else { f.object }
         }
     }
 }
 
-fn passes(t: &Test, st: &State, c: &Context) -> bool {
-    match t {
-        Test::Before(a, b) => connections::before(&slot(st, a).date, &slot(st, b).date),
-        Test::Within(a, b, n) => connections::years(&slot(st, a).date, &slot(st, b).date) <= *n,
-        Test::Circle(r, x) => st.roles.get(r).is_some_and(|&r| c.in_circle(r, party(x, st))),
-        Test::Relation(s, k) => slot(st, s).relation == *k,
-        Test::Party(s) => slot(st, s).object > 0,
-        Test::Any(groups) => groups.iter().any(|g| g.iter().all(|x| passes(x, st, c))),
-        Test::Not(list) => !list.iter().all(|x| passes(x, st, c)),
+/// A sum written in a fact's amount: the first number (commas dropped), times a thousand,
+/// million or billion when a word or letter for one follows; `None` when there is no number.
+pub fn amount(text: &str) -> Option<f64> {
+    let lower = crate::text::lower(text);
+    let m = re!(r"([0-9][0-9,]*(?:\.[0-9]+)?) ?(thousand|million|billion|bn|k|m|b)?\b").captures(&lower)?;
+    let n: f64 = m[1].replace(',', "").parse().ok()?;
+    Some(match m.get(2).map_or("", |x| x.as_str()) {
+        "thousand" | "k" => n * 1e3,
+        "million" | "m" => n * 1e6,
+        "billion" | "bn" | "b" => n * 1e9,
+        _ => n,
+    })
+}
+
+const CURRENCIES: [(&str, &str); 25] = [
+    ("$", "usd"),
+    ("€", "eur"),
+    ("£", "gbp"),
+    ("¥", "jpy"),
+    ("₹", "inr"),
+    ("₽", "rub"),
+    ("usd", "usd"),
+    ("eur", "eur"),
+    ("gbp", "gbp"),
+    ("jpy", "jpy"),
+    ("chf", "chf"),
+    ("cny", "cny"),
+    ("inr", "inr"),
+    ("rub", "rub"),
+    ("dollar", "usd"),
+    ("euro", "eur"),
+    ("pound", "gbp"),
+    ("sterling", "gbp"),
+    ("yen", "jpy"),
+    ("franc", "chf"),
+    ("yuan", "cny"),
+    ("renminbi", "cny"),
+    ("rupee", "inr"),
+    ("rouble", "rub"),
+    ("ruble", "rub"),
+];
+
+/// The currency a sum is written in: the earliest mark or word in the text (lower case), as a
+/// code; "" when none.
+pub fn currency(text: &str) -> &'static str {
+    let lower = crate::text::lower(text);
+    let mut best = (usize::MAX, "");
+    for (mark, code) in CURRENCIES {
+        if let Some(at) = lower.find(mark) {
+            if at < best.0 {
+                best = (at, code);
+            }
+        }
+    }
+    best.1
+}
+
+/// Days since 1970-01-01 of a full date (YYYY-MM-DD); `None` otherwise.
+pub fn days(date: &str) -> Option<i64> {
+    if crate::text::len16(date) != 10 {
+        return None;
+    }
+    let (year, month, day) = connections::when(date)?;
+    if month <= 0 || day <= 0 {
+        return None;
+    }
+    let (month, day) = (month as i64, day as i64);
+    let y = if month <= 2 { year as i64 - 1 } else { year as i64 };
+    let era = (if y >= 0 { y } else { y - 399 }) / 400;
+    let yoe = y - era * 400;
+    let doy = (153 * (month + if month > 2 { -3 } else { 9 }) + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    Some(era * 146097 + doe - 719468)
+}
+
+/// Monday 0 … Sunday 6, for a full date.
+fn weekday(date: &str) -> Option<i64> {
+    days(date).map(|d| ((d + 3) % 7 + 7) % 7)
+}
+
+fn field<'f>(f: &'f Fact, name: &str) -> &'f str {
+    match name {
+        "role" => &f.role,
+        "phrase" => &f.phrase,
+        "quote" => &f.quote,
+        "value" => &f.value,
+        "place" => &f.place,
+        "amount" => &f.amount,
+        _ => "",
     }
 }
 
-fn fill(template: &str, st: &State, c: &Context) -> String {
+fn count(t: &Test, slots: &[Option<&Fact>], names: &HashMap<String, usize>, roles: &HashMap<String, i64>, c: &Context) -> usize {
+    let end = |x: &str| if x == "any" { None } else { Some(party(x, slots, names, roles)) };
+    let (s, o) = (end(&t.args[2]), end(&t.args[3]));
+    let either = t.args[0] == "either";
+    let relation = [match t.args[1].strip_prefix('=') {
+        Some(slot) => slots[names[slot]].expect("bound slot").relation.clone(),
+        None => t.args[1].clone(),
+    }];
+    let pool: Box<dyn Iterator<Item = &Fact> + '_> = match (s, o) {
+        (Some(sp), _) => Box::new(c.touching(sp)),
+        (None, Some(op)) => Box::new(c.touching(op)),
+        _ => Box::new(c.graph.facts.iter()),
+    };
+    let hits: Vec<&Fact> = pool
+        .filter(|f| {
+            fits(&f.relation, &relation)
+                && ((s.is_none_or(|s| f.subject == s) && o.is_none_or(|o| f.object == o)) || (either && s.is_none_or(|s| f.object == s) && o.is_none_or(|o| f.subject == o)))
+        })
+        .collect();
+    match t.args[4].as_str() {
+        "dates" => crate::text::distinct(hits.iter().map(|f| f.date.as_str()).filter(|d| !d.is_empty())).len(),
+        "families" => crate::text::distinct(hits.iter().map(|f| crate::facts::family(&f.relation))).len(),
+        "relations" => crate::text::distinct(hits.iter().map(|f| f.relation.as_str())).len(),
+        "subjects" => crate::text::distinct(hits.iter().map(|f| f.subject)).len(),
+        "objects" => crate::text::distinct(hits.iter().filter(|f| f.object > 0).map(|f| f.object)).len(),
+        "sources" => crate::text::distinct(hits.iter().map(|f| f.source)).len(),
+        _ => hits.len(),
+    }
+}
+
+fn passes(t: &Test, slots: &[Option<&Fact>], names: &HashMap<String, usize>, roles: &HashMap<String, i64>, c: &Context) -> bool {
+    // A test naming a slot with no fact fails.
+    if t.groups.is_empty() && t.slot_args.iter().any(|x| names.get(x).is_none_or(|&at| slots.get(at).is_none_or(Option::is_none))) {
+        return false;
+    }
+    let s = |i: usize| slots[names[&t.args[i]]].expect("bound slot");
+    let p = |i: usize| party(&t.args[i], slots, names, roles);
+    let amt = |i: usize| amount(&s(i).amount);
+    match t.op.as_str() {
+        "same-relation" => s(0).relation == s(1).relation,
+        "relation-in" => fits(&s(0).relation, &t.args[1].split(" or ").collect::<Vec<_>>()),
+        "since-end" => {
+            let (ended, later) = (s(0), s(1));
+            if ended.until.is_empty() || later.date.is_empty() || !connections::before(&ended.until, &later.date) {
+                return false;
+            }
+            let gap = connections::years(&ended.until, &later.date);
+            if t.args[2] == ">=" { gap >= t.n } else { gap <= t.n }
+        }
+        "currency-differs" => {
+            let (c0, c1) = (currency(&s(0).amount), currency(&s(1).amount));
+            !c0.is_empty() && !c1.is_empty() && c0 != c1
+        }
+        "same-kind" => !c.kind(p(0)).is_empty() && c.kind(p(0)) == c.kind(p(1)),
+        "before" => connections::before(&s(0).date, &s(1).date),
+        "after" => connections::before(&s(1).date, &s(0).date),
+        "within" => connections::years(&s(0).date, &s(1).date) <= t.n,
+        "within-days" => match (days(&s(0).date), days(&s(1).date)) {
+            (Some(a), Some(b)) => ((b - a).abs() as f64) <= t.n,
+            _ => false,
+        },
+        "same-day" => crate::text::len16(&s(0).date) == 10 && s(0).date == s(1).date,
+        "during" => {
+            let (x, term) = (s(0), s(1));
+            !x.date.is_empty()
+                && !term.date.is_empty()
+                && !connections::before(&x.date, &term.date)
+                && !(!term.until.is_empty() && connections::before(&term.until, &x.date))
+        }
+        "ended-before" => !s(0).until.is_empty() && connections::before(&s(0).until, &s(1).date),
+        "weekend" => matches!(weekday(&s(0).date), Some(5 | 6)),
+        "friday" => weekday(&s(0).date) == Some(4),
+        "relation" => s(0).relation == t.args[1],
+        "modality" => s(0).modality == t.args[1],
+        "status" => s(0).status == t.args[1],
+        "times" => match (amt(0), amt(1)) {
+            (Some(big), Some(small)) => small > 0.0 && big >= t.n * small,
+            _ => false,
+        },
+        "has" => {
+            let text = crate::text::lower(field(s(0), &t.args[1]));
+            t.args[2].split(" or ").any(|w| text.contains(w))
+        }
+        "same-place" => !s(0).place.is_empty() && crate::ontology::norm(&s(0).place) == crate::ontology::norm(&s(1).place),
+        "party" => s(0).object > 0,
+        "round" => amt(0).is_some_and(|r| r >= 1000.0 && r % 1000.0 == 0.0),
+        "amount>=" => amt(0).is_some_and(|x| x >= t.n),
+        "amount<=" => amt(0).is_some_and(|x| x <= t.n),
+        "under" => amt(0).is_some_and(|u| u < t.n && u >= t.n * 0.9),
+        "near" => match (amt(0), amt(1)) {
+            (Some(n1), Some(n2)) => n1 > 0.0 && n2 > 0.0 && (n1 - n2).abs() <= 0.1 * n1.max(n2),
+            _ => false,
+        },
+        "circle" => roles.get(&t.args[0]).is_some_and(|&r| c.circle(r).contains(&p(1))),
+        "circle-at" => roles.get(&t.args[0]).is_some_and(|&r| c.circle_at(r, &s(1).date).contains(&p(2))),
+        "is" => p(0) > 0 && p(0) == p(1),
+        "is-not" => p(0) != p(1),
+        "kind" => c.kind(p(0)) == t.args[1],
+        "fine" => {
+            let fine = c.fine(p(0));
+            fine == t.args[1] || fine.starts_with(&format!("{}/", t.args[1]))
+        }
+        "in-case" => c.actor_set.contains(&p(0)),
+        "on-board" => c.board.contains(&p(0)),
+        "degree>=" => c.graph.degree.get(&p(0)).copied().unwrap_or(0) as f64 >= t.n,
+        "degree<=" => c.graph.degree.get(&p(0)).copied().unwrap_or(0) as f64 <= t.n,
+        "count" => {
+            let n = count(t, slots, names, roles, c) as f64;
+            if t.args[5] == ">=" { n >= t.n } else { n <= t.n }
+        }
+        "any" => t.groups.iter().any(|g| g.iter().all(|x| passes(x, slots, names, roles, c))),
+        "not" => !t.groups[0].iter().all(|x| passes(x, slots, names, roles, c)),
+        _ => false,
+    }
+}
+
+fn fill(template: &str, slots: &[Option<&Fact>], names: &HashMap<String, usize>, roles: &HashMap<String, i64>, c: &Context) -> String {
     re!(r"\{(\w+)(?:\.(\w+))?\}")
         .replace_all(template, |m: &regex::Captures| {
             let whole = m[0].to_string();
             let name = &m[1];
             let Some(part) = m.get(2) else {
-                return match st.roles.get(name) {
+                return match roles.get(name) {
                     Some(id) => c.graph.names.get(id).cloned().unwrap_or_default(),
                     None => whole,
                 };
             };
-            let Some(&i) = st.names.get(name) else { return whole };
-            let f = &st.slots[i];
+            let Some(&i) = names.get(name) else { return whole };
+            let Some(f) = slots.get(i).copied().flatten() else { return String::new() };
             match part.as_str() {
                 "subject" => f.subject_name.clone(),
                 "object" => f.object_name.clone(),
                 "target" => f.target().to_string(),
                 "phrase" => crate::facts::phrase(&f.relation),
                 "date" => f.date.clone(),
+                "until" => f.until.clone(),
+                "amount" => f.amount.clone(),
+                "place" => f.place.clone(),
+                "role" => f.role.clone(),
+                "value" => f.value.clone(),
                 _ => whole,
             }
         })
         .into_owned()
 }
 
-fn make(set: &Set, p: &Pattern, st: &State, c: &Context) -> Link {
-    let slots = &st.slots;
-    let first = &slots[0];
-    let last = &slots[slots.len() - 1];
+fn make(set: &Set, p: &Pattern, slots: &[&Fact], names: &HashMap<String, usize>, roles: &HashMap<String, i64>, c: &Context) -> Link {
+    let first = slots[0];
+    let last = slots[slots.len() - 1];
     let sources = crate::text::distinct(slots.iter().map(|f| f.source)).len();
-    let spread = if sources == slots.len() && slots.len() > 1 { 1.3 } else { 1.0 };
-    // Left to right, as on Windows: ((1 / (1 + years)) * sources) * rarity * strength.
-    let score = 1.0 / (1.0 + connections::years(&first.date, &last.date)) * spread * c.graph.rarity(first.subject) * p.strength;
-    let mut ids: Vec<i64> = slots.iter().map(|f| f.id).collect();
+    // Only a dated pattern is weighed by time (patterns.md 6).
+    let near = if p.dated { 1.0 / (1.0 + connections::years(&first.date, &last.date)) } else { 1.0 };
+    // Left to right, as on Windows: ((near * sources) * rarity) * strength.
+    let score = near * if sources == slots.len() && slots.len() > 1 { 1.3 } else { 1.0 } * c.graph.rarity(first.subject) * p.strength;
+    let mut ids: Vec<i64> = if p.key.is_empty() { slots.iter().map(|f| f.id).collect() } else { p.key.iter().map(|k| roles.get(k).copied().unwrap_or(0)).collect() };
     ids.sort();
-    let detail = std::iter::once(fill(&p.why, st, c)).chain(slots.iter().map(|f| connections::line(f, &c.titles))).collect::<Vec<_>>().join("\n");
+    let filled: Vec<Option<&Fact>> = slots.iter().map(|&f| Some(f)).collect();
+    let detail = std::iter::once(fill(&p.why, &filled, names, roles, c)).chain(slots.iter().map(|f| connections::line(f, &c.titles))).collect::<Vec<_>>().join("\n");
     Link {
         id: 0,
         case: 0,
         kind: set.kind.clone(),
         signature: format!("{}:{}:{}", set.kind, p.name, ids.iter().map(i64::to_string).collect::<Vec<_>>().join("-")),
-        title: fill(&p.title, st, c),
+        title: fill(&p.title, &filled, names, roles, c),
         detail,
         facts: slots.iter().map(|f| f.id).collect(),
         score: connections::round3(score),
         status: "new".into(),
         ..Link::default()
     }
+}
+
+/// The roles a fact gives a rule: `s` (and `o` when it has a party object), with a suffix.
+fn ends(f: &Fact, suffix: &str) -> HashMap<String, i64> {
+    let mut roles = HashMap::from([(format!("s{suffix}"), f.subject)]);
+    if f.object > 0 {
+        roles.insert(format!("o{suffix}"), f.object);
+    }
+    roles
+}
+
+/// The lines a rule writes for a link, in order: one per item it fires on.
+pub fn rule_lines(r: &Rule, text: &str, link: &Link, facts: &[&Fact], parties: &[i64], c: &Context) -> Vec<String> {
+    let mut lines = Vec::new();
+    if (!r.kinds.is_empty() && !r.kinds.contains(&link.kind)) || (!r.prefixes.is_empty() && !r.prefixes.iter().any(|x| link.pattern.starts_with(x.as_str()))) {
+        return lines;
+    }
+    let any_slot = |name: &str| Slot { as_: name.to_string(), relation: vec!["any".into()], subject: String::new(), object: String::new(), party: false, absent: false, either: false };
+    let head: Vec<Slot> = facts.iter().take(LINK_SLOTS.len()).enumerate().map(|(i, _)| any_slot(LINK_SLOTS[i])).collect();
+
+    // Each item the rule is tried on: the facts it is given and the roles that start bound.
+    let mut tries: Vec<(Vec<(&str, &Fact)>, HashMap<String, i64>)> = Vec::new();
+    match r.each.as_str() {
+        "link" => tries.push((Vec::new(), HashMap::new())),
+        "fact" => {
+            for &f in facts {
+                tries.push((vec![("f", f)], ends(f, "")));
+            }
+        }
+        "pair" => {
+            for i in 0..facts.len() {
+                for j in i + 1..facts.len() {
+                    let mut roles = ends(facts[i], "");
+                    roles.extend(ends(facts[j], "2"));
+                    tries.push((vec![("f", facts[i]), ("f2", facts[j])], roles));
+                }
+            }
+        }
+        "party" => {
+            for &party in parties {
+                tries.push((Vec::new(), HashMap::from([("p".to_string(), party)])));
+            }
+        }
+        _ => {}
+    }
+
+    for (given, roles) in tries {
+        let match_: Vec<Slot> = head.iter().cloned().chain(given.iter().map(|g| any_slot(g.0))).chain(r.pattern.match_.iter().cloned()).collect();
+        let mut pinned: Vec<Option<&Fact>> = vec![None; match_.len()];
+        for i in 0..head.len() {
+            pinned[i] = Some(facts[i]);
+        }
+        for (i, g) in given.iter().enumerate() {
+            pinned[head.len() + i] = Some(g.1);
+        }
+        let pattern = Pattern { match_, ..r.pattern.clone() };
+        let found = search(&pattern, c, &pinned, &roles, false, 1);
+        if !found.is_empty() == r.none {
+            continue;
+        }
+        let names = names_of(&pattern.match_);
+        lines.push(match found.first() {
+            Some((slots, bound)) => fill(text, &slots.iter().map(|&f| Some(f)).collect::<Vec<_>>(), &names, bound, c),
+            None => fill(text, &pinned, &names, &roles, c),
+        });
+    }
+    lines
 }
 
 #[cfg(test)]
@@ -450,7 +1059,19 @@ mod tests {
     #[test]
     fn shared_patterns_load() {
         let sets = sets().unwrap();
-        assert_eq!(sets.iter().map(|s| s.kind.as_str()).collect::<Vec<_>>(), ["chain", "timing", "elsewhere", "similar"]);
-        assert_eq!(sets[1].patterns.len(), 4);
+        assert_eq!(&sets.iter().map(|s| s.kind.as_str()).collect::<Vec<_>>()[..4], ["chain", "timing", "elsewhere", "similar"]);
+        assert_eq!(sets.len(), 24);
+    }
+
+    #[test]
+    fn days_and_sums() {
+        assert_eq!(days("1970-01-01"), Some(0));
+        assert_eq!(days("2024-03-01"), Some(19783));
+        assert_eq!(days("2024-03"), None);
+        assert_eq!(weekday("2026-12-05"), Some(5));
+        assert_eq!(amount("$1.2 million"), Some(1.2e6));
+        assert_eq!(amount("40,000 dollars"), Some(40000.0));
+        assert_eq!(amount("none"), None);
+        assert_eq!(currency("about €5m (US$6m)"), "eur");
     }
 }

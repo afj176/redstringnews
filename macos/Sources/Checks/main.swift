@@ -261,8 +261,9 @@ var status: Int32 = 0
     try check(links.contains { $0.kind == "elsewhere" && $0.title.hasPrefix("Jane Roe also appears") },
               "Subjects found in reporting outside the case resurface")
     let savedLinks = try desk.saveLinks(caseId, links)
-    guard let chainLink = savedLinks.first(where: { $0.kind == "chain" }) else { throw NewsroomError.invalidOperation("Sequence contains no matching element") }
-    try desk.judgeLink(chainLink.id, "dismissed")
+    for chainLink in savedLinks where chainLink.kind == "chain" {
+        try desk.judgeLink(chainLink.id, "dismissed")
+    }
     let foundAgain = try desk.saveLinks(caseId, try Connections.find(desk, caseId))
     try check(foundAgain.isEmpty && (try desk.links(caseId)).allSatisfy { $0.kind != "chain" }, "Editors' rulings on links survive a new search")
     try check(Connections.before("2019-03", "2020-06") && !Connections.before("2019", "2019-06") && !Connections.before("", "2020"),
@@ -507,6 +508,7 @@ var status: Int32 = 0
     try patterned()
     try broken()
     try weighed(desk)
+    try cappedCheck()
 
     // ---- Live modes ------------------------------------------------------------------------
     if CommandLine.arguments.contains("--pictures") {
@@ -568,8 +570,27 @@ func fixtureFacts(_ fixture: JSONValue) -> [Fact] {
              relation: str(n, "relation"), object: num(n, "object"), objectName: str(n, "objectName"), objectKind: str(n, "objectKind"),
              value: str(n, "value"), date: str(n, "date"), source: num(n, "source"), quote: str(n, "quote"),
              status: str(n, "status").isEmpty ? "proposed" : str(n, "status"), origin: "model",
-             modality: str(n, "modality").isEmpty ? "stated" : str(n, "modality"), amount: str(n, "amount"), until: str(n, "until"))
+             modality: str(n, "modality").isEmpty ? "stated" : str(n, "modality"), amount: str(n, "amount"), role: str(n, "role"),
+             place: str(n, "place"), until: str(n, "until"))
     }
+}
+
+/// The `fine` map of a fixture, by party id.
+func fixtureFine(_ fixture: JSONValue) -> [Int64: String] {
+    var fine: [Int64: String] = [:]
+    for m in fixture["fine"]?.members ?? [] { if let id = Int64(m.key) { fine[id] = m.value.text } }
+    return fine
+}
+
+/// Section 3c: at most 60 links show, shared out across the sets (patterns.md 1).
+func cappedCheck() throws {
+    var sets = (0..<24).map { i in
+        (0..<5).map { j in Link(id: 0, caseId: 0, kind: "timing", signature: "s\(i):\(j)", title: "", detail: "", facts: [], score: 1, status: "new", created: "") }
+    }
+    sets[1] = Array(sets[1].prefix(1))
+    let kept = Connections.capped(sets)
+    let expected = (0..<24).flatMap { i in (0..<(i == 1 ? 1 : i <= 13 ? 3 : 2)).map { "s\(i):\($0)" } }
+    try check(kept.count == 60 && kept.map(\.signature) == expected, "No more than 60 links show, shared out across the sets")
 }
 
 /// Section 3b: every breaker writes exactly the lines its fixture expects (shared/spec/breakers.md 5).
@@ -588,8 +609,8 @@ func broken() throws {
             sources[id] = Breakers.Source(id: id, title: n["title"]?.text ?? "", url: n["url"]?.text ?? "", date: n["date"]?.text ?? "",
                                           confidential: n["confidential"]?.bool ?? false)
         }
-        var fine: [Int64: String] = [:]
-        for m in fixture["fine"]?.members ?? [] { if let id = Int64(m.key) { fine[id] = m.value.text } }
+        let fine = fixtureFine(fixture)
+        context.fine = { fine[$0] ?? "" }
         let rulings = (fixture["rulings"]?.array ?? []).map { n in
             Breakers.Ruling(pattern: n["pattern"]?.text ?? "", status: n["status"]?.text ?? "", reason: n["reason"]?.text ?? "",
                             facts: (n["facts"]?.array ?? []).compactMap(\.int), against: (n["against"]?.array ?? []).map(\.text))
@@ -682,19 +703,14 @@ func patterned() throws {
         for pattern in set.patterns where !pattern.fixture.isEmpty {
             let fixture = try Shared.json("fixtures/" + pattern.fixture)
             func str(_ n: JSONValue, _ key: String) -> String { n[key]?.text ?? "" }
-            func num(_ n: JSONValue, _ key: String) -> Int64 { n[key]?.int ?? 0 }
-            let facts = (fixture["facts"]?.array ?? []).map { n in
-                Fact(id: num(n, "id"), subject: num(n, "subject"), subjectName: str(n, "subjectName"), subjectKind: str(n, "subjectKind"),
-                     relation: str(n, "relation"), object: num(n, "object"), objectName: str(n, "objectName"), objectKind: str(n, "objectKind"),
-                     value: str(n, "value"), date: str(n, "date"), source: num(n, "source"), quote: str(n, "quote"),
-                     status: str(n, "status").isEmpty ? "proposed" : str(n, "status"), origin: "model",
-                     modality: str(n, "modality").isEmpty ? "stated" : str(n, "modality"))
-            }.filter { $0.modality != "not" }
+            let facts = fixtureFacts(fixture).filter { $0.modality != "not" }
             let caseSources = (fixture["case"]?.array ?? []).compactMap(\.int)
             let board = (fixture["board"]?.array ?? []).compactMap(\.int)
             var titles: [Int64: String] = [:]
             for f in facts { titles[f.source] = "source \(f.source)" }
             let context = Connections.context(facts, caseSources, board, titles, [:], nil)
+            let fine = fixtureFine(fixture)
+            context.fine = { fine[$0] ?? "" }
             let got = try Patterns.run(set, pattern, context)
             let expect = fixture["expect"]?.array ?? []
             try check(got.count == expect.count

@@ -10,13 +10,14 @@ public enum Patterns {
         public let subject: String
         public let object: String
         public let party: Bool
+        public let absent: Bool
+        public let either: Bool
     }
 
     /// One test of a pattern's `where`: an operation with its arguments, or a group.
     public struct Test: Sendable {
         public let op: String
-        public let a: String
-        public let b: String
+        public let args: [String]
         public let n: Double
         public let groups: [[Test]]
     }
@@ -28,12 +29,14 @@ public enum Patterns {
         public let why: String
         public let strength: Double
         public let dated: Bool
-        public let match: [Slot]
+        public var match: [Slot]
         public let `where`: [Test]
         public let `operator`: String
         /// The fields the language does not name: an operator's parameters.
         public let params: [JSONMember]
         public let fixture: String
+        /// The roles whose parties make a link's signature (patterns.md 2); empty for its facts.
+        public let key: [String]
 
         func param(_ key: String) -> JSONValue? { params.first { $0.key == key }?.value }
     }
@@ -46,6 +49,99 @@ public enum Patterns {
         public let patterns: [Pattern]
     }
 
+    /// A breaker written as data (breakers.md 6): a search run for each link, fact, pair or party.
+    public struct Rule: Sendable {
+        public let pattern: Pattern
+        public let each: String
+        public let kinds: [String]
+        public let prefixes: [String]
+        public let none: Bool
+    }
+
+    static let linkSlots = ["l1", "l2", "l3", "l4", "l5", "l6", "l7", "l8", "l9"]
+
+    /// Reads a breaker rule (an object with `each`). Throws `invalidData` for one the engine cannot read.
+    public static func readRule(_ o: JSONValue) throws -> Rule {
+        let id = o["id"]?.text ?? ""
+        let each = o["each"]?.text ?? ""
+        if !["link", "fact", "pair", "party"].contains(each) {
+            throw NewsroomError.invalidData("Unknown each \(each) in \(id)")
+        }
+        var preset = Set(linkSlots)
+        if each == "fact" || each == "pair" { preset.insert("f") }
+        if each == "pair" { preset.insert("f2") }
+        let pattern = try readPattern(.object([
+            JSONMember("id", .string(id)),
+            JSONMember("match", o["match"] ?? .array([])),
+            JSONMember("where", o["where"] ?? .array([])),
+        ]), preset)
+        if pattern.match.contains(where: { preset.contains($0.name) }) {
+            throw NewsroomError.invalidData("A rule slot takes a given name in " + id)
+        }
+        func list(_ key: String) -> [String] { o[key]?.array?.map(\.text) ?? [] }
+        return Rule(pattern: pattern, each: each, kinds: list("kinds"), prefixes: list("patterns"), none: o["none"]?.bool ?? false)
+    }
+
+    /// The lines a rule writes for a link, in order: one per item it fires on.
+    public static func ruleLines(_ r: Rule, _ text: String, _ link: Link, _ facts: [Fact], _ parties: [Int64], _ c: Context) -> [String] {
+        var lines: [String] = []
+        if (!r.kinds.isEmpty && !r.kinds.contains(link.kind))
+            || (!r.prefixes.isEmpty && !r.prefixes.contains(where: { DotnetText.startsWithOrdinal(link.pattern, $0) })) {
+            return lines
+        }
+        let head = facts.prefix(linkSlots.count).enumerated().map { (i, _) in
+            Slot(name: linkSlots[i], relation: ["any"], subject: "", object: "", party: false, absent: false, either: false)
+        }
+
+        func attempt(_ given: [(name: String, fact: Fact)], _ roles: [String: Int64]) {
+            let match = head + given.map { Slot(name: $0.name, relation: ["any"], subject: "", object: "", party: false, absent: false, either: false) }
+                + r.pattern.match
+            var pinned = [Fact?](repeating: nil, count: match.count)
+            for i in 0..<head.count { pinned[i] = facts[i] }
+            for i in 0..<given.count { pinned[head.count + i] = given[i].fact }
+            var p = r.pattern
+            p.match = match
+            let found = search(p, c, pinned, roles, false, 1)
+            if !found.isEmpty == r.none { return }
+            var names: [String: Int] = [:]
+            for (i, s) in match.enumerated() { names[s.name] = i }
+            if let first = found.first {
+                lines.append(fill(text, first.slots.map { Optional($0) }, names, first.roles, c))
+            } else {
+                lines.append(fill(text, pinned, names, roles, c))
+            }
+        }
+
+        func ends(_ f: Fact, _ suffix: String) -> [String: Int64] {
+            var roles = ["s" + suffix: f.subject]
+            if f.object > 0 { roles["o" + suffix] = f.object }
+            return roles
+        }
+
+        switch r.each {
+        case "link":
+            attempt([], [:])
+        case "fact":
+            for f in facts { attempt([("f", f)], ends(f, "")) }
+        case "pair":
+            for i in 0..<facts.count {
+                for j in (i + 1)..<max(i + 1, facts.count) {
+                    attempt([("f", facts[i]), ("f2", facts[j])], ends(facts[i], "").merging(ends(facts[j], "2")) { a, _ in a })
+                }
+            }
+        case "party":
+            for party in parties { attempt([], ["p": party]) }
+        default:
+            break
+        }
+        return lines
+    }
+
+    struct WideKey: Hashable {
+        let actor: Int64
+        let date: Units
+    }
+
     /// What a case gives the engine: the facts, its parties, and how to describe sources.
     public final class Context {
         public let graph: Connections.Graph
@@ -56,12 +152,19 @@ public enum Patterns {
         public let caseOf: [Int64: String]
         public let inCase: [Fact]
         public let desk: Desk?
+        /// The parties on the case's board.
+        public let board: Set<Int64>
         /// What breakers weigh links by; without it links are not judged (pattern fixtures).
         public var evidence: Breakers.Evidence?
+        /// A party's finer kind (`actors.fine`); "" when unknown.
+        public var fine: (Int64) -> String = { _ in "" }
         private var circles: [Int64: Set<Int64>] = [:]
+        private var wide: [WideKey: Set<Int64>] = [:]
+        private var kinds: [Int64: String]?
+        private var touchingMap: [Int64: [Fact]]?
 
         init(graph: Connections.Graph, actors: OrderedIds, ends: [Int64], caseSources: Set<Int64>, titles: [Int64: String],
-             caseOf: [Int64: String], inCase: [Fact], desk: Desk?) {
+             caseOf: [Int64: String], inCase: [Fact], desk: Desk?, board: Set<Int64>) {
             self.graph = graph
             self.actors = actors
             self.ends = ends
@@ -70,6 +173,7 @@ public enum Patterns {
             self.caseOf = caseOf
             self.inCase = inCase
             self.desk = desk
+            self.board = board
         }
 
         func circle(_ actor: Int64) -> Set<Int64> {
@@ -77,6 +181,41 @@ public enum Patterns {
             let c = Connections.circle(graph, actor)
             circles[actor] = c
             return c
+        }
+
+        /// The time-aware circle of patterns.md 4.2, at a date.
+        func circle(_ actor: Int64, _ date: String) -> Set<Int64> {
+            let key = WideKey(actor: actor, date: Units(date))
+            if let c = wide[key] { return c }
+            let c = Connections.wideCircle(graph, actor, date)
+            wide[key] = c
+            return c
+        }
+
+        /// A party's kind, from the first usable fact that names it.
+        func kind(_ party: Int64) -> String {
+            if kinds == nil {
+                var k: [Int64: String] = [:]
+                for f in graph.facts {
+                    if k[f.subject] == nil { k[f.subject] = f.subjectKind }
+                    if f.object > 0 && k[f.object] == nil { k[f.object] = f.objectKind }
+                }
+                kinds = k
+            }
+            return kinds![party] ?? ""
+        }
+
+        /// Usable facts naming the party as subject or object, in fact order.
+        func touching(_ party: Int64) -> [Fact] {
+            if touchingMap == nil {
+                var t: [Int64: [Fact]] = [:]
+                for f in graph.facts {
+                    t[f.subject, default: []].append(f)
+                    if f.object > 0 && f.object != f.subject { t[f.object, default: []].append(f) }
+                }
+                touchingMap = t
+            }
+            return touchingMap![party] ?? []
         }
     }
 
@@ -102,36 +241,42 @@ public enum Patterns {
             throw NewsroomError.invalidData("A pattern file needs a limit and patterns.")
         }
         return PatternSet(kind: file["kind"]?.text ?? "", limit: Int(limit), order: file["order"]?.text ?? "",
-                          patterns: try patterns.map(readPattern))
+                          patterns: try patterns.map { try readPattern($0, []) })
     }
 
-    static let known: Swift.Set<String> = ["id", "name", "title", "why", "strength", "dated", "match", "where", "operator", "fixture"]
+    static let known: Set<String> = ["id", "name", "title", "why", "strength", "dated", "match", "where", "operator", "fixture", "key"]
 
-    static func readPattern(_ p: JSONValue) throws -> Pattern {
+    /// Reads a pattern; `preset` names slots a breaker rule is given (breakers.md 6).
+    static func readPattern(_ p: JSONValue, _ preset: Set<String>) throws -> Pattern {
+        let id = p["id"]?.text ?? ""
         let match = try (p["match"]?.array ?? []).map { s -> Slot in
             guard let relation = s["relation"]?.array else { throw NewsroomError.invalidData("A slot needs a relation list.") }
             return Slot(name: s["as"]?.text ?? "", relation: relation.map(\.text), subject: s["subject"]?.text ?? "",
-                        object: s["object"]?.text ?? "", party: s["party"]?.bool ?? false)
+                        object: s["object"]?.text ?? "", party: s["party"]?.bool ?? false,
+                        absent: s["absent"]?.bool ?? false, either: s["either"]?.bool ?? false)
         }
         let tests = try (p["where"]?.array ?? []).map(readTest)
-        // A test naming a slot the pattern does not have cannot be read either.
-        let slotNames = Swift.Set(match.map(\.name))
-        func slotsOk(_ t: Test) -> Bool {
-            switch t.op {
-            case "before", "within": return slotNames.contains(t.a) && slotNames.contains(t.b)
-            case "relation", "party": return slotNames.contains(t.a)
-            case "circle":
-                guard let dot = t.b.firstIndex(of: ".") else { return true }
-                return slotNames.contains(String(t.b[..<dot]))
-            default: return t.groups.allSatisfy { $0.allSatisfy(slotsOk) }
+        let slotNames = Set(match.map(\.name)).union(preset)
+        let absent = Set(match.filter(\.absent).map(\.name))
+        let afterFirstAbsent = match.drop { !$0.absent }
+        if afterFirstAbsent.contains(where: { !$0.absent }) || (!match.isEmpty && match[0].absent && preset.isEmpty) {
+            throw NewsroomError.invalidData("Absent slots come last, after at least one other, in \(id)")
+        }
+        func knownSlots(_ t: Test) throws {
+            for g in t.groups { for x in g { try knownSlots(x) } }
+            let named = slotsOf(t)
+            for x in slotArgs(t) where !slotNames.contains(x) {
+                throw NewsroomError.invalidData("Test names no slot of \(id): \(x)")
+            }
+            if named.filter({ absent.contains($0) }).count > 1 {
+                throw NewsroomError.invalidData("A test names two absent slots in \(id)")
             }
         }
-        if let bad = tests.first(where: { !slotsOk($0) }) {
-            throw NewsroomError.invalidData("A test names a slot the pattern does not have: \(bad.op) \(bad.a) \(bad.b)")
-        }
+        for t in tests { try knownSlots(t) }
+        let name = p["name"]?.text ?? ""
         return Pattern(
-            id: p["id"]?.text ?? "",
-            name: p["name"]?.text ?? "",
+            id: id,
+            name: name.isEmpty ? id : name,
             title: p["title"]?.text ?? "",
             why: p["why"]?.text ?? "",
             strength: p["strength"]?.double ?? 1,
@@ -140,18 +285,58 @@ public enum Patterns {
             where: tests,
             operator: p["operator"]?.text ?? "",
             params: (p.members ?? []).filter { !known.contains($0.key) },
-            fixture: p["fixture"]?.text ?? ""
+            fixture: p["fixture"]?.text ?? "",
+            key: p["key"]?.array?.map(\.text) ?? []
         )
     }
 
-    // Windows uses .NET `\w` (Unicode word characters); every test string in shared/patterns is
-    // ASCII, so ASCII [A-Za-z0-9_] reads them the same way.
-    static let word = "[A-Za-z0-9_]+"
-    static let beforeRx = Rx("^(\(word)) before (\(word))$")
-    static let withinRx = Rx("^within\\((\(word)), (\(word)), ([0-9]+(?:\\.[0-9]+)?)\\)$")
-    static let circleRx = Rx("^circle\\((\(word))\\) has (\(word)(?:\\.(?:subject|object))?)$")
-    static let relationRx = Rx("^(\(word))\\.relation is (\(word))$")
-    static let partyRx = Rx("^(\(word)) has party$")
+    // .NET `\w` is [\p{L}\p{Mn}\p{Nd}\p{Pc}]; written out so ICU reads the same characters.
+    static let w = "[\\p{L}\\p{Mn}\\p{Nd}\\p{Pc}]"
+    static let wc = "\\p{L}\\p{Mn}\\p{Nd}\\p{Pc}"
+    static let x = "(\(w)+(?:\\.(?:subject|object))?)"
+    static let num = "([0-9]+(?:\\.[0-9]+)?)"
+
+    /// Test forms: a pattern, the operation it reads as, which groups are arguments, and which is the number.
+    static let forms: [(form: Rx, op: String, args: [Int], number: Int)] = [
+        (Rx("^(\(w)+) before (\(w)+)$"), "before", [1, 2], 0),
+        (Rx("^(\(w)+) after (\(w)+)$"), "after", [1, 2], 0),
+        (Rx("^within\\((\(w)+), (\(w)+), " + num + "\\)$"), "within", [1, 2], 3),
+        (Rx("^within-days\\((\(w)+), (\(w)+), " + num + "\\)$"), "within-days", [1, 2], 3),
+        (Rx("^(\(w)+) same-day (\(w)+)$"), "same-day", [1, 2], 0),
+        (Rx("^(\(w)+) during (\(w)+)$"), "during", [1, 2], 0),
+        (Rx("^(\(w)+) ended-before (\(w)+)$"), "ended-before", [1, 2], 0),
+        (Rx("^weekend\\((\(w)+)\\)$"), "weekend", [1], 0),
+        (Rx("^friday\\((\(w)+)\\)$"), "friday", [1], 0),
+        (Rx("^(\(w)+)\\.relation is (\(w)+)$"), "relation", [1, 2], 0),
+        (Rx("^(\(w)+)\\.relation is (\(w)+)\\.relation$"), "same-relation", [1, 2], 0),
+        (Rx("^(\(w)+)\\.relation in ([\(wc):]+(?: or [\(wc):]+)*)$"), "relation-in", [1, 2], 0),
+        (Rx("^since-end\\((\(w)+), (\(w)+)\\) (>=|<=) " + num + "$"), "since-end", [1, 2, 3], 4),
+        (Rx("^currency\\((\(w)+)\\) is not currency\\((\(w)+)\\)$"), "currency-differs", [1, 2], 0),
+        (Rx("^kind\\(" + x + "\\) is kind\\(" + x + "\\)$"), "same-kind", [1, 2], 0),
+        (Rx("^(\(w)+)\\.modality is (\(w)+)$"), "modality", [1, 2], 0),
+        (Rx("^(\(w)+)\\.(role|phrase|quote|value|place|amount) has ([a-z0-9 '$.-]+(?: or [a-z0-9 '$.-]+)*)$"), "has", [1, 2, 3], 0),
+        (Rx("^(\(w)+)\\.place is (\(w)+)\\.place$"), "same-place", [1, 2], 0),
+        (Rx("^(\(w)+) has party$"), "party", [1], 0),
+        (Rx("^amount\\((\(w)+)\\) round$"), "round", [1], 0),
+        (Rx("^amount\\((\(w)+)\\) >= " + num + "$"), "amount>=", [1], 2),
+        (Rx("^amount\\((\(w)+)\\) <= " + num + "$"), "amount<=", [1], 2),
+        (Rx("^amount\\((\(w)+)\\) under " + num + "$"), "under", [1], 2),
+        (Rx("^amount\\((\(w)+)\\) near amount\\((\(w)+)\\)$"), "near", [1, 2], 0),
+        (Rx("^amount\\((\(w)+)\\) >= " + num + " x amount\\((\(w)+)\\)$"), "times", [1, 3], 2),
+        (Rx("^(\(w)+)\\.status is (\(w)+)$"), "status", [1, 2], 0),
+        (Rx("^circle\\((\(w)+)\\) has " + x + "$"), "circle", [1, 2], 0),
+        (Rx("^circle\\((\(w)+) at (\(w)+)\\) has " + x + "$"), "circle-at", [1, 2, 3], 0),
+        (Rx("^" + x + " is not " + x + "$"), "is-not", [1, 2], 0),
+        (Rx("^" + x + " is " + x + "$"), "is", [1, 2], 0),
+        (Rx("^kind\\(" + x + "\\) is (\(w)+)$"), "kind", [1, 2], 0),
+        (Rx("^fine\\(" + x + "\\) is ([a-z /-]+)$"), "fine", [1, 2], 0),
+        (Rx("^" + x + " in case$"), "in-case", [1], 0),
+        (Rx("^" + x + " on board$"), "on-board", [1], 0),
+        (Rx("^degree\\(" + x + "\\) >= " + num + "$"), "degree>=", [1], 2),
+        (Rx("^degree\\(" + x + "\\) <= " + num + "$"), "degree<=", [1], 2),
+        (Rx("^(count|either)\\(([\(wc):=]+), (any|\(w)+(?:\\.(?:subject|object))?), (any|\(w)+(?:\\.(?:subject|object))?), "
+            + "(facts|dates|families|relations|subjects|objects|sources)\\) (>=|<=) " + num + "$"), "count", [1, 2, 3, 4, 5, 6], 7),
+    ]
 
     /// One test string or group. Throws `invalidData` for one the engine cannot read.
     public static func readTest(_ node: JSONValue) throws -> Test {
@@ -161,26 +346,61 @@ public enum Patterns {
                     guard let list = l.array else { throw NewsroomError.invalidData("An any group holds lists of tests.") }
                     return try list.map(readTest)
                 }
-                return Test(op: "any", a: "", b: "", n: 0, groups: groups)
+                return Test(op: "any", args: [], n: 0, groups: groups)
             }
             if let not = node["not"]?.array {
-                return Test(op: "not", a: "", b: "", n: 0, groups: [try not.map(readTest)])
+                return Test(op: "not", args: [], n: 0, groups: [try not.map(readTest)])
             }
             throw NewsroomError.invalidData("Unknown test group " + DotnetJSON.encode(node))
         }
         let s = node.text
-        if let m = beforeRx.firstMatch(s) { return Test(op: "before", a: m.group(1), b: m.group(2), n: 0, groups: []) }
-        if let m = withinRx.firstMatch(s), let n = Double(m.group(3)) { return Test(op: "within", a: m.group(1), b: m.group(2), n: n, groups: []) }
-        if let m = circleRx.firstMatch(s) { return Test(op: "circle", a: m.group(1), b: m.group(2), n: 0, groups: []) }
-        if let m = relationRx.firstMatch(s) { return Test(op: "relation", a: m.group(1), b: m.group(2), n: 0, groups: []) }
-        if let m = partyRx.firstMatch(s) { return Test(op: "party", a: m.group(1), b: "", n: 0, groups: []) }
+        for (form, op, args, number) in forms {
+            if let m = form.firstMatch(s) {
+                return Test(op: op, args: args.map { m.group($0) }, n: number > 0 ? Double(m.group(number)) ?? 0 : 0, groups: [])
+            }
+        }
         throw NewsroomError.invalidData("Unknown test " + s)
+    }
+
+    /// The slot named before a `.subject`/`.object`, or "" for a bare role.
+    static func slotOf(_ x: String) -> String {
+        let u = Array(x.utf16)
+        guard let dot = u.firstIndex(of: 0x2E) else { return "" }
+        return DotnetText.string(u[..<dot])
+    }
+
+    /// The arguments of a test that must name slots of the pattern.
+    static func slotArgs(_ t: Test) -> [String] {
+        let a = t.args
+        switch t.op {
+        case "before", "after", "within", "within-days", "same-day", "during", "ended-before", "same-place", "near",
+             "same-relation", "since-end", "currency-differs", "times":
+            return [a[0], a[1]]
+        case "weekend", "friday", "relation", "relation-in", "modality", "status", "has", "party", "round", "amount>=", "amount<=", "under":
+            return [a[0]]
+        case "circle-at":
+            return [a[1], slotOf(a[2])].filter { !$0.isEmpty }
+        case "circle", "is", "is-not", "same-kind", "kind", "fine", "in-case", "on-board", "degree>=", "degree<=":
+            let take = ["circle", "is", "is-not", "same-kind"].contains(t.op) ? 2 : 1
+            return a.prefix(take).map(slotOf).filter { !$0.isEmpty }
+        case "count":
+            return [slotOf(a[2]), slotOf(a[3]), a[1].hasPrefix("=") ? String(a[1].dropFirst()) : ""].filter { !$0.isEmpty }
+        default:
+            return []
+        }
+    }
+
+    /// Every slot a test (and its groups) names.
+    static func slotsOf(_ t: Test) -> Set<String> {
+        var set = Set(slotArgs(t))
+        for g in t.groups { for x in g { set.formUnion(slotsOf(x)) } }
+        return set
     }
 
     /// Every link a set makes for the context: in pattern order, each signature once, weighed by
     /// the breakers when there is evidence, then ordered and limited.
     public static func run(_ set: PatternSet, _ c: Context) throws -> [Link] {
-        var seen = Swift.Set<Units>()
+        var seen = Set<Units>()
         var links: [Link] = []
         for p in set.patterns {
             for l in try run(set, p, c) where seen.insert(Units(l.signature)).inserted {
@@ -231,77 +451,350 @@ public enum Patterns {
     }
 
     static func matches(_ set: PatternSet, _ p: Pattern, _ c: Context) -> [Link] {
-        let candidates: [[Fact]] = p.match.enumerated().map { (i, s) in
-            c.graph.facts.filter { f in
-                fits(f.relation, s.relation)
-                    && ((!s.party && s.object.isEmpty) || f.object > 0)
-                    && (!p.dated || DotnetText.length(f.date) >= 4)
-                    // Slot 1 is anchored to the case's parties.
-                    && (i > 0 || c.actors.contains(f.subject) || c.actors.contains(f.object))
-            }
+        var names: [String: Int] = [:]
+        for (i, s) in p.match.enumerated() { names[s.name] = i }
+        var links: [Link] = []
+        var seen = Set<Units>()
+        for found in search(p, c, [Fact?](repeating: nil, count: p.match.count), [:], true, Int.max) {
+            let link = make(set, p, found.slots, names, found.roles, c)
+            if seen.insert(Units(link.signature)).inserted { links.append(link) }
+        }
+        return links
+    }
+
+    /// Every way the pattern's present slots fill, in search order: slot by slot, candidate facts in
+    /// fact order, each fact as written before reversed. A pinned slot holds the one fact given; a
+    /// fact fills one unpinned slot at most and never one a pinned slot holds. Roles in `given`
+    /// start bound. With `anchor` the first slot's fact must touch the case's parties. Stops after
+    /// `max` results.
+    static func search(_ p: Pattern, _ c: Context, _ pinned: [Fact?], _ given: [String: Int64], _ anchor: Bool, _ max: Int)
+        -> [(slots: [Fact], roles: [String: Int64])] {
+        func fit(_ i: Int, _ f: Fact) -> Bool {
+            let s = p.match[i]
+            return fits(f.relation, s.relation)
+                && ((!s.party && s.object.isEmpty) || f.object > 0)
+                && (!p.dated || DotnetText.length(f.date) >= 4)
+                && (!anchor || i > 0 || c.actors.contains(f.subject) || c.actors.contains(f.object))
+        }
+        var everything = [[Fact]?](repeating: nil, count: p.match.count)
+        let present = p.match.filter { !$0.absent }.count
+        var slots = [Fact?](repeating: nil, count: p.match.count)
+        var roles = given
+
+        // A slot's candidates, in fact order. When its subject or object role is already bound
+        // only facts touching that party can fit, so only those are looked at: the search finds
+        // the same things in the same order.
+        func candidates(_ i: Int) -> [Fact] {
+            if let fixed = pinned[i] { return [fixed] }
+            let s = p.match[i]
+            if !s.subject.isEmpty, let a = roles[s.subject] { return c.touching(a).filter { fit(i, $0) } }
+            if !s.object.isEmpty, let b = roles[s.object] { return c.touching(b).filter { fit(i, $0) } }
+            if let all = everything[i] { return all }
+            let all = c.graph.facts.filter { fit(i, $0) }
+            everything[i] = all
+            return all
         }
         var names: [String: Int] = [:]
         for (i, s) in p.match.enumerated() { names[s.name] = i }
-        var slots: [Fact] = []
-        var roles: [String: Int64] = [:]
-        var links: [Link] = []
+        let absentNames = Set(p.match.filter(\.absent).map(\.name))
+        let testSlots = p.where.map(slotsOf)
+        let plain = p.where.indices.filter { testSlots[$0].isDisjoint(with: absentNames) }.map { p.where[$0] }
+        var found: [(slots: [Fact], roles: [String: Int64])] = []
+
+        func tryBind(_ slot: Slot, _ f: Fact, _ flip: Bool, _ bound: inout [String]) -> Bool {
+            func role(_ name: String, _ party: Int64, _ bound: inout [String]) -> Bool {
+                if name.isEmpty { return true }
+                if let had = roles[name] { return had == party }
+                roles[name] = party
+                bound.append(name)
+                return true
+            }
+            return flip
+                ? role(slot.subject, f.object, &bound) && role(slot.object, f.subject, &bound)
+                : role(slot.subject, f.subject, &bound) && role(slot.object, f.object, &bound)
+        }
+
+        // A slot that may match either way round binds its roles to the fact as written, then
+        // reversed; the fact itself stays as written.
+        func ways(_ slot: Slot, _ facts: [Fact]) -> [(Fact, Bool)] {
+            var out: [(Fact, Bool)] = []
+            for f in facts {
+                out.append((f, false))
+                if slot.either && f.object > 0 && f.object != f.subject { out.append((f, true)) }
+            }
+            return out
+        }
+
+        func taken(_ before: Int, _ f: Fact) -> Bool {
+            for j in 0..<before where slots[j]!.id == f.id { return true }
+            return false
+        }
+
+        func exists(_ k: Int) -> Bool {
+            let slot = p.match[k]
+            let tests = p.where.indices.filter { testSlots[$0].contains(slot.name) }.map { p.where[$0] }
+            for (f, flip) in ways(slot, candidates(k)) {
+                if taken(present, f) { continue }
+                var bound: [String] = []
+                var ok = tryBind(slot, f, flip, &bound)
+                if ok {
+                    slots[k] = f
+                    ok = tests.allSatisfy { passes($0, slots, names, roles, c) }
+                }
+                for r in bound { roles[r] = nil }
+                if ok { return true }
+            }
+            return false
+        }
 
         func bind(_ i: Int) {
-            if i == p.match.count {
-                if p.where.allSatisfy({ passes($0, slots, names, roles, c) }) {
-                    links.append(make(set, p, slots, names, roles, c))
+            if found.count >= max { return }
+            if i == present {
+                if plain.allSatisfy({ passes($0, slots, names, roles, c) }) && (present..<slots.count).allSatisfy({ !exists($0) }) {
+                    found.append((slots[..<present].map { $0! }, roles))
                 }
                 return
             }
             let slot = p.match[i]
-            for f in candidates[i] {
-                if slots.contains(where: { $0.id == f.id }) { continue }
+            for (f, flip) in ways(slot, candidates(i)) {
+                if pinned[i] == nil && taken(i, f) { continue }
                 var bound: [String] = []
-                func role(_ name: String, _ party: Int64) -> Bool {
-                    if name.isEmpty { return true }
-                    if let had = roles[name] { return had == party }
-                    roles[name] = party
-                    bound.append(name)
-                    return true
-                }
-                if role(slot.subject, f.subject) && role(slot.object, f.object) {
-                    slots.append(f)
+                if tryBind(slot, f, flip, &bound) {
+                    slots[i] = f
                     bind(i + 1)
-                    slots.removeLast()
                 }
                 for r in bound { roles[r] = nil }
+                if found.count >= max { return }
             }
         }
 
         bind(0)
-        return links
+        return found
     }
 
-    static func party(_ x: String, _ slots: [Fact], _ names: [String: Int], _ roles: [String: Int64]) -> Int64 {
-        guard let dot = x.firstIndex(of: ".") else { return roles[x] ?? 0 }
-        let f = slots[names[String(x[..<dot])]!]
-        return x[x.index(after: dot)...] == "subject" ? f.subject : f.object
+    static func party(_ x: String, _ slots: [Fact?], _ names: [String: Int], _ roles: [String: Int64]) -> Int64 {
+        let u = Array(x.utf16)
+        guard let dot = u.firstIndex(of: 0x2E) else { return roles[x] ?? 0 }
+        let f = slots[names[DotnetText.string(u[..<dot])]!]!
+        return DotnetText.string(u[(dot + 1)...]) == "subject" ? f.subject : f.object
     }
 
-    static func passes(_ t: Test, _ slots: [Fact], _ names: [String: Int], _ roles: [String: Int64], _ c: Context) -> Bool {
-        switch t.op {
-        case "before": return Connections.before(slots[names[t.a]!].date, slots[names[t.b]!].date)
-        case "within": return Connections.years(slots[names[t.a]!].date, slots[names[t.b]!].date) <= t.n
-        case "circle":
-            guard let r = roles[t.a] else { return false }
-            return c.circle(r).contains(party(t.b, slots, names, roles))
-        case "relation": return slots[names[t.a]!].relation == t.b
-        case "party": return slots[names[t.a]!].object > 0
-        case "any": return t.groups.contains { g in g.allSatisfy { passes($0, slots, names, roles, c) } }
-        case "not": return !t.groups[0].allSatisfy { passes($0, slots, names, roles, c) }
-        default: return false
+    static let amountRx = Rx("([0-9][0-9,]*(?:\\.[0-9]+)?) ?(thousand|million|billion|bn|k|m|b)?\\b")
+
+    /// A sum written in a fact's amount: the first number (commas dropped), times a thousand,
+    /// million or billion when a word or letter for one follows; nil when there is no number.
+    public static func amount(_ text: String) -> Double? {
+        guard let m = amountRx.firstMatch(DotnetText.lowerInvariant(text)) else { return nil }
+        guard let n = Double(DotnetText.replace(m.group(1), ",", "")) else { return nil }
+        switch m.group(2) {
+        case "thousand", "k": return n * 1e3
+        case "million", "m": return n * 1e6
+        case "billion", "bn", "b": return n * 1e9
+        default: return n
         }
     }
 
-    // ASCII word characters, as above.
-    static let placeholder = Rx("\\{([A-Za-z0-9_]+)(?:\\.([A-Za-z0-9_]+))?\\}")
+    static let currencies: [(mark: String, code: String)] = [
+        ("$", "usd"), ("€", "eur"), ("£", "gbp"), ("¥", "jpy"), ("₹", "inr"), ("₽", "rub"),
+        ("usd", "usd"), ("eur", "eur"), ("gbp", "gbp"), ("jpy", "jpy"), ("chf", "chf"), ("cny", "cny"), ("inr", "inr"), ("rub", "rub"),
+        ("dollar", "usd"), ("euro", "eur"), ("pound", "gbp"), ("sterling", "gbp"), ("yen", "jpy"), ("franc", "chf"), ("yuan", "cny"),
+        ("renminbi", "cny"), ("rupee", "inr"), ("rouble", "rub"), ("ruble", "rub"),
+    ]
 
-    static func fill(_ template: String, _ slots: [Fact], _ names: [String: Int], _ roles: [String: Int64], _ c: Context) -> String {
+    /// The currency a sum is written in: the earliest mark or word in the text (lower case), as a code; "" when none.
+    public static func currency(_ text: String) -> String {
+        let lower = Array(DotnetText.lowerInvariant(text).utf16)
+        var best = (at: Int.max, code: "")
+        for (mark, code) in currencies {
+            let at = DotnetText.indexOfOrdinal(lower, Array(mark.utf16))
+            if at >= 0 && at < best.at { best = (at, code) }
+        }
+        return best.code
+    }
+
+    /// Days since 1970-01-01 of a full date (YYYY-MM-DD); nil otherwise.
+    public static func days(_ date: String) -> Int64? {
+        guard DotnetText.length(date) == 10, let w = Connections.when(date), w.month > 0, w.day > 0 else { return nil }
+        let month = Int64(w.month), day = Int64(w.day)
+        let y: Int64 = month <= 2 ? Int64(w.year) - 1 : Int64(w.year)
+        let era: Int64 = (y >= 0 ? y : y - 399) / 400
+        let yoe = y - era * 400
+        let doy = (153 * (month + (month > 2 ? -3 : 9)) + 2) / 5 + day - 1
+        let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+        return era * 146097 + doe - 719468
+    }
+
+    /// Monday 0 … Sunday 6, for a full date.
+    static func weekday(_ date: String) -> Int? {
+        guard let d = days(date) else { return nil }
+        return Int(((d + 3) % 7 + 7) % 7)
+    }
+
+    static func field(_ f: Fact, _ name: String) -> String {
+        switch name {
+        case "role": return f.role
+        case "phrase": return f.phrase
+        case "quote": return f.quote
+        case "value": return f.value
+        case "place": return f.place
+        case "amount": return f.amount
+        default: return ""
+        }
+    }
+
+    /// Splits on " or ".
+    static func alternatives(_ s: String) -> [String] {
+        let u = Array(s.utf16)
+        let sep = Array(" or ".utf16)
+        var parts: [String] = []
+        var at = 0
+        while true {
+            let i = DotnetText.indexOfOrdinal(u, sep, from: at)
+            if i < 0 { break }
+            parts.append(DotnetText.string(u[at..<i]))
+            at = i + sep.count
+        }
+        parts.append(DotnetText.string(u[at...]))
+        return parts
+    }
+
+    static func count(_ t: Test, _ slots: [Fact?], _ names: [String: Int], _ roles: [String: Int64], _ c: Context) -> Int {
+        func end(_ x: String) -> Int64? { x == "any" ? nil : party(x, slots, names, roles) }
+        let s = end(t.args[2]), o = end(t.args[3])
+        let either = t.args[0] == "either"
+        let pool = s.map { c.touching($0) } ?? o.map { c.touching($0) } ?? c.graph.facts
+        let relation = t.args[1].hasPrefix("=") ? [slots[names[String(t.args[1].dropFirst())]!]!.relation] : [t.args[1]]
+        let hits = pool.filter { f in
+            fits(f.relation, relation)
+                && (((s == nil || f.subject == s!) && (o == nil || f.object == o!))
+                    || (either && (s == nil || f.object == s!) && (o == nil || f.subject == o!)))
+        }
+        switch t.args[4] {
+        case "dates": return Set(hits.map(\.date).filter { !$0.isEmpty }.map(Units.init)).count
+        case "families": return Set(hits.map { Units(Facts.family($0.relation)) }).count
+        case "relations": return Set(hits.map { Units($0.relation) }).count
+        case "subjects": return Set(hits.map(\.subject)).count
+        case "objects": return Set(hits.filter { $0.object > 0 }.map(\.object)).count
+        case "sources": return Set(hits.map(\.source)).count
+        default: return hits.count
+        }
+    }
+
+    static func passes(_ t: Test, _ slots: [Fact?], _ names: [String: Int], _ roles: [String: Int64], _ c: Context) -> Bool {
+        if t.groups.isEmpty && slotArgs(t).contains(where: { x in
+            guard let at = names[x] else { return true }
+            return slots[at] == nil
+        }) {
+            return false
+        }
+        func S(_ i: Int) -> Fact { slots[names[t.args[i]]!]! }
+        func P(_ i: Int) -> Int64 { party(t.args[i], slots, names, roles) }
+        switch t.op {
+        case "same-relation":
+            return S(0).relation == S(1).relation
+        case "relation-in":
+            return fits(S(0).relation, alternatives(t.args[1]))
+        case "since-end":
+            let ended = S(0), later = S(1)
+            if ended.until.isEmpty || later.date.isEmpty || !Connections.before(ended.until, later.date) { return false }
+            let gap = Connections.years(ended.until, later.date)
+            return t.args[2] == ">=" ? gap >= t.n : gap <= t.n
+        case "currency-differs":
+            let c0 = currency(S(0).amount), c1 = currency(S(1).amount)
+            return !c0.isEmpty && !c1.isEmpty && c0 != c1
+        case "same-kind":
+            return !c.kind(P(0)).isEmpty && c.kind(P(0)) == c.kind(P(1))
+        case "before":
+            return Connections.before(S(0).date, S(1).date)
+        case "after":
+            return Connections.before(S(1).date, S(0).date)
+        case "within":
+            return Connections.years(S(0).date, S(1).date) <= t.n
+        case "within-days":
+            guard let a = days(S(0).date), let b = days(S(1).date) else { return false }
+            return Double(abs(b - a)) <= t.n
+        case "same-day":
+            return DotnetText.length(S(0).date) == 10 && DotnetText.ordinalEquals(S(0).date, S(1).date)
+        case "during":
+            let x = S(0), term = S(1)
+            return !x.date.isEmpty && !term.date.isEmpty && !Connections.before(x.date, term.date)
+                && !(!term.until.isEmpty && Connections.before(term.until, x.date))
+        case "ended-before":
+            return !S(0).until.isEmpty && Connections.before(S(0).until, S(1).date)
+        case "weekend":
+            let d = weekday(S(0).date)
+            return d == 5 || d == 6
+        case "friday":
+            return weekday(S(0).date) == 4
+        case "relation":
+            return S(0).relation == t.args[1]
+        case "modality":
+            return S(0).modality == t.args[1]
+        case "status":
+            return S(0).status == t.args[1]
+        case "times":
+            guard let big = amount(S(0).amount), let small = amount(S(1).amount) else { return false }
+            return small > 0 && big >= t.n * small
+        case "has":
+            let text = DotnetText.lowerInvariant(field(S(0), t.args[1]))
+            return alternatives(t.args[2]).contains { DotnetText.containsOrdinal(text, $0) }
+        case "same-place":
+            return !S(0).place.isEmpty && DotnetText.ordinalEquals(Ontology.norm(S(0).place), Ontology.norm(S(1).place))
+        case "party":
+            return S(0).object > 0
+        case "round":
+            guard let r = amount(S(0).amount) else { return false }
+            return r >= 1000 && r.truncatingRemainder(dividingBy: 1000) == 0
+        case "amount>=":
+            guard let v = amount(S(0).amount) else { return false }
+            return v >= t.n
+        case "amount<=":
+            guard let v = amount(S(0).amount) else { return false }
+            return v <= t.n
+        case "under":
+            guard let u = amount(S(0).amount) else { return false }
+            return u < t.n && u >= t.n * 0.9
+        case "near":
+            guard let n1 = amount(S(0).amount), let n2 = amount(S(1).amount) else { return false }
+            return n1 > 0 && n2 > 0 && abs(n1 - n2) <= 0.1 * Swift.max(n1, n2)
+        case "circle":
+            guard let r = roles[t.args[0]] else { return false }
+            return c.circle(r).contains(P(1))
+        case "circle-at":
+            guard let r = roles[t.args[0]] else { return false }
+            return c.circle(r, S(1).date).contains(P(2))
+        case "is":
+            return P(0) > 0 && P(0) == P(1)
+        case "is-not":
+            return P(0) != P(1)
+        case "kind":
+            return c.kind(P(0)) == t.args[1]
+        case "fine":
+            let fine = c.fine(P(0))
+            return DotnetText.ordinalEquals(fine, t.args[1]) || DotnetText.startsWithOrdinal(fine, t.args[1] + "/")
+        case "in-case":
+            return c.actors.contains(P(0))
+        case "on-board":
+            return c.board.contains(P(0))
+        case "degree>=":
+            return Double(c.graph.degree[P(0)] ?? 0) >= t.n
+        case "degree<=":
+            return Double(c.graph.degree[P(0)] ?? 0) <= t.n
+        case "count":
+            let n = Double(count(t, slots, names, roles, c))
+            return t.args[5] == ">=" ? n >= t.n : n <= t.n
+        case "any":
+            return t.groups.contains { g in g.allSatisfy { passes($0, slots, names, roles, c) } }
+        case "not":
+            return !t.groups[0].allSatisfy { passes($0, slots, names, roles, c) }
+        default:
+            return false
+        }
+    }
+
+    static let placeholder = Rx("\\{(\(w)+)(?:\\.(\(w)+))?\\}")
+
+    static func fill(_ template: String, _ slots: [Fact?], _ names: [String: Int], _ roles: [String: Int64], _ c: Context) -> String {
         placeholder.replace(template) { m in
             let name = m.group(1)
             if !(m.matched.count > 2 && m.matched[2]) {
@@ -309,13 +802,18 @@ public enum Patterns {
                 return c.graph.names[id] ?? ""
             }
             guard let i = names[name] else { return m.value }
-            let f = slots[i]
+            guard i < slots.count, let f = slots[i] else { return "" }
             switch m.group(2) {
             case "subject": return f.subjectName
             case "object": return f.objectName
             case "target": return f.target
             case "phrase": return Facts.phrase(f.relation)
             case "date": return f.date
+            case "until": return f.until
+            case "amount": return f.amount
+            case "place": return f.place
+            case "role": return f.role
+            case "value": return f.value
             default: return m.value
             }
         }
@@ -324,11 +822,11 @@ public enum Patterns {
     static func make(_ set: PatternSet, _ p: Pattern, _ slots: [Fact], _ names: [String: Int], _ roles: [String: Int64], _ c: Context) -> Link {
         let first = slots[0]
         let last = slots[slots.count - 1]
-        let sources = Swift.Set(slots.map(\.source)).count
+        let sources = Set(slots.map(\.source)).count
         // Left to right, as patterns.md 6 and Patterns.cs compute it.
-        let score = 1 / (1 + Connections.years(first.date, last.date)) * (sources == slots.count && slots.count > 1 ? 1.3 : 1)
-            * c.graph.rarity(first.subject) * p.strength
-        let ids = slots.map(\.id).sorted()
+        let near = p.dated ? 1 / (1 + Connections.years(first.date, last.date)) : 1
+        let score = near * (sources == slots.count && slots.count > 1 ? 1.3 : 1) * c.graph.rarity(first.subject) * p.strength
+        let ids = p.key.isEmpty ? slots.map(\.id).sorted() : p.key.map { roles[$0] ?? 0 }.sorted()
         return Connections.make(
             set.kind,
             "\(set.kind):\(p.name):\(ids.map(String.init).joined(separator: "-"))",

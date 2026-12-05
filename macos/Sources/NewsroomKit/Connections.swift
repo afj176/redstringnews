@@ -72,17 +72,48 @@ public enum Connections {
             if id > 0 { board.append(id) }
         }
         let c = context(all, try desk.caseSources(caseId), board, try sourceTitles(desk, all), try caseOfSource(desk, caseId), desk)
-        c.evidence = try evidence(desk)
-        return try Patterns.sets.flatMap { try Patterns.run($0, c) }.map { l in
+        // One lookup of finer kinds, shared by the patterns and the breakers.
+        var fine: [Int64: String] = [:]
+        c.fine = { id in
+            if let k = fine[id] { return k }
+            let k = (try? desk.fine(id)) ?? ""
+            fine[id] = k
+            return k
+        }
+        c.evidence = try evidence(desk, c.fine)
+        return capped(try Patterns.sets.map { try Patterns.run($0, c) }).map { l in
             var withCase = l
             withCase.caseId = caseId
             return withCase
         }
     }
 
+    /// At most this many links are shown for a case (patterns.md 1).
+    public static let cap = 60
+
+    /// Keeps at most `cap` links: each set's first, then each set's second, and so on, sets in
+    /// index order; the kept links stay in set order, each set in its own order.
+    public static func capped(_ sets: [[Link]]) -> [Link] {
+        var keep = Set<[Int]>()
+        var round = 0
+        while keep.count < cap && sets.contains(where: { round < $0.count }) {
+            var i = 0
+            while i < sets.count && keep.count < cap {
+                if round < sets[i].count { keep.insert([i, round]) }
+                i += 1
+            }
+            round += 1
+        }
+        var out: [Link] = []
+        for (i, s) in sets.enumerated() {
+            for (j, l) in s.enumerated() where keep.contains([i, j]) { out.append(l) }
+        }
+        return out
+    }
+
     /// What the breakers weigh a desk's links by (breakers.md 2): every stored fact, its sources,
     /// the parties' finer kinds and the editors' rulings.
-    static func evidence(_ desk: Desk) throws -> Breakers.Evidence {
+    static func evidence(_ desk: Desk, _ fine: @escaping (Int64) -> String) throws -> Breakers.Evidence {
         let stored = try desk.allFacts()
         let confidential = try desk.confidential()
         var sources: [Int64: Breakers.Source] = [:]
@@ -96,13 +127,7 @@ public enum Connections {
                 sources[id] = Breakers.Source(id: id, title: "source \(id)", url: "", date: "", confidential: confidential.contains(id))
             }
         }
-        var fine: [Int64: String] = [:]
-        return Breakers.Evidence(all: stored, sources: sources, fine: { id in
-            if let k = fine[id] { return k }
-            let k = (try? desk.fine(id)) ?? ""
-            fine[id] = k
-            return k
-        }, rulings: try desk.rulings())
+        return Breakers.Evidence(all: stored, sources: sources, fine: fine, rulings: try desk.rulings())
     }
 
     /// What the pattern engine works from: the usable facts, the case's sources, and its board.
@@ -119,7 +144,7 @@ public enum Connections {
         }
         for b in boardIds.items { actors.insert(b) }
         return Patterns.Context(graph: graph, actors: actors, ends: ends(graph, inCase, boardIds), caseSources: sources,
-                                titles: titles, caseOf: caseOf, inCase: inCase, desk: desk)
+                                titles: titles, caseOf: caseOf, inCase: inCase, desk: desk, board: Set(board))
     }
 
     static func sourceTitles(_ desk: Desk, _ facts: [Fact]) throws -> [Int64: String] {
@@ -280,6 +305,34 @@ public enum Connections {
         for person in near where (graph.degree[person] ?? 0) <= 60 {
             for f in graph.around(person) where (f.relation == "works_for" || f.relation == "leads") && f.subject == person {
                 circle.insert(f.object)
+            }
+        }
+        return circle
+    }
+
+    /// Branches of the relation tree that put parties in one another's circle (patterns.md 4.2).
+    static let circleBranches = ["identity", "kinship", "governance", "ownership", "employment", "membership"]
+
+    /// True when a tie held at the date: it did not certainly begin after it or end before it.
+    public static func held(_ tie: Fact, _ date: String) -> Bool {
+        date.isEmpty || (!(!tie.date.isEmpty && before(date, tie.date)) && !(!tie.until.isEmpty && before(tie.until, date)))
+    }
+
+    /// The time-aware circle: the party, every party tied to it at the date through identity,
+    /// kinship, governance, ownership, employment or membership (either direction), and from each
+    /// of those one step further through identity and ownership. Parties with more than 60 facts
+    /// are not followed.
+    public static func wideCircle(_ graph: Graph, _ actor: Int64, _ date: String) -> Set<Int64> {
+        var circle: Set<Int64> = [actor]
+        var further: [Int64] = []
+        for f in graph.around(actor) {
+            guard circleBranches.contains(where: { Ontology.under(f.relation, $0) }), held(f, date) else { continue }
+            let other = f.subject == actor ? f.object : f.subject
+            if circle.insert(other).inserted { further.append(other) }
+        }
+        for near in further where (graph.degree[near] ?? 0) <= 60 {
+            for f in graph.around(near) where (Ontology.under(f.relation, "identity") || Ontology.under(f.relation, "ownership")) && held(f, date) {
+                circle.insert(f.subject == near ? f.object : f.subject)
             }
         }
         return circle

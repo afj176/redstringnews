@@ -99,16 +99,42 @@ pub fn find(desk: &Desk, case_id: i64) -> Result<Vec<Link>> {
         };
         described.insert(id, source);
     }
-    let fine = breakers::cached_fine(move |id| desk.fine(id).unwrap_or_default());
-    c.evidence = Some(breakers::Evidence::new(stored, described, fine, desk.rulings()?));
-    let mut found = Vec::new();
+    // One lookup of finer kinds, shared by the patterns and the breakers.
+    let fine = std::rc::Rc::new(breakers::cached_fine(move |id| desk.fine(id).unwrap_or_default()));
+    let shared = fine.clone();
+    c.fine = Box::new(move |id| shared(id));
+    c.evidence = Some(breakers::Evidence::new(stored, described, move |id| fine(id), desk.rulings()?));
+    let mut sets = Vec::new();
     for set in patterns::sets()? {
-        found.extend(patterns::run_set(set, &c)?);
+        sets.push(patterns::run_set(set, &c)?);
     }
+    let mut found = capped(sets);
     for l in &mut found {
         l.case = case_id;
     }
     Ok(found)
+}
+
+/// At most this many links are shown for a case (patterns.md 1).
+pub const CAP: usize = 60;
+
+/// Keeps at most [`CAP`] links: each set's first, then each set's second, and so on, sets in
+/// index order; the kept links stay in set order, each set in its own order.
+pub fn capped(sets: Vec<Vec<Link>>) -> Vec<Link> {
+    let mut keep: HashSet<(usize, usize)> = HashSet::new();
+    let mut round = 0;
+    while keep.len() < CAP && sets.iter().any(|s| round < s.len()) {
+        for (i, s) in sets.iter().enumerate() {
+            if keep.len() >= CAP {
+                break;
+            }
+            if round < s.len() {
+                keep.insert((i, round));
+            }
+        }
+        round += 1;
+    }
+    sets.into_iter().enumerate().flat_map(|(i, s)| s.into_iter().enumerate().filter(|(j, _)| keep.contains(&(i, *j))).map(|(_, l)| l).collect::<Vec<_>>()).collect()
 }
 
 /// What the pattern engine works from: the usable facts, the case's sources, and its board.
@@ -126,7 +152,9 @@ pub fn context<'a>(
         in_case.iter().flat_map(|f| if f.object > 0 { vec![f.subject, f.object] } else { vec![f.subject] }).chain(board.iter().copied()),
     );
     let ends = ends(&graph, &in_case, board);
-    patterns::Context::new(graph, actors, ends, case_sources, titles, case_of, in_case, desk)
+    let mut c = patterns::Context::new(graph, actors, ends, case_sources, titles, case_of, in_case, desk);
+    c.board = board.iter().copied().collect();
+    c
 }
 
 fn source_titles(desk: &Desk, facts: &[Fact]) -> Result<HashMap<i64, String>> {
@@ -310,6 +338,40 @@ pub fn circle(graph: &Graph, actor: i64) -> HashSet<i64> {
     for &person in near.iter().filter(|&&p| graph.degree_of(p) <= 60) {
         for f in graph.around(person).iter().filter(|f| (f.relation == "works_for" || f.relation == "leads") && f.subject == person) {
             circle.insert(f.object);
+        }
+    }
+    circle
+}
+
+/// Branches of the relation tree that put parties in one another's circle (patterns.md 4.2).
+const CIRCLE_BRANCHES: [&str; 6] = ["identity", "kinship", "governance", "ownership", "employment", "membership"];
+
+/// True when a tie held at the date: it did not certainly begin after it or end before it.
+pub fn held(tie: &Fact, date: &str) -> bool {
+    date.is_empty() || (!(!tie.date.is_empty() && before(date, &tie.date)) && !(!tie.until.is_empty() && before(&tie.until, date)))
+}
+
+/// The time-aware circle: the party, every party tied to it at the date through identity,
+/// kinship, governance, ownership, employment or membership (either direction), and from each
+/// of those one step further through identity and ownership. Parties with more than 60 facts
+/// are not followed.
+pub fn wide_circle(graph: &Graph, actor: i64, date: &str) -> HashSet<i64> {
+    let mut circle = HashSet::from([actor]);
+    let mut further = Vec::new();
+    for f in graph.around(actor) {
+        if !CIRCLE_BRANCHES.iter().any(|b| crate::ontology::under(&f.relation, b)) || !held(f, date) {
+            continue;
+        }
+        let other = if f.subject == actor { f.object } else { f.subject };
+        if circle.insert(other) {
+            further.push(other);
+        }
+    }
+    for &near in further.iter().filter(|&&p| graph.degree_of(p) <= 60) {
+        for f in graph.around(near) {
+            if (crate::ontology::under(&f.relation, "identity") || crate::ontology::under(&f.relation, "ownership")) && held(f, date) {
+                circle.insert(if f.subject == near { f.object } else { f.subject });
+            }
         }
     }
     circle
