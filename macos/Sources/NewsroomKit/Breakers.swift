@@ -165,6 +165,22 @@ public enum Breakers {
     /// The text of a dismissal reason key, or nil when it is not one.
     public static func reason(_ key: String) -> String? { reasons[Units(key)] }
 
+    /// The dismissal reasons in file order (`Breakers.Reasons` as Windows enumerates it), for the Dismiss menu.
+    public static let reasonList: [(key: String, text: String)] = {
+        var list: [(key: String, text: String)] = []
+        for file in (try? Shared.json("breakers/index.json"))?["files"]?.array ?? [] {
+            for r in (try? Shared.json("breakers/" + file.text))?["reasons"]?.array ?? [] {
+                let key = r["key"]?.text ?? ""
+                if let i = list.firstIndex(where: { DotnetText.ordinalEquals($0.key, key) }) {
+                    list[i].text = r["text"]?.text ?? ""
+                } else {
+                    list.append((key, r["text"]?.text ?? ""))
+                }
+            }
+        }
+        return list
+    }()
+
     /// Reads shared/breakers. Throws `invalidData` for a breaker id no code runs.
     static func load() throws -> (all: [Breaker], reasons: [Units: String]) {
         var all: [Breaker] = []

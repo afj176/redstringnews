@@ -310,12 +310,18 @@ struct YarnLayer: View {
                 }
                 let shadowOffset = pp.yarnShadowOffset.isEmpty ? [2, 5] : pp.yarnShadowOffset
                 if s.lead {
+                    // A connection (board.md §1): its layer's colour at alpha 230, fully opaque and 1 wider when hot;
+                    // its width by confidence and the shadow 1 wider; until an editor accepts it, dashed 4 on / 3 off
+                    // in units of the stroke width, as XAML dashes are.
+                    let base = s.color ?? pp.leadMain
+                    let color = RGBA(r: base.r, g: base.g, b: base.b, a: touching ? 1 : 230.0 / 255)
+                    let main = CGFloat(s.width + (touching ? 1 : 0)), shadow = CGFloat(s.width + 1)
+                    let mainDash: [CGFloat] = s.accepted ? [] : [4 * main, 3 * main]
+                    let shadowDash: [CGFloat] = s.accepted ? [] : [4 * shadow, 3 * shadow]
                     layer.stroke(path(shadowOffset), with: .color(Color(pp.leadShadow)),
-                                 style: StrokeStyle(lineWidth: pp.leadShadowWidth, lineCap: .round,
-                                                    dash: (pp.leadShadowDash.isEmpty ? [12, 9] : pp.leadShadowDash).map { CGFloat($0) }))
-                    layer.stroke(path([0, 0]), with: .color(Color(touching ? pp.leadHot : pp.leadMain)),
-                                 style: StrokeStyle(lineWidth: pp.leadMainWidth, lineCap: .round,
-                                                    dash: (pp.leadDash.isEmpty ? [8, 6] : pp.leadDash).map { CGFloat($0) }))
+                                 style: StrokeStyle(lineWidth: shadow, lineCap: .round, dash: shadowDash))
+                    layer.stroke(path([0, 0]), with: .color(Color(color)),
+                                 style: StrokeStyle(lineWidth: main, lineCap: .round, dash: mainDash))
                 } else {
                     layer.stroke(path(shadowOffset), with: .color(Color(pp.yarnShadow)),
                                  style: StrokeStyle(lineWidth: pp.yarnShadowWidth, lineCap: .round))

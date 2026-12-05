@@ -155,8 +155,8 @@ named as below (draw them to match the Segoe shapes; fall back to the Adwaita ic
 | U+E73A | CheckboxComposite | checked box | Memory tray "{n} chosen" | `checkmark.square` | `checkbox-checked-symbolic` |
 | U+E73E | CheckMark | tick | Worth pursuing; source says this; This is the right…; Checked; Use it; On this PC | `checkmark` | `object-select-symbolic` |
 | U+E82F | Lightbulb | light bulb | Case tab "Hypotheses"; no hypotheses empty | `lightbulb` | `rsn-lightbulb-symbolic` |
-| U+E897 | Help | question mark | Why not? "Ask" | `questionmark.circle` | `rsn-help-symbolic` (fallback `help-about-symbolic`) |
-| U+E9CE | Unknown | question mark in a circle | Ask the sceptic | `questionmark.bubble` | `rsn-unknown-symbolic` |
+| U+E897 | Help | question mark | Why not? "Ask" | `questionmark` | `rsn-help-symbolic` (fallback `help-about-symbolic`) |
+| U+E9CE | Unknown | question mark in a circle | Ask the sceptic | `questionmark.circle` | `rsn-unknown-symbolic` |
 | U+E7A7 | Undo | curved arrow back | Restore a dismissed connection | `arrow.uturn.backward` | `edit-undo-symbolic` |
 | U+E74D | Delete | trash can | Remove feed; Remove follow-up; Remove picture; Remove from board; Delete collection; Forget source; Delete download… | `trash` | `user-trash-symbolic` |
 | U+E74E | Save | floppy disk | Keep a copy now; export Save | `square.and.arrow.down` | `document-save-symbolic` |
@@ -1539,44 +1539,6 @@ up to 80 facts (dated first, by date): Card(10) Split of Column(2) [Text(sentenc
 Row(4) of IconButtons U+E73E `The source says this` (`JudgeFact(true)`), U+E711 `The source does not
 say this` (`JudgeFact(false)`), U+E8A7 `Open source`.
 
-### 9.14 Hypotheses tab
-
-`stories.md`; `hypotheses = desk.Hypotheses(case)`. Column(18):
-
-1. Split of Text 13.5 muted (`Connections that share parties and fit in time, told as one account and
-   argued both ways. A hypothesis is a question to settle, never a finding.`) and Job **Ask the
-   sceptic** (U+E9CE; enabled when some hypothesis is not yet doubted) → `models.Ready(model)`,
-   `desk.Doubt(case, models)` → report `The sceptic had nothing new to check.` or `{n} doubt(s) about
-   the hypotheses to check.`; redraw.
-2. None: Empty(U+E82F, `No hypotheses yet`, `A hypothesis needs at least two connections that share a
-   party. Find connections first, then come back.`, [Act **Open connections** → Connections tab]).
-3. Per hypothesis (n from 1) a Spine(amber) of Column(16):
-   - Split of Column(8) [Flow(6) of Chips `Hypothesis {nn}` amber, `score {score:0.000}`, `{links}
-     connections`, `Watched` green when watched, `Sceptic asked` blue when doubted; Head(account, 18)
-     selectable] and Row(6) [Act `Watch` or `Watching ✓` (primary when watched, U+E7B3) toggles
-     `WatchHypothesis`/`UnwatchHypothesis`; Act **Add these steps** (U+E710) → `AddSettle(case, key)`
-     → report `Those steps are already follow-ups.` or `{n} follow-up(s) added.`; redraw — shown as
-     `Steps added` (U+E73E), disabled, when every settle step is already a follow-up (same tool and
-     question), and disabled with no steps].
-   - Column(6): Label `CAST` muted 11.5; Flow(6) of Chips `{name} · {kind} · {links}`, the first two
-     red, the rest soft.
-   - Column(6): Label `TIMELINE`; per fact Column(1) [Text(sentence, 13.5); Label 11 muted `{date or
-     undated} · {source domain}`].
-   - Four equal columns (gap 8), each a Card(10) of Column(3): Label 11 `MONEY`, `MOTIVE`, `MEANS`,
-     `OPPORTUNITY` (amber when any, else muted) and each fact's sentence (Text 12.5 soft), or Text 12.5
-     muted `The facts do not show it.`
-   - Label `THE INNOCENT ACCOUNT` green 11.5 and each innocent line `· {line}` (Text 13 soft), or Text
-     13 muted `No breaker found an innocent account on record yet.`
-   - Label `SOMEONE ELSE GAINED` blue and each rival line, or `No one else is on record as gaining.`
-   - Column(6): Label `EVIDENCE AGAINST EACH ACCOUNT` muted; the matrix: a grid of four columns (fact,
-     then 92 each; gaps 12 and 6) headed Label 11 muted `Fact`, `Guilty`, `Innocent`, `Someone else`;
-     per row the fact's sentence (Text 12.5 soft, max 2 lines) and three Chips with the cell's word
-     (`for` green, `against` red, `neutral` muted).
-   - Column(6): Label `WHAT WOULD SETTLE IT` amber; per step Column(2) [Text(question, 13.5); Label 11
-     muted `{tool} · {argument}`], or Text 13 muted `No step is known for these connections yet.`
-   - Expander (collapsed) header Text `Brief for the drafting desk` 14, content `Stories.Brief(h, the
-     titles of its sources)` as Text 12.5 soft selectable.
-
 ### 9.13 Export as Markdown
 
 Save dialog, suggested name `RSN-{id:000}`, type `Markdown` `.md`. Content (lines):
@@ -1604,6 +1566,45 @@ Ruling: {state}
 - {name}: {credit, license, origin, page — non-empty, joined ", "}[ (identity not confirmed)]
 ```
 Then toast **Exported** / `{file name}`.
+
+
+### 9.14 Hypotheses tab
+
+`stories.md`; `hypotheses = desk.Hypotheses(case)`. Column(18):
+
+1. Split of Text 13.5 muted (`Connections that share parties and fit in time, told as one account and
+   argued both ways. A hypothesis is a question to settle, never a finding.`) and Job **Ask the
+   sceptic** (U+E9CE; enabled when some hypothesis is not yet doubted) → `models.Ready(model)`,
+   `desk.Doubt(case, models)` → report `The sceptic had nothing new to check.` or `{n} doubt(s) about
+   the hypotheses to check.`; redraw.
+2. None: Empty(U+E82F, `No hypotheses yet`, `A hypothesis needs at least two connections that share a
+   party. Find connections first, then come back.`, [Act **Open connections** → Connections tab]).
+3. Per hypothesis (n from 1) a Spine(amber) of Column(16):
+   - Split of Column(8) [Flow(6) of Chips `Hypothesis {nn}` amber, `score {score:0.000}`, `{links}
+     connections`, `Watched` green when watched, `Sceptic asked` blue when doubted; Head(account, 18)
+     selectable] and Row(6) [Act `Watch` or `Watching ✓` (primary when watched, U+E7B3) toggles
+     `WatchHypothesis`/`UnwatchHypothesis`; Act **Add these steps** (U+E710) → `AddSettle(case, key)`
+     → report `Those steps are already follow-ups.` or `{n} follow-up(s) added.`; redraw — shown as
+     `Steps added` (U+E73E), disabled, when every settle step is already a follow-up (same tool and
+     question), and disabled with no steps].
+   - Column(6): Label `CAST` muted 11.5; Flow(6) of Chips `{name} · {kind} · {links}`, the first two
+     red, the rest soft.
+   - Column(6): Label `TIMELINE` muted 11.5; per fact Column(1) [Text(sentence, 13.5); Label 11 muted `{date or
+     undated} · {source domain}`].
+   - Four equal columns (gap 8), each a Card(10) of Column(3): Label 11 `MONEY`, `MOTIVE`, `MEANS`,
+     `OPPORTUNITY` (amber when any, else muted) and each fact's sentence (Text 12.5 soft), or Text 12.5
+     muted `The facts do not show it.`
+   - Label `THE INNOCENT ACCOUNT` green 11.5 and each innocent line `· {line}` (Text 13 soft), or Text
+     13 muted `No breaker found an innocent account on record yet.`
+   - Label `SOMEONE ELSE GAINED` blue and each rival line, or `No one else is on record as gaining.`
+   - Column(6): Label `EVIDENCE AGAINST EACH ACCOUNT` muted; the matrix: a grid of four columns (fact,
+     then 92 each; gaps 12 and 6) headed Label 11 muted `Fact`, `Guilty`, `Innocent`, `Someone else`;
+     per row the fact's sentence (Text 12.5 soft, max 2 lines) and three Chips with the cell's word
+     (`for` green, `against` red, `neutral` muted).
+   - Column(6): Label `WHAT WOULD SETTLE IT` amber; per step Column(2) [Text(question, 13.5); Label 11
+     muted `{tool} · {argument}`], or Text 13 muted `No step is known for these connections yet.`
+   - Expander (collapsed) header Text `Brief for the drafting desk` 14, content `Stories.Brief(h, the
+     titles of its sources)` as Text 12.5 soft selectable.
 
 ---
 

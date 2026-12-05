@@ -2,7 +2,10 @@
 // a PNG after a moment and exits. Inactive unless the variable is set.
 //   REDSTRING_SNAPSHOT_SECTION=<n>      section n in rail order (desk, wire, memory, cases, archive, models, log)
 //   REDSTRING_SNAPSHOT_SAMPLE=<tab>     loads the fictional sample and opens it on that case tab
-//   REDSTRING_SNAPSHOT_MEMORY_TAB=<n>   REDSTRING_SNAPSHOT_MODELS_TAB=<n>
+//                                       (0 board, 1 dossier, 2 review, 3 connections, 4 hypotheses)
+//   REDSTRING_SNAPSHOT_WEAK=1           the Connections filter also shows weak leads
+//   REDSTRING_SNAPSHOT_MEMORY_TAB=<n>   0 search, 1 collections, 2 safekeeping, 3 packs, or the tab's name
+//   REDSTRING_SNAPSHOT_MODELS_TAB=<n>
 //   REDSTRING_SNAPSHOT_LOCK=1           shows the lock (never asks Touch ID)
 //   REDSTRING_SNAPSHOT_DELAY=<ms>       default 2500
 // The window content is 1385 × 912 points and the PNG is drawn at scale 1.
@@ -32,6 +35,10 @@ enum SnapshotMode {
                 let id = try app.core.loadSample()
                 if let i = Int(tab) {
                     app.casesState.tab = i
+                    if env["REDSTRING_SNAPSHOT_WEAK"] != nil {
+                        app.casesState.show(id)
+                        app.casesState.linkFilter.weak = true
+                    }
                     app.openCase(id)
                 } else {
                     app.draw()
@@ -40,7 +47,8 @@ enum SnapshotMode {
                 FileHandle.standardError.write("snapshot: sample failed: \(error)\n".data(using: .utf8)!)
             }
         }
-        if let i = int("REDSTRING_SNAPSHOT_MEMORY_TAB") {
+        if let tab = env["REDSTRING_SNAPSHOT_MEMORY_TAB"],
+           let i = Int(tab) ?? ["search", "collections", "safekeeping", "packs"].firstIndex(of: tab.lowercased()) {
             app.memory.tab = i
             app.draw()
         }

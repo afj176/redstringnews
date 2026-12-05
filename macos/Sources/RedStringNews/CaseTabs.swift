@@ -1,4 +1,4 @@
-// Case view tabs (spec/ui.md §9.10–9.12): Dossier with the editorial copilot, Review, Connections.
+// Case view tabs (spec/ui.md §9.10–9.12): Dossier with the editorial copilot, Review, and the Connections follow-ups and facts panels.
 import AppKit
 import RedStringUI
 import SwiftUI
@@ -339,113 +339,7 @@ struct CopyEditor: View {
     }
 }
 
-// MARK: Connections (§9.12)
-
-struct ConnectionsTab: View {
-    @EnvironmentObject var app: AppModel
-    var file: CaseFile
-
-    var body: some View {
-        let core = app.core
-        let c = file
-        let links = core.caseLinks(c.id)
-        let followUps = core.followUps(c.id)
-        let sources = core.caseSources(c.id)
-        let facts = core.factsFrom(sources)
-        let open = followUps.filter { $0.status == "open" }.count
-        let find = Job(app, links.isEmpty ? str("connections.find") : str("connections.lookAgain"), icon: .link, primary: links.isEmpty) {
-            let found = try await core.connect(c.id, model: try app.requireModel(), app.reporter)
-            app.report(found == 0 ? str("connections.found.none") : str("connections.found.some", ["n": found]))
-            app.draw()
-        }
-        return Col(18) {
-            Split(alignment: .top) {
-                Col(4) {
-                    Txt(str("connections.intro"), 13.5, Th.muted)
-                    Lbl(str("connections.stats", ["facts": facts.count, "sources": sources.count, "total": core.totalFacts()]), Th.soft, 12)
-                }
-            } right: {
-                Row(8) {
-                    find
-                    Job(app, str(open == 1 ? "connections.run.one" : "connections.run.other", ["n": open]), icon: .play, primary: !links.isEmpty) {
-                        let found = try await core.followUp(c.id, model: try app.requireModel(), app.reporter)
-                        app.report(found == 0 ? str("connections.followUps.none") : str("connections.followUps.some", ["n": found]))
-                        app.draw()
-                    }
-                    .disabled(open == 0)
-                }
-            }
-            if links.isEmpty && facts.isEmpty {
-                EmptyState(.link, str("connections.empty.title"), str("connections.empty.body")) { find }
-            }
-            ForEach(Array(Texts.linkKinds.enumerated()), id: \.offset) { _, kind in
-                let group = links.filter { $0.kind == kind.key }
-                if !group.isEmpty {
-                    Col(10) {
-                        SectionTitle(str("connections.kind.\(kind.key).title")) { Count(group.count) }
-                        Txt(str("connections.kind.\(kind.key).explain"), 13, Th.muted)
-                        ForEach(group) { link in LinkCard(link: link, color: Th.tone(kind.tone)) }
-                    }
-                }
-            }
-            FollowUpPanel(file: c, followUps: followUps)
-            if !facts.isEmpty { FactsPanel(facts: facts) }
-        }
-    }
-}
-
-struct LinkCard: View {
-    @EnvironmentObject var app: AppModel
-    var link: Link
-    var color: Color
-    @State private var expanded: Bool?
-
-    var body: some View {
-        let core = app.core
-        let accepted = link.status == "accepted"
-        let firstLine = link.detail.components(separatedBy: "\n").first ?? ""
-        return Spine(color) {
-            Expander(expanded: expanded ?? accepted, accessibleName: link.title, onToggle: { expanded = $0 }) {
-                Col(4) {
-                    Txt(link.title, 15).clamp(2)
-                    Lbl(str("connections.link.header", ["n": link.facts.count, "strength": Texts.strength(link.score)]), color, 11.5)
-                }
-            } content: {
-                Col(10) {
-                    Col(6) {
-                        if !firstLine.isEmpty && !firstLine.contains("[fact ") { Txt(firstLine, 13, Th.muted) }
-                        ForEach(link.facts, id: \.self) { id in
-                            if let f = core.fact(id) {
-                                let source = app.sourceArticle(f.source)
-                                Split(alignment: .top) {
-                                    Col(2) {
-                                        Txt(f.sentence, 14)
-                                        Txt("“" + f.quote + "”", 13, Th.soft).selectable()
-                                        Lbl(str("connections.link.factMeta", ["title": source.title, "domain": source.domain,
-                                                                               "record": f.origin == "record" ? str("connections.link.officialRecord") : ""]),
-                                            Th.muted, 11.5)
-                                    }
-                                } right: {
-                                    IconButton(.openNew, str("common.openSource")) { app.open(source.url) }
-                                }
-                            }
-                        }
-                    }
-                    Row(6) {
-                        Act(accepted ? str("connections.link.pursued") : str("connections.link.pursue"), icon: .check, primary: accepted) {
-                            core.judgeLink(link.id, accepted ? "new" : "accepted")
-                            app.draw()
-                        }
-                        Act(str("connections.link.dismiss"), icon: .cancel) {
-                            core.judgeLink(link.id, "dismissed")
-                            app.draw()
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
+// MARK: Connections (§9.12): the tab, the filter bar, link cards and Why not? are in ConnectionsTab.swift
 
 struct FollowUpPanel: View {
     @EnvironmentObject var app: AppModel

@@ -1,5 +1,6 @@
 // Every visible word comes from shared/strings/en.json. macOS wording wins where a key has a
-// `.macos` (or `.mac`) variant; otherwise the plain key; otherwise the `.windows` text (spec/ui.md §14.14).
+// `.macos` (or `.mac`) variant; otherwise the plain key; otherwise the `.windows` text (spec/ui.md §14.14);
+// otherwise the wording in PendingStrings.swift, kept until en.json carries those keys.
 import Foundation
 
 public final class Strings: @unchecked Sendable {
@@ -26,7 +27,7 @@ public final class Strings: @unchecked Sendable {
 
     /// The raw text for a key on macOS, or nil when the key is missing.
     public func raw(_ key: String) -> String? {
-        table[key + ".macos"] ?? table[key + ".mac"] ?? table[key] ?? table[key + ".windows"]
+        table[key + ".macos"] ?? table[key + ".mac"] ?? table[key] ?? table[key + ".windows"] ?? Strings.pending[key]
     }
 
     public func has(_ key: String) -> Bool { raw(key) != nil }

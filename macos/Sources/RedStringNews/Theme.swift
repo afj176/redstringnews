@@ -287,6 +287,10 @@ struct Icon: Hashable {
     static let chevronUp = Icon(name: "chevron.up")
     static let edit = Icon(name: "pencil")
     static let export = Icon(name: "square.and.arrow.up")
+    static let lightbulb = Icon(name: "lightbulb")
+    static let unknown = Icon(name: "questionmark.circle")
+    static let help = Icon(name: "questionmark")
+    static let undo = Icon(name: "arrow.uturn.backward")
 }
 
 func Glyph(_ icon: Icon, _ size: CGFloat = 14, _ color: Color? = nil) -> some View {
