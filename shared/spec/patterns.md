@@ -1,6 +1,6 @@
 # Patterns: the language connections are written in
 
-Status: **built** (connections phases 2, 4 and 5). This is the exact contract every engine follows;
+Status: **built** (connections phases 2, 4, 5 and 6). This is the exact contract every engine follows;
 `connections.md` §3 is the design it grows toward. When the language gains a test, it is added
 here first and to every engine in the same pull request.
 
@@ -19,7 +19,8 @@ same way.
   `media`, `influence`, `harm`, `money`, `time`, `office`, `place`, `industry`, `claims`,
   `documents`, `absence`), about 200 patterns in all, then phase 5's `network.json` (13 network
   measures) and `shapes.json` (the unusual-shape finder), which come last (`generate.md`).
-* A case also runs the newsroom's **named patterns** first, as one more set (`generate.md` §3).
+* A case also runs the newsroom's **named patterns** first, as one more set (`generate.md` §3), then
+  the sets of the **domain packs** (`packs.md` §4), then this library.
 * Each file is one **set**: links of one kind, with a limit and an order. Until the board shows
   more kinds (phase 10), seed sets use `chain` for structure and `timing` for everything else.
 

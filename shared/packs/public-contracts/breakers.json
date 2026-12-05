@@ -1,0 +1,26 @@
+{
+ "group": "public-contracts",
+ "breakers": [
+  {
+   "id": "public-contracts.open-tender",
+   "weight": 0.6,
+   "text": "The award followed an open tender: {f.subject} {f.phrase} {f.target}.",
+   "each": "fact",
+   "where": [
+    {
+     "any": [
+      [
+       "f.role has open tender or competitive tender or public tender"
+      ],
+      [
+       "f.quote has open tender or competitive tender or public tender"
+      ]
+     ]
+    }
+   ],
+   "patterns": [
+    "public-contracts."
+   ]
+  }
+ ]
+}

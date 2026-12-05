@@ -1,0 +1,78 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Hale for Senate",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 3,
+      "objectName": "Brightline Media",
+      "objectKind": "organization",
+      "date": "2022-09-01",
+      "source": 1,
+      "quote": "Hale for Senate paid Brightline Media.",
+      "amount": "$40,000"
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Forward Ohio PAC",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 3,
+      "objectName": "Brightline Media",
+      "objectKind": "organization",
+      "date": "2022-09-12",
+      "source": 2,
+      "quote": "Forward Ohio PAC paid Brightline Media.",
+      "amount": "$350,000"
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Hale for Senate",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 4,
+      "objectName": "Delta Print",
+      "objectKind": "organization",
+      "date": "2022-09-01",
+      "source": 3,
+      "quote": "Hale for Senate paid Delta Print.",
+      "amount": "$5,000"
+    },
+    {
+      "id": 4,
+      "subject": 2,
+      "subjectName": "Forward Ohio PAC",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 4,
+      "objectName": "Delta Print",
+      "objectKind": "organization",
+      "date": "2022-12-20",
+      "source": 4,
+      "quote": "Forward Ohio PAC paid Delta Print.",
+      "amount": "$9,000"
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "1": "organization/campaign",
+    "2": "organization/political action committee"
+  },
+  "intend": [
+    "chain:campaign-money.shared-vendor:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "chain:campaign-money.shared-vendor:1-2",
+      "title": "Hale for Senate and Forward Ohio PAC both paid Brightline Media within a month (2022-09-01, 2022-09-12)",
+      "score": 0.78
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Crane Capital",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Hale for Senate",
+      "objectKind": "organization",
+      "date": "2022-03-01",
+      "source": 1,
+      "quote": "Crane Capital donated to Hale for Senate.",
+      "amount": "$5,000"
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Hale for Senate",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 1,
+      "objectName": "Crane Capital",
+      "objectKind": "organization",
+      "date": "2022-10-01",
+      "source": 2,
+      "quote": "Hale for Senate paid Crane Capital.",
+      "amount": "$60,000"
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Ann Roe",
+      "subjectKind": "person",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Hale for Senate",
+      "objectKind": "organization",
+      "date": "2022-03-01",
+      "source": 3,
+      "quote": "Ann Roe donated to Hale for Senate.",
+      "amount": "$2,900"
+    },
+    {
+      "id": 4,
+      "subject": 2,
+      "subjectName": "Hale for Senate",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 3,
+      "objectName": "Ann Roe",
+      "objectKind": "person",
+      "date": "2022-10-01",
+      "source": 4,
+      "quote": "Hale for Senate paid Ann Roe.",
+      "amount": "$3,000"
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "2": "organization/campaign"
+  },
+  "intend": [
+    "chain:campaign-money.gift-returned:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "chain:campaign-money.gift-returned:1-2",
+      "title": "Crane Capital gave Hale for Senate $5,000, and Hale for Senate later paid Crane Capital $60,000",
+      "score": 0.452
+    }
+  ]
+}

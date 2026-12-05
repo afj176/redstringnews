@@ -1,0 +1,45 @@
+{
+ "id": "public-contracts",
+ "name": "Public procurement fraud",
+ "version": "1",
+ "author": "Red String News",
+ "about": "How public contracts are steered: bidders who take turns winning, winners who pay the losers, and emergency contracts that become the rule.",
+ "sources": [
+  "OECD, Guidelines for Fighting Bid Rigging in Public Procurement (2009)",
+  "World Bank, Fraud and Corruption Awareness Handbook (2013)"
+ ],
+ "patterns": [
+  "patterns.json"
+ ],
+ "breakers": [
+  "breakers.json"
+ ],
+ "domains": [
+  {
+   "id": "public-contracts.buyer",
+   "group": "institution",
+   "name": "contracting authority",
+   "words": "contracting authorities",
+   "when": [
+    "name has procurement",
+    "name has purchasing",
+    "name has tenders",
+    "name has works department"
+   ]
+  }
+ ],
+ "lenses": [
+  {
+   "id": "public-contracts.bidders",
+   "ask": "Who else bid for {party}'s contracts, and who won each time?",
+   "kinds": [
+    "organization"
+   ],
+   "groups": [
+    "institution"
+   ],
+   "tool": "spending",
+   "argument": "{party} contracts"
+  }
+ ]
+}

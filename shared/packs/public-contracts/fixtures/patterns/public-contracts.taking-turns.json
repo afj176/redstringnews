@@ -1,0 +1,74 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 2,
+      "subjectName": "Corva Paving",
+      "subjectKind": "organization",
+      "relation": "bid_alongside",
+      "object": 3,
+      "objectName": "Delmont Roads",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 1,
+      "quote": "Corva Paving bid alongside Delmont Roads."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "City Works Department",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 2,
+      "objectName": "Corva Paving",
+      "objectKind": "organization",
+      "date": "2019-05-01",
+      "source": 2,
+      "quote": "City Works Department awarded a contract to Corva Paving.",
+      "amount": "$1.2 million"
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "City Works Department",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 3,
+      "objectName": "Delmont Roads",
+      "objectKind": "organization",
+      "date": "2020-05-01",
+      "source": 3,
+      "quote": "City Works Department awarded a contract to Delmont Roads.",
+      "amount": "$1.3 million"
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "City Works Department",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 4,
+      "objectName": "Ester Asphalt",
+      "objectKind": "organization",
+      "date": "2020-07-01",
+      "source": 4,
+      "quote": "City Works Department awarded a contract to Ester Asphalt.",
+      "amount": "$1.1 million"
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:public-contracts.taking-turns:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "chain:public-contracts.taking-turns:1-2-3",
+      "title": "Corva Paving and Delmont Roads bid together, then took turns winning City Works Department's contracts (2019-05-01, 2020-05-01)",
+      "score": 0.323
+    }
+  ]
+}

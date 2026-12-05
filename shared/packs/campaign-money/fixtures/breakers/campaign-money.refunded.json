@@ -1,0 +1,79 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Crane Capital",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Hale for Senate",
+      "objectKind": "organization",
+      "date": "2022-03-01",
+      "source": 1,
+      "quote": "Crane Capital donated to Hale for Senate.",
+      "amount": "$5,000"
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Hale for Senate",
+      "subjectKind": "organization",
+      "relation": "refunded",
+      "object": 1,
+      "objectName": "Crane Capital",
+      "objectKind": "organization",
+      "date": "2022-04-01",
+      "source": 2,
+      "quote": "Hale for Senate refunded Crane Capital.",
+      "amount": "$5,000"
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {},
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "chain",
+      "pattern": "campaign-money.gift-returned",
+      "facts": [
+        1
+      ]
+    },
+    {
+      "kind": "chain",
+      "pattern": "money.large-gift",
+      "facts": [
+        1
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0
+  ],
+  "expect": [
+    [
+      "Hale for Senate refunded the gift from Crane Capital (2022-04-01)."
+    ],
+    []
+  ]
+}

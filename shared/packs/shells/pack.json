@@ -1,0 +1,44 @@
+{
+ "id": "shells",
+ "name": "Shell and front companies",
+ "version": "1",
+ "author": "Red String News",
+ "about": "Companies that exist on paper to hide who is behind a deal: firms with no staff that win public money, officers who sign for many companies at once, and owners parked in secrecy jurisdictions.",
+ "sources": [
+  "FATF and Egmont Group, Concealment of Beneficial Ownership (2018)",
+  "OECD, Behind the Corporate Veil (2001)"
+ ],
+ "patterns": [
+  "patterns.json"
+ ],
+ "breakers": [
+  "breakers.json"
+ ],
+ "domains": [
+  {
+   "id": "shells.registered-agent",
+   "group": "ownership",
+   "name": "registered agent",
+   "words": "registered agents and company formation firms",
+   "when": [
+    "name has registered agent",
+    "name has corporate services",
+    "name has formations"
+   ]
+  }
+ ],
+ "lenses": [
+  {
+   "id": "shells.nominees",
+   "ask": "Who are the directors of {party} on paper, and what else do they sign for?",
+   "kinds": [
+    "organization"
+   ],
+   "groups": [
+    "ownership"
+   ],
+   "tool": "companies",
+   "argument": "{party} director"
+  }
+ ]
+}

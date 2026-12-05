@@ -13,7 +13,7 @@ namespace Newsroom;
 public static class Backup
 {
     const string Pending = "restore.pending";
-    static readonly string[] Folders = ["media", "snapshots"];
+    static readonly string[] Folders = ["media", "snapshots", "packs"];
 
     public sealed record Contents(string Created, string Machine, int Files, long Bytes, int Sources, int Facts, int Cases);
 

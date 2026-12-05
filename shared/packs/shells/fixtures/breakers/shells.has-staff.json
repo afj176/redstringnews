@@ -1,0 +1,141 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Harbor Authority",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 2,
+      "objectName": "Gull Marine",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Harbor Authority awarded a contract to Gull Marine.",
+      "amount": "$2.4 million"
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Ann Roe",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 2,
+      "objectName": "Gull Marine",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Ann Roe works or worked for Gull Marine."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Bo Park",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 2,
+      "objectName": "Gull Marine",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Bo Park works or worked for Gull Marine."
+    },
+    {
+      "id": 4,
+      "subject": 5,
+      "subjectName": "Cy Lund",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 2,
+      "objectName": "Gull Marine",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Cy Lund works or worked for Gull Marine."
+    },
+    {
+      "id": 5,
+      "subject": 1,
+      "subjectName": "Harbor Authority",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 6,
+      "objectName": "Pell Supply",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Harbor Authority awarded a contract to Pell Supply.",
+      "amount": "$1.4 million"
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 3,
+      "title": "Report 3",
+      "url": "https://outlet3.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 4,
+      "title": "Report 4",
+      "url": "https://outlet4.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {},
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "chain",
+      "pattern": "shells.staffless-winner",
+      "facts": [
+        1
+      ]
+    },
+    {
+      "kind": "chain",
+      "pattern": "shells.staffless-winner",
+      "facts": [
+        5
+      ]
+    },
+    {
+      "kind": "chain",
+      "pattern": "money.round-sums",
+      "facts": [
+        1
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0,
+    0
+  ],
+  "expect": [
+    [
+      "Gull Marine has staff on record: at least 3 people work for it."
+    ],
+    [],
+    []
+  ]
+}

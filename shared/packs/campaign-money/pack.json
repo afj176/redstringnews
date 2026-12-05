@@ -1,0 +1,44 @@
+{
+ "id": "campaign-money",
+ "name": "Campaign money",
+ "version": "1",
+ "author": "Red String News",
+ "about": "Money around elections: campaigns and outside groups that share vendors, and donors whose gifts come back to them.",
+ "sources": [
+  "Federal Election Campaign Act of 1971 (52 U.S.C. 30101 and following)",
+  "International IDEA, Funding of Political Parties and Election Campaigns: A Handbook on Political Finance (2014)"
+ ],
+ "patterns": [
+  "patterns.json"
+ ],
+ "breakers": [
+  "breakers.json"
+ ],
+ "domains": [
+  {
+   "id": "campaign-money.outside-group",
+   "group": "institution",
+   "name": "outside spending group",
+   "words": "outside spending groups",
+   "when": [
+    "name has super pac",
+    "name has victory fund",
+    "name has leadership pac"
+   ]
+  }
+ ],
+ "lenses": [
+  {
+   "id": "campaign-money.vendors",
+   "ask": "Which vendors did {party} pay, and who owns them?",
+   "kinds": [
+    "organization"
+   ],
+   "groups": [
+    "institution"
+   ],
+   "tool": "web",
+   "argument": "{party} disbursements vendors"
+  }
+ ]
+}
