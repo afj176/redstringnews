@@ -1559,6 +1559,20 @@ static void Viewed(Desk db, long dock)
             && sure.Count == 5 && pattern.Count == 1 && after.Count == 0 && dismissed.Count == 1 && dismissed[0].Id == shown[0].Id,
         "Filters show only the links an editor asks for"
     );
+
+    var before = db.AllFacts().Count;
+    var sample = Sample.Load(db);
+    var sampleLinks = db.AllLinks(sample);
+    var sampleStories = db.Hypotheses(sample);
+    var sampleFacts = db.AllFacts().Count - before;
+    Sample.Remove(db);
+    var gone = !db.Cases().Any(x => x.Model == Sample.Model) && db.AllLinks(sample).Count == 0 && db.AllFacts().Count == before;
+    Check(
+        sampleFacts == 8 && sampleLinks.Count == 13
+            && sampleLinks[0].Title == "Northbrook Water Authority is in 6 record lines but barely in the reporting"
+            && sampleStories.Count == 1 && sampleStories[0].Links.Count == 13 && gone,
+        "The sample case shows its connections, and leaves nothing behind"
+    );
 }
 
 sealed class CheckFailed(string name) : Exception(name);
