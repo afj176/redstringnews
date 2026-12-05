@@ -23,6 +23,7 @@ Each app is written in its own language and shares no code with the others. What
 | `lenses/*.json` | The questions an investigator asks (lenses) and the institutions, kinds of ownership and places they are asked of (domains) (spec/packs.md 5) | Loaded as-is. A case's questions become its follow-ups. |
 | `packs/<id>/` | The domain packs that come with the app: patterns, breaker rules, domains and lenses for one field, with their fixtures (spec/packs.md) | Loaded as-is, like the patterns. Editors import more packs of the same form. |
 | `fixtures/packs/<name>/` | Sample pack folders, one good and some that break a rule | Imported by the check runners (checks.md 3c). |
+| `fixtures/predict/*.json`, `fixtures/brainstorm/*.json` | Small graphs with the ties expected to be predicted, and a model's brainstorm with what the facts bear out (spec/learn.md 5) | Read by the check runners. |
 | `harvest/sources.json` | The hosts of the public record of enforcement whose sources the scheme harvester reads (spec/harvest.md 2) | Loaded as-is. |
 | `fixtures/harvest/*.json` | Fictional enforcement records with the model's answer and the scheme template expected (spec/harvest.md 9) | Read by the check runners. |
 | `schema/desk.sql` | The SQLite database | Created identically, so a backup made on one OS restores on another. |

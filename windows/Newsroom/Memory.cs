@@ -119,6 +119,8 @@ public sealed partial class Desk
             CREATE TABLE IF NOT EXISTS followups(id INTEGER PRIMARY KEY,case_id INTEGER NOT NULL,link INTEGER NOT NULL DEFAULT 0,question TEXT NOT NULL,tool TEXT NOT NULL,argument TEXT NOT NULL,status TEXT DEFAULT 'open',result TEXT DEFAULT '',UNIQUE(case_id,question));
             CREATE TABLE IF NOT EXISTS named_patterns(id INTEGER PRIMARY KEY,name TEXT UNIQUE NOT NULL,pattern TEXT NOT NULL,link INTEGER NOT NULL DEFAULT 0,created TEXT DEFAULT CURRENT_TIMESTAMP);
             CREATE TABLE IF NOT EXISTS harvests(id INTEGER PRIMARY KEY,source INTEGER UNIQUE NOT NULL,template TEXT NOT NULL,key TEXT NOT NULL,created TEXT DEFAULT CURRENT_TIMESTAMP);
+            CREATE TABLE IF NOT EXISTS learned_patterns(id INTEGER PRIMARY KEY,name TEXT UNIQUE NOT NULL,shape TEXT UNIQUE NOT NULL,pattern TEXT NOT NULL,link INTEGER NOT NULL,created TEXT DEFAULT CURRENT_TIMESTAMP);
+            CREATE TABLE IF NOT EXISTS ideas(id INTEGER PRIMARY KEY,case_id INTEGER NOT NULL,idea TEXT NOT NULL,created TEXT DEFAULT CURRENT_TIMESTAMP);
             CREATE TABLE IF NOT EXISTS packs(id TEXT PRIMARY KEY,name TEXT NOT NULL,version TEXT NOT NULL,author TEXT NOT NULL,about TEXT NOT NULL DEFAULT '',sources TEXT NOT NULL DEFAULT '[]',imported TEXT DEFAULT CURRENT_TIMESTAMP);
             """
         );
@@ -748,6 +750,11 @@ public sealed partial class Desk
     {
         var s = status is "accepted" or "dismissed" ? status : "new";
         Exec("UPDATE links SET status=$p1,reason=$p2 WHERE id=$p0", id, s, s == "dismissed" && Breakers.Reasons.ContainsKey(reason) ? reason : "");
+        // An accepted link teaches its shape; one no longer accepted takes it back (learn.md 2).
+        if (s == "accepted")
+            Learn(id);
+        else
+            Exec("DELETE FROM learned_patterns WHERE link=$p0", id);
     }
 
     /// <summary>

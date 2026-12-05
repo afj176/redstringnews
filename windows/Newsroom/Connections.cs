@@ -61,17 +61,31 @@ public static class Connections
         var fine = new Dictionary<long, string>();
         context.Fine = id => fine.TryGetValue(id, out var k) ? k : fine[id] = desk.Fine(id);
         context.Evidence = new(stored, sources, context.Fine, desk.Rulings());
-        // The newsroom's named patterns run first (generate.md 3), then the domain packs' (packs.md 4),
-        // then the harvested schemes (harvest.md 6), then the library.
+        // The newsroom's named patterns run first (generate.md 3), then the learned ones (learn.md 2),
+        // the domain packs' (packs.md 4), the harvested schemes (harvest.md 6) and the library; last,
+        // the brainstormed ideas the facts bear out (learn.md 4).
         var named = desk.NamedPatterns();
+        var learned = desk.LearnedPatterns();
         var packs = desk.AllPacks();
         var harvested = desk.HarvestLibrary();
         context.BreakerSet = [.. Breakers.All, .. packs.SelectMany(p => p.Breakers)];
         var sets = (named.Count > 0 ? [Patterns.Named(named)] : Array.Empty<Patterns.Set>())
+            .Concat(learned.Count > 0 ? [Patterns.Named(learned)] : Array.Empty<Patterns.Set>())
             .Concat(packs.SelectMany(p => p.Sets))
             .Concat(harvested.Count > 0 ? [Harvest.Set(harvested)] : Array.Empty<Patterns.Set>())
             .Concat(Patterns.Sets);
-        return Capped(RunSets(sets, context)).Select(l => l with { Case = caseId }).ToList();
+        var found = RunSets(sets, context);
+        if (learned.Count > 0)
+        {
+            // A learned pattern finding a link editors already ruled on in this case is not news.
+            var ruled = desk.RuledLinks(caseId).Select(l => l.Facts.Order().ToArray()).ToList();
+            var at = named.Count > 0 ? 1 : 0;
+            found[at] = found[at].Where(l => !ruled.Any(r => r.SequenceEqual(l.Facts.Order()))).ToList();
+        }
+        var ideas = desk.Ideas(caseId);
+        if (ideas.Count > 0)
+            found.Add(Brainstorm.Links(ideas, context));
+        return Capped(found).Select(l => l with { Case = caseId }).ToList();
     }
 
     /// <summary>

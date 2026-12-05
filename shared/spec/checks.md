@@ -913,6 +913,56 @@ db.ImportPack(folder)`; `db.RemovePack("harvest-desk")`; the folder is deleted.
 - `pack.Sources` has 4, the first `<first fixture's title> (<its url>)`;
 - `imported.Id` is `harvest-desk`.
 
+#### Predicted ties, brainstormed ideas and learned patterns
+
+After the harvest checks, on the same desk. One PASS line per fixture (`learn.md` §5): `Predict
+harbor`, `Predict hub`, `Brainstorm harbor`.
+
+#### `An accepted link becomes a pattern that finds its twin in another case`
+
+On the "Port berth" case: `link` = the first of `db.Links(case)` with pattern
+`timing.money-then-favor`; `db.JudgeLink(link.Id, "accepted")`; `learned = db.LearnedPatterns()`;
+`same` = the links of `Connections.Find(db, case)` whose pattern starts `learned.`. Then:
+
+1. `gift = db.Keep("Dock fund record", "https://records.example/dock-fund", "Gannet Shipping donated $25,000 to Friends of Ivo Lund in March 2020.", "2020-04-01")`
+2. `board = db.Keep("Dock board minutes", "https://board.example/minutes-2021", "Ivo Lund chairs the Dock Board. The Dock Board contracted with Gannet Shipping in May 2021.", "2021-06-01")`
+3. Record facts: from `gift`, `(Gannet Shipping, organization, donated_to, Friends of Ivo Lund, organization, "2020-03", <gift body>)`; from `board`, `(Ivo Lund, person, leads, Dock Board, organization, "2018", "Ivo Lund chairs the Dock Board.")`, `(Dock Board, organization, contracted_with, Gannet Shipping, organization, "2021-05", "The Dock Board contracted with Gannet Shipping in May 2021.")`, `(Ivo Lund, person, leads, Friends of Ivo Lund, organization, "", "Ivo Lund chairs the Dock Board.")`.
+4. A case `dock` = `("Dock board", "A shipper gave to a board chair's group.", [("Donation", gift.Id, "Gannet Shipping donated $25,000")], "Was the contract connected?")` with model `fixture` and sources `[gift]`; `AddCaseSources(dock, [gift.Id])`.
+
+`twins` = the links of `Connections.Find(db, dock)` with pattern `learned.timing-money-then-favor`;
+`twice = db.Learn(link.Id)`; then `db.JudgeLink(link.Id, "new")`.
+
+- `learned` has 1, id `learned.timing-money-then-favor`; `same` is empty; `twice` is `""`;
+- `twins` has 1, titled `Like a connection editors accepted: Gannet Shipping donated to Friends of
+  Ivo Lund; Dock Board had a contract with Gannet Shipping`;
+- `db.LearnedPatterns()` is then empty.
+
+#### `Predicted ties become research steps`
+
+`added = db.PredictTies(dock)`; `again = db.PredictTies(dock)`; `asked` = the follow-ups of `dock`
+added by them, in `FollowUps` order, as `tool|argument|question`.
+
+- `added` is 2 and `again` is 0;
+- `asked` is exactly:
+  1. `web|Friends of Ivo Lund Dock Board|Is there a tie between Friends of Ivo Lund and Dock Board (2018–2021)? Both are tied to Gannet Shipping and Ivo Lund.`
+  2. `web|Gannet Shipping Ivo Lund|Is there a tie between Gannet Shipping and Ivo Lund (2018–2021)? Both are tied to Dock Board and Friends of Ivo Lund.`
+
+#### `Brainstormed ideas reach the board only when the facts bear them out`
+
+`thought` = two ideas: `("The shipper gave to the chair's group and won a contract.", [(Gannet
+Shipping, donated to, Friends of Ivo Lund), (Dock Board, contracted with, Gannet Shipping)], "Did
+the chair vote on the contract?", documents, "Dock Board vote Gannet Shipping")` and `("The chair
+owns part of the shipper.", [(Ivo Lund, owns, Gannet Shipping)], "Does Ivo Lund own shares in
+Gannet Shipping?", companies, "Gannet Shipping")`. `steps = db.AddIdeas(dock, thought)`; `again =
+db.AddIdeas(dock, thought)`; `shown` = the links of `Connections.Find(db, dock)` with pattern
+`brainstorm`.
+
+- `steps` is 1, `again` is 0, and `db.Ideas(dock)` has 2;
+- `shown` has 1, titled `Imagined, then found on the record: The shipper gave to the chair's group
+  and won a contract.`, with 2 facts;
+- `dock` has a follow-up with question `Does Ivo Lund own shares in Gannet Shipping?` and tool
+  `companies`.
+
 #### `Connections among 100,000 facts are found in under 5 seconds`
 
 No desk. Facts made by a generator every port writes the same way: `x` an unsigned 64-bit number,
