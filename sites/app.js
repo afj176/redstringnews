@@ -1,7 +1,7 @@
-// Points every download at the newest GitHub release and fills in its version and sizes.
-// The links work without this script's API call: /releases/latest/download/<file> always
+// Fills in the newest release's version, file sizes and notes from GitHub.
+// The download links work without this script: /releases/latest/download/<file> always
 // redirects to the newest release. The API call only adds the version, sizes and notes, and
-// marks platforms whose files are not in the newest release yet.
+// marks files that are not in the newest release yet. All three platforms are shown equally.
 (function () {
   "use strict";
 
@@ -13,45 +13,11 @@
     const name = location.pathname.split("/").filter(Boolean)[0] || `${owner}.github.io`;
     repo = `${owner}/${name}`;
   }
+  if (!repo) return;
 
-  const platform = (() => {
-    const ua = navigator.userAgent;
-    const hint = navigator.userAgentData && navigator.userAgentData.platform;
-    const p = (hint || navigator.platform || ua).toLowerCase();
-    if (/android|iphone|ipad|ipod/i.test(ua)) return "";
-    if (p.includes("win")) return "windows";
-    if (p.includes("mac")) return "mac";
-    if (p.includes("linux") || p.includes("x11")) return "linux";
-    return "";
-  })();
-  const names = { windows: "Windows", mac: "macOS", linux: "Linux" };
-
-  const releases = repo ? `https://github.com/${repo}/releases` : "";
-  const latest = (file) => `${releases}/latest/download/${file}`;
-
-  for (const a of document.querySelectorAll("[data-repo-link]")) {
-    if (!repo) continue;
-    a.href = `https://github.com/${repo}`;
-    a.hidden = false;
-  }
-  for (const a of document.querySelectorAll("[data-releases-link]")) if (repo) a.href = releases;
-  for (const a of document.querySelectorAll("[data-asset-link]")) if (repo) a.href = latest(a.dataset.assetLink);
-  for (const a of document.querySelectorAll("[data-asset]")) {
-    if (repo) a.href = latest(a.dataset.asset);
-    a.setAttribute("download", "");
-  }
-
-  // The visitor's own system goes first and is marked.
-  const primary = document.getElementById("primary-download");
-  const primaryMeta = document.getElementById("primary-meta");
-  const mine = platform && document.querySelector(`.platform[data-platform="${platform}"]`);
-  if (mine) {
-    mine.classList.add("mine");
-    mine.querySelector(".here").hidden = false;
-    mine.parentElement.prepend(mine);
-    const first = mine.querySelector("[data-asset]");
-    primary.textContent = `Download for ${names[platform]}`;
-    if (repo) primary.href = first.href;
+  // Links written as https://github.com/__REPOSITORY__/... when the page was not processed.
+  for (const a of document.querySelectorAll('a[href*="__REPOSITORY__"]')) {
+    a.href = a.getAttribute("href").replace("__REPOSITORY__", repo);
   }
 
   const size = (bytes) => {
@@ -61,43 +27,28 @@
   const day = (iso) =>
     new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
 
-  if (!repo) {
-    primaryMeta.textContent = "";
-    return;
-  }
-
   fetch(`https://api.github.com/repos/${repo}/releases/latest`, { headers: { Accept: "application/vnd.github+json" } })
     .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
     .then((release) => {
       const assets = new Map((release.assets || []).map((a) => [a.name, a]));
-      const version = release.tag_name || release.name || "";
+      const version = (release.tag_name || release.name || "").replace(/^v/, "");
       for (const a of document.querySelectorAll("[data-asset]")) {
         const found = assets.get(a.dataset.asset);
         const label = a.querySelector(".size");
         if (found) {
-          label.textContent = size(found.size);
+          if (label) label.textContent = size(found.size);
+          a.setAttribute("download", "");
         } else {
           // Not in this release yet, for example while a platform is still being built.
           a.classList.add("soon");
           a.removeAttribute("href");
           a.setAttribute("aria-disabled", "true");
-          label.textContent = "Coming soon";
+          if (label) label.textContent = "coming soon";
+          else a.title = "Coming soon";
         }
       }
-      document.getElementById("release-line").textContent =
-        `Version ${version.replace(/^v/, "")}, released ${day(release.published_at)}.`;
-      if (mine) {
-        const first = mine.querySelector("[data-asset]");
-        if (first.classList.contains("soon")) {
-          primary.textContent = "See all downloads";
-          primary.href = "#download";
-          primaryMeta.textContent = `${names[platform]} is coming soon. Version ${version.replace(/^v/, "")} is out for other systems.`;
-        } else {
-          primaryMeta.textContent = `Version ${version.replace(/^v/, "")} · ${first.querySelector(".size").textContent}`;
-        }
-      } else {
-        primaryMeta.textContent = `Version ${version.replace(/^v/, "")}`;
-      }
+      const line = document.querySelector("[data-release-line]");
+      if (line && version) line.textContent = `Version ${version}, released ${day(release.published_at)} · same features on all three · no telemetry`;
       if (release.body && release.body.trim()) {
         document.getElementById("notes-version").textContent = version;
         // Release notes are shown as plain text, never as HTML.
@@ -106,7 +57,6 @@
       }
     })
     .catch(() => {
-      // GitHub could not be reached or there is no release yet; the links still point at the newest release.
-      primaryMeta.textContent = "";
+      // No release yet, or GitHub could not be reached: the links still point at the newest release.
     });
 })();
