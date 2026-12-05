@@ -14,13 +14,18 @@ mkdir -p "$out"
 
 bash sync-shared.sh
 swift run -c release Checks
-swift build -c release --arch arm64 --arch x86_64 --product RedStringNews
-bin="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)"
+# One build per architecture, joined with lipo: a single two-arch `swift build` goes
+# through Xcode's build system, which rejects the package's Swift 5 language mode.
+for arch in arm64 x86_64; do
+  swift build -c release --arch "$arch" --product RedStringNews
+done
+arm="$(swift build -c release --arch arm64 --show-bin-path)"
+intel="$(swift build -c release --arch x86_64 --show-bin-path)"
 
 stage="$(mktemp -d)"
 app="$stage/Red String News.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp "$bin/RedStringNews" "$app/Contents/MacOS/RedStringNews"
+lipo -create "$arm/RedStringNews" "$intel/RedStringNews" -output "$app/Contents/MacOS/RedStringNews"
 # The shared files the app loads at run time.
 mkdir -p "$app/Contents/Resources/shared"
 cp -R ../shared/design ../shared/strings ../shared/prompts ../shared/fixtures "$app/Contents/Resources/shared/"
@@ -54,8 +59,26 @@ else
 fi
 
 dmg="$out/RedStringNews-macos-universal.dmg"
-ln -s /Applications "$stage/Applications"
-hdiutil create -volname "Red String News" -srcfolder "$app" -srcfolder "$stage/Applications" -ov -format UDZO "$dmg"
+# The disk image holds the app and a link to /Applications, staged in one folder.
+image="$stage/image"
+mkdir -p "$image"
+mv "$app" "$image/"
+app="$image/$(basename "$app")"
+ln -s /Applications "$image/Applications"
+
+# hdiutil can hang on CI runners; give each try ten minutes and try up to three times.
+made=""
+for try in 1 2 3; do
+  rm -f "$dmg"
+  if perl -e 'alarm 600; exec @ARGV' hdiutil create -volname "Red String News" -srcfolder "$image" -ov -format UDZO "$dmg"; then
+    made=1
+    break
+  fi
+  echo "hdiutil try $try did not finish; trying again" >&2
+  hdiutil info >&2 || true
+  sleep 10
+done
+[ -n "$made" ] || { echo "could not make the disk image" >&2; exit 1; }
 
 if [ -n "${APPLE_ID:-}" ] && [ -n "${MACOS_CERTIFICATE:-}" ]; then
   xcrun notarytool submit "$dmg" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --wait

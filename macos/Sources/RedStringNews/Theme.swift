@@ -75,7 +75,10 @@ enum Fonts {
         return nil
     }
 
-    static func ui(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .system(size: size, weight: weight) }
+    /// Interface text is drawn at UIScale of the WinUI size, so lines set as wide as on Windows.
+    static func ui(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        .system(size: size * UIScale.of(size, weight), weight: weight)
+    }
 
     static func monoNS(_ size: CGFloat) -> NSFont {
         first(["CascadiaMono-Regular", "Cascadia Mono", "SFMono-Regular", "Menlo-Regular"], size)
@@ -137,7 +140,7 @@ struct WinLine: ViewModifier {
     var factor: CGFloat = 1.33
     var font: NSFont? = nil
     func body(content: Content) -> some View {
-        let f = font ?? NSFont.systemFont(ofSize: size)
+        let f = font ?? NSFont.systemFont(ofSize: size * UIScale.of(size, .regular))
         let natural = f.ascender - f.descender + f.leading
         let extra = max(0, size * factor - natural)
         return content.lineSpacing(extra).padding(.vertical, extra / 2)
@@ -148,6 +151,33 @@ extension View {
     func winLine(_ size: CGFloat, _ factor: CGFloat = 1.33) -> some View { modifier(WinLine(size: size, factor: factor)) }
     /// Cascadia Mono lines as DirectWrite sets them: 1.162 em.
     func monoLine(_ size: CGFloat) -> some View { modifier(WinLine(size: size, factor: 1.162, font: Fonts.monoNS(size))) }
+}
+
+/// The system font sets wider than Segoe UI Variable at the same size (DirectWrite sets Segoe's
+/// optical size to 0.75 × the DIP size), so lines filled on Windows wrapped early here. Interface
+/// text is drawn at this fraction of the WinUI size, as Linux does for Inter: the mean ratio of set
+/// widths over interface strings (Segoe at opsz = 0.75 × size against the system font), times 0.973,
+/// the further difference measured between those widths and the same strings on screen.
+enum UIScale {
+    static let regular: [(CGFloat, CGFloat)] = [(10, 0.936), (10.5, 0.942), (11, 0.933), (12, 0.929), (13, 0.941), (14, 0.936), (15, 0.938), (16, 0.946)]
+    static let semibold: [(CGFloat, CGFloat)] = [(10, 0.921), (10.5, 0.926), (11, 0.919), (12, 0.917), (13, 0.928), (14, 0.923), (15, 0.927), (16, 0.934)]
+
+    static func of(_ size: CGFloat, _ weight: Font.Weight) -> CGFloat {
+        switch weight {
+        case .semibold, .bold, .heavy, .black: return lookup(semibold, size)
+        case .medium: return (lookup(regular, size) + lookup(semibold, size)) / 2
+        default: return lookup(regular, size)
+        }
+    }
+
+    static func lookup(_ t: [(CGFloat, CGFloat)], _ size: CGFloat) -> CGFloat {
+        if size <= t[0].0 { return t[0].1 }
+        for i in 1..<t.count where size <= t[i].0 {
+            let (s0, r0) = t[i - 1], (s1, r1) = t[i]
+            return r0 + (r1 - r0) * (size - s0) / (s1 - s0)
+        }
+        return t[t.count - 1].1
+    }
 }
 
 /// Barlow is a little wider than Bahnschrift (Condensed Bold by 0.035 em a letter, SemiCondensed
