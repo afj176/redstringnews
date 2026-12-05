@@ -81,15 +81,29 @@ public enum Connections {
             return k
         }
         c.evidence = try evidence(desk, c.fine)
-        // The newsroom's named patterns run first (generate.md 3), then the domain packs' (packs.md 4),
-        // then the harvested schemes (harvest.md 6), then the library.
+        // The newsroom's named patterns run first (generate.md 3), then the learned ones (learn.md 2),
+        // the domain packs' (packs.md 4), the harvested schemes (harvest.md 6) and the library; last,
+        // the brainstormed ideas the facts bear out (learn.md 4).
         let named = try desk.namedPatterns()
+        let learned = try desk.learnedPatterns()
         let packs = try desk.allPacks()
         let harvested = try desk.harvestLibrary()
         c.breakerSet = Breakers.all + packs.flatMap(\.breakers)
-        let sets = (named.isEmpty ? [] : [try Patterns.named(named)]) + packs.flatMap(\.sets)
-            + (harvested.isEmpty ? [] : [try Harvest.set(harvested)]) + Patterns.sets
-        return capped(try runSets(sets, c)).map { l in
+        let sets = (named.isEmpty ? [] : [try Patterns.named(named)]) + (learned.isEmpty ? [] : [try Patterns.named(learned)])
+            + packs.flatMap(\.sets) + (harvested.isEmpty ? [] : [try Harvest.set(harvested)]) + Patterns.sets
+        var found = try runSets(sets, c)
+        if !learned.isEmpty {
+            // A learned pattern finding a link editors already ruled on in this case is not news.
+            let ruled = try desk.ruledLinks(caseId).map { $0.facts.sorted() }
+            let at = named.isEmpty ? 0 : 1
+            found[at] = found[at].filter { l in
+                let mine = l.facts.sorted()
+                return !ruled.contains { $0 == mine }
+            }
+        }
+        let ideas = try desk.ideas(caseId)
+        if !ideas.isEmpty { found.append(Brainstorm.links(ideas, c)) }
+        return capped(found).map { l in
             var withCase = l
             withCase.caseId = caseId
             return withCase

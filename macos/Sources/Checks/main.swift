@@ -516,6 +516,7 @@ var status: Int32 = 0
     try exported(desk, berth)
     try asked(desk, berth)
     try harvestedCheck(desk)
+    try learnt(desk, berth)
     try quick()
 
     // ---- Live modes ------------------------------------------------------------------------
@@ -968,6 +969,142 @@ func harvestedCheck(_ db: Desk) throws {
               && pack.sets[0].patterns.map(\.id) == library.map { "harvest-desk." + DotnetText.substring($0.id, from: DotnetText.length("harvest.")) }
               && pack.sources.count == 4 && pack.sources[0] == sources[0].title + " (" + sources[0].url + ")" && imported.id == "harvest-desk",
               "Harvested schemes travel as a pack that names their cases")
+}
+
+/// The fixture names of one folder of shared/fixtures, without .json, in ordinal order.
+func fixtureNames(_ folder: String) throws -> [String] {
+    guard let path = Shared.url("fixtures/" + folder)?.path else { throw NewsroomError.io("Missing fixtures/" + folder) }
+    return try FileManager.default.contentsOfDirectory(atPath: path)
+        .filter { DotnetText.endsWithOrdinal($0, ".json") }
+        .map { DotnetText.prefix($0, DotnetText.length($0) - 5) }
+        .sorted(by: DotnetText.ordinalLess)
+}
+
+/// A pattern fixture's context, no board (patterns.md 8).
+func fixtureContext(_ fixture: JSONValue) -> Patterns.Context {
+    let facts = fixtureFacts(fixture).filter { $0.modality != "not" }
+    let caseSources = (fixture["case"]?.array ?? []).compactMap(\.int)
+    var titles: [Int64: String] = [:]
+    for f in facts { titles[f.source] = "source \(f.source)" }
+    let context = Connections.context(facts, caseSources, [], titles, [:], nil)
+    let fine = fixtureFine(fixture)
+    context.fine = { fine[$0] ?? "" }
+    return context
+}
+
+/// `value.ToString("0.000")`: the double to 15 significant digits, then rounded half away from
+/// zero to 3 decimals.
+func netFixed3(_ value: Double) -> String {
+    if value == 0 || !value.isFinite { return "0.000" }
+    let e = String(format: "%.14e", abs(value))
+    let parts = e.split(separator: "e")
+    let digits = Array(parts[0].replacingOccurrences(of: ".", with: "")).map { Int(String($0))! }
+    let exponent = Int(parts[1])!
+    // digits[k] stands for 10^(exponent - k); keep those at 10^-3 and above, the next one rounds.
+    let keep = exponent + 4
+    var n = 0
+    if keep >= 0 {
+        for k in 0..<keep { n = n * 10 + (k < digits.count ? digits[k] : 0) }
+        if keep < digits.count && digits[keep] >= 5 { n += 1 }
+    }
+    let sign = value < 0 && n > 0 ? "-" : ""
+    return "\(sign)\(n / 1000).\(DotnetText.pad(n % 1000, 3))"
+}
+
+/// Section 3c: predicted ties, brainstormed ideas and learned patterns (learn.md 5).
+func learnt(_ db: Desk, _ berth: Int64) throws {
+    var results: [(name: String, ok: Bool)] = []
+    for name in try fixtureNames("predict") {
+        let fixture = try Shared.json("fixtures/predict/" + name + ".json")
+        let c = fixtureContext(fixture)
+        let got = JSONValue.strings(Predict.ties(c).map {
+            "\(c.graph.names[$0.a] ?? "")|\(c.graph.names[$0.b] ?? "")|\(netFixed3($0.score))|\($0.question)|\($0.argument)"
+        })
+        let ok = jsonDeepEquals(got, fixture["expect"] ?? .null)
+        if !ok { FileHandle.standardError.write(Data("predict \(name): got \(DotnetJSON.encode(got))\n".utf8)) }
+        results.append(("Predict " + name, ok))
+    }
+    for name in try fixtureNames("brainstorm") {
+        let fixture = try Shared.json("fixtures/brainstorm/" + name + ".json")
+        let c = fixtureContext(fixture)
+        let ideas = Brainstorm.read(DotnetJSON.encode(fixture["answer"] ?? .null))
+        let got = JSONValue.obj(
+            ("ideas", .int(Int64(ideas.count))),
+            ("links", JSONValue.strings(Brainstorm.links(ideas, c).map { "\($0.signature)|\($0.title)|\(netFixed3($0.score))" })),
+            ("steps", JSONValue.strings(ideas.filter { Brainstorm.proof($0, c) == nil && !$0.question.isEmpty }.map {
+                "\($0.question)|\($0.tool)|\(Desk.followUpArgument($0.tool, $0.argument))"
+            }))
+        )
+        var ok = jsonDeepEquals(got, fixture["expect"] ?? .null)
+        for i in ideas {
+            let again = Brainstorm.toJson(try Brainstorm.fromJson(Brainstorm.toJson(i)))
+            ok = ok && DotnetText.ordinalEquals(again, Brainstorm.toJson(i))
+        }
+        ok = ok && Brainstorm.read("[]").isEmpty && Brainstorm.read("not json").isEmpty && Brainstorm.read("{\"Ideas\": 3}").isEmpty
+        if !ok { FileHandle.standardError.write(Data("brainstorm \(name): got \(DotnetJSON.encode(got))\n".utf8)) }
+        results.append(("Brainstorm " + name, ok))
+    }
+    for r in results { try check(r.ok, r.name) }
+
+    // An accepted link becomes a pattern, which finds its twin in another case and not the link itself.
+    guard let link = try db.links(berth).first(where: { $0.pattern == "timing.money-then-favor" }) else {
+        throw NewsroomError.invalidOperation("Sequence contains no matching element")
+    }
+    try db.judgeLink(link.id, "accepted")
+    let learned = try db.learnedPatterns()
+    let same = try Connections.find(db, berth).filter { DotnetText.startsWithOrdinal($0.pattern, "learned.") }
+    let gift = try db.keep("Dock fund record", "https://records.example/dock-fund", "Gannet Shipping donated $25,000 to Friends of Ivo Lund in March 2020.", "2020-04-01")
+    let board = try db.keep("Dock board minutes", "https://board.example/minutes-2021", "Ivo Lund chairs the Dock Board. The Dock Board contracted with Gannet Shipping in May 2021.", "2021-06-01")
+    try Facts.store(db, gift, [RecordFact(subject: "Gannet Shipping", subjectKind: "organization", relation: "donated_to", object: "Friends of Ivo Lund", objectKind: "organization", date: "2020-03", line: "Gannet Shipping donated $25,000 to Friends of Ivo Lund in March 2020.")])
+    try Facts.store(db, board, [
+        RecordFact(subject: "Ivo Lund", subjectKind: "person", relation: "leads", object: "Dock Board", objectKind: "organization", date: "2018", line: "Ivo Lund chairs the Dock Board."),
+        RecordFact(subject: "Dock Board", subjectKind: "organization", relation: "contracted_with", object: "Gannet Shipping", objectKind: "organization", date: "2021-05", line: "The Dock Board contracted with Gannet Shipping in May 2021."),
+        RecordFact(subject: "Ivo Lund", subjectKind: "person", relation: "leads", object: "Friends of Ivo Lund", objectKind: "organization", date: "", line: "Ivo Lund chairs the Dock Board."),
+    ])
+    let dock = try db.saveDraft(Draft(title: "Dock board", summary: "A shipper gave to a board chair's group.",
+                                      claims: [Claim(text: "Donation", source: gift.id, quote: "Gannet Shipping donated $25,000")],
+                                      openQuestion: "Was the contract connected?"), "fixture", [gift])
+    try db.addCaseSources(dock, [gift.id])
+    let twins = try Connections.find(db, dock).filter { $0.pattern == "learned.timing-money-then-favor" }
+    let twice = try db.learn(link.id)
+    try db.judgeLink(link.id, "new")
+    try check(learned.count == 1 && learned[0]["id"]?.text == "learned.timing-money-then-favor" && same.isEmpty && twice.isEmpty
+              && twins.count == 1
+              && DotnetText.ordinalEquals(twins[0].title, "Like a connection editors accepted: Gannet Shipping donated to Friends of Ivo Lund; Dock Board had a contract with Gannet Shipping")
+              && (try db.learnedPatterns()).isEmpty,
+              "An accepted link becomes a pattern that finds its twin in another case")
+
+    // The ties the graph says are probably there become research steps, once.
+    let before = Set(try db.followUps(dock).map(\.id))
+    let added = try db.predictTies(dock)
+    let again = try db.predictTies(dock)
+    let asked = try db.followUps(dock).filter { !before.contains($0.id) }.map { "\($0.tool)|\($0.argument)|\($0.question)" }
+    let want = [
+        "web|Friends of Ivo Lund Dock Board|Is there a tie between Friends of Ivo Lund and Dock Board (2018\u{2013}2021)? Both are tied to Gannet Shipping and Ivo Lund.",
+        "web|Gannet Shipping Ivo Lund|Is there a tie between Gannet Shipping and Ivo Lund (2018\u{2013}2021)? Both are tied to Dock Board and Friends of Ivo Lund.",
+    ]
+    if added != 2 || again != 0 || asked.count != want.count {
+        FileHandle.standardError.write(Data("added \(added), again \(again)\n\(asked.joined(separator: "\n"))\n".utf8))
+    }
+    try check(added == 2 && again == 0 && asked.count == want.count && zip(asked, want).allSatisfy { DotnetText.ordinalEquals($0, $1) },
+              "Predicted ties become research steps")
+
+    // Brainstormed ideas reach the board only when the facts bear them out; the rest are questions.
+    let thought = [
+        Brainstorm.Idea("The shipper gave to the chair's group and won a contract.",
+                        [Brainstorm.Act("Gannet Shipping", "donated to", "Friends of Ivo Lund"), Brainstorm.Act("Dock Board", "contracted with", "Gannet Shipping")],
+                        "Did the chair vote on the contract?", "documents", "Dock Board vote Gannet Shipping"),
+        Brainstorm.Idea("The chair owns part of the shipper.", [Brainstorm.Act("Ivo Lund", "owns", "Gannet Shipping")],
+                        "Does Ivo Lund own shares in Gannet Shipping?", "companies", "Gannet Shipping"),
+    ]
+    let steps = try db.addIdeas(dock, thought)
+    let stepsAgain = try db.addIdeas(dock, thought)
+    let shown = try Connections.find(db, dock).filter { $0.pattern == "brainstorm" }
+    try check(steps == 1 && stepsAgain == 0 && (try db.ideas(dock)).count == 2 && shown.count == 1
+              && DotnetText.ordinalEquals(shown[0].title, "Imagined, then found on the record: The shipper gave to the chair's group and won a contract.")
+              && shown[0].facts.count == 2
+              && (try db.followUps(dock)).contains { $0.question == "Does Ivo Lund own shares in Gannet Shipping?" && $0.tool == "companies" },
+              "Brainstormed ideas reach the board only when the facts bear them out")
 }
 
 /// Section 3c: connections for a case among 100,000 facts are found within the budget (connections.md 11).

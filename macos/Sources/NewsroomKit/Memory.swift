@@ -743,6 +743,12 @@ extension Desk {
         let s = status == "accepted" || status == "dismissed" ? status : "new"
         try exec("UPDATE links SET status=$p1,reason=$p2 WHERE id=$p0", id, s,
                  s == "dismissed" && Breakers.reasons[Units(reason)] != nil ? reason : "")
+        // An accepted link teaches its shape; one no longer accepted takes it back (learn.md 2).
+        if s == "accepted" {
+            _ = try learn(id)
+        } else {
+            try exec("DELETE FROM learned_patterns WHERE link=$p0", id)
+        }
     }
 
     /// An editor names a link's shape: its facts become a pattern of the newsroom's own library,
