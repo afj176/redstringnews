@@ -33,7 +33,7 @@ pub fn tab() -> gtk::Widget {
             3,
             &[
                 head(&p.name, 16.0, "ink").upcast(),
-                label(&format!("{} · {} {} · {}", p.id, tx("packs.version", "version"), p.version, p.author), "muted", 11.5).upcast(),
+                label(&fill(&t("packs.meta"), &[("id", &p.id), ("version", &p.version), ("author", &p.author)]), "muted", 11.5).upcast(),
                 text(&p.about, 13.0, "soft").lines(3).upcast(),
                 label(
                     &format!(
@@ -78,8 +78,8 @@ pub fn tab() -> gtk::Widget {
     page.append(&mine);
 
     let harvested = vbox(10);
-    harvested.append(&section_title(&tx("packs.harvested.title", "Harvested schemes"), Some(count(schemes.len() as i64).upcast())));
-    harvested.append(&text(&tx("packs.harvested.body", "Schemes read from the public record of enforcement: how others were caught, and what gave them away."), 13.0, "muted"));
+    harvested.append(&section_title(&tx("packs.harvest.title", "Harvested schemes"), Some(count(schemes.len() as i64).upcast())));
+    harvested.append(&text(&tx("packs.harvest.body", "Schemes read from the public record of enforcement: how others were caught, and what gave them away."), 13.0, "muted"));
     for s in &schemes {
         let flags: Vec<&str> = s.flags.iter().take(4).map(|f| f.as_str()).collect();
         harvested.append(&card(
@@ -95,7 +95,7 @@ pub fn tab() -> gtk::Widget {
         ));
     }
     if schemes.is_empty() {
-        harvested.append(&text(&tx("packs.harvested.none", "None yet. Harvesting reads enforcement press releases as they reach the wire."), 13.0, "muted"));
+        harvested.append(&text(&tx("packs.harvest.none", "None yet. Harvesting reads enforcement press releases as they reach the wire."), 13.0, "muted"));
     }
     let export_harvest = act(&tx("packs.export", "Export as a pack…"), false, Some(G::Export), || spawn(export_pack(true)));
     export_harvest.set_sensitive(!schemes.is_empty());
@@ -130,7 +130,7 @@ async fn export_pack(harvest: bool) {
     let (w3, author) = field(tx("packs.export.author", "Author"), "");
     let (w4, about) = field(tx("packs.export.about", "About"), "");
     let content = column(12, &[w1, w2, w3, w4]);
-    let d = dialogs::dialog(&tx("packs.export.title", "Export as a pack"), &content, &tx("packs.export.choose", "Choose a folder…"));
+    let d = dialogs::dialog(&tx("packs.export.title", "Export as a pack"), &content, &tx("packs.export.primary", "Choose a folder…"));
     if !d.run().await {
         return;
     }

@@ -25,7 +25,7 @@ pub fn tab(c: &CaseFile) -> gtk::Widget {
     );
     page.append(&split(&intro, &row(8, &[sceptic.upcast()]), 12));
     if hypotheses.is_empty() {
-        let open = act(&tx("hypotheses.openConnections", "Open connections"), false, None, || {
+        let open = act(&tx("hypotheses.empty.open", "Open connections"), false, None, || {
             crate::pages::cases::set_tab(3);
             shell::draw();
         });
@@ -86,7 +86,7 @@ fn hypothesis_card(case: i64, h: &Hypothesis, n: usize, asked: &[(String, String
     );
     let key = h.key.clone();
     let steps = act(
-        &if settled { tx("hypotheses.stepsAdded", "Steps added") } else { tx("hypotheses.addSteps", "Add these steps") },
+        &if settled { tx("hypotheses.steps.added", "Steps added") } else { tx("hypotheses.steps.add", "Add these steps") },
         false,
         Some(if settled { G::CheckMark } else { G::Add }),
         move || {
@@ -107,15 +107,15 @@ fn hypothesis_card(case: i64, h: &Hypothesis, n: usize, asked: &[(String, String
     );
     steps.set_sensitive(!settled && !h.settle.is_empty());
     let mut chips: Vec<gtk::Widget> = vec![
-        chip(&fill(&tx("hypotheses.number", "Hypothesis {nn}"), &[("nn", &format!("{n:02}"))]), "amber", false).upcast(),
-        chip(&fill(&tx("hypotheses.score", "score {score}"), &[("score", &format!("{:.3}", h.score))]), "muted", false).upcast(),
-        chip(&fill(&tx("hypotheses.connections", "{n} connections"), &[("n", &h.links.len().to_string())]), "muted", false).upcast(),
+        chip(&fill(&tx("hypotheses.chip.number", "Hypothesis {nn}"), &[("nn", &format!("{n:02}"))]), "amber", false).upcast(),
+        chip(&fill(&tx("hypotheses.chip.score", "score {score}"), &[("score", &format!("{:.3}", h.score))]), "muted", false).upcast(),
+        chip(&fill(&tx("hypotheses.chip.links", "{n} connections"), &[("n", &h.links.len().to_string())]), "muted", false).upcast(),
     ];
     if watched {
-        chips.push(chip(&tx("hypotheses.watched", "Watched"), "green", false).upcast());
+        chips.push(chip(&tx("hypotheses.chip.watched", "Watched"), "green", false).upcast());
     }
     if doubted {
-        chips.push(chip(&tx("hypotheses.doubted", "Sceptic asked"), "blue", false).upcast());
+        chips.push(chip(&tx("hypotheses.chip.doubted", "Sceptic asked"), "blue", false).upcast());
     }
     let actions = row(6, &[watch.upcast(), steps.upcast()]);
     actions.set_valign(gtk::Align::Center);
@@ -144,7 +144,7 @@ fn hypothesis_card(case: i64, h: &Hypothesis, n: usize, asked: &[(String, String
             }
         }
         if ids.is_empty() {
-            col.append(&text(&tx("hypotheses.means.none", "The facts do not show it."), 12.5, "muted"));
+            col.append(&text(&tx("hypotheses.notShown", "The facts do not show it."), 12.5, "muted"));
         }
         card(&col, 10).upcast()
     };

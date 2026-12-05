@@ -884,7 +884,7 @@ fn filter_bar(f: &core::LinkFilter, all: &[Link], facts: &HashMap<i64, Fact>, sh
     patterns.dedup();
     let mut pattern_items = vec![(tx("connections.filter.pattern.all", "All patterns"), String::new())];
     pattern_items.extend(patterns.into_iter().map(|p| (p.clone(), p)));
-    let mut party_items = vec![(tx("connections.filter.party.anyone", "Anyone"), 0i64)];
+    let mut party_items = vec![(tx("connections.filter.party.any", "Anyone"), 0i64)];
     party_items.extend(parties_of(facts.values()));
     let confidence: Vec<(String, f64)> = CONFIDENCE_STEPS.iter().map(|(k, en, v)| (tx(k, en), *v)).collect();
     let bar = pane::flow(
@@ -905,7 +905,7 @@ fn filter_bar(f: &core::LinkFilter, all: &[Link], facts: &HashMap<i64, Fact>, sh
         fill(&tx("connections.filter.showingAll", "Showing all {total} connections"), &[("total", &all.len().to_string())])
     } else {
         fill(
-            &tx("connections.filter.showing", "Showing {shown} of {total} connections · {hidden} hidden by the filters"),
+            &tx("connections.filter.showingSome", "Showing {shown} of {total} connections · {hidden} hidden by the filters"),
             &[("shown", &shown.to_string()), ("total", &all.len().to_string()), ("hidden", &hidden.to_string())],
         )
     };
@@ -959,16 +959,20 @@ fn link_card(case: i64, l: &Link, known: &HashMap<i64, Fact>, asked: &[(String, 
     let layer = core::layer_of(&facts);
     let tone = layer.string.clone();
     let dismissed = l.status == "dismissed";
-    let status = if dismissed {
-        let why = core::dismiss_reasons().into_iter().find(|(k, _)| *k == l.reason).map(|(_, t)| format!(": {}", t.to_lowercase())).unwrap_or_default();
-        format!("{}{why}", tx("connections.link.dismissed", "Dismissed"))
+    let n = facts.len().to_string();
+    let meta = if dismissed {
+        let why = core::dismiss_reasons()
+            .into_iter()
+            .find(|(k, _)| *k == l.reason)
+            .map(|(_, r)| fill(&t("connections.link.dismissedReason"), &[("reason", &r.to_lowercase())]))
+            .unwrap_or_default();
+        fill(&t("connections.link.headerDismissed"), &[("n", &n), ("reason", &why)])
     } else {
         fill(
-            &tx("connections.link.status", "strength {strength} · {percent}% confidence"),
-            &[("strength", &strength_word(l.score)), ("percent", &format!("{:.0}", (l.confidence * 100.0).round_ties_even()))],
+            &t("connections.link.headerConfidence"),
+            &[("n", &n), ("strength", &strength_word(l.score)), ("confidence", &format!("{:.0}", (l.confidence * 100.0).round_ties_even()))],
         )
     };
-    let meta = fill(&tx("connections.link.meta", "{n} sourced facts · {status}"), &[("n", &facts.len().to_string()), ("status", &status)]);
     let meta_label = label(&meta, if dismissed { "muted" } else { &tone }, 11.5).nowrap();
     meta_label.set_valign(gtk::Align::Center);
     let header = column(
@@ -1065,9 +1069,9 @@ fn why_not_panel<'a>(case: i64, facts: impl Iterator<Item = &'a Fact>) -> gtk::W
     let parties = Rc::new(parties_of(facts));
     let (why_case, why_a, why_b, paths) = WHY.with(|w| w.borrow().clone());
     let panel = vbox(10);
-    panel.append(&section_title(&tx("connections.why.title", "Why not?"), None));
+    panel.append(&section_title(&tx("connections.whyNot.title", "Why not?"), None));
     panel.append(&text(
-        &tx("connections.why.body", "Pick two parties to see the nearest chains of facts between them, and what kept each one off the list."),
+        &tx("connections.whyNot.body", "Pick two parties to see the nearest chains of facts between them, and what kept each one off the list."),
         13.0,
         "muted",
     ));
@@ -1081,10 +1085,10 @@ fn why_not_panel<'a>(case: i64, facts: impl Iterator<Item = &'a Fact>) -> gtk::W
         let d = combo(&items, at, 220, &name, move |i| c2.set(i));
         (d, chosen)
     };
-    let (a, ai) = party(tx("connections.why.first", "First party"), why_a);
-    let (b, bi) = party(tx("connections.why.second", "Second party"), why_b);
+    let (a, ai) = party(tx("connections.whyNot.first", "First party"), why_a);
+    let (b, bi) = party(tx("connections.whyNot.second", "Second party"), why_b);
     let ps = parties.clone();
-    let ask = act(&tx("connections.why.ask", "Ask"), false, Some(G::Help), move || {
+    let ask = act(&tx("connections.whyNot.ask", "Ask"), false, Some(G::Help), move || {
         let (x, y) = (ai.get(), bi.get());
         if x == 0 || y == 0 {
             return;
@@ -1103,14 +1107,14 @@ fn why_not_panel<'a>(case: i64, facts: impl Iterator<Item = &'a Fact>) -> gtk::W
         let ids: Vec<i64> = paths.iter().flat_map(|p| p.facts.iter().copied()).collect();
         let known: HashMap<i64, Fact> = core::facts_by_ids(&ids).into_iter().map(|f| (f.id, f)).collect();
         if paths.is_empty() {
-            panel.append(&text(&tx("connections.why.none", "No chain of four facts or fewer joins them on file."), 13.5, "soft"));
+            panel.append(&text(&tx("connections.whyNot.none", "No chain of four facts or fewer joins them on file."), 13.5, "soft"));
         }
         for p in &paths {
             let col = vbox(6);
             col.append(&label(
                 &fill(
-                    &tx("connections.why.path", "{n} facts · {percent}% confidence"),
-                    &[("n", &p.facts.len().to_string()), ("percent", &format!("{:.0}", (p.confidence * 100.0).round_ties_even()))],
+                    &tx("connections.whyNot.path", "{n} facts · {confidence}% confidence"),
+                    &[("n", &p.facts.len().to_string()), ("confidence", &format!("{:.0}", (p.confidence * 100.0).round_ties_even()))],
                 ),
                 "amber",
                 11.5,
