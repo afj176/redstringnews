@@ -720,6 +720,110 @@ static void Holdings(Desk db, long caseId, Article tip, Article other)
     BroughtIn(db).GetAwaiter().GetResult();
     Threads(db);
     Patterned();
+    Broken();
+    Weighed(db);
+}
+static System.Text.Json.Nodes.JsonNode Fixture(string path)
+{
+    using var stream = typeof(Program).Assembly.GetManifestResourceStream("fixtures/" + path)
+        ?? throw new InvalidOperationException("Missing fixture " + path);
+    return System.Text.Json.Nodes.JsonNode.Parse(stream)!;
+}
+static List<Fact> FixtureFacts(System.Text.Json.Nodes.JsonNode fixture)
+{
+    string Str(System.Text.Json.Nodes.JsonNode n, string key) => n[key]?.ToString() ?? "";
+    long Num(System.Text.Json.Nodes.JsonNode n, string key) => n[key]?.GetValue<long>() ?? 0;
+    return fixture["facts"]!.AsArray()
+        .Select(n => new Fact(Num(n!, "id"), Num(n!, "subject"), Str(n!, "subjectName"), Str(n!, "subjectKind"), Str(n!, "relation"),
+            Num(n!, "object"), Str(n!, "objectName"), Str(n!, "objectKind"), Str(n!, "value"), Str(n!, "date"), Num(n!, "source"),
+            Str(n!, "quote"), Str(n!, "status") is "" ? "proposed" : Str(n!, "status"), "model",
+            Str(n!, "modality") is "" ? "stated" : Str(n!, "modality"), "", Str(n!, "amount"), "", "", Str(n!, "until")))
+        .ToList();
+}
+// Section 3b: every breaker writes exactly the lines its fixture expects (shared/spec/breakers.md 5).
+static void Broken()
+{
+    foreach (var b in Breakers.All)
+    {
+        var fixture = Fixture("breakers/" + b.Id + ".json");
+        var all = FixtureFacts(fixture);
+        var usable = all.Where(f => f.Modality != "not").ToList();
+        var caseSources = fixture["case"]!.AsArray().Select(n => n!.GetValue<long>()).ToHashSet();
+        var titles = all.Select(f => f.Source).Distinct().ToDictionary(id => id, id => "source " + id);
+        var context = Connections.Context(usable, caseSources, [], titles, [], null);
+        var sources = fixture["sources"]!.AsArray().ToDictionary(
+            n => n!["id"]!.GetValue<long>(),
+            n => new Breakers.Source(n!["id"]!.GetValue<long>(), n["title"]!.ToString(), n["url"]!.ToString(), n["date"]!.ToString(), n["confidential"]!.GetValue<bool>()));
+        var fine = fixture["fine"]!.AsObject().ToDictionary(p => long.Parse(p.Key), p => p.Value!.ToString());
+        var rulings = fixture["rulings"]!.AsArray().Select(n => new Breakers.Ruling(
+            n!["pattern"]!.ToString(), n["status"]!.ToString(), n["reason"]!.ToString(),
+            n["facts"]!.AsArray().Select(x => x!.GetValue<long>()).ToArray(), n["against"]!.AsArray().Select(x => x!.ToString()).ToArray())).ToList();
+        var evidence = new Breakers.Evidence(all, sources, id => fine.GetValueOrDefault(id, ""), rulings);
+        var links = fixture["links"]!.AsArray();
+        var expect = fixture["expect"]!.AsArray();
+        var ok = links.Count == expect.Count;
+        for (int i = 0; ok && i < links.Count; i++)
+        {
+            var ids = links[i]!["facts"]!.AsArray().Select(x => x!.GetValue<long>()).ToArray();
+            var link = new Link(0, 0, links[i]!["kind"]!.ToString(), "fixture:" + i, "", "", ids, 1, "new", "", links[i]!["pattern"]!.ToString());
+            var lines = Breakers.Lines(b, link, ids.Select(id => evidence.ById[id]).ToList(), context, evidence);
+            var want = expect[i]!.AsArray().Select(x => x!.ToString()).ToList();
+            ok = lines.SequenceEqual(want);
+            if (!ok)
+                Console.Error.WriteLine($"{b.Id} link {i}: got [{string.Join(" | ", lines)}]");
+        }
+        Check(ok, "Breaker " + b.Id);
+    }
+}
+// Section 3c: links on a desk carry strength, confidence, for and against; dismissal reasons are learned.
+static void Weighed(Desk db)
+{
+    var grant = db.Keep("Port grant record", "https://records.example/port-grant", "Tern Logistics donated $40,000 to Friends of Orrin Marsh in April 2021.", "2021-05-01");
+    var minutes = db.Keep("Port council minutes", "https://council.example/minutes-2022", "Orrin Marsh chairs the Port Council. The Port Council awarded Tern Logistics a berth contract in January 2022. Orrin Marsh leads Friends of Orrin Marsh.", "2022-02-01");
+    var column = db.Keep("Dock talk", "https://news.example/opinion/dock-talk", "Tern Logistics donated to Friends of Orrin Marsh in April 2021, and look what happened.", "2022-03-01");
+    Facts.Store(db, grant, new RecordFact[] { new("Tern Logistics", "organization", "donated_to", "Friends of Orrin Marsh", "organization", "2021-04", "Tern Logistics donated $40,000 to Friends of Orrin Marsh in April 2021.") });
+    Facts.Store(db, minutes, new RecordFact[]
+    {
+        new("Orrin Marsh", "person", "leads", "Port Council", "organization", "2019", "Orrin Marsh chairs the Port Council."),
+        new("Port Council", "organization", "contracted_with", "Tern Logistics", "organization", "2022-01", "The Port Council awarded Tern Logistics a berth contract in January 2022."),
+        new("Orrin Marsh", "person", "leads", "Friends of Orrin Marsh", "organization", "", "Orrin Marsh leads Friends of Orrin Marsh."),
+    });
+    Facts.Store(db, column, new RecordFact[] { new("Tern Logistics", "organization", "donated_to", "Friends of Orrin Marsh", "organization", "2021-04", "Tern Logistics donated to Friends of Orrin Marsh in April 2021, and look what happened.") });
+    var id = db.SaveDraft(new("Port berth", "A shipper gave to a council chair's group.", [new("Donation", grant.Id, "Tern Logistics donated $40,000")], "Was the berth connected?"), "fixture", [grant]);
+    db.AddCaseSources(id, [grant.Id]);
+    db.AddFigure(id, "Tern Logistics", "organization", "Donor");
+    db.AddFigure(id, "Orrin Marsh", "person", "Chair");
+    Link? Timed(IEnumerable<Link> links, long source) =>
+        links.FirstOrDefault(l => l.Pattern == "timing.money-then-favor" && db.FactsByIds(l.Facts).Any(f => f.Source == source && f.Relation == "donated_to"));
+    var found = Connections.Find(db, id);
+    var plain = Timed(found, grant.Id);
+    var opinion = Timed(found, column.Id);
+    db.SaveLinks(id, found);
+    var stored = Timed(db.Links(id), grant.Id);
+    Check(
+        plain != null && opinion != null && stored != null
+            && plain.Strength > 0 && plain.Strength <= 1
+            && plain.Confidence > opinion.Confidence && plain.Confidence < 1
+            && plain.Support.Split('\n').Contains("2 independent sources")
+            && plain.Support.Split('\n').Any(l => l.EndsWith(": also in 1 other source"))
+            && opinion.Against.Split('\n').Contains("src.opinion\tDock talk is opinion, not reporting.")
+            && !plain.Against.Contains("src.opinion")
+            && stored.Confidence == plain.Confidence && stored.Support == plain.Support && stored.Against == plain.Against && stored.Strength == plain.Strength,
+        "Links carry strength, confidence and the case for and against them"
+    );
+    var dismissed = Timed(db.Links(id), column.Id)!;
+    db.JudgeLink(dismissed.Id, "dismissed", "identity");
+    var again = Timed(Connections.Find(db, id), grant.Id);
+    db.JudgeLink(stored.Id, "dismissed", "not a reason");
+    var unknownReason = db.LinkById(stored.Id)!.Reason;
+    db.JudgeLink(stored.Id, "new");
+    Check(
+        db.LinkById(dismissed.Id)!.Reason == "identity" && unknownReason == "" && db.LinkById(stored.Id)!.Reason == ""
+            && again != null && again.Confidence < plain.Confidence
+            && again.Against.Split('\n').Contains("ruling.reason\tAn editor dismissed a link between Tern Logistics and Friends of Orrin Marsh and Port Council: Same name, different party.")
+            && again.Against.Split('\n').Contains("ruling.record\tEditors dismissed 1 of 1 links like this"),
+        "Editors' reasons for dismissing teach the finder"
+    );
 }
 // Section 3a: every pattern with a fixture finds exactly what the fixture expects (shared/spec/patterns.md 8).
 static void Patterned()

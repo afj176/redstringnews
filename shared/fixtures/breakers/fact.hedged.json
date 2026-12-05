@@ -1,0 +1,119 @@
+{
+ "facts": [
+  {
+   "id": 1,
+   "subject": 1,
+   "subjectName": "Acme Builders",
+   "subjectKind": "organization",
+   "relation": "paid",
+   "object": 2,
+   "objectName": "Harbor Authority",
+   "objectKind": "organization",
+   "date": "2019-03",
+   "source": 1,
+   "quote": "Acme Builders reportedly paid the Harbor Authority."
+  },
+  {
+   "id": 2,
+   "subject": 2,
+   "subjectName": "Harbor Authority",
+   "subjectKind": "organization",
+   "relation": "contracted_with",
+   "object": 1,
+   "objectName": "Acme Builders",
+   "objectKind": "organization",
+   "date": "2020-06",
+   "source": 2,
+   "quote": "Harbor Authority contracted with Acme Builders.",
+   "modality": "reported"
+  },
+  {
+   "id": 3,
+   "subject": 1,
+   "subjectName": "Acme Builders",
+   "subjectKind": "organization",
+   "relation": "paid",
+   "object": 2,
+   "objectName": "Harbor Authority",
+   "objectKind": "organization",
+   "date": "2019-04",
+   "source": 2,
+   "quote": "Acme Builders allegedly paid the Harbor Authority.",
+   "modality": "alleged"
+  },
+  {
+   "id": 4,
+   "subject": 1,
+   "subjectName": "Acme Builders",
+   "subjectKind": "organization",
+   "relation": "donated_to",
+   "object": 2,
+   "objectName": "Harbor Authority",
+   "objectKind": "organization",
+   "date": "2019",
+   "source": 3,
+   "quote": "Acme Builders donated to Harbor Authority."
+  }
+ ],
+ "sources": [
+  {
+   "id": 1,
+   "title": "Report 1",
+   "url": "https://outlet1.example/story",
+   "date": "2020-01-01",
+   "confidential": false
+  },
+  {
+   "id": 2,
+   "title": "Report 2",
+   "url": "https://outlet2.example/story",
+   "date": "2020-01-01",
+   "confidential": false
+  },
+  {
+   "id": 3,
+   "title": "Report 3",
+   "url": "https://outlet3.example/story",
+   "date": "2020-01-01",
+   "confidential": false
+  }
+ ],
+ "fine": {},
+ "case": [
+  1
+ ],
+ "rulings": [],
+ "links": [
+  {
+   "kind": "timing",
+   "pattern": "timing.money-then-favor",
+   "facts": [
+    1
+   ]
+  },
+  {
+   "kind": "timing",
+   "pattern": "timing.money-then-favor",
+   "facts": [
+    2
+   ]
+  },
+  {
+   "kind": "timing",
+   "pattern": "timing.money-then-favor",
+   "facts": [
+    3,
+    4
+   ]
+  }
+ ],
+ "expect": [
+  [
+   "Acme Builders paid Harbor Authority (2019-03) is hedged in its source."
+  ],
+  [
+   "Harbor Authority had a contract with Acme Builders (2020-06) [reported] is hedged in its source."
+  ],
+  []
+ ]
+}

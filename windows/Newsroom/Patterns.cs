@@ -51,6 +51,9 @@ public static class Patterns
         public Dictionary<long, string> CaseOf { get; } = caseOf;
         public List<Fact> InCase { get; } = inCase;
         public Desk? Desk { get; } = desk;
+
+        /// <summary>What breakers weigh links by; without it links are not judged (pattern fixtures).</summary>
+        public Breakers.Evidence? Evidence { get; set; }
         readonly Dictionary<long, HashSet<long>> circles = [];
 
         public HashSet<long> Circle(long actor) =>
@@ -156,10 +159,15 @@ public static class Patterns
         throw new InvalidDataException("Unknown test " + s);
     }
 
-    /// <summary>Every link a set makes for the context: in pattern order, each signature once, ordered and limited.</summary>
+    /// <summary>
+    /// Every link a set makes for the context: in pattern order, each signature once, weighed by
+    /// the breakers when there is evidence, then ordered and limited.
+    /// </summary>
     public static List<Link> Run(Set set, Context c)
     {
-        var links = set.Patterns.SelectMany(p => Run(set, p, c)).DistinctBy(l => l.Signature);
+        IEnumerable<Link> links = set.Patterns.SelectMany(p => Run(set, p, c).Select(l => l with { Pattern = p.Id })).DistinctBy(l => l.Signature).ToList();
+        if (c.Evidence != null)
+            links = Breakers.Judge(links, c, c.Evidence);
         if (set.Order == "score")
             links = links.OrderByDescending(l => l.Score).ThenBy(l => l.Signature, StringComparer.Ordinal);
         return links.Take(set.Limit).ToList();

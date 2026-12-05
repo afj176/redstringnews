@@ -943,7 +943,7 @@ mod 97 when v ≥ 10, else (r × 10 + v) mod 97. The result is r.
 - titles: source → `{title} ({domain})`, or `source {id}` if missing;
 - other cases: for every other case (newest first), each of its sources maps to `case RSN-{id:000} “{title}”` (first case wins).
 
-Results: Chains (first 12), Timing (first 10), Elsewhere (first 10, in actor order — not sorted), Similar (first 8, in fact order — not sorted). All get the case ID. `Line(fact)` = `{sentence}. “{quote}” — {title} [fact {id}]`.
+Results: every set of `shared/patterns/index.json` in order (`patterns.md`): chains (`path.chain`, first 12), timing (first 10, by score), elsewhere (first 10, in actor order), similar (first 8, in fact order), each link weighed by the breakers first (`breakers.md`; 7.8). All get the case ID. `Line(fact)` = `{sentence}. “{quote}” — {title} [fact {id}]`.
 
 ### 7.1 Graph
 
@@ -970,7 +970,7 @@ Link: kind `chain`; signature `chain:{min(start,end)}-{max(start,end)}:{middle I
 
 Then: order by score descending, group by the middle-ID part of the signature, keep the best 3 of each group, order by score descending again.
 
-### 7.3 Timing ("money followed by a favor" and the others)
+### 7.3 Timing, and every other pattern
 
 `When(date)`: split on `-`; year must parse and be ≥ 1700; month and day default to 0. `Before(a, b)` is true only when the order is certain: different years → by year; same year and both months known and different → by month; same year and month → only if both days are known, by day; any unknown month (with the same year) → false. (Test: `Before("2019-03","2020-06")` true; `Before("2019","2019-06")` false; `Before("","2020")` false.)
 
@@ -978,15 +978,7 @@ Then: order by score descending, group by the middle-ID part of the signature, k
 
 `Circle(p)`: p, plus every party linked to p by a fact whose relation is works_for, leads, member_of, owns, part_of or founded (either direction), plus — for each of those near parties with degree ≤ 60 — every object of their own works_for or leads facts (where they are the subject).
 
-dated = facts with a date of length ≥ 4; relevant = dated facts whose subject or object is an actor.
-
-`Make(kind, title, first, second, why)`: score = `(1 / (1 + Years(first, second))) × (2 distinct sources ? 1.3 : 1) × Rarity(first.subject) × 2`, rounded to 3; signature `timing:{kind}:{min id}-{max id}`; detail `{why}\n{Line(first)}\n{Line(second)}`; facts [first, second].
-
-1. **money-favor.** For each relevant fact of family `money` with an object: payer = Circle(subject), payee = Circle(object). For each dated fact of family `favor` with an object, a different ID, `Before(money.date, favor.date)` and `Years ≤ 4`: if (payee has favor.subject and payer has favor.object) or (payee has favor.object and payer has favor.subject) → link. Title `{money subject} {phrase} {money object} ({date}), then {favor subject} {phrase} {favor object} ({date})`. Why: `Money, then a favor between the same circles. Timing alone proves nothing; look for who decided and why.`
-2. **knew-then.** For each relevant fact of family `warning`: knower = the object for `warned` with an object, else the subject. For each dated fact with relation denied, said, decided or approved whose subject is in Circle(knower), a different ID, `Before(warning, it)` and `Years ≤ 5` → link. Title `{knower name (or the warning's subject name)} was warned or knew ({date}), then {subject} {phrase} {target} ({date})`. Why: `Knowledge before a public statement or decision. Check what was said or done, and what was known at that moment.`
-3. **revolving-door.** For each relevant works_for/leads fact with an object (job), each dated fact with relation regulates, approved, decided or investigated and a different ID (oversight): same party = oversight.object equals job.object and Circle(oversight.subject) contains job.subject; skip unless same party and `Years ≤ 6`; link when either date is certainly before the other. Title `{job subject} {phrase} {job object} ({date}) and {oversight subject} {phrase} {oversight object} ({date})`. Why: `A job with a party and oversight of the same party, close in time.`
-
-Remove duplicate signatures (keep first), order by score descending.
+The timing links (money then a favor, warned or knew then acted, the revolving door) are patterns in `shared/patterns/timing.json`, matched by the engine of `patterns.md`.
 
 ### 7.4 Elsewhere
 
@@ -998,7 +990,17 @@ For each in-case fact with a stored vector: the 10 nearest fact vectors, keeping
 
 ### 7.6 Saving links and editor rulings
 
-`SaveLinks`: delete the case's `new` links whose signature is not in the fresh set; upsert every fresh link by (case, signature), updating title, detail, facts and score but **keeping status**. Returns links (not dismissed) whose signature was not present before. Status values `new`, `accepted`, `dismissed`. Listing order: accepted first, then score descending. Interface strength: score ≥ 1 `strong`, ≥ 0.5 `moderate`, else `weak`.
+`SaveLinks`: delete the case's `new` links whose signature is not in the fresh set; upsert every fresh link by (case, signature), updating title, detail, facts, score, pattern, strength, confidence, for and against but **keeping status and reason**. Returns links (not dismissed) whose signature was not present before. Status values `new`, `accepted`, `dismissed`. Listing order: accepted first, then score descending. Interface strength: score ≥ 1 `strong`, ≥ 0.5 `moderate`, else `weak`.
+
+### 7.8 Weighing
+
+Every link a pattern or operator makes is weighed before it is kept (`breakers.md`): it carries
+its pattern id, a strength (the pattern's score capped at 1), a confidence (0–1, from its facts'
+standing, independent sources, the editors' record with its pattern, and the breakers that fire),
+and lines for and against. A breaker veto, or confidence under 0.25, leaves the link out. The
+score that orders links is the pattern's score × confidence. An editor's dismissal may carry a
+reason (`identity`, `ordinary`, `sources`, `timing`, `explained`, `other`), which later links
+sharing two or more of its parties are weighed by.
 
 ### 7.7 Resurfacing ("Back in play")
 

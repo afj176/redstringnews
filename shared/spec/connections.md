@@ -1,7 +1,7 @@
 # Connections: how Red String News joins and separates the threads
 
 Status: **design**, with phase 1 (the ontology) built (research.md 6 and data.md) and phase 2 (the
-pattern engine) built (patterns.md). Today's finder is described in §0. The rest is the
+pattern engine) built (patterns.md), and phase 3 (breakers and scoring) built (breakers.md). Today's finder is described in §0. The rest is the
 target, built in the phases of §12. When a phase lands, the parts of this document it covers move
 into `data.md`, `research.md` and `checks.md` like every other spec, and this file keeps the parts
 still to come.
@@ -961,7 +961,7 @@ same checks.
 |---|---|---|
 | **1. Ontology** (built) | `kinds.json`, `relations.json` (tree), `synonyms.json`, `industries.json`; old relations unchanged; facts gain the source's wording, modality (including "did not happen") and qualifiers; parties gain finer kinds; identifier reader; one-pass extraction with the richer schema | checks 52–57 pass on all three platforms; old memories open unchanged |
 | **2. Engine** (built) | pattern language and engine; today's 4 detectors rewritten as patterns | checks 26–29 pass through the engine; pattern fixture PASS lines match on all platforms |
-| **3. Breakers and scoring** | §6.1–6.4 and 6.11–6.12 breakers; strength and confidence; for and against lists | each breaker's fixture passes; dismissed-reason learning tested |
+| **3. Breakers and scoring** (built) | §6.1–6.4 and 6.11–6.12 breakers; strength and confidence; for and against lists | each breaker's fixture passes; dismissed-reason learning tested |
 | **4. Seed library** | §4.1–4.7 and 4.9–4.15 patterns; circles with time; base rates; §6.5–6.10 breakers | ~200 pattern and ~100 breaker PASS lines identical across platforms |
 | **5. Generate** | motif enumeration ranked by surprise (A); unnamed patterns; naming one adds it to the library; network operators (§4.8) | a planted unusual shape is found without a pattern for it; speed budget met |
 | **6. Domain packs and lenses** | pack format, import and export, authorship; lens × domain questions (C, D); the first packs | a pack written as data alone finds its fixture cases on all platforms |

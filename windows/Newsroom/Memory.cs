@@ -66,7 +66,13 @@ public sealed record Link(
     long[] Facts,
     double Score,
     string Status,
-    string Created
+    string Created,
+    string Pattern = "",
+    double Strength = 0,
+    double Confidence = 0,
+    string Support = "",
+    string Against = "",
+    string Reason = ""
 );
 
 /// <summary>A fact that would confirm or rule out a link, and where to look for it.</summary>
@@ -113,7 +119,8 @@ public sealed partial class Desk
             CREATE TABLE IF NOT EXISTS followups(id INTEGER PRIMARY KEY,case_id INTEGER NOT NULL,link INTEGER NOT NULL DEFAULT 0,question TEXT NOT NULL,tool TEXT NOT NULL,argument TEXT NOT NULL,status TEXT DEFAULT 'open',result TEXT DEFAULT '',UNIQUE(case_id,question));
             """
         );
-        // Facts and parties gained the source's wording, modality, qualifiers and finer kinds.
+        // Facts and parties gained the source's wording, modality, qualifiers and finer kinds;
+        // links gained their pattern, strength, confidence, for and against, and a dismissal reason.
         foreach (var (table, column, type) in new[]
         {
             ("facts", "phrase", "TEXT NOT NULL DEFAULT ''"),
@@ -123,6 +130,12 @@ public sealed partial class Desk
             ("facts", "place", "TEXT NOT NULL DEFAULT ''"),
             ("facts", "ends", "TEXT NOT NULL DEFAULT ''"),
             ("actors", "fine", "TEXT NOT NULL DEFAULT ''"),
+            ("links", "pattern", "TEXT NOT NULL DEFAULT ''"),
+            ("links", "strength", "REAL NOT NULL DEFAULT 0"),
+            ("links", "confidence", "REAL NOT NULL DEFAULT 0"),
+            ("links", "support", "TEXT NOT NULL DEFAULT ''"),
+            ("links", "against", "TEXT NOT NULL DEFAULT ''"),
+            ("links", "reason", "TEXT NOT NULL DEFAULT ''"),
         })
             if (Read($"SELECT name FROM pragma_table_info('{table}') WHERE name='{column}'", r => 1).Count == 0)
                 Exec($"ALTER TABLE {table} ADD COLUMN {column} {type}");
@@ -666,19 +679,27 @@ public sealed partial class Desk
             JsonSerializer.Deserialize<long[]>(r.GetString(6)) ?? [],
             r.GetDouble(7),
             r.GetString(8),
-            r.GetString(9)
+            r.GetString(9),
+            r.GetString(10),
+            r.GetDouble(11),
+            r.GetDouble(12),
+            r.GetString(13),
+            r.GetString(14),
+            r.GetString(15)
         );
+
+    const string LinkColumns = "id,case_id,kind,signature,title,detail,facts,score,status,created,pattern,strength,confidence,support,against,reason";
 
     public Link? LinkById(long id) =>
         Read(
-            "SELECT id,case_id,kind,signature,title,detail,facts,score,status,created FROM links WHERE id=$p0",
+            $"SELECT {LinkColumns} FROM links WHERE id=$p0",
             ReadLink,
             id
         ).FirstOrDefault();
 
     public List<Link> Links(long caseId) =>
         Read(
-            "SELECT id,case_id,kind,signature,title,detail,facts,score,status,created FROM links WHERE case_id=$p0 AND status<>'dismissed' ORDER BY status='accepted' DESC, score DESC",
+            $"SELECT {LinkColumns} FROM links WHERE case_id=$p0 AND status<>'dismissed' ORDER BY status='accepted' DESC, score DESC",
             ReadLink,
             caseId
         );
@@ -698,21 +719,46 @@ public sealed partial class Desk
                     Exec("DELETE FROM links WHERE id=$p0", stale.Item1);
             foreach (var l in found)
                 Exec(
-                    "INSERT INTO links(case_id,kind,signature,title,detail,facts,score) VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6) ON CONFLICT(case_id,signature) DO UPDATE SET title=excluded.title,detail=excluded.detail,facts=excluded.facts,score=excluded.score",
+                    "INSERT INTO links(case_id,kind,signature,title,detail,facts,score,pattern,strength,confidence,support,against) VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7,$p8,$p9,$p10,$p11) ON CONFLICT(case_id,signature) DO UPDATE SET title=excluded.title,detail=excluded.detail,facts=excluded.facts,score=excluded.score,pattern=excluded.pattern,strength=excluded.strength,confidence=excluded.confidence,support=excluded.support,against=excluded.against",
                     caseId,
                     l.Kind,
                     l.Signature,
                     l.Title,
                     l.Detail,
                     JsonSerializer.Serialize(l.Facts),
-                    l.Score
+                    l.Score,
+                    l.Pattern,
+                    l.Strength,
+                    l.Confidence,
+                    l.Support,
+                    l.Against
                 );
         });
         return Links(caseId).Where(l => !before.Contains(l.Signature)).ToList();
     }
 
-    public void JudgeLink(long id, string status) =>
-        Exec("UPDATE links SET status=$p1 WHERE id=$p0", id, status is "accepted" or "dismissed" ? status : "new");
+    /// <summary>
+    /// An editor's ruling on a link. A dismissal may carry one of the reasons in
+    /// shared/breakers/editors.json, which later links between the same parties are weighed by.
+    /// </summary>
+    public void JudgeLink(long id, string status, string reason = "")
+    {
+        var s = status is "accepted" or "dismissed" ? status : "new";
+        Exec("UPDATE links SET status=$p1,reason=$p2 WHERE id=$p0", id, s, s == "dismissed" && Breakers.Reasons.ContainsKey(reason) ? reason : "");
+    }
+
+    /// <summary>Every link an editor accepted or dismissed, in any case, oldest first.</summary>
+    public List<Breakers.Ruling> Rulings() =>
+        Read(
+            "SELECT pattern,status,reason,facts,against FROM links WHERE status IN ('accepted','dismissed') ORDER BY id",
+            r => new Breakers.Ruling(
+                r.GetString(0),
+                r.GetString(1),
+                r.GetString(2),
+                JsonSerializer.Deserialize<long[]>(r.GetString(3)) ?? [],
+                r.GetString(4).Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.Split('\t')[0]).ToArray()
+            )
+        );
 
     public List<FollowUp> FollowUps(long caseId) =>
         Read(

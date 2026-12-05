@@ -278,7 +278,7 @@ Every reader must treat a missing file as "not set", as Windows does.
 | `mentions_read` | Sources whose identifiers have been read. |
 | `facts_read` | Source already read for facts: `digest` = first 24 chars of UPPERCASE hex SHA-256 of UTF-8 `title + "\n" + body`, plus the model file name. |
 | `case_sources` | Sources a case drew on. |
-| `links` | Connection-finder findings per case. `facts` = JSON array of fact ids (`[1,2,3]`). `status` ∈ `new`, `accepted`, `dismissed`. |
+| `links` | Connection-finder findings per case. `facts` = JSON array of fact ids (`[1,2,3]`). `status` ∈ `new`, `accepted`, `dismissed`. `pattern` the pattern id; `strength`, `confidence` 0–1; `support` and `against` the lines for and against, joined by `\n` (against lines are `{breaker id}\t{text}`); `reason` a dismissal reason key or `''` (`breakers.md`). |
 | `followups` | `status` ∈ `open`, `done`. |
 | `source_info` | `confidential` 0/1, `origin` (absolute import path), `sha256` (lowercase hex of the imported file). |
 | `collections`, `collection_items` | Item `kind` ∈ `source`, `passage`, `fact`, `party`, `link`. `ref` = id. |
@@ -825,10 +825,11 @@ Otherwise one transaction:
 
 | Operation | Behaviour |
 |---|---|
-| `LinkById(id)` | `SELECT id,case_id,kind,signature,title,detail,facts,score,status,created FROM links WHERE id=?`. |
+| `LinkById(id)` | `SELECT id,case_id,kind,signature,title,detail,facts,score,status,created,pattern,strength,confidence,support,against,reason FROM links WHERE id=?`. |
 | `Links(case)` | Same columns `WHERE case_id=? AND status<>'dismissed' ORDER BY status='accepted' DESC, score DESC`. |
 | `SaveLinks(case, found) → new links` | See below. |
-| `JudgeLink(id, status)` | `UPDATE links SET status=? WHERE id=?`. The status is `accepted` or `dismissed`, anything else becomes `new`. |
+| `JudgeLink(id, status, reason = "")` | `UPDATE links SET status=?,reason=? WHERE id=?`. The status is `accepted` or `dismissed`, anything else becomes `new`. The reason is kept only with `dismissed` and only when it is a key of `shared/breakers/editors.json` `reasons`; otherwise `''`. |
+| `Rulings()` | `SELECT pattern,status,reason,facts,against FROM links WHERE status IN ('accepted','dismissed') ORDER BY id`; `against` becomes the breaker ids (the part of each line before the tab). |
 
 `SaveLinks(case, found)`:
 
@@ -837,7 +838,7 @@ Otherwise one transaction:
    * delete `status='new'` links whose signature is not in `found`
      (`SELECT id,signature FROM links WHERE case_id=? AND status='new'`, then `DELETE FROM links WHERE id=?`);
    * upsert each found link:
-     `INSERT INTO links(case_id,kind,signature,title,detail,facts,score) VALUES(…) ON CONFLICT(case_id,signature) DO UPDATE SET title=excluded.title,detail=excluded.detail,facts=excluded.facts,score=excluded.score`.
+     `INSERT INTO links(case_id,kind,signature,title,detail,facts,score,pattern,strength,confidence,support,against) VALUES(…) ON CONFLICT(case_id,signature) DO UPDATE SET title=excluded.title,detail=excluded.detail,facts=excluded.facts,score=excluded.score,pattern=excluded.pattern,strength=excluded.strength,confidence=excluded.confidence,support=excluded.support,against=excluded.against`.
      `facts` is a JSON array; the status is kept.
 3. Return `Links(case)` whose signature was not in `before`.
 

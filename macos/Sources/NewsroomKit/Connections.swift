@@ -72,9 +72,37 @@ public enum Connections {
             if id > 0 { board.append(id) }
         }
         let c = context(all, try desk.caseSources(caseId), board, try sourceTitles(desk, all), try caseOfSource(desk, caseId), desk)
+        c.evidence = try evidence(desk)
         return try Patterns.sets.flatMap { try Patterns.run($0, c) }.map { l in
-            Link(id: l.id, caseId: caseId, kind: l.kind, signature: l.signature, title: l.title, detail: l.detail, facts: l.facts, score: l.score, status: l.status, created: l.created)
+            var withCase = l
+            withCase.caseId = caseId
+            return withCase
         }
+    }
+
+    /// What the breakers weigh a desk's links by (breakers.md 2): every stored fact, its sources,
+    /// the parties' finer kinds and the editors' rulings.
+    static func evidence(_ desk: Desk) throws -> Breakers.Evidence {
+        let stored = try desk.allFacts()
+        let confidential = try desk.confidential()
+        var sources: [Int64: Breakers.Source] = [:]
+        for f in stored where sources[f.source] == nil {
+            let id = f.source
+            if let a = try desk.articleById(id) {
+                sources[id] = Breakers.Source(id: id, title: a.title, url: a.url,
+                                              date: DotnetText.length(a.date) > 10 ? DotnetText.prefix(a.date, 10) : a.date,
+                                              confidential: confidential.contains(id))
+            } else {
+                sources[id] = Breakers.Source(id: id, title: "source \(id)", url: "", date: "", confidential: confidential.contains(id))
+            }
+        }
+        var fine: [Int64: String] = [:]
+        return Breakers.Evidence(all: stored, sources: sources, fine: { id in
+            if let k = fine[id] { return k }
+            let k = (try? desk.fine(id)) ?? ""
+            fine[id] = k
+            return k
+        }, rulings: try desk.rulings())
     }
 
     /// What the pattern engine works from: the usable facts, the case's sources, and its board.

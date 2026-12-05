@@ -28,7 +28,7 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 lipo -create "$arm/RedStringNews" "$intel/RedStringNews" -output "$app/Contents/MacOS/RedStringNews"
 # The shared files the app loads at run time.
 mkdir -p "$app/Contents/Resources/shared"
-cp -R ../shared/design ../shared/strings ../shared/prompts ../shared/fixtures ../shared/ontology ../shared/patterns "$app/Contents/Resources/shared/"
+cp -R ../shared/design ../shared/strings ../shared/prompts ../shared/fixtures ../shared/ontology ../shared/patterns ../shared/breakers "$app/Contents/Resources/shared/"
 cp -R Resources/assets "$app/Contents/Resources/assets"
 # Bundled OFL fonts (registered at start-up), with their licences and SOURCES.md.
 cp -R Resources/fonts "$app/Contents/Resources/fonts"

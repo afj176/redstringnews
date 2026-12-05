@@ -5,7 +5,7 @@
 //! [`memory`] and [`semantic`] (Memory.cs, Semantic.cs), [`backup`], [`exports`], [`snapshots`],
 //! [`imports`], [`protection`], [`sample`], [`dotnet_json`] (the .NET JSON encoder), [`shared`]
 //! (files under `shared/`), [`ontology`] and [`identifiers`] (Ontology.cs, Identifiers.cs),
-//! [`connections`] and [`patterns`] (Connections.cs, Patterns.cs),
+//! [`connections`], [`patterns`] and [`breakers`] (Connections.cs, Patterns.cs, Breakers.cs),
 //! [`facts`] (the storage side of Facts.cs) and [`text`] (string rules
 //! that imitate .NET, plus `Wire.Plain`/`Wire.Readable`/`Index.Terms`/`Research.Bare`).
 //!
@@ -18,6 +18,7 @@
 
 pub mod advisor;
 pub mod backup;
+pub mod breakers;
 pub mod connections;
 pub mod desk;
 pub mod devices;

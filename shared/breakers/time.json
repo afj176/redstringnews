@@ -1,0 +1,9 @@
+{
+  "group": "time",
+  "breakers": [
+    { "id": "time.uncertain", "weight": 0.3, "text": "{fact} is dated only to the year {date}, so the order may not hold." },
+    { "id": "time.reporting-date", "weight": 0.3, "text": "{fact} carries {date}, the day its source was published; that may be when it was reported, not when it happened." },
+    { "id": "time.tie-ended", "weight": 0.8, "text": "The tie had ended by {date}, before the rest happened: {fact}." },
+    { "id": "time.before-tie", "weight": 0.8, "text": "The tie began in {date}, after the rest happened: {fact}." }
+  ]
+}

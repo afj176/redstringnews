@@ -31,7 +31,7 @@ Contents
    plain ASCII; the apostrophe in check 29 is U+0027). In offline mode nothing else is printed to
    standard output. Output is UTF-8.
 4. **Order.** Checks run and print in the order of section 3. Checks 1-57 always run first; then the
-   pattern checks of section 3a; then any
+   pattern checks of section 3a, the breaker checks of 3b and the two checks of 3c; then any
    live modes requested on the command line (section 4), in the fixed order given there; then
    check 58 (`Persistent archive`) last. `--trial`, `--advisor`, and `--pictures … --rest-wikidata`
    end the run early, so check 58 is not run in those modes.
@@ -724,6 +724,47 @@ fixture's `expect` exactly (count, and in order signature, title and score). Its
 Checks 26-29 run through the same engine: `Connections.Find` is every set of
 `shared/patterns/index.json` run on the case (`patterns.md` §1).
 
+### 3b. Breaker checks
+
+After the pattern checks, one check per breaker in the order of `shared/breakers/index.json` and
+then file order, named `Breaker <id>`: it runs the breaker alone on each link of
+`shared/fixtures/breakers/<id>.json` and passes when the lines it writes equal the fixture's
+`expect` for every link (`breakers.md` §5). A breaker without a fixture stops the run.
+
+### 3c. Weighing on a desk
+
+Data (on the check desk, after 3b):
+
+1. `grant = db.Keep("Port grant record", "https://records.example/port-grant", "Tern Logistics donated $40,000 to Friends of Orrin Marsh in April 2021.", "2021-05-01")`
+2. `minutes = db.Keep("Port council minutes", "https://council.example/minutes-2022", "Orrin Marsh chairs the Port Council. The Port Council awarded Tern Logistics a berth contract in January 2022. Orrin Marsh leads Friends of Orrin Marsh.", "2022-02-01")`
+3. `column = db.Keep("Dock talk", "https://news.example/opinion/dock-talk", "Tern Logistics donated to Friends of Orrin Marsh in April 2021, and look what happened.", "2022-03-01")`
+4. Record facts (`Facts.Store` with record facts): from `grant`, `(Tern Logistics, organization, donated_to, Friends of Orrin Marsh, organization, "2021-04", <grant body>)`; from `minutes`, `(Orrin Marsh, person, leads, Port Council, organization, "2019", "Orrin Marsh chairs the Port Council.")`, `(Port Council, organization, contracted_with, Tern Logistics, organization, "2022-01", "The Port Council awarded Tern Logistics a berth contract in January 2022.")`, `(Orrin Marsh, person, leads, Friends of Orrin Marsh, organization, "", "Orrin Marsh leads Friends of Orrin Marsh.")`; from `column`, `(Tern Logistics, organization, donated_to, Friends of Orrin Marsh, organization, "2021-04", <column body>)`.
+5. A case `("Port berth", "A shipper gave to a council chair's group.", [("Donation", grant.Id, "Tern Logistics donated $40,000")], "Was the berth connected?")` with model `fixture` and sources `[grant]`; `AddCaseSources(case, [grant.Id])`; figures `Tern Logistics` (organization, Donor) and `Orrin Marsh` (person, Chair).
+
+`Timed(links, source)` = the first link with pattern `timing.money-then-favor` one of whose facts
+is the `donated_to` fact from `source`.
+
+#### `Links carry strength, confidence and the case for and against them`
+
+`found = Connections.Find(db, case)`; `plain = Timed(found, grant)`; `opinion = Timed(found, column)`;
+`db.SaveLinks(case, found)`; `stored = Timed(db.Links(case), grant)`.
+
+- `plain`, `opinion` and `stored` exist; `0 < plain.Strength ≤ 1`;
+- `plain.Confidence > opinion.Confidence` and `plain.Confidence < 1`;
+- `plain.Support` has the line `2 independent sources` and a line ending in `: also in 1 other source`;
+- `opinion.Against` has the line `src.opinion<TAB>Dock talk is opinion, not reporting.`, and `plain.Against` has no `src.opinion` line;
+- `stored` has the same Confidence, Strength, Support and Against as `plain`.
+
+#### `Editors' reasons for dismissing teach the finder`
+
+`db.JudgeLink(<Timed(db.Links(case), column).Id>, "dismissed", "identity")`;
+`again = Timed(Connections.Find(db, case), grant)`; then `db.JudgeLink(stored.Id, "dismissed", "not a reason")`
+and read its reason; then `db.JudgeLink(stored.Id, "new")`.
+
+- the dismissed link's Reason is `identity`; the unknown reason was stored as `''`; after the last step the reason is `''`;
+- `again.Confidence < plain.Confidence`;
+- `again.Against` has the lines `ruling.reason<TAB>An editor dismissed a link between Tern Logistics and Friends of Orrin Marsh and Port Council: Same name, different party.` and `ruling.record<TAB>Editors dismissed 1 of 1 links like this`.
+
 ### 58. `Persistent archive`
 
 Operations: close the check desk; open a new desk at the same data root.
@@ -923,6 +964,6 @@ Loads the model with that projector (library at the data root). For each file (m
    is required even though the second loop tolerates its absence.
 9. **`--trial` seconds formatting** uses the current culture on Windows (`{Seconds:0.0}`); ports
    print with a `.` decimal separator. `Trial.Result.Save` always uses the invariant culture.
-10. **Live check order.** Live `PASS` lines appear between the pattern checks (§3a) and check 58 in flag order;
+10. **Live check order.** Live `PASS` lines appear between the checks of §3c and check 58 in flag order;
     `--research` failures continue, all other live failures stop the run.
 11. **Trial story:** resolved. The single copy is `shared/fixtures/test-story.json`.

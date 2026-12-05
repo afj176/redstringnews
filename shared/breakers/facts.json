@@ -1,0 +1,14 @@
+{
+  "group": "facts",
+  "breakers": [
+    { "id": "fact.alleged", "weight": 0.8, "text": "{fact} is an allegation, not a finding." },
+    { "id": "fact.contradicted", "weight": 0.8, "text": "{fact} is disputed in its source.", "text-other": "{source} says {fact} did not happen." },
+    { "id": "fact.planned-not-done", "weight": 1.0, "text": "{fact} was planned or proposed, not done." },
+    { "id": "fact.hedged", "weight": 0.4, "text": "{fact} is hedged in its source.",
+      "markers": ["reportedly", "allegedly", "may have", "might have", "could have", "according to", "is said to", "are said to", "was said to",
+        "believed to", "appears to", "appeared to", "apparently", "it is understood", "is thought to", "suggests that"] },
+    { "id": "fact.rumoured", "weight": 0.6, "text": "{fact} is rumour or speculation.",
+      "markers": ["rumor", "rumour", "speculat", "unconfirmed", "unverified", "gossip"] },
+    { "id": "fact.amount-mismatch", "weight": 0.5, "text": "Sources disagree on the sum for {fact}: {amounts}." }
+  ]
+}

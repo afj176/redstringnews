@@ -407,7 +407,7 @@ fn checks(root: &Path, args: &[String]) -> Run<()> {
     // 29.
     let saved = db.save_links(case_id, &links)?;
     let chain = saved.iter().find(|l| l.kind == "chain").ok_or_else(|| Stop::Error("Sequence contains no matching element".into()))?;
-    db.judge_link(chain.id, "dismissed")?;
+    db.judge_link(chain.id, "dismissed", "")?;
     let again = db.save_links(case_id, &connections::find(&db, case_id)?)?;
     pass("Editors' rulings on links survive a new search", again.is_empty() && db.links(case_id)?.iter().all(|l| l.kind != "chain"))?;
 
@@ -608,7 +608,7 @@ fn checks(root: &Path, args: &[String]) -> Run<()> {
     drop(zip_path);
     drop(files);
 
-    // 52-57, then the patterns (section 3a).
+    // 52-57, then the patterns, the breakers and weighing (sections 3a-3c).
     threads(&db)?;
 
     // Live modes (checks.md section 4), in this fixed order.
@@ -843,7 +843,191 @@ fn threads(db: &Desk) -> Run<()> {
             && sharing == [filing.id]
             && db.sources_mentioning("email", "tips@kestrel-holdings.com")?.is_empty(),
     )?;
-    patterned()
+    patterned()?;
+    broken()?;
+    weighed(db)
+}
+
+/// The facts of a pattern or breaker fixture (patterns.md 8, breakers.md 5), all of them.
+fn fixture_facts(fixture: &Value) -> Vec<newsroom::memory::Fact> {
+    let num = |n: &Value, key: &str| n[key].as_i64().unwrap_or(0);
+    let or = |v: &str, fallback: &str| if v.is_empty() { fallback.to_string() } else { v.to_string() };
+    fixture["facts"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or(&[])
+        .iter()
+        .map(|n| newsroom::memory::Fact {
+            id: num(n, "id"),
+            subject: num(n, "subject"),
+            subject_name: s(n, "subjectName").into(),
+            subject_kind: s(n, "subjectKind").into(),
+            relation: s(n, "relation").into(),
+            object: num(n, "object"),
+            object_name: s(n, "objectName").into(),
+            object_kind: s(n, "objectKind").into(),
+            value: s(n, "value").into(),
+            date: s(n, "date").into(),
+            source: num(n, "source"),
+            quote: s(n, "quote").into(),
+            status: or(s(n, "status"), "proposed"),
+            origin: "model".into(),
+            modality: or(s(n, "modality"), "stated"),
+            phrase: String::new(),
+            amount: s(n, "amount").into(),
+            role: String::new(),
+            place: String::new(),
+            until: s(n, "until").into(),
+        })
+        .collect()
+}
+
+/// Section 3b: every breaker writes exactly the lines its fixture expects (breakers.md 5).
+fn broken() -> Run<()> {
+    use newsroom::breakers::{self, Evidence, Ruling, Source};
+    use newsroom::memory::Link;
+    use std::collections::{HashMap, HashSet};
+    let strings = |v: &Value| -> Vec<String> { v.as_array().map(|a| a.iter().map(|x| x.as_str().unwrap_or("").to_string()).collect()).unwrap_or_default() };
+    let longs = |v: &Value| -> Vec<i64> { v.as_array().map(|a| a.iter().filter_map(Value::as_i64).collect()).unwrap_or_default() };
+    for b in breakers::all()? {
+        let fixture = shared::fixture_json(&format!("breakers/{}.json", b.id))?;
+        let all = fixture_facts(&fixture);
+        let usable: Vec<_> = all.iter().filter(|f| f.modality != "not").cloned().collect();
+        let case_sources: HashSet<i64> = longs(&fixture["case"]).into_iter().collect();
+        let titles = newsroom::text::distinct(all.iter().map(|f| f.source)).into_iter().map(|id| (id, format!("source {id}"))).collect();
+        let context = connections::context(usable, case_sources, &[], titles, Default::default(), None);
+        let sources: HashMap<i64, Source> = fixture["sources"]
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or(&[])
+            .iter()
+            .map(|n| {
+                let id = n["id"].as_i64().unwrap_or(0);
+                (id, Source { id, title: s(n, "title").into(), url: s(n, "url").into(), date: s(n, "date").into(), confidential: n["confidential"].as_bool().unwrap_or(false) })
+            })
+            .collect();
+        let fine: HashMap<i64, String> = fixture["fine"]
+            .as_object()
+            .map(|o| o.iter().filter_map(|(k, v)| Some((k.parse::<i64>().ok()?, v.as_str().unwrap_or("").to_string()))).collect())
+            .unwrap_or_default();
+        let rulings: Vec<Ruling> = fixture["rulings"]
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or(&[])
+            .iter()
+            .map(|n| Ruling { pattern: s(n, "pattern").into(), status: s(n, "status").into(), reason: s(n, "reason").into(), facts: longs(&n["facts"]), against: strings(&n["against"]) })
+            .collect();
+        let evidence = Evidence::new(all, sources, move |id| fine.get(&id).cloned().unwrap_or_default(), rulings);
+        let links = fixture["links"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+        let expect = fixture["expect"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+        let mut ok = links.len() == expect.len();
+        for (i, (l, want)) in links.iter().zip(expect).enumerate() {
+            if !ok {
+                break;
+            }
+            let ids = longs(&l["facts"]);
+            let link = Link { kind: s(l, "kind").into(), signature: format!("fixture:{i}"), facts: ids.clone(), score: 1.0, status: "new".into(), pattern: s(l, "pattern").into(), ..Link::default() };
+            let Some(facts) = ids.iter().map(|id| evidence.by_id.get(id)).collect::<Option<Vec<_>>>() else {
+                return Err(Stop::Error(format!("The fixture for {} names a fact it does not have", b.id)));
+            };
+            let lines = breakers::lines(b, &link, &facts, &context, &evidence)?;
+            ok = lines == strings(want);
+            if !ok {
+                eprintln!("{} link {i}: got [{}]", b.id, lines.join(" | "));
+            }
+        }
+        pass(&format!("Breaker {}", b.id), ok)?;
+    }
+    Ok(())
+}
+
+/// Section 3c: links on a desk carry strength, confidence, for and against; dismissal reasons
+/// are learned.
+fn weighed(db: &Desk) -> Run<()> {
+    use newsroom::memory::Link;
+    let grant = db.keep("Port grant record", "https://records.example/port-grant", "Tern Logistics donated $40,000 to Friends of Orrin Marsh in April 2021.", "2021-05-01")?;
+    let minutes = db.keep(
+        "Port council minutes",
+        "https://council.example/minutes-2022",
+        "Orrin Marsh chairs the Port Council. The Port Council awarded Tern Logistics a berth contract in January 2022. Orrin Marsh leads Friends of Orrin Marsh.",
+        "2022-02-01",
+    )?;
+    let column = db.keep("Dock talk", "https://news.example/opinion/dock-talk", "Tern Logistics donated to Friends of Orrin Marsh in April 2021, and look what happened.", "2022-03-01")?;
+    facts::store_records(
+        db,
+        &grant,
+        &[RecordFact::new("Tern Logistics", "organization", "donated_to", "Friends of Orrin Marsh", "organization", "2021-04", "Tern Logistics donated $40,000 to Friends of Orrin Marsh in April 2021.")],
+    )?;
+    facts::store_records(
+        db,
+        &minutes,
+        &[
+            RecordFact::new("Orrin Marsh", "person", "leads", "Port Council", "organization", "2019", "Orrin Marsh chairs the Port Council."),
+            RecordFact::new("Port Council", "organization", "contracted_with", "Tern Logistics", "organization", "2022-01", "The Port Council awarded Tern Logistics a berth contract in January 2022."),
+            RecordFact::new("Orrin Marsh", "person", "leads", "Friends of Orrin Marsh", "organization", "", "Orrin Marsh leads Friends of Orrin Marsh."),
+        ],
+    )?;
+    facts::store_records(
+        db,
+        &column,
+        &[RecordFact::new("Tern Logistics", "organization", "donated_to", "Friends of Orrin Marsh", "organization", "2021-04", "Tern Logistics donated to Friends of Orrin Marsh in April 2021, and look what happened.")],
+    )?;
+    let draft = Draft::new("Port berth", "A shipper gave to a council chair's group.", vec![Claim::new("Donation", grant.id, "Tern Logistics donated $40,000")], "Was the berth connected?");
+    let id = db.save_draft(&draft, "fixture", std::slice::from_ref(&grant))?;
+    db.add_case_sources(id, &[grant.id])?;
+    db.add_figure(id, "Tern Logistics", "organization", "Donor")?;
+    db.add_figure(id, "Orrin Marsh", "person", "Chair")?;
+    let timed = |links: &[Link], source: i64| -> Run<Option<Link>> {
+        for l in links {
+            if l.pattern == "timing.money-then-favor" && db.facts_by_ids(&l.facts)?.iter().any(|f| f.source == source && f.relation == "donated_to") {
+                return Ok(Some(l.clone()));
+            }
+        }
+        Ok(None)
+    };
+    let found = connections::find(db, id)?;
+    let plain = timed(&found, grant.id)?;
+    let opinion = timed(&found, column.id)?;
+    db.save_links(id, &found)?;
+    let stored = timed(&db.links(id)?, grant.id)?;
+    let lines = |s: &str| s.split('\n').map(str::to_string).collect::<Vec<_>>();
+    let ok = match (&plain, &opinion, &stored) {
+        (Some(plain), Some(opinion), Some(stored)) => {
+            plain.strength > 0.0
+                && plain.strength <= 1.0
+                && plain.confidence > opinion.confidence
+                && plain.confidence < 1.0
+                && lines(&plain.support).iter().any(|l| l == "2 independent sources")
+                && lines(&plain.support).iter().any(|l| l.ends_with(": also in 1 other source"))
+                && lines(&opinion.against).iter().any(|l| l == "src.opinion\tDock talk is opinion, not reporting.")
+                && !plain.against.contains("src.opinion")
+                && stored.confidence == plain.confidence
+                && stored.support == plain.support
+                && stored.against == plain.against
+                && stored.strength == plain.strength
+        }
+        _ => false,
+    };
+    pass("Links carry strength, confidence and the case for and against them", ok)?;
+    let (Some(plain), Some(stored)) = (plain, stored) else { return Err(Stop::Check("Links carry strength, confidence and the case for and against them".into())) };
+    let Some(dismissed) = timed(&db.links(id)?, column.id)? else { return Err(Stop::Error("Object reference not set to an instance of an object.".into())) };
+    db.judge_link(dismissed.id, "dismissed", "identity")?;
+    let again = timed(&connections::find(db, id)?, grant.id)?;
+    db.judge_link(stored.id, "dismissed", "not a reason")?;
+    let unknown_reason = db.link_by_id(stored.id)?.map(|l| l.reason).unwrap_or_default();
+    db.judge_link(stored.id, "new", "")?;
+    let reason_of = |id: i64| -> Run<String> { Ok(db.link_by_id(id)?.map(|l| l.reason).unwrap_or_default()) };
+    pass(
+        "Editors' reasons for dismissing teach the finder",
+        reason_of(dismissed.id)? == "identity"
+            && unknown_reason.is_empty()
+            && reason_of(stored.id)?.is_empty()
+            && again.is_some_and(|again| {
+                again.confidence < plain.confidence
+                    && lines(&again.against).iter().any(|l| l == "ruling.reason\tAn editor dismissed a link between Tern Logistics and Friends of Orrin Marsh and Port Council: Same name, different party.")
+                    && lines(&again.against).iter().any(|l| l == "ruling.record\tEditors dismissed 1 of 1 links like this")
+            }),
+    )
 }
 
 /// Section 3a: every pattern with a fixture finds exactly what the fixture expects (patterns.md 8).
@@ -853,37 +1037,7 @@ fn patterned() -> Run<()> {
     for set in patterns::sets()? {
         for pattern in set.patterns.iter().filter(|p| !p.fixture.is_empty()) {
             let fixture = shared::fixture_json(&pattern.fixture)?;
-            let num = |n: &Value, key: &str| n[key].as_i64().unwrap_or(0);
-            let or = |v: &str, fallback: &str| if v.is_empty() { fallback.to_string() } else { v.to_string() };
-            let facts: Vec<Fact> = fixture["facts"]
-                .as_array()
-                .map(Vec::as_slice)
-                .unwrap_or(&[])
-                .iter()
-                .map(|n| Fact {
-                    id: num(n, "id"),
-                    subject: num(n, "subject"),
-                    subject_name: s(n, "subjectName").into(),
-                    subject_kind: s(n, "subjectKind").into(),
-                    relation: s(n, "relation").into(),
-                    object: num(n, "object"),
-                    object_name: s(n, "objectName").into(),
-                    object_kind: s(n, "objectKind").into(),
-                    value: s(n, "value").into(),
-                    date: s(n, "date").into(),
-                    source: num(n, "source"),
-                    quote: s(n, "quote").into(),
-                    status: or(s(n, "status"), "proposed"),
-                    origin: "model".into(),
-                    modality: or(s(n, "modality"), "stated"),
-                    phrase: String::new(),
-                    amount: String::new(),
-                    role: String::new(),
-                    place: String::new(),
-                    until: String::new(),
-                })
-                .filter(|f| f.modality != "not")
-                .collect();
+            let facts: Vec<Fact> = fixture_facts(&fixture).into_iter().filter(|f| f.modality != "not").collect();
             let ids = |key: &str| -> Vec<i64> { fixture[key].as_array().map(|a| a.iter().filter_map(Value::as_i64).collect()).unwrap_or_default() };
             let case_sources = ids("case").into_iter().collect();
             let board = newsroom::text::distinct(ids("board"));
