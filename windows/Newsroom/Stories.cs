@@ -99,8 +99,10 @@ public static class Stories
                 groups.Add(at[r] = g = []);
             g.Add(i);
         }
-        var built = groups.Where(g => g.Count >= 2).Select(g => Make(g.Select(i => usable[i]).ToList(), c)).ToList();
-        return built.OrderByDescending(h => h.Score).ThenBy(h => h.Key, StringComparer.Ordinal).Take(Most).ToList();
+        // A group needs two links and two parties; of hypotheses with the same key, the best is kept.
+        var built = groups.Where(g => g.Count >= 2 && g.SelectMany(i => parties[i]).Distinct().Count() >= 2)
+            .Select(g => Make(g.Select(i => usable[i]).ToList(), c)).ToList();
+        return built.OrderByDescending(h => h.Score).ThenBy(h => h.Key, StringComparer.Ordinal).DistinctBy(h => h.Key).Take(Most).ToList();
     }
 
     static Hypothesis Make(List<(Link Link, List<Fact> Facts)> group, Patterns.Context c)

@@ -37,8 +37,9 @@ links that are not dismissed (`Links(case)`, in that order), their facts, and th
    time: unless both have dated facts and `max(min₁, min₂) − min(max₁, max₂) > 5`, over their
    facts' years. Joined links, and links joined to them, form one group (union–find; groups in
    the order of their first link).
-3. Each group of at least 2 links is a hypothesis (§3). Hypotheses are ordered by score (high
-   first), then key; the first 5 are kept.
+3. Each group of at least 2 links and at least 2 parties is a hypothesis (§3). Hypotheses are
+   ordered by score (high first), then key; a hypothesis whose key an earlier one has is dropped;
+   the first 5 are kept.
 
 ---
 
@@ -100,7 +101,8 @@ about the hypotheses to check.` (`doubts` when `n` is not 1); when the model can
 ## 5. Settle steps
 
 `settle.json` is `{"default": [step …], "families": {family: [step …]}, "patterns": {pattern id:
-[step …]}}`, each step `{"ask", "tool", "argument"}`. In a template, `{fN.subject}`,
+[step …]}}`, each step `{"ask", "tool", "argument"}`; every list is an array (a family with no
+steps is left out, and then uses `default`). In a template, `{fN.subject}`,
 `{fN.phrase}` (`Facts.Phrase(relation)`), `{fN.target}` and `{fN.year}` (`""` when undated) name
 the Nth of the facts given (`""` when there is none); after filling, every run of whitespace is one
 space, trimmed.
