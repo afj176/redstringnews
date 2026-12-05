@@ -1,0 +1,18 @@
+{
+  "_note": "The three files written into a fresh temporary folder for checks 48-51. Bytes are UTF-8 without a BOM and exactly these strings (tip.eml uses CRLF). memo.docx is NOT stored here: generate it as a ZIP archive with exactly one entry, word/document.xml, whose content is documentXml (Deflate). The files under import/ are byte-exact copies for convenience.",
+  "files": {
+    "notes.txt": "Call with the harbor clerk: the dredging bid was reopened twice before Acme Builders won it.",
+    "tip.eml": "From: Source <source@example.org>\r\nTo: Desk <desk@example.org>\r\nSubject: =?UTF-8?Q?Harbor_contract_=E2=80=94_minutes?=\r\nDate: Tue, 3 Mar 2020 10:00:00 +0000\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\nThe board minutes from June show the vote on the dredging contract was 4=\r\n to 3.\r\n",
+    "memo.docx": {
+      "zipEntries": {
+        "word/document.xml": "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body><w:p><w:r><w:t>Internal memo: the Harbor Authority waived the performance bond for Acme Builders.</w:t></w:r></w:p></w:body></w:document>"
+      }
+    }
+  },
+  "expected": {
+    "addedFirstTime": 3,
+    "emailTitleContains": "Harbor contract — minutes",
+    "emailBodyContains": "4 to 3",
+    "searchAfterImport": "performance bond"
+  }
+}

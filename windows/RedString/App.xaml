@@ -1,0 +1,60 @@
+<Application
+    x:Class="RedString.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    RequestedTheme="Dark">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+            </ResourceDictionary.MergedDictionaries>
+            <!-- The app is dark only, so overrides sit at the top level where they win over theme dictionaries. -->
+                <Color x:Key="SystemAccentColor">#C8302A</Color>
+                <Color x:Key="SystemAccentColorLight1">#D9453D</Color>
+                <Color x:Key="SystemAccentColorLight2">#E8594F</Color>
+                <Color x:Key="SystemAccentColorLight3">#F08A80</Color>
+                <Color x:Key="SystemAccentColorDark1">#B02822</Color>
+                <Color x:Key="SystemAccentColorDark2">#8A1A16</Color>
+                <Color x:Key="SystemAccentColorDark3">#6A120F</Color>
+
+                <SolidColorBrush x:Key="AccentButtonBackground" Color="#C8302A" />
+                <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#D9453D" />
+                <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#A82620" />
+                <SolidColorBrush x:Key="AccentButtonForeground" Color="#FFFFFF" />
+                <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#FFFFFF" />
+                <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#F4D6D3" />
+                <SolidColorBrush x:Key="AccentButtonBorderBrush" Color="#D9453D" />
+                <SolidColorBrush x:Key="AccentButtonBorderBrushPointerOver" Color="#E8594F" />
+
+                <SolidColorBrush x:Key="ButtonBackground" Color="#2A241C" />
+                <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#372F25" />
+                <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#221D16" />
+                <SolidColorBrush x:Key="ButtonForeground" Color="#F0EADB" />
+                <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#FFFFFF" />
+                <SolidColorBrush x:Key="ButtonBorderBrush" Color="#443A2D" />
+                <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#5E5140" />
+
+                <SolidColorBrush x:Key="TextControlBackground" Color="#100D0A" />
+                <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#17130F" />
+                <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#0C0A07" />
+                <SolidColorBrush x:Key="TextControlBorderBrush" Color="#443A2D" />
+                <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#8F8672" />
+                <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#8F8672" />
+                <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#8F8672" />
+                <SolidColorBrush x:Key="ComboBoxBackground" Color="#2A241C" />
+                <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#372F25" />
+                <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#443A2D" />
+                <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#231E17" />
+                <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="#211C16" />
+                <SolidColorBrush x:Key="ExpanderHeaderBorderBrush" Color="#3A3126" />
+                <SolidColorBrush x:Key="ExpanderContentBackground" Color="#1A1612" />
+                <SolidColorBrush x:Key="ExpanderContentBorderBrush" Color="#3A3126" />
+                <SolidColorBrush x:Key="ContentDialogBackground" Color="#211C16" />
+                <SolidColorBrush x:Key="ContentDialogTopOverlay" Color="#211C16" />
+                <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#2A241C" />
+                <SolidColorBrush x:Key="InfoBarErrorSeverityBackgroundBrush" Color="#47201C" />
+                <SolidColorBrush x:Key="InfoBarSuccessSeverityBackgroundBrush" Color="#21331F" />
+                <SolidColorBrush x:Key="InfoBarInformationalSeverityBackgroundBrush" Color="#2C251C" />
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

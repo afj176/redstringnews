@@ -1,0 +1,6 @@
+Read the source and list the specific facts it states about named people, organizations, places, things and events: who works for or leads whom, who owns, paid, funded, donated to, lobbied or contracted with whom, who approved, decided, regulated, investigated, sued or charged whom, who warned or knew of what and when, who denied what, who met or communicated with whom. Use names exactly as the source writes them, the most complete form it gives. Subject and Object must each be a specific named party; when the object is a sum of money or a statement, set ObjectKind to amount or text. Date is when the fact happened, as YYYY, YYYY-MM or YYYY-MM-DD, or empty when the source does not say. Quote copies the sentence that states the fact, word for word. Leave out opinions, guesses and anything the source does not state.
+
+Source title: {{title}}
+Source date: {{date}}
+Source text:
+{{text}}

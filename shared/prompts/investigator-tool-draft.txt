@@ -1,0 +1,1 @@
+- draft: Stop researching and write the story. Argument: empty

@@ -1,0 +1,169 @@
+{
+  "_note": "Inputs for checks 13-18 and 20. The HTML strings use CRLF between lines because Program.cs is a CRLF file and C# raw string literals keep the source line breaks; there is no trailing line break. The parsers must give the same result with LF.",
+  "duckDuckGoHtml": "<div class=\"result results_links\"><a rel=\"nofollow\" class=\"result__a\" href=\"https://records.example/filing\">Filing &amp; record</a>\r\n<a class=\"result__snippet\" href=\"https://records.example/filing\">The <b>county</b> filing.</a></div>\r\n<div class=\"result\"><a class=\"result__a\" href=\"//duckduckgo.com/l/?uddg=https%3A%2F%2Fnews.example%2Fstory&amp;rut=1\">Story</a></div>\r\n<div class=\"result result--ad\"><a class=\"result__a\" href=\"https://duckduckgo.com/y.js?ad=1\">Ad</a></div>",
+  "duckDuckGoExpected": [
+    {
+      "Title": "Filing & record",
+      "Url": "https://records.example/filing",
+      "Snippet": "The county filing.",
+      "Date": "",
+      "Site": "records.example"
+    },
+    {
+      "Title": "Story",
+      "Url": "https://news.example/story",
+      "Snippet": "",
+      "Date": "",
+      "Site": "news.example"
+    }
+  ],
+  "duckDuckGoLiteHtml": "<tr><td><a rel=\"nofollow\" href=\"https://records.example/filing\" class='result-link'>Filing &amp; record</a></td></tr>\r\n<tr><td class='result-snippet'>The <b>county</b> filing.</td></tr>\r\n<tr><td><a rel=\"nofollow\" href=\"https://duckduckgo.com/y.js?ad=1\" class='result-link'>Ad</a></td></tr>",
+  "duckDuckGoLiteExpected": [
+    {
+      "Title": "Filing & record",
+      "Url": "https://records.example/filing",
+      "Snippet": "The county filing.",
+      "Date": "",
+      "Site": "records.example"
+    }
+  ],
+  "addresses": {
+    "notPublic": [
+      "127.0.0.1",
+      "192.168.1.10",
+      "10.2.3.4",
+      "169.254.169.254",
+      "::1",
+      "fd00::1"
+    ],
+    "public": [
+      "93.184.216.34"
+    ]
+  },
+  "sniff": [
+    {
+      "bytes": [
+        255,
+        216,
+        255,
+        224,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": ".jpg"
+    },
+    {
+      "ascii": "<html><body>nope",
+      "expected": null
+    }
+  ],
+  "fits": [
+    {
+      "label": "Flint River",
+      "description": "river in Michigan, United States",
+      "subject": "Flint River",
+      "context": "lead in Flint, Michigan's water",
+      "expected": true
+    },
+    {
+      "label": "Flint River",
+      "description": "river in Georgia, United States",
+      "subject": "Flint River",
+      "context": "lead in Flint, Michigan's water",
+      "expected": false
+    },
+    {
+      "label": "Flint",
+      "description": "city in Genesee County, Michigan, United States",
+      "subject": "Flint, Michigan",
+      "context": "water crisis",
+      "expected": true
+    },
+    {
+      "label": "Rick Snyder",
+      "description": "American politician",
+      "subject": "Rick Snyder",
+      "context": "a bakery owner in Lyon",
+      "expected": false
+    }
+  ],
+  "repeats": [
+    {
+      "key": "web flint lead water",
+      "done": [
+        "web flint lead water"
+      ],
+      "expected": true
+    },
+    {
+      "key": "web crisis flint lead water",
+      "done": [
+        "web flint lead water"
+      ],
+      "expected": true
+    },
+    {
+      "key": "web emails governor",
+      "done": [
+        "web flint lead water"
+      ],
+      "expected": false
+    },
+    {
+      "key": "news flint lead water",
+      "done": [
+        "web flint lead water"
+      ],
+      "expected": false
+    },
+    {
+      "key": "open https://b.example/x",
+      "done": [
+        "open https://a.example/x"
+      ],
+      "expected": false
+    }
+  ],
+  "followUpArguments": [
+    {
+      "tool": "lobbying",
+      "argument": "Purdue Frederick Company, 1952",
+      "expected": "Purdue Frederick Company"
+    },
+    {
+      "tool": "spending",
+      "argument": "Purdue Pharma | Sackler family",
+      "expected": "Purdue Pharma"
+    },
+    {
+      "tool": "filings",
+      "argument": "Purdue Pharma (1996)",
+      "expected": "Purdue Pharma"
+    },
+    {
+      "tool": "web",
+      "argument": "a, b | c d e f g h i j k l",
+      "expected": "a b c d e f g h i j"
+    }
+  ],
+  "quantizations": [
+    {
+      "file": "Qwen3-8B-UD-Q4_K_XL",
+      "expected": "UD-Q4_K_XL"
+    },
+    {
+      "file": "gemma-BF16",
+      "expected": "BF16"
+    },
+    {
+      "file": "Inkling-2-Mini-IQ4_NL",
+      "expected": "IQ4_NL"
+    }
+  ]
+}

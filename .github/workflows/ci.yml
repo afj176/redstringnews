@@ -1,0 +1,131 @@
+# Every pull request:
+# 1. Requires exactly one version label. The label decides the next version when the PR is merged:
+#      version:major  1.4.2 -> 2.0.0   breaking changes
+#      version:minor  1.4.2 -> 1.5.0   new features
+#      version:patch  1.4.2 -> 1.4.3   fixes
+#      version:none   no release (docs, the website, pipelines)
+# 2. Runs the shared checks (shared/spec/checks.md) on Windows, macOS and Linux and fails
+#    unless all three print exactly the same PASS lines: the apps must not drift apart.
+# 3. Builds each app.
+name: Checks
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  issues: write          # to create the version labels if they are missing
+  pull-requests: read
+
+concurrency:
+  group: checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  label:
+    name: Version label
+    runs-on: ubuntu-latest
+    steps:
+      - name: Make sure the version labels exist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh label create "version:major" --color B60205 --description "Release a new major version when merged" --force
+          gh label create "version:minor" --color FBCA04 --description "Release a new minor version when merged" --force
+          gh label create "version:patch" --color 0E8A16 --description "Release a patch when merged" --force
+          gh label create "version:none"  --color CCCCCC --description "Merge without a release" --force
+      - name: Exactly one version label
+        env:
+          LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
+        run: |
+          count=$(echo "$LABELS" | jq '[.[] | select(startswith("version:"))] | length')
+          if [ "$count" -ne 1 ]; then
+            echo "::error::Add exactly one label: version:major, version:minor, version:patch or version:none."
+            exit 1
+          fi
+          echo "$LABELS" | jq -r '.[] | select(startswith("version:"))'
+
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Shared checks
+        shell: bash
+        run: |
+          set -o pipefail
+          dotnet run --project windows/Checks -c Release | tee checks.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: checks-windows
+          path: checks.txt
+      - name: Build the app
+        run: dotnet publish windows/RedString/RedString.csproj -c Release -o out/RedStringNews
+
+  macos:
+    name: macOS
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Shared checks
+        working-directory: macos
+        run: |
+          set -o pipefail
+          bash sync-shared.sh
+          swift run -c release Checks | tee ../checks.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: checks-macos
+          path: checks.txt
+      - name: Build the app
+        working-directory: macos
+        run: swift build -c release --product RedStringNews
+
+  linux:
+    name: Linux
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: GTK 4 and SQLite development files
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libgtk-4-dev libsqlite3-dev libssl-dev libpam0g-dev libsecret-1-dev pkg-config
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: linux
+      - name: Shared checks
+        working-directory: linux
+        run: |
+          set -o pipefail
+          cargo run --release -p checks | tee ../checks.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: checks-linux
+          path: checks.txt
+      - name: Build the app
+        working-directory: linux
+        run: cargo build --release -p redstring
+
+  parity:
+    name: Same checks on every platform
+    needs: [windows, macos, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: checks-*
+      - name: Compare
+        run: |
+          for os in windows macos linux; do
+            grep '^PASS ' "checks-$os/checks.txt" | tr -d '\r' > "$os.txt"
+            echo "$os: $(wc -l < "$os.txt") checks passed"
+          done
+          diff -u windows.txt macos.txt
+          diff -u windows.txt linux.txt
+          echo "All three apps pass the same checks in the same order."

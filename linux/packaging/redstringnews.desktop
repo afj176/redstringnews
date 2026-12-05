@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Red String News
+GenericName=Investigative newsroom
+Comment=An investigative newsroom that runs on your own computer
+Exec=redstringnews
+Icon=redstringnews
+Terminal=false
+Categories=Office;News;
+StartupWMClass=redstringnews

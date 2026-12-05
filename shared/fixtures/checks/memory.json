@@ -1,0 +1,228 @@
+{
+  "_note": "Inputs for checks 21-30. {src} is the RSS article id; {memo}, {tip}, {other} are the ids returned by Keep.",
+  "wordSearch": "Rivergate inspectors",
+  "vectors": {
+    "stamp": "check",
+    "dimensions": 3,
+    "otherPassageQuery": "Rivergate",
+    "put": [
+      {
+        "passage": "first passage (n=0) of {src}",
+        "vector": [
+          1.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "passage": "first passage returned by Find(\"Rivergate\") whose id differs",
+        "vector": [
+          0.0,
+          1.0,
+          0.0
+        ]
+      }
+    ],
+    "query": [
+      0.9,
+      0.1,
+      0.0
+    ],
+    "k": 2
+  },
+  "resolve": {
+    "create": [
+      {
+        "as": "epa",
+        "name": "Environmental Protection Agency (EPA)",
+        "kind": "organization"
+      },
+      {
+        "as": "mdeq",
+        "name": "Michigan Department of Environmental Quality",
+        "kind": "organization"
+      },
+      {
+        "as": "gov",
+        "name": "Gov. Rick Snyder",
+        "kind": "person"
+      }
+    ],
+    "same": [
+      {
+        "name": "EPA",
+        "kind": "organization",
+        "expected": "epa"
+      },
+      {
+        "name": "Environmental Protection Agency",
+        "kind": "organization",
+        "expected": "epa"
+      },
+      {
+        "name": "MDEQ",
+        "kind": "organization",
+        "expected": "mdeq"
+      },
+      {
+        "name": "Rick Snyder",
+        "kind": "person",
+        "expected": "gov"
+      },
+      {
+        "name": "Rick Snyder's",
+        "kind": "person",
+        "expected": "gov"
+      }
+    ],
+    "different": [
+      {
+        "name": "Rick Scott",
+        "kind": "person",
+        "notExpected": "gov"
+      }
+    ]
+  },
+  "memo": {
+    "title": "City hired Veolia",
+    "url": "https://records.example/veolia",
+    "body": "In February 2015, the City of Flint paid Veolia $40,000 to review the water system. Veolia's report did not mention lead. Mayor Dayne Walling praised the review.",
+    "date": "2015-03-01"
+  },
+  "memoFound": [
+    {
+      "Subject": "City of Flint",
+      "SubjectKind": "organization",
+      "Relation": "paid",
+      "Object": "Veolia",
+      "ObjectKind": "organization",
+      "Date": "2015-02",
+      "Quote": "the City of Flint paid Veolia $40,000 to review the water system",
+      "expected": "kept as is"
+    },
+    {
+      "Subject": "Dayne Walling",
+      "SubjectKind": "person",
+      "Relation": "decided",
+      "Object": "Veolia",
+      "ObjectKind": "organization",
+      "Date": "2015",
+      "Quote": "Mayor Dayne Walling praised the review of Veolia work",
+      "expected": "kept, quote snapped to \"Mayor Dayne Walling praised the review.\""
+    },
+    {
+      "Subject": "Veolia",
+      "SubjectKind": "organization",
+      "Relation": "knew_of",
+      "Object": "lead",
+      "ObjectKind": "text",
+      "Date": "2015",
+      "Quote": "Veolia executives knew about lead in January",
+      "expected": "dropped (no source sentence shares 60% of its words)"
+    },
+    {
+      "Subject": "City of Flint",
+      "SubjectKind": "organization",
+      "Relation": "paid",
+      "Object": "Halliburton",
+      "ObjectKind": "organization",
+      "Date": "2015",
+      "Quote": "the City of Flint paid Halliburton",
+      "expected": "dropped (source does not name Halliburton)"
+    }
+  ],
+  "tip": {
+    "title": "Builder gave to mayor's campaign",
+    "url": "https://records.example/tip",
+    "body": "Acme Builders donated $25,000 to Friends of Jane Roe in March 2019.",
+    "date": "2019-04-01"
+  },
+  "other": {
+    "title": "Harbor board minutes",
+    "url": "https://records.example/minutes",
+    "body": "Mayor Jane Roe chairs the Harbor Authority. The Harbor Authority awarded Acme Builders a $4 million dredging contract in June 2020. Jane Roe leads Friends of Jane Roe.",
+    "date": "2020-07-01"
+  },
+  "tipRecordFacts": [
+    {
+      "Subject": "Acme Builders",
+      "SubjectKind": "organization",
+      "Relation": "donated_to",
+      "Object": "Friends of Jane Roe",
+      "ObjectKind": "organization",
+      "Date": "2019-03",
+      "Line": "Acme Builders donated $25,000 to Friends of Jane Roe in March 2019."
+    }
+  ],
+  "otherRecordFacts": [
+    {
+      "Subject": "Jane Roe",
+      "SubjectKind": "person",
+      "Relation": "leads",
+      "Object": "Harbor Authority",
+      "ObjectKind": "organization",
+      "Date": "2018",
+      "Line": "Mayor Jane Roe chairs the Harbor Authority."
+    },
+    {
+      "Subject": "Harbor Authority",
+      "SubjectKind": "organization",
+      "Relation": "contracted_with",
+      "Object": "Acme Builders",
+      "ObjectKind": "organization",
+      "Date": "2020-06",
+      "Line": "The Harbor Authority awarded Acme Builders a $4 million dredging contract in June 2020."
+    },
+    {
+      "Subject": "Jane Roe",
+      "SubjectKind": "person",
+      "Relation": "leads",
+      "Object": "Friends of Jane Roe",
+      "ObjectKind": "organization",
+      "Date": "",
+      "Line": "Jane Roe leads Friends of Jane Roe."
+    }
+  ],
+  "connectedDraft": {
+    "Title": "Builder and mayor",
+    "Summary": "A builder gave to a mayor's campaign.",
+    "Claims": [
+      {
+        "Text": "Donation",
+        "Source": "{tip}",
+        "Quote": "Acme Builders donated $25,000 to Friends of Jane Roe"
+      }
+    ],
+    "OpenQuestion": "Was the contract connected?",
+    "Subjects": null
+  },
+  "connectedFigures": [
+    {
+      "name": "Acme Builders",
+      "kind": "organization",
+      "role": "Donor"
+    },
+    {
+      "name": "Jane Roe",
+      "kind": "person",
+      "role": "Mayor"
+    }
+  ],
+  "before": [
+    {
+      "first": "2019-03",
+      "second": "2020-06",
+      "expected": true
+    },
+    {
+      "first": "2019",
+      "second": "2019-06",
+      "expected": false
+    },
+    {
+      "first": "",
+      "second": "2020",
+      "expected": false
+    }
+  ]
+}

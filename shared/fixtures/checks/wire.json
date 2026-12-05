@@ -1,0 +1,24 @@
+{
+  "_note": "Inputs to Wire.Parse for checks 2-4. Neither item has a date element, so both get the parse-time UTC clock as their date (ISO 8601 round-trip format, e.g. 2026-12-04T10:15:30.1234567Z).",
+  "rss": {
+    "feedUrl": "https://gazette.example/rss",
+    "xml": "<rss><channel><item><title>Rivergate bridge reopens after inspection</title><link>https://gazette.example/bridge</link><description>The Rivergate bridge reopened on Tuesday after inspectors completed a structural review.</description></item></channel></rss>",
+    "expected": {
+      "count": 1,
+      "title": "Rivergate bridge reopens after inspection",
+      "url": "https://gazette.example/bridge",
+      "body": "The Rivergate bridge reopened on Tuesday after inspectors completed a structural review."
+    }
+  },
+  "duplicateUrlSuffix": "#top",
+  "atom": {
+    "feedUrl": "https://journal.example/atom",
+    "xml": "<feed xmlns=\"http://www.w3.org/2005/Atom\"><entry><title>Inspection clears Rivergate crossing</title><link href=\"https://journal.example/inspection\"/><summary>City engineers released the bridge inspection report on Monday.</summary></entry></feed>",
+    "expected": {
+      "count": 1,
+      "title": "Inspection clears Rivergate crossing",
+      "url": "https://journal.example/inspection",
+      "body": "City engineers released the bridge inspection report on Monday."
+    }
+  }
+}

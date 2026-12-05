@@ -1,0 +1,1 @@
+Read so far: {{read_count}} source{{read_plural}} from {{site_count}} site{{site_plural}}{{site_list}}. Independent sites make a stronger story.{{unread_block}}

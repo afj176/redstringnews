@@ -1,0 +1,33 @@
+[package]
+name = "newsroom"
+version = "0.0.0"
+edition.workspace = true
+description = "Red String News core: memory, models, research and investigations (Linux)"
+
+[dependencies]
+# SQLCipher (bundled, system libcrypto) instead of plain SQLite: unencrypted databases behave as before;
+# an encrypted desk is opened with its raw key from the login keyring (protection).
+rusqlite = { version = "0.37", features = ["bundled-sqlcipher", "functions"] }
+sqlite-vec = "=0.1.9"
+regex = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+sha2 = "0.10"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+roxmltree = "0.20"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+encoding_rs = "0.8"
+base64 = "0.22"
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+pdf-extract = "0.7"
+# All HTTP: research, records and the wire (address guard, redirects, decompression), and
+# models (llama.cpp runtime, Hugging Face, downloads, the local llama-server).
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "gzip", "deflate", "brotli", "native-tls"] }
+libloading = "0.8"
+libc = "0.2"
+flate2 = "1"
+tar = "0.4"
+# protection: the newsroom key lives in the login keyring (Secret Service); files are AES-256-GCM
+secret-service = { version = "5", default-features = false, features = ["rt-async-io-crypto-rust"] }
+aes-gcm = "0.10"

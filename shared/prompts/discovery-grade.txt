@@ -1,0 +1,2 @@
+Score from 1 to 10. 7 requires a shared event or actor and a concrete unanswered question. Generic word overlap scores below 4.
+{{headlines}}

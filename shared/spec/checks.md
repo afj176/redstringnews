@@ -1,0 +1,810 @@
+# Checks: the behavioural test every app must pass
+
+Reference: `windows/Checks/Program.cs` (run with `dotnet run --project windows/Checks -c Release`).
+macOS and Linux each ship an equivalent check runner. All three print the same lines, in the same
+order, for the same data. Fixture data lives in `shared/fixtures/checks/`; strings there are
+verbatim copies of the literals in `Program.cs` and must be used byte for byte.
+
+Contents
+
+1. Runner contract
+2. Shared state between checks
+3. The 52 offline checks, in order
+4. Optional live modes (command-line flags)
+5. Ambiguities and notes for porters
+
+---
+
+## 1. Runner contract
+
+1. **Fresh data root.** Before anything else the runner creates a new newsroom folder
+   `<system temp dir>/redstring-check-<random GUID>` and opens a desk (the SQLite database
+   `desk.sqlite3` and everything else) there. Nothing from the user's real data folder, from
+   `REDSTRING_HOME` or from a previous run is read. On exit, success or failure, the runner closes
+   every database connection and deletes that folder recursively.
+2. **Other temporary paths**, all in the system temp dir, all deleted when the check that made them
+   ends (success or failure): `rsn-pack-<32 hex>.zip` (check 37), `rsn-files-<32 hex>/`,
+   `rsn-restore-<32 hex>/`, `rsn-backup-<32 hex>.zip` (checks 48-51). `Backup.Create` itself also
+   uses and deletes `rsn-backup-<32 hex>.sqlite3` and `<backup>.partial`.
+3. **Output.** For every check that passes, print exactly `PASS <name>` followed by a newline to
+   standard output, where `<name>` is the check name below, byte for byte (all 52 offline names are
+   plain ASCII; the apostrophe in check 29 is U+0027). In offline mode nothing else is printed to
+   standard output. Output is UTF-8.
+4. **Order.** Checks run and print in the order of section 3. Checks 1-51 always run first; then any
+   live modes requested on the command line (section 4), in the fixed order given there; then
+   check 52 (`Persistent archive`) last. `--trial`, `--advisor`, and `--pictures … --rest-wikidata`
+   end the run early, so check 52 is not run in those modes.
+5. **First failure stops the run.** When an assertion is false the runner stops at once (no later
+   check runs), writes the failing check's name to standard error, cleans up (rule 1) and exits
+   with a non-zero status. Ports print `FAIL <name>` on standard error and exit with status 1.
+   (The Windows runner throws `new Exception(name)`, which .NET reports on standard error as
+   `Unhandled exception. System.Exception: <name>` plus a stack trace, with a non-zero exit code;
+   see section 5.)
+6. **Expected rejections.** Some steps must be refused (marked **Reject** below). A refusal is a
+   validation error: in C# one of `InvalidDataException`, `InvalidOperationException` or
+   `ArgumentException`; ports use their equivalent validation-error type(s). Any other error type
+   is not a refusal and stops the run. If the step is *not* refused, the run stops with the
+   message `Expected rejection` (Windows prints no check name in this case; ports print
+   `FAIL Expected rejection`).
+7. **Any unexpected error** (database error, I/O error, a missing fixture) stops the run with a
+   non-zero exit and its message on standard error.
+8. **Timeout.** The whole run has a 15-minute cancellation budget, passed to every live-mode network
+   and model call. Offline checks use no network.
+9. **No network in offline mode.** Checks 1-52 must pass with networking disabled.
+10. **Native component.** Check 22 requires the sqlite-vec extension (Windows bundles sqlite-vec
+    0.1.9 as `native/vec0.dll`, entry point `sqlite3_vec_init`). Ports bundle the same version.
+
+---
+
+## 2. Shared state between checks
+
+The checks share **one desk** opened at the data root, and each builds on what earlier ones stored.
+Ports must perform every step in the order given, including steps between checks that print nothing,
+or later checks will see different data. Opening a desk on an empty folder also seeds the four
+default feeds (`https://feeds.bbci.co.uk/news/world/rss.xml`, `https://www.theguardian.com/world/rss`,
+`https://www.propublica.org/feeds/propublica/main`, `https://www.icij.org/feed/`) and sets the
+setting `feeds-seeded` = `yes`.
+
+Names used below:
+
+| Name | What it is | Id in the Windows run (for orientation only) |
+|---|---|---|
+| `a` | The single article parsed from the RSS fixture | - |
+| `src` | The stored article whose URL is `https://gazette.example/bridge` | article 1 |
+| `id` | The first case (draft "Bridge review") | case 1 |
+| `memo` | Kept source `https://records.example/veolia` | article 4 |
+| `tip` | Kept source `https://records.example/tip` | article 5 |
+| `other` | Kept source `https://records.example/minutes` | article 6 |
+| `caseId` | The third case (draft "Builder and mayor") | case 3 |
+
+Cases at the end of the run: case 1 "Bridge review" (Published, notes `Reviewed copies`),
+case 2 the grounded draft from check 10 (Review), case 3 "Builder and mayor" (Review).
+Articles at the end: 1 RSS item, 1 Atom item, `records.example/a`, `memo`, `tip`, `other`,
+`records.example/permit` and the three imported files: 10 in all.
+
+`{src}`, `{tip}`, `{other}`, `{memo}` in the fixture files stand for these stored ids.
+
+Records referred to (field names are the JSON names used in storage and fixtures):
+
+- `Draft { Title, Summary, Claims: Claim[], OpenQuestion, Subjects: Subject[] | null }`
+- `Claim { Text, Source (article id), Quote }`
+- `Subject { Name, Kind, Role }`
+- `CaseMeta { States: string[], People: Person[], Layout: {} }`, `Person { Name, Role, Legal }`
+- `Picture { Url, Thumb, Title, Credit, License, Page, Origin }`
+- `Facts.Found { Subject, SubjectKind, Relation, Object, ObjectKind, Date, Quote }`
+- `RecordFact { Subject, SubjectKind, Relation, Object, ObjectKind, Date, Line }`
+- `CaseFile.FactCheck` = 0 when the draft has no claims, else `100 * (claims i in 0..n-1 whose
+  States[i] == "verified") / n` (integer division; a missing state counts as `unverified`).
+- `Desk.ChecklistDone` = `(1 << 7) - 1` = **127** (seven checklist items).
+
+---
+
+## 3. The 52 offline checks
+
+Fixtures: `wire.json`, `case.json`, `research.json`, `memory.json`, `holdings.json`,
+`imports.json`, `import/*` (all under `shared/fixtures/checks/`). The trial story is `shared/fixtures/test-story.json` (keys there use lower-case field names).
+
+### Setup before check 1
+
+1. `rows = Wire.Parse(wire.rss.xml, wire.rss.feedUrl)`; `a = rows.Single()` (exactly one item; the
+   run fails with an error otherwise). Parsed fields: Title `Rivergate bridge reopens after
+   inspection`, Url `https://gazette.example/bridge`, Body `The Rivergate bridge reopened on Tuesday
+   after inspectors completed a structural review.`, Date = the current UTC time in ISO 8601
+   round-trip form (the item has no date element).
+
+### 1. `Quantization names`
+
+Operations and assertions (`Gguf.Quant`, fixture `research.json` → `quantizations`):
+
+- `Quant("Qwen3-8B-UD-Q4_K_XL") == "UD-Q4_K_XL"`
+- `Quant("gemma-BF16") == "BF16"`
+- `Quant("Inkling-2-Mini-IQ4_NL") == "IQ4_NL"`
+
+### 2. `RSS ingest`
+
+- `db.AddArticle(a.Title, a.Url, a.Body, a.Date)` returns **true** (new row inserted; the article is
+  also split into passages).
+
+### 3. `Canonical URL deduplication`
+
+- `db.AddArticle(a.Title, a.Url + "#top", a.Body, a.Date)` returns **false**: the fragment is
+  stripped before storing, so the URL is the one already on file.
+
+### 4. `Cross-publisher lead`
+
+Setup: `atom = Wire.Parse(wire.atom.xml, "https://journal.example/atom").Single()` (Title
+`Inspection clears Rivergate crossing`, Url `https://journal.example/inspection`, Body `City
+engineers released the bridge inspection report on Monday.`, Date = now UTC);
+`db.AddArticle(atom.Title, atom.Url, atom.Body, atom.Date)` (result ignored).
+
+- `Index.Leads(db.Articles())` contains at least one lead whose `Sources` has exactly **2** articles.
+  (Both headlines share the terms `rivergate` and `inspection` and come from two domains.)
+
+### Setup before check 5
+
+1. `src = db.Articles().Single(r => r.Url == a.Url)`.
+2. `draft = case.json → draft` with every `{src}` replaced by `src.Id`:
+   Title `Bridge review`, Summary `Inspectors completed the review.`, one claim
+   (`The bridge reopened.`, `src.Id`, `The Rivergate bridge reopened on Tuesday`), OpenQuestion
+   `When is the next inspection?`, Subjects null.
+3. **Reject** `db.SaveDraft(draft with Claims = [("Unsupported", src.Id, "An invented quotation")], "fixture", [src])`
+   (the quote is not in the source's title + body).
+4. `id = db.SaveDraft(draft, "fixture", [src])` (new case, status `Review`, checks 0, notes `''`).
+5. **Reject** `db.Transition(id, "Published")` (checklist not complete: checks = 0).
+6. `db.Review(id, "Reviewed copies", 127)`.
+7. `db.SaveMeta(id, { People: [("A. Person", "Engineer", "pending")] })` (States empty).
+8. **Reject** `db.Transition(id, "Published")` (a named person is not `cleared`).
+9. `db.SaveMeta(id, { People: [("A. Person", "Engineer", "cleared")], States: ["verified"] })`.
+
+### 5. `Claim rulings persist`
+
+- `db.Cases().Single().FactCheck == 100` (exactly one case exists; its one claim is `verified`).
+
+### 6. `Revision clears rulings and checks, keeps people`
+
+Operation: `db.Revise(db.Cases().Single(), "Bridge review", "Revised.", "Next?", ["It reopened."])`.
+
+- The single case now has `FactCheck == 0`, `Checks == 0`, and `Meta.People.Length == 1`.
+  (Revision sets checks to 0 and `States` to `[]`, and keeps `People`.)
+
+### 7. `Editorial publication gate`
+
+Operations: `db.Review(id, "Reviewed copies", 127)`; `db.Transition(id, "Published")` (must not
+throw).
+
+- `db.Cases().Single().Status == "Published"`.
+
+### 8. `Drafts saved before subjects still open`
+
+- Deserialising the JSON `{"Title":"T","Summary":"S","Claims":[],"OpenQuestion":"Q"}` as a `Draft`
+  succeeds and yields `Subjects == null` (absent, not an empty list).
+
+### 9. `Subjects must be named in the evidence`
+
+Operation: `named = Investigator.Subjects(draft with Subjects = case.json → subjects, [src])`, with
+subjects (Name, Kind, Role):
+
+| Name | Kind | Role |
+|---|---|---|
+| `Rivergate bridge` | `place` | `The crossing` |
+| `Invented Person` | `person` | `Never in the sources` |
+| `rivergate BRIDGE` | `place` | `Duplicate` |
+| `Inspectors` | `robot` | `` (empty) |
+
+- `named.Length == 2`
+- `named[0].Name == "Rivergate bridge"`
+- `named[1].Name == "Inspectors"` and `named[1].Kind == "thing"` (unknown kinds become `thing`;
+  names not found case-insensitively in the sources' title + body or the claim texts are dropped;
+  case-insensitive duplicates keep the first).
+
+### 10. `Quotations are held to the sources word for word`
+
+Operation: `grounded = Investigator.Ground(draft with Claims = case.json → groundClaims, [src])`:
+
+| Text | Quote |
+|---|---|
+| `Exact` | `The Rivergate bridge reopened on Tuesday` |
+| `Curly and spaced` | `“the  Rivergate bridge reopened on tuesday”` (U+201C/U+201D, two spaces after `the`) |
+| `Paraphrased` | `inspectors completed the structural review of the bridge` |
+| `Invented` | `The mayor resigned over budget fraud allegations` |
+
+Assertions (all three):
+
+- `grounded.Claims.Length == 2` (expected: `Exact` unchanged; `Curly and spaced` with its quote
+  replaced by the whole source sentence; `Paraphrased` snaps to the same sentence and is removed as
+  a duplicate (same source and quote); `Invented` dropped). See `case.json → groundExpected`.
+- `grounded.Claims[1].Quote` starts with `The Rivergate bridge reopened on Tuesday after inspectors`.
+- `db.SaveDraft(grounded, "fixture", [src]) > 0` (this creates case 2, status `Review`).
+
+### 11. `Board subjects keep picture credits`
+
+Operations (fixture `case.json → boardFigure`):
+
+1. `db.AddFigure(id, "Rivergate bridge", "place", "The crossing")`
+2. `db.AddFigure(id, "Rivergate bridge", "place", "")` (same name: an empty role keeps the old role)
+3. `db.SetPicture(id, "Rivergate bridge", "C:/nowhere.jpg", Picture("u", "t", "Bridge", "A. Photographer", "CC BY-SA 4.0", "https://commons.example/p", "Wikimedia Commons"), confirmed: false)`
+4. `pinned = db.Figures(id).Single()`
+5. `db.ConfirmFigure(id, "Rivergate bridge")`
+
+- `pinned.Role == "The crossing"`, `pinned.Credit == "A. Photographer"`, `pinned.Confirmed == false`
+- `db.Figures(id).Single().Confirmed == true`
+
+After the check: `db.RemoveFigure(id, "Rivergate bridge")`.
+
+The path `C:/nowhere.jpg` is stored as a string on every OS; the file never exists and nothing reads it.
+
+### 12. `Researched pages become citable sources`
+
+Operations:
+
+1. `kept = db.Keep("Page", "https://records.example/a#x", "short", "2026-01-01")`
+2. `again = db.Keep("Page", "https://records.example/a", "a much longer reading of the page", "2026-01-01")`
+
+- `kept.Id == again.Id` (fragment stripped, same URL) and `again.Body` starts with `a much`
+  (a longer body replaces a shorter one).
+
+### 13. `Web search results parse`
+
+Operation: `ddg = Research.ParseDuckDuckGo(research.json → duckDuckGoHtml)`.
+
+- `ddg.Count == 2`
+- `ddg[0].Title == "Filing & record"` and `ddg[0].Snippet == "The county filing."`
+- `ddg[1].Url == "https://news.example/story"` (the `//duckduckgo.com/l/?uddg=…` redirect is
+  unwrapped; the `duckduckgo.com/y.js` ad is dropped).
+
+### 14. `Research cannot reach this PC or the local network`
+
+`Research.Public(ip)` is **false** for `127.0.0.1`, `192.168.1.10`, `10.2.3.4`, `169.254.169.254`,
+`::1`, `fd00::1`, and **true** for `93.184.216.34`.
+
+### 15. `Only real pictures are saved`
+
+- `Research.Sniff([0xFF,0xD8,0xFF,0xE0,0,0,0,0,0,0,0,0]) == ".jpg"`
+- `Research.Sniff(ASCII bytes of "<html><body>nope") == null`
+
+### 16. `Pictures must be of the subject in the story, not a namesake`
+
+`Research.Fits(label, description, subject, context)`:
+
+| label | description | subject | context | result |
+|---|---|---|---|---|
+| `Flint River` | `river in Michigan, United States` | `Flint River` | `lead in Flint, Michigan's water` | true |
+| `Flint River` | `river in Georgia, United States` | `Flint River` | `lead in Flint, Michigan's water` | false |
+| `Flint` | `city in Genesee County, Michigan, United States` | `Flint, Michigan` | `water crisis` | true |
+| `Rick Snyder` | `American politician` | `Rick Snyder` | `a bakery owner in Lyon` | false |
+
+### 17. `Backup web search results parse`
+
+Operation: `lite = Research.ParseDuckDuckGoLite(research.json → duckDuckGoLiteHtml)`.
+
+- `lite.Count == 1` and `lite[0]` has Title `Filing & record`, Snippet `The county filing.`,
+  Site `records.example`.
+
+### 18. `Reworded repeat searches are caught`
+
+`Investigator.Repeats(key, done)`:
+
+| key | done | result |
+|---|---|---|
+| `web flint lead water` | [`web flint lead water`] | true |
+| `web crisis flint lead water` | [`web flint lead water`] | true (Jaccard 3/4 >= 0.75) |
+| `web emails governor` | [`web flint lead water`] | false |
+| `news flint lead water` | [`web flint lead water`] | false (different tool group) |
+| `open https://b.example/x` | [`open https://a.example/x`] | false (open/archive/domain only match exactly) |
+
+### 19. `Old automatic pictures are held to the current rules`
+
+Operations on case `id` (fixture `case.json → recheckFigures`):
+
+1. `AddFigure(id, "Harbor Authority", "organization", "Owns the bridge")`;
+   `SetPicture(id, "Harbor Authority", "C:/nowhere.jpg", Picture("u","t","Some other agency","X","CC BY 4.0","https://openverse.example/p","Openverse · Flickr"), false)`
+2. `AddFigure(id, "Mara Quist", "person", "Inspector")`;
+   `SetPicture(id, "Mara Quist", "C:/nowhere.jpg", Picture("u","t","Mara Quist","X","CC0","https://commons.example/q","Wikidata · inspector"), false)`
+3. `AddFigure(id, "Old Mill", "place", "")`;
+   `SetPicture(id, "Old Mill", "C:/nowhere.jpg", Picture("u","t","Unrelated","X","CC0","https://commons.example/m","Openverse"), true)`
+
+(`·` is U+00B7 MIDDLE DOT, surrounded by single spaces.)
+
+- `db.RecheckPictures() == 1`
+- Harbor Authority's `File == ""` (an unconfirmed organization picture not from Wikidata/Wikipedia is taken down)
+- Mara Quist's `File` is non-empty (Origin starts with `Wikidata`)
+- Old Mill's `File` is non-empty (confirmed pictures are never rechecked)
+
+After the check: `RemoveFigure(id, …)` for `Harbor Authority`, `Mara Quist`, `Old Mill`.
+
+### 20. `Follow-up lookups get one name, and searches a short query`
+
+`Desk.FollowUpArgument(tool, argument)`:
+
+| tool | argument | result |
+|---|---|---|
+| `lobbying` | `Purdue Frederick Company, 1952` | `Purdue Frederick Company` |
+| `spending` | `Purdue Pharma \| Sackler family` | `Purdue Pharma` |
+| `filings` | `Purdue Pharma (1996)` | `Purdue Pharma` |
+| `web` | `a, b \| c d e f g h i j k l` | `a b c d e f g h i j` |
+
+(The pipe characters are literal `|`; escaped only for the table.)
+
+### 21. `Every source is split into passages and searchable by words`
+
+- `db.PassagesOfArticle(src.Id).Count > 0`
+- `db.Find("Rivergate inspectors", vector: null)` contains a hit whose passage belongs to `src.Id`.
+
+### 22. `The vector search extension loads`
+
+- `db.CanSearchVectors == true`.
+
+### 23. `Vectors are stored and searched by meaning`
+
+Operations:
+
+1. `db.PrepareVectors("check", 3)` (creates 3-dimension cosine vector tables; setting `vector-model` = `check`)
+2. `passage = db.PassagesOfArticle(src.Id)[0].Id` (passage n = 0, the title)
+3. `other` = the id of the first passage, in the order `db.PassagesOf(ids)` returns them, among the
+   passages hit by `db.Find("Rivergate", null)`, whose id is not `passage`
+4. `db.PutVectors(passages, [(passage, [1,0,0]), (other, [0,1,0])])`
+5. `near = db.Nearest(passages, [0.9, 0.1, 0], 2)`
+
+- `near.Count == 2`, `near[0].Id == passage`, `near[0].Distance < near[1].Distance`.
+
+### 24. `Names, titles and acronyms resolve to one party`
+
+Operations: `epa = Resolve("Environmental Protection Agency (EPA)", "organization")`,
+`mdeq = Resolve("Michigan Department of Environmental Quality", "organization")`,
+`gov = Resolve("Gov. Rick Snyder", "person")` (in this order; source 0).
+
+- `Resolve("EPA", "organization") == epa`
+- `Resolve("Environmental Protection Agency", "organization") == epa`
+- `Resolve("MDEQ", "organization") == mdeq`
+- `Resolve("Rick Snyder", "person") == gov`
+- `Resolve("Rick Snyder's", "person") == gov`
+- `Resolve("Rick Scott", "person") != gov`
+
+### 25. `Facts are kept only when the source names both parties and states them`
+
+Operations:
+
+1. `memo = db.Keep("City hired Veolia", "https://records.example/veolia", "<memory.json → memo.body>", "2015-03-01")`
+2. `stored = Facts.Store(db, memo, memory.json → memoFound)` (the four model-style `Found` facts)
+3. `facts = db.FactsFrom([memo.Id])`
+
+- `stored == 2`
+- some fact has Relation `paid`, ObjectName `Veolia`, Date `2015-02`
+- some fact has SubjectName `Dayne Walling` and Quote exactly `Mayor Dayne Walling praised the review.`
+  (the paraphrased quote is replaced by the source sentence)
+
+### Setup before check 26 (`Connected`)
+
+1. `tip = db.Keep("Builder gave to mayor's campaign", "https://records.example/tip", "Acme Builders donated $25,000 to Friends of Jane Roe in March 2019.", "2019-04-01")`
+2. `other = db.Keep("Harbor board minutes", "https://records.example/minutes", "<memory.json → other.body>", "2020-07-01")`
+3. `Facts.Store(db, tip, memory.json → tipRecordFacts)` (record facts, status `record`)
+4. `Facts.Store(db, other, memory.json → otherRecordFacts)`
+5. `caseId = db.SaveDraft(memory.json → connectedDraft with {tip}, "fixture", [tip])`
+   (Title `Builder and mayor`, Summary `A builder gave to a mayor's campaign.`, claim
+   (`Donation`, tip, `Acme Builders donated $25,000 to Friends of Jane Roe`), OpenQuestion
+   `Was the contract connected?`)
+6. `db.AddCaseSources(caseId, [tip.Id])`
+7. `db.AddFigure(caseId, "Acme Builders", "organization", "Donor")`
+8. `db.AddFigure(caseId, "Jane Roe", "person", "Mayor")`
+9. `links = Connections.Find(db, caseId)`
+
+### 26. `Chains of sourced facts join subjects no single fact connects`
+
+- some link has Kind `chain`, a Title containing `Friends of Jane Roe`, and exactly **2** fact ids
+  (expected title: `Acme Builders ↔ Jane Roe through Friends of Jane Roe`).
+
+### 27. `Money followed by a favor between the same circles is flagged`
+
+- some link has Kind `timing` and a Title containing
+  `then Harbor Authority had a contract with Acme Builders`
+  (expected title: `Acme Builders donated to Friends of Jane Roe (2019-03), then Harbor Authority had a contract with Acme Builders (2020-06)`).
+
+### 28. `Subjects found in reporting outside the case resurface`
+
+- some link has Kind `elsewhere` and a Title starting with `Jane Roe also appears`
+  (expected: `Jane Roe also appears in 1 other source`).
+
+### 29. `Editors' rulings on links survive a new search`
+
+Operations: `saved = db.SaveLinks(caseId, links)`; `db.JudgeLink(<id of the first link in saved with
+Kind "chain">, "dismissed")`; `again = db.SaveLinks(caseId, Connections.Find(db, caseId))`.
+
+- `again.Count == 0` (nothing new) and no link in `db.Links(caseId)` has Kind `chain` (dismissed
+  links are not listed and keep their ruling).
+
+### 30. `Dates are only ordered when the order is certain`
+
+- `Connections.Before("2019-03", "2020-06") == true`
+- `Connections.Before("2019", "2019-06") == false`
+- `Connections.Before("", "2020") == false`
+
+### 31. `The memory finds parties, facts and sources in one search`
+
+Operation: `all = db.Search("Acme Builders", vector: null, mode: "everything", narrow: default)`
+(default narrow: no kind, year 0, case 0, Trusted false, Confidential **true**).
+
+- some hit has Kind `party` and a Title containing `Acme`
+- some hit has Kind `fact`
+- some hit has Kind `source`
+
+### 32. `Facts outside a case about its parties come back into view`
+
+- `db.Resurfaced(10)` contains an entry whose case id is `caseId` and whose fact's Source is `other.Id`.
+
+### 33. `Confidential sources stay out of research and exports unless asked for`
+
+Operations: `db.SetConfidential(other.Id, true)`;
+`b = Exports.Gather(db, "Acme", [("party", db.Known("Acme Builders").Id, "")], default options)`
+(default `ExportOptions`: SourceText true, TrustedOnly false, Confidential **false**).
+
+- `db.Shareable()` does not contain `other`
+- `db.Search("dredging", null, "sources", narrow with Confidential = false)` is empty
+- `db.Search("dredging", null, "sources", default narrow)` is not empty
+- `b.LeftOut > 0` and no source in `b.Sources` is `other`
+
+After the check: `db.SetConfidential(other.Id, false)`.
+
+### 34. `Collections keep each thing once`
+
+Operations: `col = db.AddCollection("Acme and the mayor")`; `acme = db.Known("Acme Builders").Id`;
+`fact = db.FactsFrom([tip.Id]).First()` (the one tip fact, Acme Builders donated_to Friends of Jane Roe).
+
+- `db.AddToCollection(col, [("party", acme), ("fact", fact.Id), ("source", other.Id)]) == 3`
+- then `db.AddToCollection(col, [("fact", fact.Id)]) == 0`
+
+### 35. `Collection items reorder and keep notes`
+
+Operations: `items = db.Items(col)` (order: party, fact, source); `db.MoveItem(items[2].Id, -2)`
+(source to the top); `db.NoteItem(items[0].Id, "Ask the clerk for the signed contract")` (note on
+the party, using the list read *before* the move); `items = db.Items(col)`.
+
+- `items[0].Kind == "source"` and `items[1].Note` starts with `Ask the clerk` (the party is now second).
+
+### 36. `Exports cite numbered sources with exact quotes`
+
+Operations: `bundle = Exports.Gather(db, "Acme and the mayor", items as (Kind, Ref, Note), default options)`;
+`dossier = Exports.Dossier(db, bundle)`; `csv = Exports.FactsCsv(bundle)`;
+`Exports.Json(db, bundle)` must parse as JSON; `Exports.GraphMl(bundle)` must parse as XML
+(a parse failure stops the run).
+
+- `dossier` contains `[1]`
+- `dossier` contains `Acme Builders donated $25,000`
+- the first line of `csv` (split on `\n`) starts with `date,subject,relation`
+  (full header: `date,subject,relation,object,quote,source_number,source_title,source_url,status,note`)
+
+### 37. `Evidence packs carry their sources and checksums that match`
+
+Operation: `Exports.Write(db, bundle, "pack", <temp>/rsn-pack-<32 hex>.zip, default options)`; open the zip.
+
+- the entry `checksums.sha256` read as text and split on `\n` (empty entries removed) has at least
+  **8** lines;
+- every line, trimmed and split at the first two-space separator `"  "`, is `<sha256 hex>  <entry
+  name>`, the entry exists, and the SHA-256 of its bytes equals the hex (case-insensitive);
+- some entry's full name starts with `sources/`.
+
+Delete the zip afterwards. (Pack entries: `dossier.md`, `facts.csv`, `timeline.csv`, `citations.md`,
+`data.json`, `network.graphml`, `sources/NNN-<slug>.txt` per source, `README.txt`, then
+`checksums.sha256`, which lists every other entry.)
+
+### 38. `Two names merge into one party`
+
+Operations: `roe = db.Known("Jane Roe").Id`; `walling = db.Resolve("Jon Pike", "person", other.Id)`
+(a new party); `db.Merge(roe, walling)`.
+
+- `db.Aliases(roe)` contains `jon pike` and `db.ActorById(walling) == null`.
+
+### 39. `A wrongly merged name splits back off`
+
+Operation: `back = db.Split(roe, "jon pike")`.
+
+- `back != roe`, `db.Aliases(back)` contains `jon pike`, and `db.Aliases(roe)` does not.
+
+### Setup before check 40
+
+1. **Reject** `db.AddEditorFact("Acme Builders", "organization", "paid", "Jane Roe", "person", "2019", tip, "Acme paid Jane Roe in cash")` (quote not in the source).
+2. `mine = db.AddEditorFact("Acme Builders", "organization", "donated_to", "Friends of Jane Roe", "organization", "2019-03", tip, "Acme Builders donated $25,000 to Friends of Jane Roe in March 2019.")`
+   (must not throw; it returns **0** here because the same subject/relation/object/source fact is
+   already on file).
+3. `db.EditFact(fact.Id, "funded", "Friends of Jane Roe", "organization", "2019-03-15")` (`fact` from check 34).
+4. `after = db.FactsByIds([fact.Id]).First()`.
+
+### 40. `Editors correct facts, and corrections count as checked`
+
+- `after.Relation == "funded"`, `after.Date == "2019-03-15"`, `after.Status == "accepted"`.
+
+### 41. `Editors add facts only with a quotation the source contains`
+
+- `mine >= 0` (see setup step 2: effectively "the valid editor fact did not throw").
+
+### 42. `A new watch starts with nothing new`
+
+Operations: `db.AddWatch("dredging permit")`; `seen = db.Watches().Single()`.
+
+- `db.Fresh(seen) == 0`.
+
+### 43. `Watched searches count new sources that match`
+
+Operation: `db.Keep("Permit filed", "https://records.example/permit", "The Harbor Authority filed a dredging permit for the east channel.", "2021-01-01")`.
+
+- `db.Fresh(db.Watches().Single()) == 1`.
+
+### 44. `The test story counts facts found and facts invented`
+
+Operation: `score = Trial.Score("check", holdings.json → trialFound, seconds: 1)` (five facts; the
+story is `../fixtures/test-story.json`).
+
+- `score.Found == 4`, `score.Invented == 1`, `score.ExactQuotes >= 3`
+  (Windows values: Found 4, Total 12, Invented 1, Facts 5, ExactQuotes 4).
+
+### 45. `Test story results are kept`
+
+- `Trial.Result.Load("x", score.Save())` is non-null with `Found == 4` and `Invented == 1`.
+  (`Save()` = `Found|Total|Invented|Facts|ExactQuotes|Seconds as 0.0 invariant|When`, e.g.
+  `4|12|1|5|4|1.0|2026-12-04`.)
+
+### 46. `Model picks fit the PC and differ by tier`
+
+With `gb = 1 << 30`: `big = Advisor.Pick(24*gb, 64*gb, gpu: true)`, `cpu = Advisor.Pick(0, 16*gb, gpu: false)`.
+
+- `big["quick"].Billions < big["balanced"].Billions < big["best"].Billions`
+- `big["balanced"].Billions >= 20`
+- `Advisor.Estimate(big["best"]) <= 24*gb`
+- `cpu["best"].Billions <= 15`
+- `cpu["quick"].Billions <= cpu["balanced"].Billions`
+
+(Windows picks: big = quick Qwen3 8B, balanced Mistral Small 3.2 24B, best Qwen3 32B;
+cpu = quick Qwen3 4B, balanced Qwen3 4B, best Qwen3 8B.)
+
+### 47. `A model tuned for code is pointed out`
+
+- `Advisor.Caution("Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf", info: null)` contains `code`
+- `Advisor.Caution("Qwen3-14B-Q4_K_M.gguf", null) == ""`
+
+### Setup before check 48 (`BroughtIn`)
+
+1. Create folder `<temp>/rsn-files-<32 hex>/` holding three files (exact bytes in `imports.json`
+   and `import/`):
+   - `notes.txt`: `Call with the harbor clerk: the dredging bid was reopened twice before Acme Builders won it.` (UTF-8, no BOM, no newline)
+   - `tip.eml`: the CRLF email in `import/tip.eml` (quoted-printable body with a soft line break,
+     subject `=?UTF-8?Q?Harbor_contract_=E2=80=94_minutes?=`)
+   - `memo.docx`: generated, not copied: a ZIP archive with exactly one entry, `word/document.xml`,
+     whose content is `import/memo.docx.document.xml` (UTF-8, no BOM). No `[Content_Types].xml`
+     and no `docProps/core.xml`, so the title falls back to the file name `memo`.
+2. `first = Imports.Bring(db, [folder], confidential: true, readers with no OCR or speech, no-op progress)`
+3. `again = Imports.Bring(db, [folder], true, …)` (same arguments)
+4. `mail = first` result whose path ends with `.eml`
+
+### 48. `Files are brought in once: text, email and Word documents`
+
+- exactly **3** results in `first` have `Added == true`
+- every result in `again` has `Added == false` and `Source > 0` (recognised by SHA-256 fingerprint)
+- `mail` exists, and `db.ArticleById(mail.Source)` exists with Title containing
+  `Harbor contract — minutes` (U+2014) and Body containing `4 to 3`.
+
+### 49. `Brought-in files are confidential and searchable`
+
+- `db.IsConfidential(r.Source)` for every added result in `first`
+- `db.Search("performance bond", null, "sources", default narrow)` is not empty.
+
+### 50. `Backups describe and verify themselves`
+
+Operation: `about = Backup.Create(db, <temp>/rsn-backup-<32 hex>.zip, no-op progress)`.
+
+- `Backup.Inspect(backup).Sources == about.Sources` and `about.Sources > 0`
+  (Inspect verifies every checksum; 10 sources in the Windows run).
+
+### 51. `A backup restores the whole memory on another PC`
+
+Operations: create the empty folder `<temp>/rsn-restore-<32 hex>/`; `Backup.Stage(restoreRoot, backup)`;
+`kept = Backup.ApplyPending(restoreRoot)`; open a second desk at `restoreRoot`.
+
+- `kept` is non-empty (the path of the `before-restore-<yyyyMMdd-HHmmss>` folder)
+- the restored desk's `Articles().Count == about.Sources`
+- the restored desk's `Search("performance bond", null, "sources", default)` is not empty.
+
+Close the restored desk, then delete the files folder, the backup zip and the restore folder.
+
+### Live modes run here (section 4), then:
+
+### 52. `Persistent archive`
+
+Operations: close the check desk; open a new desk at the same data root.
+
+- some case has Status `Published` and Notes `Reviewed copies`.
+
+---
+
+## 4. Optional live modes
+
+Flags may be combined. After check 51, the runner handles them in this fixed order, each only if its
+flag is present: `--pictures`, `--records`, `--open`, `--research`, `--online`, `--machine`,
+`--embedding`, `--model`, `--trial`, `--advisor`, `--followup-case`, `--media`. Unless noted, they
+use the check desk (`db`) and data root. A flag's value is the next argument. Ports accept the same
+flags with the same positional arguments and print the same lines. Lines below are format strings:
+`{x}` is a value; `·` is U+00B7, `—` U+2014, `“ ”` U+201C/U+201D, `↔` U+2194. Booleans print as
+`True`/`False`; a null value prints as empty. Live checks that print `PASS` use the same runner
+rule (failure stops the run) unless stated.
+
+### `--pictures <who> <kind> <context> [--rest-wikidata]`
+
+1. If `--rest-wikidata`: mark `www.wikidata.org` as resting for 5 minutes (so the fallbacks are used).
+2. `Research.Pictures(who, kind, context, problems)`; for each picture:
+   `{Origin} | {Title} | {License} | ranked {True|False}` (ranked = `Research.Ranked([p], kind, who, context)` is non-empty)
+3. `problems: {problems joined with " / "}`
+4. If `--rest-wikidata`: stop here (no check 52).
+5. `e = Research.Profile(who)`: `entity {Id} {Label} | {Description} | image {Image}`
+6. `Research.Pictures(who, kind, context)` again; per picture `{Origin} | {Title} | {License} | {Credit} | {Thumb}`,
+   then `  saved {path}` after downloading it into the data root, or `  download failed: {message}`.
+
+### `--records`
+
+Runs 15 public-record lookups; for each prints
+`{name}: {count} findings, {total facts} facts | {first.Title} | {first.Url} | {line}`
+where `line` is the first two lines of the first finding's Body joined by ` / `, or its Summary when
+the Body is empty (all empty when there is no finding), or `{name}: FAILED {innermost error message}`.
+Failures do not stop the run.
+
+| name | call |
+|---|---|
+| `courts` | `GovInfo("Flint water lead", courts: true, key: "")` |
+| `government` | `GovInfo("Flint water crisis", courts: false, key: "")` |
+| `spending` | `Spending("Veolia")` |
+| `donations` | `Donations("Veolia", key: "")` |
+| `lobbying` | `Lobbying("Veolia")` |
+| `companies` | `Companies("Veolia Environnement")` |
+| `filings` | `Filings("Flint water")` |
+| `offshore` | `Offshore("Mossack Fonseca")` |
+| `sanctions` | `Sanctions("Viktor Bout", root)` |
+| `nonprofits` | `Nonprofits("Flint Community Schools")` |
+| `rules` | `Rules("lead service lines", key: "")` |
+| `documents` | `Documents("Flint water")` |
+| `history` | `History("Flint river")` |
+| `papers` | `Papers("Flint lead water children")` |
+| `ties` | `Ties("Rick Snyder", "Michigan governor Flint water")` |
+
+### `--open <url>`
+
+`page = Research.Open(url)`: `{Title} | {Url} | {Body length} chars | {first 300 characters of Body}`.
+
+### `--research`
+
+Eleven live probes. Each prints `PASS {name}`, or `FAIL {name}: {innermost error message}` on
+standard output (a false result reports the name as the message, e.g. `FAIL Web search: Web search`);
+a failure sets the exit status to 1 but the run continues.
+
+| name | passes when |
+|---|---|
+| `Web search` | `Research.Web("ProPublica nursing home inspections", braveKey: "")` returns more than 3 hits |
+| `Worldwide news` | `Research.News("climate")` returns at least one hit |
+| `Open a page` | `Research.Open("https://www.propublica.org/about")` Body is longer than 200 characters |
+| `Wikipedia` | `Research.Wikipedia("Flint water crisis")` Body contains `Flint` |
+| `Wikidata profile` | `Research.Profile("Rick Snyder")` Facts contain `Governor of Michigan`; first prints `  ` + Facts with each newline followed by two spaces |
+| `Domain record` | `Research.Domain("propublica.org")` Body contains `Registration` |
+| `Archive history` | `Research.Archive("propublica.org")` contains `First capture` |
+| `Place lookup` | `Research.Place("Flint, Michigan")` contains `43.` |
+| `Pictures of a place` | `Research.Best(Research.Pictures("Golden Gate Bridge", "place", "bridge in San Francisco"), "place", "Golden Gate Bridge", "bridge in San Francisco")` is not null and its download into the data root is larger than 10,000 bytes; first prints `  {found count} found · best {Title} · {License} · {Credit} · {Origin}` |
+| `Portrait needs a matching description` | Best for `Rick Snyder` / `person` with story `Michigan governor and politician during the Flint water crisis` is not null, and Best with context `a bakery owner in Lyon` is null; first prints `  {right.Title} · {right.Origin}` |
+| `Local addresses refused` | `Research.Open("http://127.0.0.1:8080/")` fails with the HTTP-request error that private addresses raise (any other outcome fails) |
+
+### `--online`
+
+1. `Live Hub search`: `Models.Search("unsloth")` returns at least one repository.
+2. `Revision, hash and weight sizes`: `Models.Files("bartowski/Qwen2.5-1.5B-Instruct-GGUF").Weights` is non-empty.
+3. `Live wire intake`: `Wire.Refresh(db, print)` over the four seeded feeds adds more than 0
+   articles. Progress lines (`Reading {host}`) are printed as they happen.
+
+### `--machine`
+
+Prints what the hardware detection found (values are platform-specific; the line shapes are shared):
+
+```
+{Arch} {Backend} {Api} {Toolkit} · {RAM MiB} MB RAM
+use {gpu name} · {memory MiB} MB · integrated {True|False}        (one per GPU used)
+skip {gpu name} · {memory MiB} MB · integrated {True|False}       (one per GPU not used)
+{runtime package names for this machine, joined with ", "}
+cpu {Name} | {Performance}P+{Efficient}E {Threads}T | L3 {cache MiB} MB | {features joined with " "} | RAM {installed GiB} GB
+cpu {usage:0.0}% ram {used MiB}/{total MiB} MB                    (read 1.5 s after sensors start)
+{Kind} {Name} | luid {luid hex} | {dedicated MiB} MB own {shared MiB} MB shared | integrated {True|False} | driver {Driver} | {live reading for that adapter}
+nvml {name} {cards joined with " "}                                (one per NVIDIA library reading)
+```
+
+### `--embedding`
+
+Installs `ggml-org/bge-small-en-v1.5-Q8_0-GGUF` (its first weight file, verified download) into a
+model library at the data root, sets the setting `embedding` to the installed path, runs
+`Semantic.Search(db, "bridge inspection", print)` (progress printed), then check
+`Verified Hub weight download and local vector retrieval`: some returned article's Title contains
+`Rivergate`.
+
+### `--model <model.gguf> [--runtime-root <dir>] [--desk <dir>] [--brief <text>] [--trace] [--follow]`
+
+Runs a real investigation. `--runtime-root` (default: the data root) is the folder whose runtime and
+models are reused; `--desk` writes the case into that existing app folder instead of the check desk;
+`--brief` defaults to `Rivergate bridge inspection`.
+
+1. `Investigator.Investigate(brief, model, log)`; each log line prints as `  > {line}`. With
+   `--trace`, the newest run's trace is printed afterwards (even if the investigation failed).
+2. Then prints:
+
+```
+
+# {Title}
+{Summary}
+- {claim Text}
+    “{claim Quote}” — {cited article Domain}                 (per claim)
+Open question: {OpenQuestion}
+subject {Kind} {Name} ({Role}) · picture {file name · Credit · License · Origin | none}   (per board subject)
+people {names of Meta.People joined with ", "}
+
+memory: {sources} sources, {passages} passages, {embedded} embedded, {facts} facts, {actors} parties
+case facts: {count of facts from the case's sources}
+link {Kind} {Score:0.00} {Title}
+    {Detail, each newline followed by four spaces}           (per link)
+follow-up [{Status}] {Tool}({Argument}) — {Question}          (per follow-up)
+```
+
+3. With `--follow`: runs the follow-ups (`  > ` log lines), prints a blank line,
+   `follow-ups found {n} new links`, then the memory/links/follow-ups block again.
+4. Check `Live model, tool loop and citation validation`: the draft has at least one claim.
+
+### `--trial <model.gguf> --runtime-root <dir>`
+
+Context 8192; prepares the model (progress lines printed as they come), runs the test story
+(`../fixtures/test-story.json`) and prints
+`TRIAL {model file name}: {Found}/{Total} found, {Invented} invented of {Facts}, {ExactPercent}% exact, {Seconds:0.0}s`.
+Ends the run (no check 52).
+
+### `--advisor [--install <quick|balanced|best> --runtime-root <dir>]`
+
+Picks families for this machine with `Advisor.Pick(GpuMemory, Ram, gpu: Backend != "cpu" and not
+all-integrated)`; for each tier in the order `best`, `balanced`, `quick`, resolves a repository and
+prints `{tier}: {family Name} -> {repo} / {weight name} {size MiB} MB`, or `{tier}: {family Name} -> none`.
+With `--install <tier>` for that tier (when resolved): installs it (context 8192), printing
+`  {done MiB} / {total MiB} MB` at most once every 15 seconds, then `installed {path}`, prepares it
+(progress printed) and prints the `TRIAL` line as in `--trial`. Ends the run (no check 52).
+
+### `--followup-case <case id> --runtime-root <dir> --desk <dir> --followup-model <model.gguf>`
+
+Runs the follow-ups of that case in the desk at `--desk` (`  > ` log lines), then per follow-up
+`[{Status}] {Tool}({Argument}) => {first line of Result}`, then
+`{n} new links · ({sources}, {passages}, {embedded}, {facts}, {actors})`.
+
+### `--media <model.gguf> <mmproj.gguf> <file> [<file> …]`
+
+Loads the model with that projector (library at the data root). For each file (media type
+`audio/wav` when the name ends in `.wav`, else `image/png`), describes it, then check
+`Local media inference · {file name}` (the description is not blank), then prints the description.
+
+---
+
+## 5. Ambiguities and notes for porters
+
+1. **Failure output on Windows.** The Windows runner does not print `FAIL <name>`; it lets the
+   exception escape, so .NET prints `Unhandled exception. System.Exception: <name>` and a stack
+   trace to standard error and exits with a runtime-specific non-zero code (0xE0434352 on Windows).
+   CI should key on the exit status and on the presence of the name in standard error, not on the
+   exact text. Ports use `FAIL <name>` on standard error and exit code 1.
+2. **Rejections do not name a check.** A step marked **Reject** that is accepted stops the run with
+   the message `Expected rejection`, not with the following check's name.
+3. **Check 41 asserts less than its name.** `mine >= 0` always holds when no error is thrown. The
+   real requirement is that `AddEditorFact` with a quotation the source contains does not throw,
+   and that a duplicate fact returns 0 instead of failing. Keep the assertion as written.
+4. **Check 23's second passage** is whichever `Find("Rivergate")` passage comes first in
+   `PassagesOf` order (SQLite `WHERE id IN (…)`, no ORDER BY, so in practice ascending id) and is
+   not the `src` title passage. Any such passage satisfies the assertion; ports must still pick
+   one that is not `passage`.
+5. **Undated feed items** get the parse-time UTC clock as their date (check 4 relies on both items
+   being within 14 days of each other).
+6. **Line breaks.** The HTML fixtures (checks 13, 17) are CRLF on Windows because `Program.cs` is a
+   CRLF file; parsers must behave identically with LF. Windows writes `checksums.sha256` (pack and
+   backup) with CRLF (`AppendLine`); readers trim each line, so ports may write LF, but the backup
+   and pack formats are specified elsewhere and should match Windows byte for byte if that spec
+   says so.
+7. **`C:/nowhere.jpg`** is a fixed string, used on every OS; the file must not exist.
+8. **`--pictures`** indexes `<context>` unconditionally in its first loop, so the context argument
+   is required even though the second loop tolerates its absence.
+9. **`--trial` seconds formatting** uses the current culture on Windows (`{Seconds:0.0}`); ports
+   print with a `.` decimal separator. `Trial.Result.Save` always uses the invariant culture.
+10. **Live check order.** Live `PASS` lines appear between check 51 and check 52 in flag order;
+    `--research` failures continue, all other live failures stop the run.
+11. **Trial story:** resolved. The single copy is `shared/fixtures/test-story.json`.

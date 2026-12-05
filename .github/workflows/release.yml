@@ -1,0 +1,174 @@
+# When a pull request with a version:major, version:minor or version:patch label is merged,
+# work out the next version from the newest v* tag, build every platform with that version,
+# and publish a GitHub release. The website links to /releases/latest/download/<file>, so the
+# file names below must stay the same from release to release.
+name: Release
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Which part of the version to raise
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+
+permissions:
+  contents: write
+
+# One release at a time, so two merges never get the same version.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Next version
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.merged == true &&
+       (contains(github.event.pull_request.labels.*.name, 'version:major') ||
+        contains(github.event.pull_request.labels.*.name, 'version:minor') ||
+        contains(github.event.pull_request.labels.*.name, 'version:patch')))
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: next
+        env:
+          LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
+          MANUAL: ${{ inputs.bump }}
+        run: |
+          if [ -n "$MANUAL" ]; then bump="$MANUAL"
+          elif echo "$LABELS" | grep -q '"version:major"'; then bump=major
+          elif echo "$LABELS" | grep -q '"version:minor"'; then bump=minor
+          else bump=patch; fi
+          last=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n1)
+          last=${last:-v0.0.0}
+          IFS=. read -r major minor patch <<< "${last#v}"
+          case "$bump" in
+            major) major=$((major + 1)); minor=0; patch=0 ;;
+            minor) minor=$((minor + 1)); patch=0 ;;
+            patch) patch=$((patch + 1)) ;;
+          esac
+          version="$major.$minor.$patch"
+          echo "Raising $bump: $last -> v$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  windows:
+    name: Windows
+    needs: version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Checks
+        run: dotnet run --project windows/Checks -c Release
+      - name: Build
+        run: dotnet publish windows/RedString/RedString.csproj -c Release -o out/RedStringNews -p:Version=${{ needs.version.outputs.version }}
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path out/RedStringNews -DestinationPath dist/RedStringNews-windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*
+          if-no-files-found: error
+
+  macos:
+    name: macOS
+    needs: version
+    runs-on: macos-15
+    # While the macOS app is being built, a failure here does not hold up the other platforms.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - id: present
+        run: '[ -f macos/build.sh ] && echo "yes=true" >> "$GITHUB_OUTPUT" || echo "macOS app not in this release yet"'
+      - uses: actions/setup-dotnet@v4
+        if: steps.present.outputs.yes
+        with:
+          dotnet-version: 10.0.x
+      # Produces dist/RedStringNews-macos-universal.dmg. Signing and notarizing use the
+      # repository secrets MACOS_CERTIFICATE, MACOS_CERTIFICATE_PASSWORD, APPLE_ID,
+      # APPLE_TEAM_ID and APPLE_APP_PASSWORD when they are set; without them the build is unsigned.
+      - name: Build
+        if: steps.present.outputs.yes
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: bash macos/build.sh "${{ needs.version.outputs.version }}" dist
+      - uses: actions/upload-artifact@v4
+        if: steps.present.outputs.yes
+        with:
+          name: macos
+          path: dist/*
+          if-no-files-found: error
+
+  linux:
+    name: Linux
+    needs: version
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - id: present
+        run: '[ -f linux/build.sh ] && echo "yes=true" >> "$GITHUB_OUTPUT" || echo "Linux app not in this release yet"'
+      - uses: actions/setup-dotnet@v4
+        if: steps.present.outputs.yes
+        with:
+          dotnet-version: 10.0.x
+      # Produces dist/RedStringNews-linux-x86_64.AppImage, RedStringNews-linux-amd64.deb
+      # and RedStringNews-linux-x86_64.tar.gz.
+      - name: Build
+        if: steps.present.outputs.yes
+        run: bash linux/build.sh "${{ needs.version.outputs.version }}" dist
+      - uses: actions/upload-artifact@v4
+        if: steps.present.outputs.yes
+        with:
+          name: linux
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish the release
+    needs: [version, windows, macos, linux]
+    if: ${{ always() && needs.version.result == 'success' && needs.windows.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum RedStringNews-* > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.version.outputs.version }}
+          TITLE: ${{ github.event.pull_request.title }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          notes="Built from ${GITHUB_SHA::7}."
+          [ -n "$PR" ] && notes="$TITLE (#$PR)"
+          gh release create "v$VERSION" dist/* \
+            --target "$GITHUB_SHA" \
+            --title "Red String News $VERSION" \
+            --notes "$notes" \
+            --generate-notes \
+            --latest

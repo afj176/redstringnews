@@ -1,0 +1,10 @@
+bin/
+obj/
+windows/out/
+dist/
+*.user
+.vs/
+windows/.checks/format/.store/
+.build/
+target/
+.DS_Store

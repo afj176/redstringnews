@@ -1,0 +1,138 @@
+{
+  "_note": "Inputs for checks 31-47. {tip}, {other} as in memory.json.",
+  "searchEverything": "Acme Builders",
+  "confidentialSearch": "dredging",
+  "collectionName": "Acme and the mayor",
+  "collectionNote": "Ask the clerk for the signed contract",
+  "mergeName": {
+    "name": "Jon Pike",
+    "kind": "person",
+    "source": "{other}",
+    "alias": "jon pike"
+  },
+  "rejectedEditorFact": {
+    "subject": "Acme Builders",
+    "subjectKind": "organization",
+    "relation": "paid",
+    "other": "Jane Roe",
+    "otherKind": "person",
+    "date": "2019",
+    "source": "{tip}",
+    "quote": "Acme paid Jane Roe in cash"
+  },
+  "editorFact": {
+    "subject": "Acme Builders",
+    "subjectKind": "organization",
+    "relation": "donated_to",
+    "other": "Friends of Jane Roe",
+    "otherKind": "organization",
+    "date": "2019-03",
+    "source": "{tip}",
+    "quote": "Acme Builders donated $25,000 to Friends of Jane Roe in March 2019."
+  },
+  "factEdit": {
+    "relation": "funded",
+    "other": "Friends of Jane Roe",
+    "otherKind": "organization",
+    "date": "2019-03-15"
+  },
+  "watch": "dredging permit",
+  "permit": {
+    "title": "Permit filed",
+    "url": "https://records.example/permit",
+    "body": "The Harbor Authority filed a dredging permit for the east channel.",
+    "date": "2021-01-01"
+  },
+  "trialFound": [
+    {
+      "Subject": "Harlow County Board of Commissioners",
+      "SubjectKind": "organization",
+      "Relation": "approved",
+      "Object": "Brightwell Engineering",
+      "ObjectKind": "organization",
+      "Date": "2023-06",
+      "Quote": "The Harlow County Board of Commissioners approved a $4.2 million contract with Brightwell Engineering in June 2023"
+    },
+    {
+      "Subject": "Martin Vale",
+      "SubjectKind": "person",
+      "Relation": "works_for",
+      "Object": "Brightwell Engineering",
+      "ObjectKind": "organization",
+      "Date": "",
+      "Quote": "Martin Vale, is the chief operating officer of Brightwell Engineering"
+    },
+    {
+      "Subject": "Brightwell Engineering",
+      "SubjectKind": "organization",
+      "Relation": "donated_to",
+      "Object": "Harlow Forward",
+      "ObjectKind": "organization",
+      "Date": "2022",
+      "Quote": "Campaign finance reports show Brightwell Engineering donated $15,000 to the Harlow Forward political action committee in 2022."
+    },
+    {
+      "Subject": "Brightwell Engineering",
+      "SubjectKind": "organization",
+      "Relation": "part_of",
+      "Object": "Calder Group",
+      "ObjectKind": "organization",
+      "Date": "",
+      "Quote": "Brightwell Engineering is a subsidiary of Calder Group, a holding company based in Denver."
+    },
+    {
+      "Subject": "Dana Okafor",
+      "SubjectKind": "person",
+      "Relation": "paid",
+      "Object": "Calder Group",
+      "ObjectKind": "organization",
+      "Date": "2021",
+      "Quote": "Okafor received consulting fees from Calder Group in 2021."
+    }
+  ],
+  "trialScoreArgs": {
+    "model": "check",
+    "seconds": 1
+  },
+  "trialExpected": {
+    "Found": 4,
+    "Total": 12,
+    "Invented": 1,
+    "Facts": 5,
+    "ExactQuotes": 4
+  },
+  "trialLoadModel": "x",
+  "advisor": {
+    "gib": 1073741824,
+    "big": {
+      "gpuMemoryGiB": 24,
+      "ramGiB": 64,
+      "gpu": true,
+      "expected": {
+        "quick": "Qwen3 8B",
+        "balanced": "Mistral Small 3.2 24B",
+        "best": "Qwen3 32B"
+      }
+    },
+    "cpu": {
+      "gpuMemoryGiB": 0,
+      "ramGiB": 16,
+      "gpu": false,
+      "expected": {
+        "quick": "Qwen3 4B",
+        "balanced": "Qwen3 4B",
+        "best": "Qwen3 8B"
+      }
+    }
+  },
+  "caution": [
+    {
+      "file": "Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf",
+      "expectedContains": "code"
+    },
+    {
+      "file": "Qwen3-14B-Q4_K_M.gguf",
+      "expected": ""
+    }
+  ]
+}

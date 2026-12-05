@@ -1,0 +1,9 @@
+# Text files are LF everywhere: the shared prompts and fixtures are byte-exact, and the
+# build scripts run on macOS and Linux.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.ttf binary
+*.otf binary
+*.dll binary
+*.wav binary

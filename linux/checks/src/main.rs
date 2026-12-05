@@ -1,0 +1,724 @@
+//! The behavioural checks every app must pass (`shared/spec/checks.md`), Linux runner.
+//!
+//! Runner contract (checks.md section 1): a fresh data root `<temp>/redstring-check-<guid>`,
+//! `PASS <name>` on standard output for each passing check, in order; the first failure prints
+//! `FAIL <name>` on standard error, cleans up and exits 1. A step that must be refused and is not
+//! fails with `FAIL Expected rejection`. Any other error prints its message and exits 1.
+//!
+//! A check whose module is not written yet is listed as `TODO <name>` on standard error and
+//! never prints PASS; a run that leaves any TODO exits with status 2 (all pass: 0, a failure: 1).
+//! Live modes (section 4): `--machine`, `--embedding`, `--trial`, `--advisor` and `--media` are in
+//! `live_models.rs`; `--pictures`, `--records`, `--open`, `--research`, `--online`, `--model` and
+//! `--followup-case` in `live_research.rs`.
+
+use newsroom::desk::{Article, CaseMeta, Claim, Desk, Draft, Person, Picture, Subject};
+use newsroom::research::{self, WebHit};
+use newsroom::{connections, investigator};
+use newsroom::exports::{self, ExportOptions};
+use newsroom::facts::{self, Found, RecordFact};
+use newsroom::holdings::Narrow;
+use newsroom::{Cancel, backup, imports, shared};
+use serde_json::Value;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+
+mod live_models;
+mod live_research;
+
+/// Set when a check was listed as TODO: the run then exits with status 2.
+static TODO_LEFT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+enum Stop {
+    /// A check's assertion failed.
+    Check(String),
+    /// Something else went wrong (including `Expected rejection`).
+    Error(String),
+}
+
+impl From<newsroom::Error> for Stop {
+    fn from(e: newsroom::Error) -> Stop {
+        Stop::Error(e.to_string())
+    }
+}
+
+impl From<std::io::Error> for Stop {
+    fn from(e: std::io::Error) -> Stop {
+        Stop::Error(e.to_string())
+    }
+}
+
+type Run<T> = Result<T, Stop>;
+
+fn pass(name: &str, ok: bool) -> Run<()> {
+    if ok {
+        println!("PASS {name}");
+        Ok(())
+    } else {
+        Err(Stop::Check(name.to_string()))
+    }
+}
+
+/// A check whose module is not ported yet: listed, never passed.
+#[allow(dead_code)]
+fn todo(name: &str) {
+    TODO_LEFT.store(true, std::sync::atomic::Ordering::SeqCst);
+    eprintln!("TODO {name}");
+}
+
+/// A step that must be refused with a validation error.
+fn reject<T>(r: newsroom::Result<T>) -> Run<()> {
+    match r {
+        Ok(_) => Err(Stop::Error("Expected rejection".into())),
+        Err(e) if e.is_rejection() => Ok(()),
+        Err(e) => Err(Stop::Error(e.to_string())),
+    }
+}
+
+/// Deletes a temporary file or folder when the check that made it ends.
+struct Temp(PathBuf);
+
+impl Drop for Temp {
+    fn drop(&mut self) {
+        if self.0.is_dir() {
+            let _ = std::fs::remove_dir_all(&self.0);
+        } else {
+            let _ = std::fs::remove_file(&self.0);
+        }
+    }
+}
+
+fn temp(prefix: &str, suffix: &str) -> Temp {
+    Temp(std::env::temp_dir().join(format!("{prefix}{}{suffix}", newsroom::guid_n())))
+}
+
+fn fixture(name: &str) -> Run<Value> {
+    Ok(shared::fixture_json(&format!("checks/{name}"))?)
+}
+
+fn s<'a>(v: &'a Value, key: &str) -> &'a str {
+    v[key].as_str().unwrap_or("")
+}
+
+/// Replaces `{src}`-style placeholders with stored ids.
+fn id_of(v: &Value, ids: &[(&str, i64)]) -> i64 {
+    match v {
+        Value::Number(n) => n.as_i64().unwrap_or(0),
+        Value::String(t) => ids.iter().find(|(k, _)| t == k).map(|(_, id)| *id).unwrap_or(0),
+        _ => 0,
+    }
+}
+
+fn claims(v: &Value, ids: &[(&str, i64)]) -> Vec<Claim> {
+    v.as_array().map(|a| a.iter().map(|c| Claim::new(s(c, "Text"), id_of(&c["Source"], ids), s(c, "Quote"))).collect()).unwrap_or_default()
+}
+
+fn draft(v: &Value, ids: &[(&str, i64)]) -> Draft {
+    Draft::new(s(v, "Title"), s(v, "Summary"), claims(&v["Claims"], ids), s(v, "OpenQuestion"))
+}
+
+fn meta(v: &Value) -> CaseMeta {
+    CaseMeta {
+        states: v["States"].as_array().map(|a| a.iter().map(|x| x.as_str().unwrap_or("").to_string()).collect()).unwrap_or_default(),
+        people: v["People"].as_array().map(|a| a.iter().map(|p| Person::new(s(p, "Name"), s(p, "Role"), s(p, "Legal"))).collect()).unwrap_or_default(),
+        layout: Vec::new(),
+    }
+}
+
+fn picture(v: &Value) -> Picture {
+    Picture::new(s(v, "Url"), s(v, "Thumb"), s(v, "Title"), s(v, "Credit"), s(v, "License"), s(v, "Page"), s(v, "Origin"))
+}
+
+fn found(v: &Value) -> Vec<Found> {
+    v.as_array()
+        .map(|a| {
+            a.iter()
+                .map(|f| Found::new(s(f, "Subject"), s(f, "SubjectKind"), s(f, "Relation"), s(f, "Object"), s(f, "ObjectKind"), s(f, "Date"), s(f, "Quote")))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn records(v: &Value) -> Vec<RecordFact> {
+    v.as_array()
+        .map(|a| {
+            a.iter()
+                .map(|f| RecordFact::new(s(f, "Subject"), s(f, "SubjectKind"), s(f, "Relation"), s(f, "Object"), s(f, "ObjectKind"), s(f, "Date"), s(f, "Line")))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn single<T>(mut items: Vec<T>) -> Run<T> {
+    if items.len() == 1 { Ok(items.remove(0)) } else { Err(Stop::Error("Sequence contains more than one element or none.".into())) }
+}
+
+fn checks(root: &Path, args: &[String]) -> Run<()> {
+    let wire = fixture("wire.json")?;
+    let case = fixture("case.json")?;
+    let memory = fixture("memory.json")?;
+    let holdings = fixture("holdings.json")?;
+    let imports_fx = fixture("imports.json")?;
+    let quiet: &dyn Fn(&str) = &newsroom::quiet;
+    let cancel = Cancel::none();
+
+    let mut db = Desk::open(root)?;
+
+    let a: Article = single(newsroom::wire::parse(s(&wire["rss"], "xml"), s(&wire["rss"], "feedUrl"))?)?;
+
+    // 1. Quantization names (gguf).
+    {
+        use newsroom::gguf::quant;
+        let cases = fixture("research.json")?["quantizations"].as_array().cloned().unwrap_or_default();
+        pass("Quantization names", !cases.is_empty() && cases.iter().all(|c| quant(s(c, "file")) == s(c, "expected")))?;
+    }
+
+    // 2.
+    pass("RSS ingest", db.add_article(&a.title, &a.url, &a.body, &a.date)?)?;
+
+    // 3.
+    pass("Canonical URL deduplication", !db.add_article(&a.title, &format!("{}{}", a.url, s(&wire, "duplicateUrlSuffix")), &a.body, &a.date)?)?;
+
+    // 4.
+    let atom = single(newsroom::wire::parse(s(&wire["atom"], "xml"), s(&wire["atom"], "feedUrl"))?)?;
+    db.add_article(&atom.title, &atom.url, &atom.body, &atom.date)?;
+    pass("Cross-publisher lead", newsroom::wire::leads(&db.articles()?).iter().any(|l| l.sources.len() == 2))?;
+
+    // Setup before check 5.
+    let src = single(db.articles()?.into_iter().filter(|r| r.url == a.url).collect())?;
+    let ids = [("{src}", src.id)];
+    let draft0 = draft(&case["draft"], &ids);
+    let model = s(&case, "model");
+    let mut unsupported = draft0.clone();
+    unsupported.claims = claims(&case["unsupportedClaims"], &ids);
+    reject(db.save_draft(&unsupported, model, std::slice::from_ref(&src)))?;
+    let id = db.save_draft(&draft0, model, std::slice::from_ref(&src))?;
+    reject(db.transition(id, "Published"))?;
+    let notes = s(&case, "reviewNotes");
+    let done = case["checklistDone"].as_i64().unwrap_or(0) as i32;
+    db.review(id, notes, done)?;
+    db.save_meta(id, &meta(&case["metaPending"]))?;
+    reject(db.transition(id, "Published"))?;
+    db.save_meta(id, &meta(&case["metaCleared"]))?;
+
+    // 5.
+    pass("Claim rulings persist", single(db.cases()?)?.fact_check() == 100)?;
+
+    // 6.
+    let r = &case["revise"];
+    let revised_claims: Vec<&str> = r["claims"].as_array().map(|a| a.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
+    db.revise(&single(db.cases()?)?, s(r, "title"), s(r, "summary"), s(r, "question"), &revised_claims)?;
+    let c = single(db.cases()?)?;
+    pass("Revision clears rulings and checks, keeps people", c.fact_check() == 0 && c.checks == 0 && c.meta.people.len() == 1)?;
+
+    // 7.
+    db.review(id, notes, done)?;
+    db.transition(id, "Published")?;
+    pass("Editorial publication gate", single(db.cases()?)?.status == "Published")?;
+
+    // 8.
+    let legacy = Draft::from_json(s(&case, "legacyDraftJson"))?;
+    pass("Drafts saved before subjects still open", legacy.subjects.is_none())?;
+
+    // 9.
+    let subject_list = |v: &Value| -> Vec<Subject> {
+        v.as_array().map(|a| a.iter().map(|x| Subject::new(s(x, "Name"), s(x, "Kind"), s(x, "Role"))).collect()).unwrap_or_default()
+    };
+    let mut with_subjects = draft0.clone();
+    with_subjects.subjects = Some(subject_list(&case["subjects"]));
+    let named = investigator::subjects(&with_subjects, std::slice::from_ref(&src));
+    pass("Subjects must be named in the evidence", named == subject_list(&case["subjectsExpected"]))?;
+
+    // 10.
+    let mut to_ground = draft0.clone();
+    to_ground.claims = claims(&case["groundClaims"], &ids);
+    let grounded = investigator::ground(&to_ground, std::slice::from_ref(&src));
+    pass(
+        "Quotations are held to the sources word for word",
+        grounded.claims == claims(&case["groundExpected"], &ids) && db.save_draft(&grounded, model, std::slice::from_ref(&src))? > 0,
+    )?;
+
+    // 11.
+    let bf = &case["boardFigure"];
+    db.add_figure(id, s(bf, "name"), s(bf, "kind"), s(bf, "role"))?;
+    db.add_figure(id, s(bf, "name"), s(bf, "kind"), s(bf, "secondRole"))?;
+    db.set_picture(id, s(bf, "name"), s(bf, "file"), Some(&picture(&bf["picture"])), bf["confirmed"].as_bool().unwrap_or(false))?;
+    let pinned = single(db.figures(id)?)?;
+    db.confirm_figure(id, s(bf, "name"))?;
+    let confirmed = single(db.figures(id)?)?.confirmed;
+    pass("Board subjects keep picture credits", pinned.role == "The crossing" && pinned.credit == "A. Photographer" && !pinned.confirmed && confirmed)?;
+    db.remove_figure(id, s(bf, "name"))?;
+
+    // 12.
+    let k = &case["keep"];
+    let kept = db.keep(s(&k[0], "title"), s(&k[0], "url"), s(&k[0], "body"), s(&k[0], "date"))?;
+    let again = db.keep(s(&k[1], "title"), s(&k[1], "url"), s(&k[1], "body"), s(&k[1], "date"))?;
+    pass("Researched pages become citable sources", kept.id == again.id && again.body.starts_with("a much"))?;
+
+    // 13-18.
+    let rx = fixture("research.json")?;
+    let hits_match = |got: &[WebHit], want: &Value| -> bool {
+        let want = want.as_array().cloned().unwrap_or_default();
+        got.len() == want.len()
+            && got.iter().zip(&want).all(|(h, w)| {
+                h.title == s(w, "Title") && h.url == s(w, "Url") && h.snippet == s(w, "Snippet") && h.date == s(w, "Date") && h.site == s(w, "Site")
+            })
+    };
+    pass("Web search results parse", hits_match(&research::parse_duck_duck_go(s(&rx, "duckDuckGoHtml")), &rx["duckDuckGoExpected"]))?;
+    let addresses = |key: &str| -> Vec<std::net::IpAddr> {
+        rx["addresses"][key].as_array().map(|a| a.iter().filter_map(|x| x.as_str()?.parse().ok()).collect()).unwrap_or_default()
+    };
+    pass(
+        "Research cannot reach this PC or the local network",
+        addresses("notPublic").len() == 6 && addresses("notPublic").into_iter().all(|ip| !research::public(ip)) && addresses("public").into_iter().all(research::public),
+    )?;
+    let sniffs = rx["sniff"].as_array().cloned().unwrap_or_default();
+    pass(
+        "Only real pictures are saved",
+        !sniffs.is_empty()
+            && sniffs.iter().all(|c| {
+                let bytes: Vec<u8> = match c["bytes"].as_array() {
+                    Some(b) => b.iter().map(|n| n.as_u64().unwrap_or(0) as u8).collect(),
+                    None => s(c, "ascii").as_bytes().to_vec(),
+                };
+                research::sniff(&bytes) == c["expected"].as_str()
+            }),
+    )?;
+    let fits = rx["fits"].as_array().cloned().unwrap_or_default();
+    pass(
+        "Pictures must be of the subject in the story, not a namesake",
+        !fits.is_empty() && fits.iter().all(|c| research::fits(s(c, "label"), s(c, "description"), s(c, "subject"), s(c, "context")) == c["expected"].as_bool().unwrap_or(false)),
+    )?;
+    pass("Backup web search results parse", hits_match(&research::parse_duck_duck_go_lite(s(&rx, "duckDuckGoLiteHtml")), &rx["duckDuckGoLiteExpected"]))?;
+    let reps = rx["repeats"].as_array().cloned().unwrap_or_default();
+    pass(
+        "Reworded repeat searches are caught",
+        !reps.is_empty()
+            && reps.iter().all(|c| {
+                let done: Vec<String> = c["done"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
+                investigator::repeats(s(c, "key"), &done) == c["expected"].as_bool().unwrap_or(false)
+            }),
+    )?;
+
+    // 19.
+    let figures = case["recheckFigures"].as_array().cloned().unwrap_or_default();
+    for f in &figures {
+        db.add_figure(id, s(f, "name"), s(f, "kind"), s(f, "role"))?;
+        db.set_picture(id, s(f, "name"), s(f, "file"), Some(&picture(&f["picture"])), f["confirmed"].as_bool().unwrap_or(false))?;
+    }
+    let cleared = db.recheck_pictures()?;
+    let now = db.figures(id)?;
+    let file_of = |name: &str| now.iter().find(|f| f.name == name).map(|f| f.file.clone()).unwrap_or_default();
+    pass(
+        "Old automatic pictures are held to the current rules",
+        cleared == 1 && file_of("Harbor Authority").is_empty() && !file_of("Mara Quist").is_empty() && !file_of("Old Mill").is_empty(),
+    )?;
+    for f in &figures {
+        db.remove_figure(id, s(f, "name"))?;
+    }
+
+    // 20.
+    pass(
+        "Follow-up lookups get one name, and searches a short query",
+        Desk::follow_up_argument("lobbying", "Purdue Frederick Company, 1952") == "Purdue Frederick Company"
+            && Desk::follow_up_argument("spending", "Purdue Pharma | Sackler family") == "Purdue Pharma"
+            && Desk::follow_up_argument("filings", "Purdue Pharma (1996)") == "Purdue Pharma"
+            && Desk::follow_up_argument("web", "a, b | c d e f g h i j k l") == "a b c d e f g h i j",
+    )?;
+
+    // 21.
+    let hits = db.find(s(&memory, "wordSearch"), None, 20)?;
+    pass(
+        "Every source is split into passages and searchable by words",
+        !db.passages_of_article(src.id)?.is_empty() && hits.iter().any(|(p, _)| p.article == src.id),
+    )?;
+
+    // 22.
+    pass("The vector search extension loads", db.can_search_vectors())?;
+
+    // 23.
+    let v = &memory["vectors"];
+    db.prepare_vectors(s(v, "stamp"), v["dimensions"].as_u64().unwrap_or(3) as usize)?;
+    let passage = db.passages_of_article(src.id)?[0].id;
+    let hit_ids: Vec<i64> = db.find(s(v, "otherPassageQuery"), None, 20)?.iter().map(|(p, _)| p.id).collect();
+    let other_passage = db.passages_of(&hit_ids)?.into_iter().map(|p| p.id).find(|&p| p != passage).ok_or_else(|| Stop::Error("No second passage.".into()))?;
+    let vec_of = |x: &Value| -> Vec<f32> { x.as_array().map(|a| a.iter().map(|n| n.as_f64().unwrap_or(0.0) as f32).collect()).unwrap_or_default() };
+    db.put_vectors(false, &[(passage, vec_of(&v["put"][0]["vector"])), (other_passage, vec_of(&v["put"][1]["vector"]))])?;
+    let near = db.nearest(false, &vec_of(&v["query"]), v["k"].as_i64().unwrap_or(2))?;
+    pass("Vectors are stored and searched by meaning", near.len() == 2 && near[0].0 == passage && near[0].1 < near[1].1)?;
+
+    // 24.
+    let rs = &memory["resolve"];
+    let mut made: Vec<(String, i64)> = Vec::new();
+    for c in rs["create"].as_array().cloned().unwrap_or_default() {
+        made.push((s(&c, "as").to_string(), db.resolve(s(&c, "name"), s(&c, "kind"), 0)?));
+    }
+    let made_id = |k: &str| made.iter().find(|(n, _)| n == k).map(|(_, i)| *i).unwrap_or(-1);
+    let mut ok = true;
+    for c in rs["same"].as_array().cloned().unwrap_or_default() {
+        ok &= db.resolve(s(&c, "name"), s(&c, "kind"), 0)? == made_id(s(&c, "expected"));
+    }
+    for c in rs["different"].as_array().cloned().unwrap_or_default() {
+        ok &= db.resolve(s(&c, "name"), s(&c, "kind"), 0)? != made_id(s(&c, "notExpected"));
+    }
+    pass("Names, titles and acronyms resolve to one party", ok)?;
+
+    // 25.
+    let m = &memory["memo"];
+    let memo = db.keep(s(m, "title"), s(m, "url"), s(m, "body"), s(m, "date"))?;
+    let stored = facts::store(&db, &memo, &found(&memory["memoFound"]))?;
+    let memo_facts = db.facts_from(&[memo.id])?;
+    pass(
+        "Facts are kept only when the source names both parties and states them",
+        stored == 2
+            && memo_facts.iter().any(|f| f.relation == "paid" && f.object_name == "Veolia" && f.date == "2015-02")
+            && memo_facts.iter().any(|f| f.subject_name == "Dayne Walling" && f.quote == "Mayor Dayne Walling praised the review."),
+    )?;
+
+    // Setup before check 26.
+    let t = &memory["tip"];
+    let tip = db.keep(s(t, "title"), s(t, "url"), s(t, "body"), s(t, "date"))?;
+    let o = &memory["other"];
+    let other = db.keep(s(o, "title"), s(o, "url"), s(o, "body"), s(o, "date"))?;
+    facts::store_records(&db, &tip, &records(&memory["tipRecordFacts"]))?;
+    facts::store_records(&db, &other, &records(&memory["otherRecordFacts"]))?;
+    let ids2 = [("{tip}", tip.id), ("{other}", other.id), ("{src}", src.id)];
+    let case_id = db.save_draft(&draft(&memory["connectedDraft"], &ids2), "fixture", std::slice::from_ref(&tip))?;
+    db.add_case_sources(case_id, &[tip.id])?;
+    for f in memory["connectedFigures"].as_array().cloned().unwrap_or_default() {
+        db.add_figure(case_id, s(&f, "name"), s(&f, "kind"), s(&f, "role"))?;
+    }
+    let links = connections::find(&db, case_id)?;
+
+    // 26.
+    pass(
+        "Chains of sourced facts join subjects no single fact connects",
+        links.iter().any(|l| l.kind == "chain" && l.title.contains("Friends of Jane Roe") && l.facts.len() == 2),
+    )?;
+
+    // 27.
+    pass(
+        "Money followed by a favor between the same circles is flagged",
+        links.iter().any(|l| l.kind == "timing" && l.title.contains("then Harbor Authority had a contract with Acme Builders")),
+    )?;
+
+    // 28.
+    pass("Subjects found in reporting outside the case resurface", links.iter().any(|l| l.kind == "elsewhere" && l.title.starts_with("Jane Roe also appears")))?;
+
+    // 29.
+    let saved = db.save_links(case_id, &links)?;
+    let chain = saved.iter().find(|l| l.kind == "chain").ok_or_else(|| Stop::Error("Sequence contains no matching element".into()))?;
+    db.judge_link(chain.id, "dismissed")?;
+    let again = db.save_links(case_id, &connections::find(&db, case_id)?)?;
+    pass("Editors' rulings on links survive a new search", again.is_empty() && db.links(case_id)?.iter().all(|l| l.kind != "chain"))?;
+
+    // 30.
+    let befores = memory["before"].as_array().cloned().unwrap_or_default();
+    pass(
+        "Dates are only ordered when the order is certain",
+        !befores.is_empty() && befores.iter().all(|c| connections::before(s(c, "first"), s(c, "second")) == c["expected"].as_bool().unwrap_or(false)),
+    )?;
+
+    // 31.
+    let all = db.search(s(&holdings, "searchEverything"), None, "everything", &Narrow::default(), 60)?;
+    pass(
+        "The memory finds parties, facts and sources in one search",
+        all.iter().any(|h| h.kind == "party" && h.title.contains("Acme")) && all.iter().any(|h| h.kind == "fact") && all.iter().any(|h| h.kind == "source"),
+    )?;
+
+    // 32.
+    pass("Facts outside a case about its parties come back into view", db.resurfaced(10)?.iter().any(|(c, f)| c.id == case_id && f.source == other.id))?;
+
+    // 33.
+    db.set_confidential(other.id, true)?;
+    let acme = db.known("Acme Builders")?.ok_or_else(|| Stop::Error("Acme Builders is not known.".into()))?.id;
+    let b = exports::gather(&db, "Acme", &[("party", acme, "")], &ExportOptions::default())?;
+    let dredging = s(&holdings, "confidentialSearch");
+    let open_only = Narrow { confidential: false, ..Narrow::default() };
+    pass(
+        "Confidential sources stay out of research and exports unless asked for",
+        !db.shareable()?.iter().any(|x| x.id == other.id)
+            && db.search(dredging, None, "sources", &open_only, 60)?.is_empty()
+            && !db.search(dredging, None, "sources", &Narrow::default(), 60)?.is_empty()
+            && b.left_out > 0
+            && !b.sources.iter().any(|x| x.id == other.id),
+    )?;
+    db.set_confidential(other.id, false)?;
+
+    // 34.
+    let col = db.add_collection(s(&holdings, "collectionName"))?;
+    let fact = db.facts_from(&[tip.id])?.into_iter().next().ok_or_else(|| Stop::Error("The tip has no fact.".into()))?;
+    let first_add = db.add_to_collection(col, &[("party", acme), ("fact", fact.id), ("source", other.id)])?;
+    let second_add = db.add_to_collection(col, &[("fact", fact.id)])?;
+    pass("Collections keep each thing once", first_add == 3 && second_add == 0)?;
+
+    // 35.
+    let items = db.items(col)?;
+    db.move_item(items[2].id, -2)?;
+    db.note_item(items[0].id, s(&holdings, "collectionNote"))?;
+    let items = db.items(col)?;
+    pass("Collection items reorder and keep notes", items[0].kind == "source" && items[1].note.starts_with("Ask the clerk"))?;
+
+    // 36.
+    let things: Vec<(&str, i64, &str)> = items.iter().map(|k| (k.kind.as_str(), k.reference, k.note.as_str())).collect();
+    let bundle = exports::gather(&db, s(&holdings, "collectionName"), &things, &ExportOptions::default())?;
+    let dossier = exports::dossier(&db, &bundle)?;
+    let csv = exports::facts_csv(&bundle);
+    serde_json::from_str::<Value>(&exports::json(&db, &bundle)?).map_err(|e| Stop::Error(e.to_string()))?;
+    let graph = exports::graph_ml(&bundle)?;
+    roxmltree::Document::parse(&graph).map_err(|e| Stop::Error(e.to_string()))?;
+    pass(
+        "Exports cite numbered sources with exact quotes",
+        dossier.contains("[1]") && dossier.contains("Acme Builders donated $25,000") && csv.split('\n').next().unwrap_or("").starts_with("date,subject,relation"),
+    )?;
+
+    // 37.
+    {
+        let pack = temp("rsn-pack-", ".zip");
+        exports::write(&db, &bundle, "pack", &pack.0, &ExportOptions::default())?;
+        pass("Evidence packs carry their sources and checksums that match", pack_ok(&pack.0)?)?;
+    }
+
+    // 38.
+    let roe = db.known("Jane Roe")?.ok_or_else(|| Stop::Error("Jane Roe is not known.".into()))?.id;
+    let mn = &holdings["mergeName"];
+    let walling = db.resolve(s(mn, "name"), s(mn, "kind"), other.id)?;
+    db.merge(roe, walling)?;
+    let alias = s(mn, "alias");
+    pass("Two names merge into one party", db.aliases(roe)?.iter().any(|x| x == alias) && db.actor_by_id(walling)?.is_none())?;
+
+    // 39.
+    let back = db.split(roe, alias)?;
+    pass(
+        "A wrongly merged name splits back off",
+        back != roe && db.aliases(back)?.iter().any(|x| x == alias) && !db.aliases(roe)?.iter().any(|x| x == alias),
+    )?;
+
+    // Setup before check 40.
+    let rf = &holdings["rejectedEditorFact"];
+    reject(db.add_editor_fact(s(rf, "subject"), s(rf, "subjectKind"), s(rf, "relation"), s(rf, "other"), s(rf, "otherKind"), s(rf, "date"), &tip, s(rf, "quote")))?;
+    let ef = &holdings["editorFact"];
+    let mine = db.add_editor_fact(s(ef, "subject"), s(ef, "subjectKind"), s(ef, "relation"), s(ef, "other"), s(ef, "otherKind"), s(ef, "date"), &tip, s(ef, "quote"))?;
+    let fe = &holdings["factEdit"];
+    db.edit_fact(fact.id, s(fe, "relation"), s(fe, "other"), s(fe, "otherKind"), s(fe, "date"))?;
+    let after = db.facts_by_ids(&[fact.id])?.into_iter().next().ok_or_else(|| Stop::Error("The edited fact is gone.".into()))?;
+
+    // 40, 41.
+    pass("Editors correct facts, and corrections count as checked", after.relation == "funded" && after.date == "2019-03-15" && after.status == "accepted")?;
+    pass("Editors add facts only with a quotation the source contains", mine >= 0)?;
+
+    // 42.
+    db.add_watch(s(&holdings, "watch"))?;
+    let seen = single(db.watches()?)?;
+    pass("A new watch starts with nothing new", db.fresh(&seen)? == 0)?;
+
+    // 43.
+    let p = &holdings["permit"];
+    db.keep(s(p, "title"), s(p, "url"), s(p, "body"), s(p, "date"))?;
+    pass("Watched searches count new sources that match", db.fresh(&single(db.watches()?)?)? == 1)?;
+
+    // 44.
+    let ts = &holdings["trialScoreArgs"];
+    let score = newsroom::trial::score(s(ts, "model"), &found(&holdings["trialFound"]), ts["seconds"].as_f64().unwrap_or(1.0))?;
+    pass("The test story counts facts found and facts invented", score.found == 4 && score.invented == 1 && score.exact_quotes >= 3)?;
+
+    // 45.
+    let loaded = newsroom::trial::TrialResult::load(holdings["trialLoadModel"].as_str().unwrap_or("x"), &score.save());
+    pass("Test story results are kept", loaded.is_some_and(|r| r.found == 4 && r.invented == 1))?;
+
+    // 46.
+    {
+        use newsroom::advisor::{estimate, pick};
+        let gb = 1i64 << 30;
+        let big = pick(24 * gb, 64 * gb, true);
+        let cpu = pick(0, 16 * gb, false);
+        pass(
+            "Model picks fit the PC and differ by tier",
+            big.quick.billions < big.balanced.billions
+                && big.balanced.billions < big.best.billions
+                && big.balanced.billions >= 20.0
+                && estimate(big.best) <= 24 * gb
+                && cpu.best.billions <= 15.0
+                && cpu.quick.billions <= cpu.balanced.billions,
+        )?;
+    }
+
+    // 47.
+    pass(
+        "A model tuned for code is pointed out",
+        newsroom::advisor::caution("Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf", None).contains("code") && newsroom::advisor::caution("Qwen3-14B-Q4_K_M.gguf", None).is_empty(),
+    )?;
+
+    // Setup before check 48.
+    let files = temp("rsn-files-", "");
+    std::fs::create_dir_all(&files.0)?;
+    let fx = &imports_fx["files"];
+    std::fs::write(files.0.join("notes.txt"), s(fx, "notes.txt"))?;
+    std::fs::write(files.0.join("tip.eml"), s(fx, "tip.eml"))?;
+    {
+        use std::io::Write;
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(files.0.join("memo.docx"))?);
+        zip.start_file("word/document.xml", zip::write::SimpleFileOptions::default()).map_err(|e| Stop::Error(e.to_string()))?;
+        zip.write_all(s(&fx["memo.docx"]["zipEntries"], "word/document.xml").as_bytes())?;
+        zip.finish().map_err(|e| Stop::Error(e.to_string()))?;
+    }
+    let folder = [files.0.clone()];
+    let first = imports::bring(&db, &folder, true, &imports::NoReaders, quiet, &cancel)?;
+    let again = imports::bring(&db, &folder, true, &imports::NoReaders, quiet, &cancel)?;
+    let expected = &imports_fx["expected"];
+
+    // 48.
+    let mail = first.iter().find(|r| r.path.ends_with(".eml"));
+    let mail_article = match mail {
+        Some(m) => db.article_by_id(m.source)?,
+        None => None,
+    };
+    pass(
+        "Files are brought in once: text, email and Word documents",
+        first.iter().filter(|r| r.added).count() == expected["addedFirstTime"].as_u64().unwrap_or(3) as usize
+            && again.iter().all(|r| !r.added && r.source > 0)
+            && mail_article.is_some_and(|m| m.title.contains(s(expected, "emailTitleContains")) && m.body.contains(s(expected, "emailBodyContains"))),
+    )?;
+
+    // 49.
+    let mut confidential = true;
+    for r in first.iter().filter(|r| r.added) {
+        confidential &= db.is_confidential(r.source)?;
+    }
+    let bond = s(expected, "searchAfterImport");
+    pass("Brought-in files are confidential and searchable", confidential && !db.search(bond, None, "sources", &Narrow::default(), 60)?.is_empty())?;
+
+    // 50.
+    let zip_path = temp("rsn-backup-", ".zip");
+    let about = backup::create(&db, &zip_path.0, quiet, &cancel)?;
+    pass("Backups describe and verify themselves", backup::inspect(&zip_path.0)?.sources == about.sources && about.sources > 0)?;
+
+    // 51.
+    {
+        let restore = temp("rsn-restore-", "");
+        std::fs::create_dir_all(&restore.0)?;
+        backup::stage(&restore.0, &zip_path.0)?;
+        let kept = backup::apply_pending(&restore.0)?;
+        let restored = Desk::open(&restore.0)?;
+        let ok = !kept.is_empty()
+            && restored.articles()?.len() as i32 == about.sources
+            && !restored.search(bond, None, "sources", &Narrow::default(), 60)?.is_empty();
+        drop(restored);
+        pass("A backup restores the whole memory on another PC", ok)?;
+    }
+    drop(zip_path);
+    drop(files);
+
+    // Live modes (checks.md section 4), in this fixed order.
+    let has = |f: &str| args.iter().any(|a| a == f);
+    if has("--pictures") && live_research::pictures(args, root)? {
+        return Ok(());
+    }
+    if has("--records") {
+        live_research::records_mode(root)?;
+    }
+    if has("--open") {
+        live_research::open(args)?;
+    }
+    if has("--research") {
+        live_research::research_mode(root)?;
+    }
+    if has("--online") {
+        live_research::online(&db)?;
+    }
+    if has("--machine") {
+        live_models::machine(root)?;
+    }
+    if has("--embedding") {
+        live_models::embedding(&db, root)?;
+    }
+    if has("--model") {
+        live_research::model(args, &db, root)?;
+    }
+    if has("--trial") {
+        live_models::trial(args, root)?;
+        return Ok(());
+    }
+    if has("--advisor") {
+        live_models::advisor(args, root)?;
+        return Ok(());
+    }
+    if has("--followup-case") {
+        live_research::followup_case(args)?;
+    }
+    if has("--media") {
+        live_models::media(args, root)?;
+    }
+
+    // 52.
+    drop(db);
+    db = Desk::open(root)?;
+    pass("Persistent archive", db.cases()?.iter().any(|c| c.status == "Published" && c.notes == "Reviewed copies"))?;
+    drop(db);
+    Ok(())
+}
+
+/// Check 37's assertions on an evidence pack.
+fn pack_ok(path: &Path) -> Run<bool> {
+    let mut zip = zip::ZipArchive::new(std::fs::File::open(path)?).map_err(|e| Stop::Error(e.to_string()))?;
+    let mut read = |name: &str| -> Run<Option<Vec<u8>>> {
+        match zip.by_name(name) {
+            Ok(mut e) => {
+                let mut v = Vec::new();
+                e.read_to_end(&mut v)?;
+                Ok(Some(v))
+            }
+            Err(_) => Ok(None),
+        }
+    };
+    let Some(sums) = read("checksums.sha256")? else { return Ok(false) };
+    let sums = String::from_utf8_lossy(&sums).into_owned();
+    let lines: Vec<&str> = sums.split('\n').filter(|l| !l.is_empty()).collect();
+    if lines.len() < 8 {
+        return Ok(false);
+    }
+    for line in lines {
+        let Some((hash, name)) = line.trim().split_once("  ") else { return Ok(false) };
+        let Some(bytes) = read(name)? else { return Ok(false) };
+        if !newsroom::sha256_hex(&bytes).eq_ignore_ascii_case(hash) {
+            return Ok(false);
+        }
+    }
+    let names: Vec<String> = zip.file_names().map(String::from).collect();
+    Ok(names.iter().any(|n| n.starts_with("sources/")))
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    live_models::budget();
+    let root = std::env::temp_dir().join(format!("redstring-check-{}", uuid_like()));
+    let outcome = std::fs::create_dir_all(&root).map_err(Stop::from).and_then(|_| checks(&root, &args));
+    let _ = std::fs::remove_dir_all(&root);
+    match outcome {
+        Ok(()) => {
+            if live_research::FAILED.load(std::sync::atomic::Ordering::SeqCst) {
+                std::process::exit(1);
+            }
+            if TODO_LEFT.load(std::sync::atomic::Ordering::SeqCst) {
+                std::process::exit(2);
+            }
+        }
+        Err(Stop::Check(name)) => {
+            eprintln!("FAIL {name}");
+            std::process::exit(1);
+        }
+        Err(Stop::Error(message)) if message == "Expected rejection" => {
+            eprintln!("FAIL Expected rejection");
+            std::process::exit(1);
+        }
+        Err(Stop::Error(message)) => {
+            eprintln!("{message}");
+            std::process::exit(1);
+        }
+    }
+}
+
+/// A random GUID in .NET's default form (`xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`).
+fn uuid_like() -> String {
+    let n = newsroom::guid_n();
+    format!("{}-{}-{}-{}-{}", &n[..8], &n[8..12], &n[12..16], &n[16..20], &n[20..])
+}

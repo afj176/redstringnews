@@ -1,0 +1,452 @@
+// The behavioural checks every app must pass (shared/spec/checks.md; windows/Checks/Program.cs).
+//
+// Runner contract: a fresh data root `<temp>/redstring-check-<GUID>`; `PASS <name>` on
+// standard output for each check that passes, in order; the first failure prints
+// `FAIL <name>` on standard error, cleans up and exits 1. A step that must be refused and is
+// not stops the run with `FAIL Expected rejection`.
+//
+// A check whose code is not ported prints `TODO <name>: <what it needs>` on standard error
+// (`pending`) and never PASS. While any check is TODO
+// the run ends with exit status 2 (incomplete) instead of 0.
+import Foundation
+import NewsroomKit
+
+struct CheckFailed: Error {
+    let name: String
+}
+
+var todo: [String] = []
+
+func check(_ ok: Bool, _ name: String) throws {
+    if !ok { throw CheckFailed(name: name) }
+    FileHandle.standardOutput.write(Data("PASS \(name)\n".utf8))
+
+}
+
+@MainActor func pending(_ name: String, _ needs: String) {
+    todo.append(name)
+    FileHandle.standardError.write(Data("TODO \(name): needs \(needs)\n".utf8))
+}
+
+func reject(_ work: () throws -> Void) throws {
+    do {
+        try work()
+    } catch let e as NewsroomError where e.isValidation {
+        return
+    }
+    throw CheckFailed(name: "Expected rejection")
+}
+
+func tempPath(_ name: String) -> String {
+    (NSTemporaryDirectory() as NSString).appendingPathComponent(name)
+}
+
+func remove(_ path: String) {
+    try? FileManager.default.removeItem(atPath: path)
+}
+
+let liveFlags = ["--pictures", "--records", "--open", "--research", "--online", "--machine", "--embedding", "--model", "--trial", "--advisor", "--followup-case", "--media"]
+let root = tempPath("redstring-check-" + DotnetText.guidD())
+var db: Desk? = nil
+var status: Int32 = 0
+
+@MainActor func run() async throws {
+    let desk = try Desk(root)
+    db = desk
+    Models.register()
+    desk.embedder = LlamaEmbedder(root: root)
+
+    // ---- Setup before check 1 ------------------------------------------------------------
+    func only<T>(_ rows: [T]) throws -> T {
+        guard rows.count == 1 else { throw NewsroomError.invalidOperation(rows.isEmpty ? "Sequence contains no elements" : "Sequence contains more than one element") }
+        return rows[0]
+    }
+    let a = try only(try Wire.parse(
+        #"<rss><channel><item><title>Rivergate bridge reopens after inspection</title><link>https://gazette.example/bridge</link><description>The Rivergate bridge reopened on Tuesday after inspectors completed a structural review.</description></item></channel></rss>"#,
+        "https://gazette.example/rss"))
+
+    try check(Gguf.quant("Qwen3-8B-UD-Q4_K_XL") == "UD-Q4_K_XL" && Gguf.quant("gemma-BF16") == "BF16" && Gguf.quant("Inkling-2-Mini-IQ4_NL") == "IQ4_NL",
+              "Quantization names")
+    try check(try desk.addArticle(a.title, a.url, a.body, a.date), "RSS ingest")
+    try check(!(try desk.addArticle(a.title, a.url + "#top", a.body, a.date)), "Canonical URL deduplication")
+    let atom = try only(try Wire.parse(
+        #"<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Inspection clears Rivergate crossing</title><link href="https://journal.example/inspection"/><summary>City engineers released the bridge inspection report on Monday.</summary></entry></feed>"#,
+        "https://journal.example/atom"))
+    try desk.addArticle(atom.title, atom.url, atom.body, atom.date)
+    try check(Index.leads(try desk.articles()).contains { $0.sources.count == 2 }, "Cross-publisher lead")
+
+    // ---- Setup before check 5 ------------------------------------------------------------
+    let srcMatches = try desk.articles().filter { $0.url == a.url }
+    guard srcMatches.count == 1 else { throw CheckFailed(name: "Setup: the RSS article is not on file once") }
+    let src = srcMatches[0]
+    let draft = Draft(title: "Bridge review", summary: "Inspectors completed the review.",
+                      claims: [Claim(text: "The bridge reopened.", source: src.id, quote: "The Rivergate bridge reopened on Tuesday")],
+                      openQuestion: "When is the next inspection?")
+    try reject {
+        var bad = draft
+        bad.claims = [Claim(text: "Unsupported", source: src.id, quote: "An invented quotation")]
+        _ = try desk.saveDraft(bad, "fixture", [src])
+    }
+    let id = try desk.saveDraft(draft, "fixture", [src])
+    try reject { try desk.transition(id, "Published") }
+    try desk.review(id, "Reviewed copies", Desk.checklistDone)
+    try desk.saveMeta(id, CaseMeta(people: [Person(name: "A. Person", role: "Engineer", legal: "pending")]))
+    try reject { try desk.transition(id, "Published") }
+    try desk.saveMeta(id, CaseMeta(states: ["verified"], people: [Person(name: "A. Person", role: "Engineer", legal: "cleared")]))
+
+    func single() throws -> CaseFile {
+        let all = try desk.cases()
+        guard all.count == 1 else { throw NewsroomError.invalidOperation("Sequence contains more than one element") }
+        return all[0]
+    }
+    try check(try single().factCheck == 100, "Claim rulings persist")
+    try desk.revise(try single(), "Bridge review", "Revised.", "Next?", ["It reopened."])
+    let revised = try single()
+    try check(revised.factCheck == 0 && revised.checks == 0 && revised.meta.people.count == 1, "Revision clears rulings and checks, keeps people")
+    try desk.review(id, "Reviewed copies", Desk.checklistDone)
+    try desk.transition(id, "Published")
+    try check(try single().status == "Published", "Editorial publication gate")
+    let legacy = try Draft.parse(#"{"Title":"T","Summary":"S","Claims":[],"OpenQuestion":"Q"}"#)
+    try check(legacy != nil && legacy!.subjects == nil, "Drafts saved before subjects still open")
+    var withSubjects = draft
+    withSubjects.subjects = [
+        Subject(name: "Rivergate bridge", kind: "place", role: "The crossing"),
+        Subject(name: "Invented Person", kind: "person", role: "Never in the sources"),
+        Subject(name: "rivergate BRIDGE", kind: "place", role: "Duplicate"),
+        Subject(name: "Inspectors", kind: "robot", role: ""),
+    ]
+    let named = Investigator.subjects(withSubjects, [src])
+    try check(named.count == 2 && named[0].name == "Rivergate bridge" && named[1].name == "Inspectors" && named[1].kind == "thing",
+              "Subjects must be named in the evidence")
+    var toGround = draft
+    toGround.claims = [
+        Claim(text: "Exact", source: src.id, quote: "The Rivergate bridge reopened on Tuesday"),
+        Claim(text: "Curly and spaced", source: src.id, quote: "“the  Rivergate bridge reopened on tuesday”"),
+        Claim(text: "Paraphrased", source: src.id, quote: "inspectors completed the structural review of the bridge"),
+        Claim(text: "Invented", source: src.id, quote: "The mayor resigned over budget fraud allegations"),
+    ]
+    let grounded = Investigator.ground(toGround, [src])
+    try check(grounded.claims.count == 2
+              && grounded.claims[1].quote.hasPrefix("The Rivergate bridge reopened on Tuesday after inspectors")
+              && (try desk.saveDraft(grounded, "fixture", [src])) > 0,
+              "Quotations are held to the sources word for word")
+
+    try desk.addFigure(id, "Rivergate bridge", "place", "The crossing")
+    try desk.addFigure(id, "Rivergate bridge", "place", "")
+    try desk.setPicture(id, "Rivergate bridge", "C:/nowhere.jpg",
+                        Picture(url: "u", thumb: "t", title: "Bridge", credit: "A. Photographer", license: "CC BY-SA 4.0", page: "https://commons.example/p", origin: "Wikimedia Commons"), false)
+    let figures = try desk.figures(id)
+    guard figures.count == 1 else { throw CheckFailed(name: "Board subjects keep picture credits") }
+    let pinned = figures[0]
+    try desk.confirmFigure(id, "Rivergate bridge")
+    let confirmed = try desk.figures(id)
+    try check(pinned.role == "The crossing" && pinned.credit == "A. Photographer" && !pinned.confirmed && confirmed.count == 1 && confirmed[0].confirmed,
+              "Board subjects keep picture credits")
+    try desk.removeFigure(id, "Rivergate bridge")
+    let kept = try desk.keep("Page", "https://records.example/a#x", "short", "2026-01-01")
+    let again = try desk.keep("Page", "https://records.example/a", "a much longer reading of the page", "2026-01-01")
+    try check(kept.id == again.id && again.body.hasPrefix("a much"), "Researched pages become citable sources")
+
+    let ddg = Research.parseDuckDuckGo("""
+        <div class="result results_links"><a rel="nofollow" class="result__a" href="https://records.example/filing">Filing &amp; record</a>
+        <a class="result__snippet" href="https://records.example/filing">The <b>county</b> filing.</a></div>
+        <div class="result"><a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fnews.example%2Fstory&amp;rut=1">Story</a></div>
+        <div class="result result--ad"><a class="result__a" href="https://duckduckgo.com/y.js?ad=1">Ad</a></div>
+        """)
+    try check(ddg.count == 2 && ddg[0].title == "Filing & record" && ddg[0].snippet == "The county filing." && ddg[1].url == "https://news.example/story",
+              "Web search results parse")
+    try check(!Research.isPublic("127.0.0.1") && !Research.isPublic("192.168.1.10") && !Research.isPublic("10.2.3.4")
+              && !Research.isPublic("169.254.169.254") && !Research.isPublic("::1") && !Research.isPublic("fd00::1")
+              && Research.isPublic("93.184.216.34"),
+              "Research cannot reach this PC or the local network")
+    try check(Research.sniff([0xFF, 0xD8, 0xFF, 0xE0, 0, 0, 0, 0, 0, 0, 0, 0]) == ".jpg" && Research.sniff(Array("<html><body>nope".utf8)) == nil,
+              "Only real pictures are saved")
+    try check(Research.fits("Flint River", "river in Michigan, United States", "Flint River", "lead in Flint, Michigan's water")
+              && !Research.fits("Flint River", "river in Georgia, United States", "Flint River", "lead in Flint, Michigan's water")
+              && Research.fits("Flint", "city in Genesee County, Michigan, United States", "Flint, Michigan", "water crisis")
+              && !Research.fits("Rick Snyder", "American politician", "Rick Snyder", "a bakery owner in Lyon"),
+              "Pictures must be of the subject in the story, not a namesake")
+    let lite = Research.parseDuckDuckGoLite("""
+        <tr><td><a rel="nofollow" href="https://records.example/filing" class='result-link'>Filing &amp; record</a></td></tr>
+        <tr><td class='result-snippet'>The <b>county</b> filing.</td></tr>
+        <tr><td><a rel="nofollow" href="https://duckduckgo.com/y.js?ad=1" class='result-link'>Ad</a></td></tr>
+        """)
+    try check(lite.count == 1 && lite[0].title == "Filing & record" && lite[0].snippet == "The county filing." && lite[0].site == "records.example",
+              "Backup web search results parse")
+    try check(Investigator.repeats("web flint lead water", ["web flint lead water"])
+              && Investigator.repeats("web crisis flint lead water", ["web flint lead water"])
+              && !Investigator.repeats("web emails governor", ["web flint lead water"])
+              && !Investigator.repeats("news flint lead water", ["web flint lead water"])
+              && !Investigator.repeats("open https://b.example/x", ["open https://a.example/x"]),
+              "Reworded repeat searches are caught")
+
+    try desk.addFigure(id, "Harbor Authority", "organization", "Owns the bridge")
+    try desk.setPicture(id, "Harbor Authority", "C:/nowhere.jpg", Picture(url: "u", thumb: "t", title: "Some other agency", credit: "X", license: "CC BY 4.0", page: "https://openverse.example/p", origin: "Openverse · Flickr"), false)
+    try desk.addFigure(id, "Mara Quist", "person", "Inspector")
+    try desk.setPicture(id, "Mara Quist", "C:/nowhere.jpg", Picture(url: "u", thumb: "t", title: "Mara Quist", credit: "X", license: "CC0", page: "https://commons.example/q", origin: "Wikidata · inspector"), false)
+    try desk.addFigure(id, "Old Mill", "place", "")
+    try desk.setPicture(id, "Old Mill", "C:/nowhere.jpg", Picture(url: "u", thumb: "t", title: "Unrelated", credit: "X", license: "CC0", page: "https://commons.example/m", origin: "Openverse"), true)
+    let takenDown = try desk.recheckPictures()
+    func figure(_ name: String) throws -> Figure {
+        let f = try desk.figures(id).filter { $0.name == name }
+        guard f.count == 1 else { throw NewsroomError.invalidOperation("Sequence contains no matching element") }
+        return f[0]
+    }
+    try check(takenDown == 1 && (try figure("Harbor Authority")).file.isEmpty && !(try figure("Mara Quist")).file.isEmpty && !(try figure("Old Mill")).file.isEmpty,
+              "Old automatic pictures are held to the current rules")
+    for name in ["Harbor Authority", "Mara Quist", "Old Mill"] { try desk.removeFigure(id, name) }
+
+    // ---- Memory ----------------------------------------------------------------------------
+    try check(Desk.followUpArgument("lobbying", "Purdue Frederick Company, 1952") == "Purdue Frederick Company"
+              && Desk.followUpArgument("spending", "Purdue Pharma | Sackler family") == "Purdue Pharma"
+              && Desk.followUpArgument("filings", "Purdue Pharma (1996)") == "Purdue Pharma"
+              && Desk.followUpArgument("web", "a, b | c d e f g h i j k l") == "a b c d e f g h i j",
+              "Follow-up lookups get one name, and searches a short query")
+    try check(!(try desk.passagesOfArticle(src.id)).isEmpty && (try desk.find("Rivergate inspectors", nil)).contains { $0.passage.article == src.id },
+              "Every source is split into passages and searchable by words")
+    try check(desk.canSearchVectors, "The vector search extension loads")
+    try desk.prepareVectors("check", 3)
+    let passage = try desk.passagesOfArticle(src.id)[0].id
+    guard let otherPassage = try desk.passagesOf((try desk.find("Rivergate", nil)).map(\.passage.id)).first(where: { $0.id != passage })?.id else {
+        throw CheckFailed(name: "Vectors are stored and searched by meaning")
+    }
+    try desk.putVectors(false, [(id: passage, vector: [1, 0, 0]), (id: otherPassage, vector: [0, 1, 0])])
+    let near = try desk.nearest(false, [0.9, 0.1, 0], 2)
+    try check(near.count == 2 && near[0].id == passage && near[0].distance < near[1].distance, "Vectors are stored and searched by meaning")
+    let epa = try desk.resolve("Environmental Protection Agency (EPA)", "organization")
+    let mdeq = try desk.resolve("Michigan Department of Environmental Quality", "organization")
+    let gov = try desk.resolve("Gov. Rick Snyder", "person")
+    try check(try desk.resolve("EPA", "organization") == epa
+              && desk.resolve("Environmental Protection Agency", "organization") == epa
+              && desk.resolve("MDEQ", "organization") == mdeq
+              && desk.resolve("Rick Snyder", "person") == gov
+              && desk.resolve("Rick Snyder's", "person") == gov
+              && desk.resolve("Rick Scott", "person") != gov,
+              "Names, titles and acronyms resolve to one party")
+    let memo = try desk.keep("City hired Veolia", "https://records.example/veolia",
+                             "In February 2015, the City of Flint paid Veolia $40,000 to review the water system. Veolia's report did not mention lead. Mayor Dayne Walling praised the review.",
+                             "2015-03-01")
+    let stored = try Facts.store(desk, memo, [
+        Facts.Found(subject: "City of Flint", subjectKind: "organization", relation: "paid", object: "Veolia", objectKind: "organization", date: "2015-02", quote: "the City of Flint paid Veolia $40,000 to review the water system"),
+        Facts.Found(subject: "Dayne Walling", subjectKind: "person", relation: "decided", object: "Veolia", objectKind: "organization", date: "2015", quote: "Mayor Dayne Walling praised the review of Veolia work"),
+        Facts.Found(subject: "Veolia", subjectKind: "organization", relation: "knew_of", object: "lead", objectKind: "text", date: "2015", quote: "Veolia executives knew about lead in January"),
+        Facts.Found(subject: "City of Flint", subjectKind: "organization", relation: "paid", object: "Halliburton", objectKind: "organization", date: "2015", quote: "the City of Flint paid Halliburton"),
+    ])
+    let memoFacts = try desk.factsFrom([memo.id])
+    try check(stored == 2
+              && memoFacts.contains { $0.relation == "paid" && $0.objectName == "Veolia" && $0.date == "2015-02" }
+              && memoFacts.contains { $0.subjectName == "Dayne Walling" && $0.quote == "Mayor Dayne Walling praised the review." },
+              "Facts are kept only when the source names both parties and states them")
+
+    // ---- Connected -------------------------------------------------------------------------
+    let tip = try desk.keep("Builder gave to mayor's campaign", "https://records.example/tip", "Acme Builders donated $25,000 to Friends of Jane Roe in March 2019.", "2019-04-01")
+    let other = try desk.keep("Harbor board minutes", "https://records.example/minutes", "Mayor Jane Roe chairs the Harbor Authority. The Harbor Authority awarded Acme Builders a $4 million dredging contract in June 2020. Jane Roe leads Friends of Jane Roe.", "2020-07-01")
+    try Facts.store(desk, tip, [RecordFact(subject: "Acme Builders", subjectKind: "organization", relation: "donated_to", object: "Friends of Jane Roe", objectKind: "organization", date: "2019-03", line: "Acme Builders donated $25,000 to Friends of Jane Roe in March 2019.")])
+    try Facts.store(desk, other, [
+        RecordFact(subject: "Jane Roe", subjectKind: "person", relation: "leads", object: "Harbor Authority", objectKind: "organization", date: "2018", line: "Mayor Jane Roe chairs the Harbor Authority."),
+        RecordFact(subject: "Harbor Authority", subjectKind: "organization", relation: "contracted_with", object: "Acme Builders", objectKind: "organization", date: "2020-06", line: "The Harbor Authority awarded Acme Builders a $4 million dredging contract in June 2020."),
+        RecordFact(subject: "Jane Roe", subjectKind: "person", relation: "leads", object: "Friends of Jane Roe", objectKind: "organization", date: "", line: "Jane Roe leads Friends of Jane Roe."),
+    ])
+    let caseId = try desk.saveDraft(Draft(title: "Builder and mayor", summary: "A builder gave to a mayor's campaign.",
+                                          claims: [Claim(text: "Donation", source: tip.id, quote: "Acme Builders donated $25,000 to Friends of Jane Roe")],
+                                          openQuestion: "Was the contract connected?"), "fixture", [tip])
+    try desk.addCaseSources(caseId, [tip.id])
+    try desk.addFigure(caseId, "Acme Builders", "organization", "Donor")
+    try desk.addFigure(caseId, "Jane Roe", "person", "Mayor")
+    let links = try Connections.find(desk, caseId)
+    try check(links.contains { $0.kind == "chain" && $0.title.contains("Friends of Jane Roe") && $0.facts.count == 2 },
+              "Chains of sourced facts join subjects no single fact connects")
+    try check(links.contains { $0.kind == "timing" && $0.title.contains("then Harbor Authority had a contract with Acme Builders") },
+              "Money followed by a favor between the same circles is flagged")
+    try check(links.contains { $0.kind == "elsewhere" && $0.title.hasPrefix("Jane Roe also appears") },
+              "Subjects found in reporting outside the case resurface")
+    let savedLinks = try desk.saveLinks(caseId, links)
+    guard let chainLink = savedLinks.first(where: { $0.kind == "chain" }) else { throw NewsroomError.invalidOperation("Sequence contains no matching element") }
+    try desk.judgeLink(chainLink.id, "dismissed")
+    let foundAgain = try desk.saveLinks(caseId, try Connections.find(desk, caseId))
+    try check(foundAgain.isEmpty && (try desk.links(caseId)).allSatisfy { $0.kind != "chain" }, "Editors' rulings on links survive a new search")
+    try check(Connections.before("2019-03", "2020-06") && !Connections.before("2019", "2019-06") && !Connections.before("", "2020"),
+              "Dates are only ordered when the order is certain")
+
+    // ---- Holdings --------------------------------------------------------------------------
+    let all = try desk.search("Acme Builders", nil, "everything", Narrow())
+    try check(all.contains { $0.kind == "party" && $0.title.contains("Acme") } && all.contains { $0.kind == "fact" } && all.contains { $0.kind == "source" },
+              "The memory finds parties, facts and sources in one search")
+    try check(try desk.resurfaced(10).contains { $0.caseFile.id == caseId && $0.fact.source == other.id },
+              "Facts outside a case about its parties come back into view")
+
+    try desk.setConfidential(other.id, true)
+    guard let acmeParty = try desk.known("Acme Builders") else { throw NewsroomError.invalidOperation("Acme Builders is not on file.") }
+    let b = try Exports.gather(desk, "Acme", [(kind: "party", ref: acmeParty.id, note: "")], ExportOptions())
+    try check(!(try desk.shareable()).contains { $0.id == other.id }
+              && (try desk.search("dredging", nil, "sources", Narrow(confidential: false))).isEmpty
+              && !(try desk.search("dredging", nil, "sources", Narrow())).isEmpty
+              && b.leftOut > 0 && b.sources.allSatisfy { $0.id != other.id },
+              "Confidential sources stay out of research and exports unless asked for")
+    try desk.setConfidential(other.id, false)
+
+    let col = try desk.addCollection("Acme and the mayor")
+    let acme = try desk.known("Acme Builders")!.id
+    let fact = try desk.factsFrom([tip.id]).first!
+    try check(try desk.addToCollection(col, [(kind: "party", ref: acme), (kind: "fact", ref: fact.id), (kind: "source", ref: other.id)]) == 3
+              && desk.addToCollection(col, [(kind: "fact", ref: fact.id)]) == 0,
+              "Collections keep each thing once")
+    var items = try desk.items(col)
+    try desk.moveItem(items[2].id, -2)
+    try desk.noteItem(items[0].id, "Ask the clerk for the signed contract")
+    items = try desk.items(col)
+    try check(items[0].kind == "source" && items[1].note.hasPrefix("Ask the clerk"), "Collection items reorder and keep notes")
+
+    let bundle = try Exports.gather(desk, "Acme and the mayor", items.map { (kind: $0.kind, ref: $0.ref, note: $0.note) }, ExportOptions())
+    let dossier = try Exports.dossier(desk, bundle)
+    let csv = Exports.factsCsv(bundle)
+    _ = try DotnetJSON.parse(try Exports.json(desk, bundle))
+    _ = try XML.load(Array(try Exports.graphMl(bundle).utf8))
+    try check(dossier.contains("[1]") && dossier.contains("Acme Builders donated $25,000") && DotnetText.split(csv, "\n")[0].hasPrefix("date,subject,relation"),
+              "Exports cite numbered sources with exact quotes")
+    let pack = tempPath("rsn-pack-\(DotnetText.guidN()).zip")
+    do {
+        defer { remove(pack) }
+        try Exports.write(desk, bundle, "pack", pack, ExportOptions())
+        let zip = try ZipReader(path: pack)
+        defer { zip.close() }
+        guard let sumsEntry = zip.entry("checksums.sha256") else { throw CheckFailed(name: "Evidence packs carry their sources and checksums that match") }
+        let sums = DotnetText.split(try zip.text(sumsEntry), "\n").filter { !$0.isEmpty }
+        var ok = sums.count >= 8
+        for line in sums where ok {
+            let parts = DotnetText.splitOnce(DotnetText.trim(line), "  ")
+            guard parts.count == 2, let e = zip.entry(parts[1]) else { throw NewsroomError.invalidOperation("Missing entry \(line)") }
+            ok = DotnetText.hexLower(try zip.sha256(e)) == DotnetText.lowerInvariant(parts[0])
+        }
+        try check(ok && zip.entries.contains { $0.name.hasPrefix("sources/") }, "Evidence packs carry their sources and checksums that match")
+    }
+
+    let roe = try desk.known("Jane Roe")!.id
+    let walling = try desk.resolve("Jon Pike", "person", other.id)
+    try desk.merge(roe, walling)
+    try check(try desk.aliases(roe).contains("jon pike") && desk.actorById(walling) == nil, "Two names merge into one party")
+    let back = try desk.split(roe, "jon pike")
+    try check(back != roe && (try desk.aliases(back)).contains("jon pike") && !(try desk.aliases(roe)).contains("jon pike"), "A wrongly merged name splits back off")
+
+    try reject { _ = try desk.addEditorFact("Acme Builders", "organization", "paid", "Jane Roe", "person", "2019", tip, "Acme paid Jane Roe in cash") }
+    let mine = try desk.addEditorFact("Acme Builders", "organization", "donated_to", "Friends of Jane Roe", "organization", "2019-03", tip, "Acme Builders donated $25,000 to Friends of Jane Roe in March 2019.")
+    let edited = try desk.factsByIds([fact.id]).first!
+    try desk.editFact(edited.id, "funded", "Friends of Jane Roe", "organization", "2019-03-15")
+    let after = try desk.factsByIds([fact.id]).first!
+    try check(after.relation == "funded" && after.date == "2019-03-15" && after.status == "accepted", "Editors correct facts, and corrections count as checked")
+    try check(mine >= 0, "Editors add facts only with a quotation the source contains")
+
+    try desk.addWatch("dredging permit")
+    let watches = try desk.watches()
+    guard watches.count == 1 else { throw NewsroomError.invalidOperation("Sequence contains more than one element") }
+    try check(try desk.fresh(watches[0]) == 0, "A new watch starts with nothing new")
+    try desk.keep("Permit filed", "https://records.example/permit", "The Harbor Authority filed a dredging permit for the east channel.", "2021-01-01")
+    try check(try desk.fresh(desk.watches()[0]) == 1, "Watched searches count new sources that match")
+
+    let trialFound = (try Shared.json("fixtures/checks/holdings.json")["trialFound"]?.array ?? []).map { f in
+        Facts.Found(subject: f["Subject"]?.text ?? "", subjectKind: f["SubjectKind"]?.text ?? "", relation: f["Relation"]?.text ?? "",
+                    object: f["Object"]?.text ?? "", objectKind: f["ObjectKind"]?.text ?? "", date: f["Date"]?.text ?? "", quote: f["Quote"]?.text ?? "")
+    }
+    let score = Trial.score("check", trialFound, 1)
+    try check(score.found == 4 && score.invented == 1 && score.exactQuotes >= 3, "The test story counts facts found and facts invented")
+    let keptScore = try Trial.Result.load("x", score.save())
+    try check(keptScore != nil && keptScore!.found == 4 && keptScore!.invented == 1, "Test story results are kept")
+    let gb: Int64 = 1 << 30
+    let big = Advisor.pick(24 * gb, 64 * gb, gpu: true)
+    let small = Advisor.pick(0, 16 * gb, gpu: false)
+    try check(big["quick"]!.billions < big["balanced"]!.billions && big["balanced"]!.billions < big["best"]!.billions
+              && big["balanced"]!.billions >= 20 && Advisor.estimate(big["best"]!) <= 24 * gb
+              && small["best"]!.billions <= 15 && small["quick"]!.billions <= small["balanced"]!.billions,
+              "Model picks fit the PC and differ by tier")
+    try check(Advisor.caution("Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf", nil).contains("code") && Advisor.caution("Qwen3-14B-Q4_K_M.gguf", nil) == "",
+              "A model tuned for code is pointed out")
+
+    // ---- Brought in ------------------------------------------------------------------------
+    let folder = tempPath("rsn-files-\(DotnetText.guidN())")
+    let restoreRoot = tempPath("rsn-restore-\(DotnetText.guidN())")
+    let backup = tempPath("rsn-backup-\(DotnetText.guidN()).zip")
+    defer {
+        remove(folder)
+        remove(backup)
+        remove(restoreRoot)
+    }
+    try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+    try Data("Call with the harbor clerk: the dredging bid was reopened twice before Acme Builders won it.".utf8)
+        .write(to: URL(fileURLWithPath: (folder as NSString).appendingPathComponent("notes.txt")))
+    try Data("From: Source <source@example.org>\r\nTo: Desk <desk@example.org>\r\nSubject: =?UTF-8?Q?Harbor_contract_=E2=80=94_minutes?=\r\nDate: Tue, 3 Mar 2020 10:00:00 +0000\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\nThe board minutes from June show the vote on the dredging contract was 4=\r\n to 3.\r\n".utf8)
+        .write(to: URL(fileURLWithPath: (folder as NSString).appendingPathComponent("tip.eml")))
+    let docx = try ZipWriter(path: (folder as NSString).appendingPathComponent("memo.docx"))
+    try docx.add("word/document.xml", Array("<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body><w:p><w:r><w:t>Internal memo: the Harbor Authority waived the performance bond for Acme Builders.</w:t></w:r></w:p></w:body></w:document>".utf8), level: .optimal)
+    try docx.close()
+    let first = try await Imports.bring(desk, [folder], confidential: true, readers: .none, progress: { _ in })
+    let second = try await Imports.bring(desk, [folder], confidential: true, readers: .none, progress: { _ in })
+    let mail = first.first { $0.path.hasSuffix(".eml") }
+    let mailArticle = try mail.flatMap { try desk.articleById($0.source) }
+    try check(first.filter(\.added).count == 3 && second.allSatisfy { !$0.added && $0.source > 0 }
+              && mailArticle != nil && mailArticle!.title.contains("Harbor contract — minutes") && mailArticle!.body.contains("4 to 3"),
+              "Files are brought in once: text, email and Word documents")
+    try check(try first.filter(\.added).allSatisfy { try desk.isConfidential($0.source) } && !(try desk.search("performance bond", nil, "sources", Narrow())).isEmpty,
+              "Brought-in files are confidential and searchable")
+
+    let about = try Backup.create(desk, backup, progress: { _ in })
+    try check(try Backup.inspect(backup).sources == about.sources && about.sources > 0, "Backups describe and verify themselves")
+    try FileManager.default.createDirectory(atPath: restoreRoot, withIntermediateDirectories: true)
+    try Backup.stage(restoreRoot, backup)
+    let keptFolder = try Backup.applyPending(restoreRoot)
+    let restored = try Desk(restoreRoot)
+    defer { restored.close() }
+    try check(!keptFolder.isEmpty && (try restored.articles()).count == about.sources && !(try restored.search("performance bond", nil, "sources", Narrow())).isEmpty,
+              "A backup restores the whole memory on another PC")
+    restored.close()
+
+    // ---- Live modes ------------------------------------------------------------------------
+    if CommandLine.arguments.contains("--pictures") {
+        try await ResearchLive.pictures(root)
+        if CommandLine.arguments.contains("--rest-wikidata") { return }
+    }
+    if CommandLine.arguments.contains("--records") { await ResearchLive.records(root) }
+    if CommandLine.arguments.contains("--open") { try await ResearchLive.open() }
+    if CommandLine.arguments.contains("--research") { await ResearchLive.research(root, check) }
+    if CommandLine.arguments.contains("--online") { try await ResearchLive.online(desk, check) }
+    if CommandLine.arguments.contains("--machine") { try await ModelsLive.machine() }
+    if CommandLine.arguments.contains("--embedding") {
+        try check(try await ModelsLive.embedding(desk, root), "Verified Hub weight download and local vector retrieval")
+    }
+    if CommandLine.arguments.contains("--model") { try await ResearchLive.model(desk, root, check) }
+    if CommandLine.arguments.contains("--trial") {
+        try await ModelsLive.trial()
+        return
+    }
+    if CommandLine.arguments.contains("--advisor") {
+        try await ModelsLive.advisor()
+        return
+    }
+    if CommandLine.arguments.contains("--followup-case") { try await ResearchLive.followUpCase() }
+    if CommandLine.arguments.contains("--media") { try await ModelsLive.media(root, check) }
+
+    // ---- 52 --------------------------------------------------------------------------------
+    desk.close()
+    db = nil
+    let reopened = try Desk(root)
+    db = reopened
+    try check(try reopened.cases().contains { $0.status == "Published" && $0.notes == "Reviewed copies" }, "Persistent archive")
+    reopened.close()
+    db = nil
+}
+
+do {
+    try await run()
+    if !todo.isEmpty {
+        FileHandle.standardError.write(Data("\(todo.count) checks are not implemented yet (TODO above); the run is incomplete.\n".utf8))
+        status = 2
+    }
+} catch let failed as CheckFailed {
+    FileHandle.standardError.write(Data("FAIL \(failed.name)\n".utf8))
+    status = 1
+} catch {
+    FileHandle.standardError.write(Data("FAIL \(errorMessage(error))\n".utf8))
+    status = 1
+}
+db?.close()
+remove(root)
+exit(status)

@@ -1,0 +1,43 @@
+The web:
+- web: Search the web. Argument: search words
+- news: Search worldwide news coverage from the last three months. Argument: search words
+- open: Read a web page and keep it as a citable source. Argument: a URL, or the number of a result
+- fetch: Re-read the original page of a stored report in full. Argument: source ID
+- archive: When the Internet Archive captured a page, for deleted or changed pages. Argument: a URL
+Newsroom memory:
+- search: Search everything the newsroom has stored, by words and meaning. Argument: what you are looking for
+- known: What the newsroom already knows about a name: sourced facts, other cases, older reporting. Argument: a name
+- read: Read a longer excerpt of a stored report. Argument: source ID
+- related: Find stored reporting similar to a report. Argument: source ID
+- timeline: Put matching stored reports in date order. Argument: search words
+- quotes: Find an exact phrase in stored reports. Argument: the phrase
+- statements: Find quoted statements by or about someone. Argument: a name
+- mentions: Find reports that name two subjects together. Argument: name one | name two
+- figures: Pull money amounts, percentages and counts from matching reports. Argument: search words
+- compare: Set two reports side by side to spot contradictions. Argument: ID | ID
+- leads: Story threads that several publishers share. Argument: any word
+- coverage: Count matching stored reports per publisher. Argument: search words
+- media: Read model observations on pictures or audio attached to a report. Argument: source ID
+Public records:
+- courts: Federal court opinions and orders. Argument: names or words
+- spending: Federal contracts and grants: who was paid, by which agency, how much. Argument: a company, agency or words
+- donations: Campaign contributions reported to the FEC, by donor or employer. Argument: a name or company
+- lobbying: Federal lobbying filings: who paid whom to lobby which offices. Argument: a company or lobbying firm
+- companies: Company registers worldwide (GLEIF) with parent companies, and SEC registrants. Argument: a company name
+- filings: Full text of SEC filings: annual reports, 8-Ks, proxies. Argument: words or a name
+- offshore: ICIJ Offshore Leaks (Panama, Paradise, Pandora Papers). Argument: a name
+- sanctions: Check a name against the US Treasury sanctions list. Argument: a name
+- nonprofits: US nonprofits and their tax filings (revenue, assets). Argument: an organization
+- rules: Federal Register rules and notices, regulations.gov dockets. Argument: words
+- government: Congressional hearings, reports, bills, Congressional Record, GAO reports. Argument: words
+- documents: Public documents on DocumentCloud and texts in the Internet Archive. Argument: words
+- history: Historic US newspapers, 1756 to 1963. Argument: words
+- ties: Documented relationships of a person or organization: jobs, boards, family, donations, owners. Argument: a name
+Background:
+- wiki: Encyclopedia background on a subject, kept as a citable source. Argument: a subject
+- profile: Structured facts on a person, company or place: roles, owners, dates, kept as a citable source. Argument: a name
+- domain: Who registered a website and when, kept as a citable source. Argument: a domain
+- place: Locate a place on the map. Argument: a place name
+- papers: Research papers (OpenAlex, PubMed, arXiv), abstracts kept as sources. Argument: search words
+Imagery:
+- images: Find freely licensed pictures of a person, place, organization or thing for the case board. Argument: a name

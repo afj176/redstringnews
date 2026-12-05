@@ -1,0 +1,368 @@
+// The records the interface shows. They mirror the C# records in windows/Newsroom (same names
+// and fields, lowerCamelCase) so RedStringNews/Core.swift can map NewsroomKit's types onto them.
+import Foundation
+
+public struct Article: Hashable, Sendable, Identifiable {
+    public var id: Int64, title: String, url: String, body: String, date: String
+    public init(id: Int64, title: String, url: String, body: String, date: String) {
+        self.id = id; self.title = title; self.url = url; self.body = body; self.date = date
+    }
+    /// "your files" for file: URLs, else the host without "www.".
+    public var domain: String {
+        if url.lowercased().hasPrefix("file:") { return "your files" }
+        return (URL(string: url)?.host ?? "").replacingOccurrences(of: "www.", with: "")
+    }
+    public static let missingURL = "https://unavailable.invalid/"
+}
+
+public struct Claim: Hashable, Sendable {
+    public var text: String, source: Int64, quote: String
+    public init(text: String, source: Int64, quote: String) { self.text = text; self.source = source; self.quote = quote }
+}
+
+public struct Subject: Hashable, Sendable {
+    public var name: String, kind: String, role: String
+    public init(name: String, kind: String, role: String) { self.name = name; self.kind = kind; self.role = role }
+}
+
+public struct Draft: Hashable, Sendable {
+    public var title: String, summary: String, claims: [Claim], openQuestion: String, subjects: [Subject]
+    public init(title: String, summary: String, claims: [Claim], openQuestion: String, subjects: [Subject] = []) {
+        self.title = title; self.summary = summary; self.claims = claims; self.openQuestion = openQuestion; self.subjects = subjects
+    }
+}
+
+public struct Person: Hashable, Sendable {
+    public var name: String, role: String, legal: String
+    public init(name: String, role: String, legal: String) { self.name = name; self.role = role; self.legal = legal }
+}
+
+public struct Spot: Hashable, Sendable {
+    public var x: Double, y: Double
+    public init(x: Double, y: Double) { self.x = x; self.y = y }
+}
+
+public struct CaseMeta: Hashable, Sendable {
+    public var states: [String], people: [Person], layout: [String: Spot]
+    public init(states: [String] = [], people: [Person] = [], layout: [String: Spot] = [:]) {
+        self.states = states; self.people = people; self.layout = layout
+    }
+    public func state(_ claim: Int) -> String { claim < states.count ? states[claim] : "unverified" }
+    public func verified(_ claims: Int) -> Int { (0..<max(0, claims)).filter { state($0) == "verified" }.count }
+    /// States padded to the claim count so one can be set.
+    public func withState(_ claim: Int, _ value: String, claims: Int) -> CaseMeta {
+        var m = self
+        var s = states
+        while s.count < claims { s.append("unverified") }
+        if claim < s.count { s[claim] = value }
+        m.states = s
+        return m
+    }
+}
+
+public struct CaseFile: Hashable, Sendable, Identifiable {
+    public var id: Int64, draft: Draft, status: String, notes: String, checks: Int, model: String, date: String, meta: CaseMeta
+    public init(id: Int64, draft: Draft, status: String, notes: String, checks: Int, model: String, date: String, meta: CaseMeta) {
+        self.id = id; self.draft = draft; self.status = status; self.notes = notes; self.checks = checks
+        self.model = model; self.date = date; self.meta = meta
+    }
+    public var factCheck: Int {
+        draft.claims.isEmpty ? 0 : 100 * meta.verified(draft.claims.count) / draft.claims.count
+    }
+    public var legalClear: Bool { meta.people.allSatisfy { $0.legal == "cleared" } }
+    public var checksDone: Int { checks.nonzeroBitCount }
+}
+
+public struct Figure: Hashable, Sendable {
+    public var id: Int64, caseId: Int64, name: String, kind: String, role: String
+    public var file: String, credit: String, license: String, page: String, origin: String, confirmed: Bool
+    public init(id: Int64, caseId: Int64, name: String, kind: String, role: String, file: String, credit: String,
+                license: String, page: String, origin: String, confirmed: Bool) {
+        self.id = id; self.caseId = caseId; self.name = name; self.kind = kind; self.role = role; self.file = file
+        self.credit = credit; self.license = license; self.page = page; self.origin = origin; self.confirmed = confirmed
+    }
+    public var hasPicture: Bool { !file.isEmpty && FileManager.default.fileExists(atPath: file) }
+}
+
+public struct Feed: Hashable, Sendable, Identifiable {
+    public var id: Int64, url: String, enabled: Bool, status: String
+    public init(id: Int64, url: String, enabled: Bool, status: String) { self.id = id; self.url = url; self.enabled = enabled; self.status = status }
+}
+
+public struct Run: Hashable, Sendable, Identifiable {
+    public var id: Int64, topic: String, model: String, state: String, trace: String, date: String
+    public init(id: Int64, topic: String, model: String, state: String, trace: String, date: String) {
+        self.id = id; self.topic = topic; self.model = model; self.state = state; self.trace = trace; self.date = date
+    }
+}
+
+public struct Exhibit: Hashable, Sendable, Identifiable {
+    public var id: Int64, source: Int64, file: String, description: String, model: String
+    public init(id: Int64, source: Int64, file: String, description: String, model: String) {
+        self.id = id; self.source = source; self.file = file; self.description = description; self.model = model
+    }
+    public var ext: String { (file as NSString).pathExtension.lowercased() }
+}
+
+public struct Lead: Hashable, Sendable {
+    public var anchor: String, sources: [Article], score: Double
+    public init(anchor: String, sources: [Article], score: Double) { self.anchor = anchor; self.sources = sources; self.score = score }
+}
+
+// MARK: memory
+
+public struct Hit: Hashable, Sendable {
+    public var kind: String, id: Int64, source: Int64, title: String, text: String, date: String, score: Double
+    public init(kind: String, id: Int64, source: Int64, title: String, text: String, date: String, score: Double) {
+        self.kind = kind; self.id = id; self.source = source; self.title = title; self.text = text; self.date = date; self.score = score
+    }
+}
+
+public struct Narrow: Hashable, Sendable {
+    public var kind: String, year: Int, caseId: Int64, trusted: Bool, confidential: Bool
+    public init(kind: String = "", year: Int = 0, caseId: Int64 = 0, trusted: Bool = false, confidential: Bool = true) {
+        self.kind = kind; self.year = year; self.caseId = caseId; self.trusted = trusted; self.confidential = confidential
+    }
+    public var isDefault: Bool { self == Narrow() }
+}
+
+public struct Holdings: Hashable, Sendable {
+    public var sources: Int, passages: Int, embedded: Int, facts: Int, actors: Int
+    public init(sources: Int = 0, passages: Int = 0, embedded: Int = 0, facts: Int = 0, actors: Int = 0) {
+        self.sources = sources; self.passages = passages; self.embedded = embedded; self.facts = facts; self.actors = actors
+    }
+}
+
+public struct Collection: Hashable, Sendable, Identifiable {
+    public var id: Int64, name: String, count: Int, created: String
+    public init(id: Int64, name: String, count: Int, created: String) { self.id = id; self.name = name; self.count = count; self.created = created }
+}
+
+public struct Kept: Hashable, Sendable, Identifiable {
+    public var id: Int64, collection: Int64, kind: String, ref: Int64, note: String, position: Int
+    public init(id: Int64, collection: Int64, kind: String, ref: Int64, note: String, position: Int) {
+        self.id = id; self.collection = collection; self.kind = kind; self.ref = ref; self.note = note; self.position = position
+    }
+}
+
+public struct Watch: Hashable, Sendable, Identifiable {
+    public var id: Int64, query: String, seen: Int64, created: String, fresh: Int
+    public init(id: Int64, query: String, seen: Int64, created: String, fresh: Int = 0) {
+        self.id = id; self.query = query; self.seen = seen; self.created = created; self.fresh = fresh
+    }
+}
+
+public struct Snapshot: Hashable, Sendable, Identifiable {
+    public var id: Int64, article: Int64, taken: String, sha256: String, file: String, archive: String
+    public init(id: Int64, article: Int64, taken: String, sha256: String, file: String, archive: String) {
+        self.id = id; self.article = article; self.taken = taken; self.sha256 = sha256; self.file = file; self.archive = archive
+    }
+}
+
+public struct PartyRow: Hashable, Sendable, Identifiable {
+    public var id: Int64, name: String, kind: String, facts: Int, sources: Int
+    public init(id: Int64, name: String, kind: String, facts: Int, sources: Int) {
+        self.id = id; self.name = name; self.kind = kind; self.facts = facts; self.sources = sources
+    }
+}
+
+public struct Fact: Hashable, Sendable, Identifiable {
+    public var id: Int64, subject: Int64, subjectName: String, subjectKind: String, relation: String
+    public var object: Int64, objectName: String, objectKind: String, value: String, date: String
+    public var source: Int64, quote: String, status: String, origin: String
+    public init(id: Int64, subject: Int64, subjectName: String, subjectKind: String, relation: String, object: Int64,
+                objectName: String, objectKind: String, value: String, date: String, source: Int64, quote: String,
+                status: String, origin: String) {
+        self.id = id; self.subject = subject; self.subjectName = subjectName; self.subjectKind = subjectKind
+        self.relation = relation; self.object = object; self.objectName = objectName; self.objectKind = objectKind
+        self.value = value; self.date = date; self.source = source; self.quote = quote; self.status = status; self.origin = origin
+    }
+    public var target: String { object > 0 ? objectName : value }
+    /// "{subject} {phrase} {target}" + " ({date})".
+    public var sentence: String {
+        let s = "\(subjectName) \(Fact.phrase(relation)) \(target)".trimmingCharacters(in: .whitespaces)
+        return s + (date.isEmpty ? "" : " (\(date))")
+    }
+    public static func phrase(_ relation: String) -> String {
+        Strings.shared.raw("relation." + relation) ?? relation.replacingOccurrences(of: "_", with: " ")
+    }
+    public static let relations = [
+        "works_for", "leads", "member_of", "appointed", "owns", "founded", "related_to", "associate_of", "paid",
+        "funded", "donated_to", "lobbied", "contracted_with", "approved", "decided", "regulates", "investigated",
+        "sued", "charged", "warned", "knew_of", "denied", "said", "met_with", "communicated_with", "located_in",
+        "part_of", "affected", "caused", "other",
+    ]
+    public static let objectKinds = ["person", "organization", "place", "thing", "event", "amount", "text"]
+    public static let subjectKinds = ["person", "organization", "place", "thing", "event"]
+}
+
+public struct Link: Hashable, Sendable, Identifiable {
+    public var id: Int64, caseId: Int64, kind: String, signature: String, title: String, detail: String
+    public var facts: [Int64], score: Double, status: String, created: String
+    public init(id: Int64, caseId: Int64, kind: String, signature: String, title: String, detail: String,
+                facts: [Int64], score: Double, status: String, created: String) {
+        self.id = id; self.caseId = caseId; self.kind = kind; self.signature = signature; self.title = title
+        self.detail = detail; self.facts = facts; self.score = score; self.status = status; self.created = created
+    }
+}
+
+public struct FollowUp: Hashable, Sendable, Identifiable {
+    public var id: Int64, caseId: Int64, link: Int64, question: String, tool: String, argument: String, status: String, result: String
+    public init(id: Int64, caseId: Int64, link: Int64, question: String, tool: String, argument: String, status: String, result: String) {
+        self.id = id; self.caseId = caseId; self.link = link; self.question = question; self.tool = tool
+        self.argument = argument; self.status = status; self.result = result
+    }
+    public var isOpen: Bool { status != "done" }
+}
+
+public struct Brought: Hashable, Sendable {
+    public var path: String, source: Int64, note: String, added: Bool
+    public init(path: String, source: Int64, note: String, added: Bool) { self.path = path; self.source = source; self.note = note; self.added = added }
+}
+
+public struct BackupContents: Hashable, Sendable {
+    public var created: String, machine: String, files: Int, bytes: Int64, sources: Int, facts: Int, cases: Int
+    public init(created: String, machine: String, files: Int, bytes: Int64, sources: Int, facts: Int, cases: Int) {
+        self.created = created; self.machine = machine; self.files = files; self.bytes = bytes
+        self.sources = sources; self.facts = facts; self.cases = cases
+    }
+}
+
+/// An item chosen on the Search tab: (kind, id).
+public struct Chosen: Hashable, Sendable {
+    public var kind: String, id: Int64
+    public init(kind: String, id: Int64) { self.kind = kind; self.id = id }
+}
+
+public struct ExportOptions: Hashable, Sendable {
+    public var sourceText: Bool, trustedOnly: Bool, confidential: Bool
+    public init(sourceText: Bool = true, trustedOnly: Bool = false, confidential: Bool = false) {
+        self.sourceText = sourceText; self.trustedOnly = trustedOnly; self.confidential = confidential
+    }
+}
+
+/// What an export would hold, for the counts line.
+public struct ExportCounts: Hashable, Sendable {
+    public var facts: Int, sources: Int, parties: Int, leftOut: Int
+    public init(facts: Int = 0, sources: Int = 0, parties: Int = 0, leftOut: Int = 0) {
+        self.facts = facts; self.sources = sources; self.parties = parties; self.leftOut = leftOut
+    }
+    public var isEmpty: Bool { facts == 0 && sources == 0 && parties == 0 }
+}
+
+public enum ExportFormat: String, CaseIterable, Sendable {
+    case pack, dossier, facts, timeline, citations, json, graph
+    public var name: String { str("export.format.\(rawValue).name") }
+    public var what: String { str("export.format.\(rawValue).what") }
+    public var ext: String {
+        switch self {
+        case .pack: return ".zip"
+        case .dossier, .citations: return ".md"
+        case .facts, .timeline: return ".csv"
+        case .json: return ".json"
+        case .graph: return ".graphml"
+        }
+    }
+}
+
+public struct Picture: Hashable, Sendable {
+    public var title: String, url: String, thumb: String, page: String, credit: String, license: String, origin: String
+    public init(title: String, url: String, thumb: String, page: String, credit: String, license: String, origin: String) {
+        self.title = title; self.url = url; self.thumb = thumb; self.page = page; self.credit = credit; self.license = license; self.origin = origin
+    }
+}
+
+// MARK: models
+
+public enum EngineState: Sendable { case stopped, loading, ready }
+
+public struct LocalModel: Hashable, Sendable, Identifiable {
+    public var path: String, title: String, publisher: String, origin: String, architecture: String
+    public var sizeLabel: String, quant: String, bytes: Int64, maxContext: Int64, chatTemplate: Bool
+    public var embedding: Bool, readable: Bool, projector: Bool, managed: Bool, kvBytesPerToken: Double
+    public var id: String { path }
+    public init(path: String, title: String, publisher: String, origin: String, architecture: String, sizeLabel: String,
+                quant: String, bytes: Int64, maxContext: Int64, chatTemplate: Bool, embedding: Bool, readable: Bool,
+                projector: Bool, managed: Bool, kvBytesPerToken: Double = 0) {
+        self.path = path; self.title = title; self.publisher = publisher; self.origin = origin
+        self.architecture = architecture; self.sizeLabel = sizeLabel; self.quant = quant; self.bytes = bytes
+        self.maxContext = maxContext; self.chatTemplate = chatTemplate; self.embedding = embedding
+        self.readable = readable; self.projector = projector; self.managed = managed; self.kvBytesPerToken = kvBytesPerToken
+    }
+}
+
+public struct Gpu: Hashable, Sendable {
+    public var name: String, memory: Int64, integrated: Bool
+    public init(name: String, memory: Int64, integrated: Bool) { self.name = name; self.memory = memory; self.integrated = integrated }
+}
+
+/// What the model runtime can use on this Mac.
+public struct MachineInfo: Hashable, Sendable {
+    public var backend: String, gpus: [Gpu], ram: Int64, sharedMemory: Bool, runtimeBuild: String
+    public var runtimeInstalled: Bool, runtimeDownloadMB: Int
+    public init(backend: String = "cpu", gpus: [Gpu] = [], ram: Int64 = 0, sharedMemory: Bool = false, runtimeBuild: String = "",
+                runtimeInstalled: Bool = true, runtimeDownloadMB: Int = 0) {
+        self.backend = backend; self.gpus = gpus; self.ram = ram; self.sharedMemory = sharedMemory
+        self.runtimeBuild = runtimeBuild; self.runtimeInstalled = runtimeInstalled; self.runtimeDownloadMB = runtimeDownloadMB
+    }
+    public var gpuMemory: Int64 { gpus.map(\.memory).max() ?? 0 }
+    public var gpuBackend: Bool { backend != "cpu" }
+}
+
+public struct HardwareTile: Hashable, Sendable {
+    public var kind: String, name: String, details: String, runsModels: Bool, meters: [String]
+    public init(kind: String, name: String, details: String, runsModels: Bool, meters: [String]) {
+        self.kind = kind; self.name = name; self.details = details; self.runsModels = runsModels; self.meters = meters
+    }
+}
+
+/// One sensor reading: per tile, per meter (value text, fraction 0…1 or nil), plus an extra line.
+public struct MeterReading: Hashable, Sendable {
+    public var text: String, fraction: Double?
+    public init(text: String, fraction: Double?) { self.text = text; self.fraction = fraction }
+}
+
+public struct HubRepo: Hashable, Sendable, Identifiable {
+    public var id: String, downloads: Int64, likes: Int64, updated: String, task: String
+    public init(id: String, downloads: Int64, likes: Int64, updated: String, task: String) {
+        self.id = id; self.downloads = downloads; self.likes = likes; self.updated = updated; self.task = task
+    }
+    public var owner: String { id.split(separator: "/").first.map(String.init) ?? "" }
+    public var name: String { id.split(separator: "/").dropFirst().joined(separator: "/") }
+}
+
+public struct Weight: Hashable, Sendable {
+    public var name: String, quant: String, bytes: Int64, parts: Int
+    public init(name: String, quant: String, bytes: Int64, parts: Int) { self.name = name; self.quant = quant; self.bytes = bytes; self.parts = parts }
+}
+
+public struct HubFiles: Hashable, Sendable {
+    public var weights: [Weight], projectors: [Weight]
+    public init(weights: [Weight] = [], projectors: [Weight] = []) { self.weights = weights; self.projectors = projectors }
+}
+
+public struct TrialResult: Hashable, Sendable {
+    public var model: String, found: Int, total: Int, invented: Int, facts: Int, exactQuotes: Int, seconds: Double, when: String
+    public init(model: String, found: Int, total: Int, invented: Int, facts: Int, exactQuotes: Int, seconds: Double, when: String) {
+        self.model = model; self.found = found; self.total = total; self.invented = invented; self.facts = facts
+        self.exactQuotes = exactQuotes; self.seconds = seconds; self.when = when
+    }
+    /// Trial.Result.ExactPercent: `Math.Round(100.0 * ExactQuotes / Facts)` (half to even), 0 without facts.
+    public var exactPercent: Int {
+        facts == 0 ? 0 : Int((100.0 * Double(exactQuotes) / Double(facts)).rounded(.toNearestOrEven))
+    }
+}
+
+/// One Recommended-tab tier pick.
+public struct TierPick: Hashable, Sendable {
+    public var key: String, family: String, quant: String, estimate: Int64
+    public var repo: String, file: String, publisher: String, bytes: Int64, resolved: Bool, installedPath: String
+    /// The family's search term (Advisor.Family.Search), used by "Find it on Discover".
+    public var search: String
+    public init(key: String, family: String, quant: String, estimate: Int64, repo: String = "", file: String = "",
+                publisher: String = "", bytes: Int64 = 0, resolved: Bool = false, installedPath: String = "", search: String = "") {
+        self.key = key; self.family = family; self.quant = quant; self.estimate = estimate; self.repo = repo
+        self.file = file; self.publisher = publisher; self.bytes = bytes; self.resolved = resolved; self.installedPath = installedPath
+        self.search = search
+    }
+}

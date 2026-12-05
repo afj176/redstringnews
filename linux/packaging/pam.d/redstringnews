@@ -1,0 +1,4 @@
+# PAM configuration for Red String News: unlocking the newsroom asks for the user's own
+# password (pam_unix via unix_chkpwd), or a fingerprint when common-auth includes pam_fprintd.
+# Install as /etc/pam.d/redstringnews. Only "auth" is used; the app opens no session.
+@include common-auth

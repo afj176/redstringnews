@@ -1,0 +1,10 @@
+[workspace]
+resolver = "2"
+members = ["newsroom", "redstring", "checks"]
+
+[workspace.package]
+edition = "2024"
+
+[profile.release]
+lto = "thin"
+codegen-units = 4

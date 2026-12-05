@@ -1,0 +1,39 @@
+# Parity: one product, three native apps
+
+Red String News ships as three separate native apps that must look and behave the same:
+
+| Platform | Folder | Language and toolkit |
+|---|---|---|
+| Windows | `windows/` | C# (.NET 10), WinUI 3 |
+| macOS | `macos/` | Swift, SwiftUI with AppKit where needed |
+| Linux | `linux/` | Rust, GTK 4 with the app's own CSS (no system theme) |
+
+Each app is written in its own language and shares no code with the others. What they share is this folder. Anything here is the single source of truth. Each app either loads it at build time or follows it exactly.
+
+| Path | What it is | How the apps use it |
+|---|---|---|
+| `design/tokens.json` | Colours, fonts, sizes, spacing, radii, control states | Generated into each app's theme. Never hard-code a colour. |
+| `strings/en.json` | Every visible word in the interface | Loaded by macOS and Linux. Windows is the reference the file was taken from. |
+| `prompts/*.txt` | Every prompt, system message and tool description sent to a model | Embedded byte-for-byte. A model must see the same words on every OS. |
+| `schema/desk.sql` | The SQLite database | Created identically, so a backup made on one OS restores on another. |
+| `fixtures/` | The sample case, the test story and the check data | Loaded as-is. |
+| `spec/*.md` | Exact behaviour: data, models, research, interface, checks | Followed exactly. |
+
+## Rules
+
+1. **Windows is the reference.** If Windows changes, the same change goes into `shared/`, macOS and Linux in the same pull request. A pull request that changes behaviour on one platform only is incomplete.
+2. **Same words and same numbers.** Text, limits, thresholds, scoring formulas, pacing intervals, User-Agent strings and file formats come from `shared/` or the spec, never from memory.
+3. **Same data.** Same database schema, same settings keys, same backup and export formats, same folder layout (adjusted only for where each OS keeps app data).
+4. **Same checks.** Every app has a check runner that prints the same `PASS <name>` lines in the same order (`spec/checks.md`). CI runs all three on every pull request.
+5. **Native where the OS differs, same in what the user sees.** Platform services are swapped for their native equivalents and keep the same behaviour:
+
+| Area | Windows | macOS | Linux |
+|---|---|---|---|
+| Notification area | Shell tray icon | Menu bar extra | StatusNotifierItem (tray) |
+| Lock | Windows Hello | Touch ID or the login password (LocalAuthentication) | The account password (PAM) |
+| File encryption | EFS | Data protection keychain key plus encrypted files | An encrypted folder keyed to the user keyring (libsecret) |
+| Text in scans | Windows.Media.Ocr | Vision framework | Tesseract, when installed |
+| Model runtime | llama.cpp CUDA / Vulkan / CPU | llama.cpp Metal | llama.cpp CUDA / Vulkan / CPU |
+| Data folder | `%LOCALAPPDATA%\RedStringNews` | `~/Library/Application Support/RedStringNews` | `$XDG_DATA_HOME/RedStringNews` (`~/.local/share/RedStringNews`) |
+
+When a native equivalent cannot match exactly, `spec/` records the difference and why. Nothing differs silently.

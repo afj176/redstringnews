@@ -1,0 +1,1994 @@
+//! The one place the interface calls into the core crate (`newsroom`).
+//!
+//! Everything the pages need from the core goes through these functions, callable from any
+//! thread. Where `newsroom::` already offers the call it is used; otherwise the function has
+//! the signature the interface needs and a body that returns empty data or an "available
+//! soon" error, marked `// CORE:` so it can be wired later.
+
+#![allow(dead_code)]
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+
+use std::sync::{Arc, Mutex, OnceLock};
+
+pub type Res<T> = Result<T, String>;
+
+pub use newsroom::desk::{Person, Picture, Spot};
+use newsroom::desk::{self as nd, Desk};
+
+/// Cancellation token shared with background work.
+#[derive(Clone, Default)]
+pub struct Cancel(pub newsroom::Cancel);
+
+impl Cancel {
+    pub fn new() -> Self {
+        Cancel(newsroom::Cancel::new())
+    }
+    pub fn cancel(&self) {
+        self.0.cancel()
+    }
+    pub fn is_cancelled(&self) -> bool {
+        self.0.is_cancelled()
+    }
+    /// Err("cancelled") once cancelled.
+    pub fn check(&self) -> Res<()> {
+        if self.is_cancelled() { Err(CANCELLED.into()) } else { Ok(()) }
+    }
+}
+
+pub const CANCELLED: &str = "\u{0}cancelled";
+
+pub type Report<'a> = &'a (dyn Fn(&str) + Send + Sync);
+
+fn soon<T>() -> Res<T> {
+    Err("Available soon.".into())
+}
+
+// ---- data types (mirroring windows/Newsroom records) ----------------------------------
+
+#[derive(Clone, Debug, Default)]
+pub struct Article {
+    pub id: i64,
+    pub title: String,
+    pub url: String,
+    pub body: String,
+    pub date: String,
+}
+
+impl Article {
+    pub fn domain(&self) -> String {
+        crate::fmt::domain(&self.url)
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Claim {
+    pub text: String,
+    pub source: i64,
+    pub quote: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Subject {
+    pub name: String,
+    pub kind: String,
+    pub role: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Draft {
+    pub title: String,
+    pub summary: String,
+    pub claims: Vec<Claim>,
+    pub open_question: String,
+    pub subjects: Vec<Subject>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Figure {
+    pub id: i64,
+    pub case_id: i64,
+    pub name: String,
+    pub kind: String,
+    pub role: String,
+    pub file: String,
+    pub credit: String,
+    pub license: String,
+    pub page: String,
+    pub origin: String,
+    pub confirmed: bool,
+}
+
+impl Figure {
+    pub fn has_picture(&self) -> bool {
+        !self.file.is_empty() && Path::new(&self.file).exists()
+    }
+}
+
+
+
+#[derive(Clone, Debug, Default)]
+pub struct CaseMeta {
+    pub states: Vec<String>,
+    pub people: Vec<Person>,
+    pub layout: Vec<(String, Spot)>,
+}
+
+impl CaseMeta {
+    pub fn state(&self, claim: usize) -> String {
+        self.states.get(claim).cloned().unwrap_or_else(|| "unverified".into())
+    }
+    pub fn verified(&self, claims: usize) -> usize {
+        (0..claims).filter(|i| self.state(*i) == "verified").count()
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct CaseFile {
+    pub id: i64,
+    pub draft: Draft,
+    pub status: String,
+    pub notes: String,
+    pub checks: i32,
+    pub model: String,
+    pub date: String,
+    pub meta: CaseMeta,
+}
+
+impl CaseFile {
+    pub fn fact_check(&self) -> i64 {
+        let n = self.draft.claims.len();
+        if n == 0 { 0 } else { (100 * self.meta.verified(n) / n) as i64 }
+    }
+    pub fn legal_clear(&self) -> bool {
+        self.meta.people.iter().all(|p| p.legal == "cleared")
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Feed {
+    pub id: i64,
+    pub url: String,
+    pub enabled: bool,
+    pub status: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Run {
+    pub id: i64,
+    pub topic: String,
+    pub model: String,
+    pub state: String,
+    pub trace: String,
+    pub date: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Exhibit {
+    pub id: i64,
+    pub source: i64,
+    pub file: String,
+    pub description: String,
+    pub model: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Lead {
+    pub anchor: String,
+    pub sources: Vec<Article>,
+    pub score: f64,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Holdings {
+    pub sources: i64,
+    pub passages: i64,
+    pub embedded: i64,
+    pub facts: i64,
+    pub parties: i64,
+    pub confidential: i64,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Hit {
+    pub kind: String,
+    pub id: i64,
+    pub source: i64,
+    pub title: String,
+    pub text: String,
+    pub date: String,
+    pub score: f64,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Narrow {
+    pub kind: String,
+    pub year: i32,
+    pub case_id: i64,
+    pub trusted: bool,
+    pub confidential: bool,
+}
+
+impl Default for Narrow {
+    fn default() -> Self {
+        Narrow { kind: String::new(), year: 0, case_id: 0, trusted: false, confidential: true }
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Collection {
+    pub id: i64,
+    pub name: String,
+    pub count: i64,
+    pub created: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Kept {
+    pub id: i64,
+    pub collection: i64,
+    pub kind: String,
+    pub reference: i64,
+    pub note: String,
+    pub position: i64,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Watch {
+    pub id: i64,
+    pub query: String,
+    pub seen: i64,
+    pub created: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Snapshot {
+    pub id: i64,
+    pub article: i64,
+    pub taken: String,
+    pub sha256: String,
+    pub file: String,
+    pub archive: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct PartyRow {
+    pub id: i64,
+    pub name: String,
+    pub kind: String,
+    pub facts: i64,
+    pub sources: i64,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Fact {
+    pub id: i64,
+    pub subject: i64,
+    pub subject_name: String,
+    pub subject_kind: String,
+    pub relation: String,
+    pub object: i64,
+    pub object_name: String,
+    pub object_kind: String,
+    pub value: String,
+    pub date: String,
+    pub source: i64,
+    pub quote: String,
+    pub status: String,
+    /// `model`, `record` or `editor`.
+    pub origin: String,
+}
+
+impl Fact {
+    /// "{subject} {phrase} {object}" with the date in brackets when known (Fact.Sentence).
+    pub fn sentence(&self) -> String {
+        let phrase = crate::shared::t(&format!("relation.{}", self.relation));
+        let obj = if self.object_name.is_empty() { &self.value } else { &self.object_name };
+        let mut s = format!("{} {} {}", self.subject_name, phrase, obj);
+        if !self.date.is_empty() {
+            s.push_str(&format!(" ({})", self.date));
+        }
+        s
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Link {
+    pub id: i64,
+    pub case_id: i64,
+    pub kind: String,
+    pub title: String,
+    pub detail: String,
+    pub score: f64,
+    pub status: String,
+    pub facts: Vec<i64>,
+    /// `kind:a-b` (actor ids of the two ends for chains).
+    pub signature: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct FollowUp {
+    pub id: i64,
+    pub case_id: i64,
+    pub link: i64,
+    pub question: String,
+    pub tool: String,
+    pub argument: String,
+    pub result: String,
+    pub done: bool,
+}
+
+/// A fact back in play (Desk.Resurfaced).
+#[derive(Clone, Debug, Default)]
+pub struct Resurfaced {
+    pub case_id: i64,
+    pub case_title: String,
+    pub fact: Fact,
+    pub domain: String,
+}
+
+
+#[derive(Clone, Debug, Default)]
+pub struct Brought {
+    pub path: String,
+    pub source: i64,
+    pub note: String,
+    pub added: bool,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct BackupContents {
+    pub created: String,
+    pub machine: String,
+    pub files: i64,
+    pub bytes: i64,
+    pub sources: i64,
+    pub facts: i64,
+    pub cases: i64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ExportOptions {
+    pub source_text: bool,
+    pub trusted_only: bool,
+    pub confidential: bool,
+}
+
+/// What an export would contain (Exports.Gather).
+#[derive(Clone, Debug, Default)]
+pub struct Bundle {
+    pub inner: Option<Arc<newsroom::exports::Bundle>>,
+    pub title: String,
+    pub facts: i64,
+    pub sources: i64,
+    pub parties: i64,
+    pub left_out: i64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum EngineState {
+    #[default]
+    Idle,
+    Loading,
+    Ready,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct GgufInfo {
+    pub architecture: String,
+    pub size_label: String,
+    pub context_length: i64,
+    pub has_template: bool,
+    pub is_embedding: bool,
+    pub readable: bool,
+    /// KV-cache bytes per token of context.
+    pub kv_per_token: i64,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct LocalModel {
+    pub path: String,
+    pub title: String,
+    pub publisher: String,
+    pub origin: String,
+    pub quant: String,
+    pub bytes: i64,
+    pub managed: bool,
+    pub info: Option<GgufInfo>,
+    pub projectors: Vec<String>,
+}
+
+impl LocalModel {
+    pub fn is_embedding(&self) -> bool {
+        self.info.as_ref().map(|i| i.is_embedding).unwrap_or(false)
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Gpu {
+    pub name: String,
+    pub memory: i64,
+    pub integrated: bool,
+}
+
+/// The runtime's view of this machine (Machine.cs).
+#[derive(Clone, Debug, Default)]
+pub struct Machine {
+    pub backend: String,
+    pub gpus: Vec<Gpu>,
+    pub ram: i64,
+    pub shared_memory: bool,
+}
+
+impl Machine {
+    pub fn gpu_memory(&self) -> i64 {
+        self.gpus.iter().map(|g| g.memory).sum()
+    }
+    pub fn is_gpu(&self) -> bool {
+        self.backend != "CPU" && !self.backend.is_empty()
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Processor {
+    pub name: String,
+    pub performance: i64,
+    pub efficient: i64,
+    pub threads: i64,
+    pub cache: i64,
+    pub arch: String,
+    pub features: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum AdapterKind {
+    #[default]
+    Gpu,
+    Npu,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Adapter {
+    pub name: String,
+    pub kind: AdapterKind,
+    pub id: i64,
+    pub dedicated: i64,
+    pub shared: i64,
+    pub integrated: bool,
+    pub driver: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct AdapterReading {
+    pub load: Option<f64>,
+    pub dedicated: Option<i64>,
+    pub shared: Option<i64>,
+    pub temperature: Option<f64>,
+    pub watts: Option<f64>,
+    pub watt_limit: Option<f64>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Reading {
+    pub cpu: Option<f64>,
+    pub ram_used: i64,
+    pub ram_total: i64,
+    pub adapters: HashMap<i64, AdapterReading>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct HubRepo {
+    pub id: String,
+    pub downloads: i64,
+    pub likes: i64,
+    pub updated: String,
+    pub task: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Part {
+    pub name: String,
+    pub bytes: i64,
+    pub hash: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Weight {
+    pub name: String,
+    pub revision: String,
+    pub parts: Vec<Part>,
+}
+
+impl Weight {
+    pub fn bytes(&self) -> i64 {
+        self.parts.iter().map(|p| p.bytes).sum()
+    }
+    pub fn quant(&self) -> String {
+        quant_of(&self.name)
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct HubFiles {
+    pub weights: Vec<Weight>,
+    pub projectors: Vec<Weight>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct StreamStats {
+    pub tokens_per_second: f64,
+    pub tokens: i64,
+    pub first_token_ms: f64,
+    pub load_seconds: f64,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct TrialResult {
+    pub model: String,
+    pub found: i64,
+    pub total: i64,
+    pub invented: i64,
+    pub facts: i64,
+    pub exact_quotes: i64,
+    pub seconds: f64,
+    pub when: String,
+}
+
+/// One advisor tier (Quick, Balanced, Best) for this machine.
+#[derive(Clone, Debug, Default)]
+pub struct Pick {
+    pub key: String,
+    pub family: String,
+    pub search: String,
+    pub quant: String,
+    pub estimate: i64,
+    pub strength: String,
+}
+
+/// A resolved download for a pick.
+#[derive(Clone, Debug, Default)]
+pub struct Resolved {
+    pub repo: String,
+    pub publisher: String,
+    pub weight: Weight,
+    pub projector: Option<Weight>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Verdict {
+    Gpu,
+    Shared,
+    Cpu,
+    TooLarge,
+}
+
+// ---- the session ----------------------------------------------------------------------
+
+static DESK: Mutex<Option<Desk>> = Mutex::new(None);
+
+/// Runs `f` with the open desk.
+fn with_desk<T>(f: impl FnOnce(&Desk) -> newsroom::Result<T>) -> Res<T> {
+    let g = DESK.lock().unwrap_or_else(|e| e.into_inner());
+    match g.as_ref() {
+        Some(d) => f(d).map_err(|e| match e {
+            newsroom::Error::Cancelled => CANCELLED.to_string(),
+            e => e.to_string(),
+        }),
+        None => Err("The newsroom is not open.".into()),
+    }
+}
+
+/// A read that shows nothing when it fails.
+fn read<T: Default>(f: impl FnOnce(&Desk) -> newsroom::Result<T>) -> T {
+    with_desk(f).unwrap_or_default()
+}
+
+fn art(a: nd::Article) -> Article {
+    Article { id: a.id, title: a.title, url: a.url, body: a.body, date: a.date }
+}
+
+fn case_of(c: nd::CaseFile) -> CaseFile {
+    CaseFile {
+        id: c.id,
+        draft: Draft {
+            title: c.draft.title,
+            summary: c.draft.summary,
+            claims: c.draft.claims.into_iter().map(|k| Claim { text: k.text, source: k.source, quote: k.quote }).collect(),
+            open_question: c.draft.open_question,
+            subjects: c.draft.subjects.unwrap_or_default().into_iter().map(|s| Subject { name: s.name, kind: s.kind, role: s.role }).collect(),
+        },
+        status: c.status,
+        notes: c.notes,
+        checks: c.checks,
+        model: c.model,
+        date: c.date,
+        meta: CaseMeta { states: c.meta.states, people: c.meta.people, layout: c.meta.layout },
+    }
+}
+
+fn figure(f: nd::Figure) -> Figure {
+    Figure {
+        id: f.id,
+        case_id: f.case,
+        name: f.name,
+        kind: f.kind,
+        role: f.role,
+        file: f.file,
+        credit: f.credit,
+        license: f.license,
+        page: f.page,
+        origin: f.origin,
+        confirmed: f.confirmed,
+    }
+}
+
+fn fact_of(f: newsroom::memory::Fact) -> Fact {
+    Fact {
+        id: f.id,
+        subject: f.subject,
+        subject_name: f.subject_name,
+        subject_kind: f.subject_kind,
+        relation: f.relation,
+        object: f.object,
+        object_name: f.object_name,
+        object_kind: f.object_kind,
+        value: f.value,
+        date: f.date,
+        source: f.source,
+        quote: f.quote,
+        status: f.status,
+        origin: f.origin,
+    }
+}
+
+fn party_row(p: newsroom::holdings::PartyRow) -> PartyRow {
+    PartyRow { id: p.id, name: p.name, kind: p.kind, facts: p.facts as i64, sources: p.sources as i64 }
+}
+
+fn contents(c: newsroom::backup::Contents) -> BackupContents {
+    BackupContents { created: c.created, machine: c.machine, files: c.files as i64, bytes: c.bytes, sources: c.sources as i64, facts: c.facts as i64, cases: c.cases as i64 }
+}
+
+struct State {
+    root: PathBuf,
+    settings: HashMap<String, String>,
+}
+
+static STATE: OnceLock<Mutex<State>> = OnceLock::new();
+static CHANGED: OnceLock<Mutex<Vec<Box<dyn Fn() + Send + Sync>>>> = OnceLock::new();
+
+fn state() -> std::sync::MutexGuard<'static, State> {
+    STATE
+        .get_or_init(|| Mutex::new(State { root: PathBuf::new(), settings: HashMap::new() }))
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+}
+
+/// The newsroom folder: `REDSTRING_HOME` if set and not empty, else `$XDG_DATA_HOME/RedStringNews`.
+pub fn newsroom_folder() -> PathBuf {
+    if let Ok(h) = std::env::var("REDSTRING_HOME") {
+        if !h.is_empty() {
+            return PathBuf::from(h);
+        }
+    }
+    let base = std::env::var("XDG_DATA_HOME")
+        .ok()
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".local").join("share"));
+    base.join("RedStringNews")
+}
+
+pub fn root() -> PathBuf {
+    state().root.clone()
+}
+
+/// Backup.ApplyPending(root): the path of the kept previous data, or empty.
+pub fn backup_apply_pending(root: &Path) -> String {
+    newsroom::backup::apply_pending(root).unwrap_or_else(|e| format!("{e}"))
+}
+
+/// Protection.ApplyPending(root): a note, or empty.
+pub fn protection_apply_pending(root: &Path) -> String {
+    newsroom::protection::apply_pending(root)
+}
+
+/// Opens the desk and the models for this newsroom folder.
+pub fn open(root: &Path) -> Res<()> {
+    state().root = root.to_path_buf();
+    let d = Desk::open(root).map_err(|e| e.to_string())?;
+    // Settings changed before the desk opened go into it now.
+    let early: Vec<(String, String)> = state().settings.drain().collect();
+    for (k, v) in early {
+        let _ = d.set(&k, &v);
+    }
+    d.set_embedder(Box::new(newsroom::models::ModelsEmbedder::new(root)));
+    *DESK.lock().unwrap_or_else(|e| e.into_inner()) = Some(d);
+    open_models(root);
+    Ok(())
+}
+
+/// Disposes the desk and the models.
+pub fn close() {
+    *DESK.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    close_models();
+}
+
+pub fn setting(key: &str) -> String {
+    match with_desk(|d| d.setting(key)) {
+        Ok(v) => v,
+        Err(_) => state().settings.get(key).cloned().unwrap_or_default(),
+    }
+}
+
+/// A setting, or `fallback` when it was never set.
+pub fn setting_or(key: &str, fallback: &str) -> String {
+    match with_desk(|d| d.setting_or(key, fallback)) {
+        Ok(v) => v,
+        Err(_) => state().settings.get(key).cloned().unwrap_or_else(|| fallback.to_string()),
+    }
+}
+
+pub fn set_setting(key: &str, value: &str) {
+    if with_desk(|d| d.set(key, value)).is_err() {
+        state().settings.insert(key.to_string(), value.to_string());
+    }
+}
+
+/// Research.SecContact.
+pub fn set_sec_contact(contact: &str) {
+    newsroom::research::set_sec_contact(contact);
+}
+
+/// models.Changed: raised from any thread when the engine or downloads change.
+pub fn on_models_changed(f: Box<dyn Fn() + Send + Sync>) {
+    CHANGED.get_or_init(|| Mutex::new(Vec::new())).lock().unwrap().push(f);
+}
+
+pub fn clear_models_changed() {
+    if let Some(m) = CHANGED.get() {
+        m.lock().unwrap().clear();
+    }
+}
+
+fn raise_changed() {
+    if let Some(m) = CHANGED.get() {
+        for f in m.lock().unwrap().iter() {
+            f();
+        }
+    }
+}
+
+// ---- desk: wire, cases, runs ----------------------------------------------------------
+
+pub fn articles() -> Vec<Article> {
+    read(|d| d.articles()).into_iter().map(art).collect()
+}
+
+pub fn article(id: i64) -> Option<Article> {
+    read(|d| d.article_by_id(id)).map(art)
+}
+
+pub fn cases() -> Vec<CaseFile> {
+    read(|d| d.cases()).into_iter().map(case_of).collect()
+}
+
+pub fn case(id: i64) -> Option<CaseFile> {
+    cases().into_iter().find(|c| c.id == id)
+}
+
+/// Index.Leads(articles).
+pub fn leads(articles: &[Article]) -> Vec<Lead> {
+    let rows: Vec<nd::Article> = articles.iter().map(art_to).collect();
+    newsroom::wire::leads(&rows).into_iter().map(|l| Lead { anchor: l.anchor, sources: l.sources.into_iter().map(art).collect(), score: l.score }).collect()
+}
+
+/// Index.Search(scope, query, limit).
+pub fn search_articles(scope: &[Article], query: &str, limit: usize) -> Vec<Article> {
+    let rows: Vec<nd::Article> = scope.iter().map(art_to).collect();
+    newsroom::wire::search(&rows, query, limit).into_iter().map(art).collect()
+}
+
+pub fn feeds() -> Vec<Feed> {
+    read(|d| d.feeds()).into_iter().map(|f| Feed { id: f.id, url: f.url, enabled: f.enabled, status: f.status }).collect()
+}
+
+pub fn feed_enabled(id: i64, on: bool) {
+    let _ = with_desk(|d| d.feed_enabled(id, on));
+}
+
+pub fn remove_feed(id: i64) {
+    let _ = with_desk(|d| d.remove_feed(id));
+}
+
+pub fn add_feed(url: &str) -> Res<()> {
+    with_desk(|d| d.add_feed(url))
+}
+
+pub fn holdings() -> Holdings {
+    let h = with_desk(|d| d.holdings()).ok();
+    let conf = read(|d| d.confidential().map(|s| s.len() as i64));
+    match h {
+        Some(h) => Holdings {
+            sources: h.sources as i64,
+            passages: h.passages as i64,
+            embedded: h.embedded as i64,
+            facts: h.facts as i64,
+            parties: h.actors as i64,
+            confidential: conf,
+        },
+        None => Holdings::default(),
+    }
+}
+
+/// desk.AddArticle → true when added, false when already on the wire.
+pub fn add_article(title: &str, url: &str, body: &str, date: &str) -> Res<bool> {
+    with_desk(|d| d.add_article(title, url, body, date))
+}
+
+/// Wire.Refresh → number of new articles.
+pub fn wire_refresh(report: Report, cancel: &Cancel) -> Res<i64> {
+    cancel.check()?;
+    let d = worker_desk()?;
+    newsroom::wire::refresh(&d, &|s| report(s), &cancel.0).map(|n| n as i64).map_err(err)
+}
+
+/// Wire.Extract(url) → body.
+pub fn wire_extract(url: &str, cancel: &Cancel) -> Res<String> {
+    newsroom::wire::extract(url, &cancel.0).map_err(err)
+}
+
+/// Discovery.Sweep.
+pub fn discovery_sweep(report: Report, cancel: &Cancel) -> Res<()> {
+    with_worker(|d, m| newsroom::discovery::sweep(d, m, &|s| report(s), &cancel.0))
+}
+
+pub fn runs() -> Vec<Run> {
+    read(|d| d.runs())
+        .into_iter()
+        .map(|r| Run { id: r.id, topic: r.topic, model: r.model, state: r.state, trace: r.trace, date: r.date })
+        .collect()
+}
+
+/// Investigator.Investigate → case id.
+pub fn investigate(topic: &str, model: &str, report: Report, cancel: &Cancel) -> Res<i64> {
+    with_worker(|d, m| newsroom::investigator::Investigator::new(d, m).investigate(topic, model, &|s| report(s), &cancel.0))
+}
+
+/// Investigator.ReadWire(n) → reports read.
+pub fn read_wire(n: i64, model: &str, report: Report, cancel: &Cancel) -> Res<i64> {
+    with_worker(|d, m| newsroom::investigator::Investigator::new(d, m).read_wire(n, model, &|s| report(s), &cancel.0)).map(|n| n as i64)
+}
+
+/// Sample.Load → case id.
+pub fn sample_load() -> Res<i64> {
+    with_desk(newsroom::sample::load)
+}
+
+pub fn sample_remove() -> Res<()> {
+    with_desk(newsroom::sample::remove)
+}
+
+/// The model marker the sample case carries.
+pub fn sample_marker() -> String {
+    newsroom::sample::MODEL.into()
+}
+
+pub fn transition(id: i64, status: &str) -> Res<()> {
+    with_desk(|d| d.transition(id, status))
+}
+
+pub fn review(id: i64, notes: &str, mask: i32) -> Res<()> {
+    with_desk(|d| d.review(id, notes, mask))
+}
+
+pub fn save_meta(id: i64, meta: &CaseMeta) -> Res<()> {
+    let m = nd::CaseMeta { states: meta.states.clone(), people: meta.people.clone(), layout: meta.layout.clone() };
+    with_desk(|d| d.save_meta(id, &m))
+}
+
+pub fn revise(id: i64, title: &str, summary: &str, question: &str, claims: &[String]) -> Res<()> {
+    let refs: Vec<&str> = claims.iter().map(|s| s.as_str()).collect();
+    with_desk(|d| {
+        let Some(c) = d.cases()?.into_iter().find(|c| c.id == id) else { return Ok(()) };
+        d.revise(&c, title, summary, question, &refs)
+    })
+}
+
+pub fn figures(case: i64) -> Vec<Figure> {
+    read(|d| d.figures(case)).into_iter().map(figure).collect()
+}
+
+pub fn all_figures() -> Vec<Figure> {
+    let ids: Vec<i64> = read(|d| d.cases()).into_iter().map(|c| c.id).collect();
+    ids.into_iter().flat_map(figures).collect()
+}
+
+pub fn add_figure(case: i64, name: &str, kind: &str, role: &str) -> Res<()> {
+    with_desk(|d| d.add_figure(case, name, kind, role))
+}
+
+pub fn remove_figure(case: i64, name: &str) -> Res<()> {
+    with_desk(|d| d.remove_figure(case, name))
+}
+
+pub fn set_picture(case: i64, name: &str, file: &str, picture: Option<&Picture>, confirmed: bool) -> Res<()> {
+    with_desk(|d| d.set_picture(case, name, file, picture, confirmed))
+}
+
+pub fn confirm_figure(case: i64, name: &str) -> Res<()> {
+    with_desk(|d| d.confirm_figure(case, name))
+}
+
+pub fn exhibits(article: i64) -> Vec<Exhibit> {
+    read(|d| d.exhibits())
+        .into_iter()
+        .filter(|e| e.source == article)
+        .map(|e| Exhibit { id: e.id, source: e.source, file: e.file, description: e.description, model: e.model })
+        .collect()
+}
+
+/// desk.Exhibit(source, file, description, model) → true when new.
+pub fn exhibit(source: i64, file: &str, description: &str, model: &str) -> Res<bool> {
+    with_desk(|d| {
+        let existed = d.exhibits()?.iter().any(|e| e.source == source && e.file == file);
+        d.exhibit(source, file, description, model)?;
+        Ok(!existed)
+    })
+}
+
+/// Copies a picked file into `media/` named by its SHA-256 (via a `.part` temp file).
+pub fn keep_media(path: &Path) -> Res<String> {
+    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+    let ext = path.extension().map(|e| format!(".{}", e.to_string_lossy().to_lowercase())).unwrap_or_default();
+    let media = root().join("media");
+    std::fs::create_dir_all(&media).map_err(|e| e.to_string())?;
+    let target = media.join(format!("{}{ext}", newsroom::sha256_hex(&bytes)));
+    if !target.exists() {
+        // Atomic (temp file + rename), encrypted when the newsroom's files are.
+        newsroom::protection::write_file(&root(), &target, &bytes).map_err(err)?;
+    }
+    Ok(target.to_string_lossy().to_string())
+}
+
+/// The bytes of one of the newsroom's files (pictures, exhibits, kept copies), decrypted when
+/// the newsroom's files are encrypted.
+pub fn media_bytes(file: &str) -> Res<Vec<u8>> {
+    newsroom::protection::read_file(&root(), Path::new(file)).map_err(err)
+}
+
+/// A path another app can open for one of the newsroom's files (a private decrypted copy when
+/// the file is encrypted).
+pub fn readable_copy(file: &str) -> Res<PathBuf> {
+    newsroom::protection::readable_copy(&root(), Path::new(file)).map_err(err)
+}
+
+/// Removes decrypted copies opened in other apps during the last run.
+pub fn clear_open_copies() {
+    newsroom::protection::clear_open_copies();
+}
+
+/// Models.Describe for an exhibit file → the model's observation.
+pub fn describe_exhibit(file: &str, model: &str, cancel: &Cancel) -> Res<String> {
+    let data = media_bytes(file)?;
+    let media = newsroom::research::sniff(&data).map(String::from).unwrap_or_else(|| media_type_of(file));
+    with_models(|m| {
+        m.ready(model, &|_| {}, &cancel.0, false)?;
+        m.describe(&media, &data, &cancel.0)
+    })
+}
+
+/// The copilot's answer for a case.
+pub fn copilot(case: i64, question: &str, model: &str, cancel: &Cancel) -> Res<String> {
+    let c = with_desk(|d| d.cases())?.into_iter().find(|c| c.id == case).ok_or("That case is gone.")?;
+    let system = newsroom::shared::prompt("copilot-system.txt").map_err(err)?;
+    let user = newsroom::shared::prompt("copilot-user.txt").map_err(err)?.replace("{{draftJson}}", &c.draft.to_json()).replace("{{question}}", question);
+    with_models(|m| {
+        m.ready(model, &|_| {}, &cancel.0, false)?;
+        m.chat(system.trim_end(), user.trim_end(), &cancel.0, None, newsroom::llm::DEFAULT_MAX_TOKENS)
+    })
+}
+
+/// Desk.NameKey.
+pub fn name_key(name: &str) -> String {
+    Desk::name_key(name)
+}
+
+// ---- memory ----------------------------------------------------------------------------
+
+pub fn search(query: &str, vector: Option<&[f32]>, mode: &str, narrow: &Narrow, limit: usize) -> Vec<Hit> {
+    let n = newsroom::holdings::Narrow { kind: narrow.kind.clone(), year: narrow.year, case: narrow.case_id, trusted: narrow.trusted, confidential: narrow.confidential };
+    read(|d| d.search(query, vector, mode, &n, limit))
+        .into_iter()
+        .map(|h| Hit { kind: h.kind, id: h.id, source: h.source, title: h.title, text: h.text, date: h.date, score: h.score })
+        .collect()
+}
+
+pub fn can_search_vectors() -> bool {
+    with_desk(|d| Ok(d.can_search_vectors())).unwrap_or(false)
+}
+
+pub fn vectors_query(query: &str, timeout_secs: u64) -> Res<Vec<f32>> {
+    let cancel = newsroom::Cancel::new();
+    let c2 = cancel.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(timeout_secs));
+        c2.cancel();
+    });
+    let d = worker_desk()?;
+    let v = d.vectors().ok_or("Search by meaning is unavailable.")?;
+    v.query(&d, query, &|_| {}, &cancel).map_err(err)?.ok_or_else(|| "Search by meaning is unavailable.".into())
+}
+
+/// desk.Vectors.CatchUp → items indexed.
+pub fn vectors_catch_up(cap: Option<i64>, report: Report, cancel: &Cancel) -> Res<i64> {
+    let d = worker_desk()?;
+    let Some(v) = d.vectors() else { return Ok(0) };
+    v.catch_up(&d, &|s| report(s), &cancel.0, cap.map(|c| c.max(0) as usize).unwrap_or(usize::MAX)).map(|n| n as i64).map_err(err)
+}
+
+pub fn add_watch(query: &str) -> Res<()> {
+    with_desk(|d| d.add_watch(query))
+}
+
+/// Watches with the number of new sources since last seen.
+pub fn watches() -> Vec<(Watch, i64)> {
+    read(|d| {
+        let mut out = Vec::new();
+        for w in d.watches()? {
+            let n = d.fresh(&w)? as i64;
+            out.push((Watch { id: w.id, query: w.query, seen: w.seen, created: w.created }, n));
+        }
+        Ok(out)
+    })
+}
+
+pub fn seen_watch(id: i64) {
+    let _ = with_desk(|d| d.seen_watch(id));
+}
+
+pub fn drop_watch(id: i64) {
+    let _ = with_desk(|d| d.drop_watch(id));
+}
+
+pub fn resurfaced(n: usize) -> Vec<Resurfaced> {
+    let list = read(|d| d.resurfaced(n));
+    list.into_iter()
+        .map(|(c, f)| {
+            let domain = article(f.source).map(|a| a.domain()).unwrap_or_default();
+            Resurfaced { case_id: c.id, case_title: c.draft.title.clone(), fact: fact_of(f), domain }
+        })
+        .collect()
+}
+
+pub fn collections() -> Vec<Collection> {
+    read(|d| d.collections()).into_iter().map(|c| Collection { id: c.id, name: c.name, count: c.count as i64, created: c.created }).collect()
+}
+
+pub fn create_collection(name: &str) -> Res<i64> {
+    with_desk(|d| d.add_collection(name))
+}
+
+/// desk.AddToCollection(id, items) → new items added.
+pub fn add_to_collection(id: i64, items: &[(String, i64)]) -> Res<i64> {
+    let refs: Vec<(&str, i64)> = items.iter().map(|(k, i)| (k.as_str(), *i)).collect();
+    with_desk(|d| d.add_to_collection(id, &refs).map(|n| n as i64))
+}
+
+pub fn rename_collection(id: i64, name: &str) -> Res<()> {
+    with_desk(|d| d.rename_collection(id, name))
+}
+
+pub fn delete_collection(id: i64) -> Res<()> {
+    with_desk(|d| d.delete_collection(id))
+}
+
+pub fn items(collection: i64) -> Vec<Kept> {
+    read(|d| d.items(collection))
+        .into_iter()
+        .map(|k| Kept { id: k.id, collection: k.collection, kind: k.kind, reference: k.reference, note: k.note, position: k.position as i64 })
+        .collect()
+}
+
+pub fn note_item(id: i64, note: &str) {
+    let _ = with_desk(|d| d.note_item(id, note));
+}
+
+pub fn move_item(id: i64, delta: i64) {
+    let _ = with_desk(|d| d.move_item(id, delta as i32));
+}
+
+pub fn remove_item(id: i64) {
+    let _ = with_desk(|d| d.remove_item(id));
+}
+
+/// The sources of a case (its own collection).
+pub fn case_sources(case: i64) -> Vec<i64> {
+    read(|d| d.case_sources(case))
+}
+
+/// desk.AddCaseSources → sources added.
+pub fn add_case_sources(case: i64, sources: &[i64]) -> Res<i64> {
+    with_desk(|d| {
+        let before = d.case_sources(case)?.len();
+        d.add_case_sources(case, sources)?;
+        Ok((d.case_sources(case)?.len() - before) as i64)
+    })
+}
+
+/// The sources behind chosen items (sources; passages → article; facts → source; parties → their facts' sources).
+pub fn sources_of(items: &[(String, i64)]) -> Vec<i64> {
+    let mut out: Vec<i64> = Vec::new();
+    for (kind, id) in items {
+        let found: Vec<i64> = match kind.as_str() {
+            "source" => vec![*id],
+            "passage" => passage(*id).map(|p| vec![p.0]).unwrap_or_default(),
+            "fact" => fact(*id).map(|f| vec![f.source]).unwrap_or_default(),
+            "party" => party_sources(*id),
+            _ => Vec::new(),
+        };
+        for s in found {
+            if !out.contains(&s) {
+                out.push(s);
+            }
+        }
+    }
+    out
+}
+
+pub fn is_confidential(article: i64) -> bool {
+    read(|d| d.is_confidential(article))
+}
+
+pub fn set_confidential(article: i64, on: bool) -> Res<()> {
+    with_desk(|d| d.set_confidential(article, on))
+}
+
+/// The source kind of an article (wire, web, reference, record, document, paper, file).
+pub fn source_kind(article: i64) -> String {
+    read(|d| d.article_by_id(article)).map(|a| newsroom::holdings::source_kinds::of(&a).to_string()).unwrap_or_else(|| "web".into())
+}
+
+/// desk.OriginOf(article).
+pub fn origin_of(article: i64) -> String {
+    read(|d| d.origin_of(article))
+}
+
+pub fn facts_of_source(article: i64) -> Vec<Fact> {
+    read(|d| d.facts_from(&[article])).into_iter().map(fact_of).collect()
+}
+
+pub fn fact(id: i64) -> Option<Fact> {
+    read(|d| d.facts_by_ids(&[id])).into_iter().next().map(fact_of)
+}
+
+pub fn passage(id: i64) -> Option<(i64, i64, String)> {
+    read(|d| d.passages_of(&[id])).into_iter().next().map(|p| (p.article, p.number as i64, p.text))
+}
+
+pub fn cases_using(article: i64) -> Vec<CaseFile> {
+    let ids = read(|d| d.cases_by_source()).remove(&article).unwrap_or_default();
+    cases().into_iter().filter(|c| ids.contains(&c.id)).collect()
+}
+
+pub fn snapshots(article: i64) -> Vec<Snapshot> {
+    read(|d| d.snapshots(article))
+        .into_iter()
+        .map(|s| Snapshot { id: s.id, article: s.article, taken: s.taken, sha256: s.sha256, file: s.file, archive: s.archive })
+        .collect()
+}
+
+/// Snapshots.Keep → the kept copy, or None when there is nothing to keep.
+pub fn snapshots_keep(article: i64, cancel: &Cancel) -> Res<Option<Snapshot>> {
+    let d = worker_desk()?;
+    let a = d.article_by_id(article).map_err(err)?.ok_or("That source is gone.")?;
+    let s = newsroom::snapshots::keep(&d, &a, &|u, c| newsroom::research::raw(u, c), &cancel.0).map_err(err)?;
+    Ok(s.map(|s| Snapshot { id: s.id, article: s.article, taken: s.taken, sha256: s.sha256, file: s.file, archive: s.archive }))
+}
+
+/// Facts.Read → new facts.
+pub fn facts_read(article: i64, model: &str, cancel: &Cancel) -> Res<i64> {
+    with_worker(|d, m| {
+        let a = d.article_by_id(article)?.ok_or_else(|| newsroom::Error::InvalidOperation("That source is gone.".into()))?;
+        newsroom::llm::Chat::ready(m, model, &|_| {}, &cancel.0)?;
+        newsroom::facts::read(d, m, &a, model, &cancel.0)
+    })
+    .map(|n| n as i64)
+}
+
+pub fn judge_fact(id: i64, ok: bool) -> Res<()> {
+    with_desk(|d| d.judge_fact(id, ok))
+}
+
+pub fn edit_fact(id: i64, relation: &str, target: &str, kind: &str, date: &str) -> Res<()> {
+    with_desk(|d| d.edit_fact(id, relation, target, kind, date))
+}
+
+/// Facts.Day: normalises a date the editor typed.
+pub fn facts_day(s: &str) -> String {
+    newsroom::facts::day(s)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn add_editor_fact(article: i64, subject: &str, subject_kind: &str, relation: &str, object: &str, object_kind: &str, date: &str, quote: &str) -> Res<()> {
+    with_desk(|d| {
+        let Some(a) = d.article_by_id(article)? else { return Ok(()) };
+        d.add_editor_fact(subject, subject_kind, relation, object, object_kind, date, &a, quote).map(|_| ())
+    })
+}
+
+/// Removes kept copy files, then desk.Forget(article).
+pub fn forget(article: i64) -> Res<()> {
+    for s in snapshots(article) {
+        let _ = std::fs::remove_file(&s.file);
+    }
+    with_desk(|d| d.forget(article))
+}
+
+pub fn party(id: i64) -> Option<PartyRow> {
+    read(|d| d.party(id)).map(party_row)
+}
+
+pub fn party_facts(id: i64) -> Vec<Fact> {
+    read(|d| d.facts_about(id)).into_iter().map(fact_of).collect()
+}
+
+pub fn party_aliases(id: i64) -> Vec<String> {
+    read(|d| d.aliases(id))
+}
+
+pub fn party_sources(id: i64) -> Vec<i64> {
+    let mut out: Vec<i64> = Vec::new();
+    for f in party_facts(id) {
+        if !out.contains(&f.source) {
+            out.push(f.source);
+        }
+    }
+    out
+}
+
+/// desk.Parties(text, n).
+pub fn parties(text: &str, n: usize) -> Vec<PartyRow> {
+    read(|d| d.parties(text, n as i64)).into_iter().map(party_row).collect()
+}
+
+/// desk.Split(id, alias) → the new party.
+pub fn split_party(id: i64, alias: &str) -> Res<i64> {
+    with_desk(|d| d.split(id, alias))
+}
+
+pub fn merge_parties(id: i64, other: i64) -> Res<()> {
+    with_desk(|d| d.merge(id, other))
+}
+
+/// desk.Known(name): actor ids for a name.
+pub fn known(name: &str) -> Vec<i64> {
+    read(|d| d.known(name)).map(|a| vec![a.id]).unwrap_or_default()
+}
+
+/// Investigator.Lookup(tool, name) → the result text.
+pub fn lookup(tool: &str, name: &str, report: Report, cancel: &Cancel) -> Res<String> {
+    with_worker(|d, m| newsroom::investigator::Investigator::new(d, m).lookup(tool, name, &|s| report(s), &cancel.0))
+}
+
+// ---- exports, safekeeping, imports ------------------------------------------------------
+
+/// Exports.Gather(desk, title, items with notes, options).
+pub fn export_gather(title: &str, items: &[(String, i64, String)], options: &ExportOptions) -> Res<Bundle> {
+    let things: Vec<(&str, i64, &str)> = items.iter().map(|(k, i, n)| (k.as_str(), *i, n.as_str())).collect();
+    let o = newsroom::exports::ExportOptions { source_text: options.source_text, trusted_only: options.trusted_only, confidential: options.confidential };
+    let b = with_desk(|d| newsroom::exports::gather(d, title, &things, &o))?;
+    Ok(Bundle {
+        title: b.title.clone(),
+        facts: b.facts.len() as i64,
+        sources: b.sources.len() as i64,
+        parties: b.parties.len() as i64,
+        left_out: b.left_out as i64,
+        inner: Some(Arc::new(b)),
+    })
+}
+
+/// The text of a format for the preview (`dossier`, `facts`, `timeline`, `citations`, `json`, `graph`).
+pub fn export_preview(bundle: &Bundle, format: &str) -> Res<String> {
+    let Some(b) = bundle.inner.clone() else { return Ok(String::new()) };
+    let f = if format == "pack" { "dossier" } else { format };
+    with_desk(|d| newsroom::exports::render(d, &b, f))
+}
+
+pub fn export_write(bundle: &Bundle, format: &str, path: &Path, options: &ExportOptions) -> Res<()> {
+    let Some(b) = bundle.inner.clone() else { return Err("Nothing to export.".into()) };
+    let o = newsroom::exports::ExportOptions { source_text: options.source_text, trusted_only: options.trusted_only, confidential: options.confidential };
+    with_desk(|d| newsroom::exports::write(d, &b, format, path, &o))
+}
+
+/// (encrypted, pending: Some(true) = encrypt next start, Some(false) = decrypt).
+pub fn protection_state() -> (bool, Option<bool>) {
+    let r = root();
+    let pending = match newsroom::protection::pending(&r).as_str() {
+        "encrypt" => Some(true),
+        "decrypt" => Some(false),
+        _ => None,
+    };
+    (newsroom::protection::encrypted(&r), pending)
+}
+
+pub fn protection_request(on: bool) -> Res<()> {
+    newsroom::protection::request(&root(), on).map_err(|e| e.to_string())
+}
+
+pub fn protection_cancel() -> Res<()> {
+    newsroom::protection::cancel(&root()).map_err(|e| e.to_string())
+}
+
+/// Backup.Create → what the backup holds.
+pub fn backup_create(path: &Path, report: Report, cancel: &Cancel) -> Res<BackupContents> {
+    with_desk(|d| newsroom::backup::create(d, path, &|s: &str| report(s), &cancel.0)).map(contents)
+}
+
+pub fn backup_inspect(path: &Path) -> Res<BackupContents> {
+    newsroom::backup::inspect(path).map(contents).map_err(|e| e.to_string())
+}
+
+pub fn backup_stage(path: &Path) -> Res<()> {
+    newsroom::backup::stage(&root(), path).map_err(|e| e.to_string())
+}
+
+pub fn backup_unstage() -> Res<()> {
+    newsroom::backup::unstage(&root()).map_err(|e| e.to_string())
+}
+
+pub fn backup_staged() -> bool {
+    newsroom::backup::staged(&root())
+}
+
+/// Imports.Supported: file extensions that can be brought in.
+pub fn import_supported() -> Vec<String> {
+    newsroom::imports::supported().into_iter().map(|s| s.to_string()).collect()
+}
+
+pub fn import_bring(paths: &[String], confidential: bool, report: Report, cancel: &Cancel) -> Res<Vec<Brought>> {
+    let p: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
+    let readers = newsroom::imports::LinuxReaders::new();
+    with_desk(|d| newsroom::imports::bring(d, &p, confidential, &readers, &|s: &str| report(s), &cancel.0))
+        .map(|v| v.into_iter().map(|b| Brought { path: b.path, source: b.source, note: b.note, added: b.added }).collect())
+}
+
+// ---- connections -----------------------------------------------------------------------
+
+pub fn links(case: i64) -> Vec<Link> {
+    read(|d| d.links(case))
+        .into_iter()
+        .map(|l| Link { id: l.id, case_id: l.case, kind: l.kind, title: l.title, detail: l.detail, score: l.score, status: l.status, facts: l.facts, signature: l.signature })
+        .collect()
+}
+
+pub fn judge_link(id: i64, status: &str) -> Res<()> {
+    with_desk(|d| d.judge_link(id, status))
+}
+
+pub fn follow_ups(case: i64) -> Vec<FollowUp> {
+    read(|d| d.follow_ups(case))
+        .into_iter()
+        .map(|f| FollowUp { id: f.id, case_id: f.case, link: f.link, question: f.question, tool: f.tool, argument: f.argument, result: f.result, done: f.status != "open" })
+        .collect()
+}
+
+pub fn add_follow_up(case: i64, link: i64, question: &str, tool: &str, argument: &str) -> Res<()> {
+    with_desk(|d| d.add_follow_up(case, link, question, tool, argument))
+}
+
+pub fn drop_follow_up(id: i64) -> Res<()> {
+    with_desk(|d| d.drop_follow_up(id))
+}
+
+/// Investigator.Connect → new possible connections.
+pub fn connect(case: i64, model: &str, report: Report, cancel: &Cancel) -> Res<i64> {
+    with_worker(|d, m| newsroom::investigator::Investigator::new(d, m).connect(case, model, &|s| report(s), &cancel.0)).map(|n| n as i64)
+}
+
+/// Investigator.FollowUp → new possible connections.
+pub fn follow_up_run(case: i64, model: &str, report: Report, cancel: &Cancel) -> Res<i64> {
+    with_worker(|d, m| newsroom::investigator::Investigator::new(d, m).follow_up(case, model, &|s| report(s), &cancel.0)).map(|n| n as i64)
+}
+
+pub fn case_facts(case: i64) -> Vec<Fact> {
+    let mut sources = case_sources(case);
+    if let Some(c) = self::case(case) {
+        for cl in &c.draft.claims {
+            if !sources.contains(&cl.source) {
+                sources.push(cl.source);
+            }
+        }
+    }
+    read(|d| d.facts_from(&sources)).into_iter().map(fact_of).collect()
+}
+
+pub fn total_facts() -> i64 {
+    holdings().facts
+}
+
+// ---- research: pictures ----------------------------------------------------------------
+
+/// Research.Pictures → (pictures, problems).
+pub fn pictures(query: &str, kind: &str, context: &str, cancel: &Cancel) -> Res<(Vec<Picture>, Vec<String>)> {
+    let mut problems = Vec::new();
+    let found = newsroom::research::pictures(query, kind, context, &cancel.0, Some(&mut problems)).map_err(err)?;
+    Ok((found, problems))
+}
+
+pub fn lead_image(article: i64, cancel: &Cancel) -> Option<Picture> {
+    let a = read(|d| d.article_by_id(article))?;
+    newsroom::research::lead_image(&a, &cancel.0).ok().flatten()
+}
+
+pub fn download_picture(p: &Picture, cancel: &Cancel) -> Res<String> {
+    newsroom::research::download(p, &root(), &cancel.0).map_err(err)
+}
+
+pub fn fetch_bytes(url: &str, cancel: &Cancel) -> Res<Vec<u8>> {
+    newsroom::research::bytes(url, &cancel.0).map_err(err)
+}
+
+/// Saves a local picture into media/ by SHA-256 after sniffing it; Err when not a picture.
+pub fn keep_picture(path: &Path) -> Res<String> {
+    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+    match newsroom::research::sniff(&bytes) {
+        Some(m) if m.starts_with("image/") => keep_media(path),
+        _ => Err("That file is not a picture.".into()),
+    }
+}
+
+// ---- models ----------------------------------------------------------------------------
+
+use newsroom::models::{self as nm, Models};
+
+/// The engine. Long calls (load, stream, trial) hold the lock, so reads from the interface
+/// use `try_lock` and fall back to the last values seen.
+static MODELS: Mutex<Option<Models>> = Mutex::new(None);
+static SEEN: Mutex<(EngineState, String, Vec<String>)> = Mutex::new((EngineState::Idle, String::new(), Vec::new()));
+/// The last library scan, with the full headers (for KV estimates and cautions).
+static LIBRARY: Mutex<Vec<newsroom::gguf::LocalModel>> = Mutex::new(Vec::new());
+static SENSORS: Mutex<Option<newsroom::sensors::Sensors>> = Mutex::new(None);
+
+fn engine_of(s: nm::EngineState) -> EngineState {
+    match s {
+        nm::EngineState::Idle => EngineState::Idle,
+        nm::EngineState::Loading => EngineState::Loading,
+        nm::EngineState::Ready => EngineState::Ready,
+    }
+}
+
+/// Refreshes SEEN from the engine when it is free.
+fn peek() -> (EngineState, String, Vec<String>) {
+    if let Ok(g) = MODELS.try_lock() {
+        if let Some(m) = g.as_ref() {
+            *SEEN.lock().unwrap_or_else(|e| e.into_inner()) = (engine_of(m.state()), m.loaded_model(), m.console());
+        }
+    }
+    SEEN.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+fn with_models<T>(f: impl FnOnce(&mut Models) -> newsroom::Result<T>) -> Res<T> {
+    let mut g = MODELS.lock().unwrap_or_else(|e| e.into_inner());
+    match g.as_mut() {
+        Some(m) => {
+            let r = f(m).map_err(|e| match e {
+                newsroom::Error::Cancelled => CANCELLED.to_string(),
+                e => e.to_string(),
+            });
+            *SEEN.lock().unwrap_or_else(|e| e.into_inner()) = (engine_of(m.state()), m.loaded_model(), m.console());
+            r
+        }
+        None => Err("The models are not open.".into()),
+    }
+}
+
+fn art_to(a: &Article) -> nd::Article {
+    nd::Article { id: a.id, title: a.title.clone(), url: a.url.clone(), body: a.body.clone(), date: a.date.clone() }
+}
+
+/// A desk of its own for long work off the interface thread (SQLite allows several
+/// connections), so the interface's reads are not held up meanwhile.
+fn worker_desk() -> Res<Desk> {
+    let d = Desk::open(root()).map_err(err)?;
+    d.set_embedder(Box::new(nm::ModelsEmbedder::new(root())));
+    Ok(d)
+}
+
+/// Long work that needs the newsroom and the engine.
+fn with_worker<T>(f: impl FnOnce(&Desk, &mut Models) -> newsroom::Result<T>) -> Res<T> {
+    let d = worker_desk()?;
+    with_models(|m| f(&d, m))
+}
+
+fn media_type_of(file: &str) -> String {
+    let ext = Path::new(file).extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    match ext.as_str() {
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "wav" => "audio/wav",
+        "mp4" => "video/mp4",
+        "pdf" => "application/pdf",
+        _ => "application/octet-stream",
+    }
+    .into()
+}
+
+fn open_models(root: &Path) {
+    let m = Models::new(root);
+    m.on_changed(raise_changed);
+    *MODELS.lock().unwrap_or_else(|e| e.into_inner()) = Some(m);
+}
+
+fn close_models() {
+    *MODELS.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
+pub fn engine_state() -> EngineState {
+    peek().0
+}
+
+/// The model file the engine has loaded, if any.
+pub fn engine_model() -> String {
+    peek().1
+}
+
+pub fn machine() -> Machine {
+    let m = newsroom::machine::Machine::current();
+    Machine {
+        backend: nm::label(&nm::backend()).to_string(),
+        gpus: m.gpus.iter().map(|g| Gpu { name: g.name.clone(), memory: g.memory, integrated: g.integrated }).collect(),
+        ram: m.ram,
+        shared_memory: m.shared_memory(),
+    }
+}
+
+/// `CPU`, `CUDA` or `Vulkan`.
+pub fn backend() -> String {
+    nm::label(&nm::backend()).to_string()
+}
+
+pub fn gpu_problem() -> String {
+    nm::gpu_problem()
+}
+
+pub fn runtime_build() -> String {
+    Models::RUNTIME_BUILD.to_string()
+}
+
+/// MB to download on first load, or 0 when the runtime is installed.
+pub fn runtime_download_mb() -> i64 {
+    let installed = match MODELS.try_lock() {
+        Ok(g) => g.as_ref().map(|m| m.runtime_installed()).unwrap_or(true),
+        Err(_) => true,
+    };
+    if installed { 0 } else { Models::runtime_bytes() / 1_000_000 }
+}
+
+pub fn processor() -> Processor {
+    let p = newsroom::devices::cpu();
+    Processor {
+        name: p.name,
+        performance: p.performance as i64,
+        efficient: p.efficient as i64,
+        threads: p.threads as i64,
+        cache: p.cache,
+        arch: newsroom::machine::arch().to_string(),
+        features: p.features,
+    }
+}
+
+pub fn adapters() -> Vec<Adapter> {
+    newsroom::devices::adapters()
+        .into_iter()
+        .map(|a| Adapter {
+            name: a.name,
+            kind: if a.kind == newsroom::devices::DeviceKind::Npu { AdapterKind::Npu } else { AdapterKind::Gpu },
+            id: a.luid,
+            dedicated: a.dedicated,
+            shared: a.shared,
+            integrated: a.integrated,
+            driver: a.driver,
+        })
+        .collect()
+}
+
+pub fn installed_ram() -> i64 {
+    newsroom::devices::installed_ram()
+}
+
+fn reading_of(r: &newsroom::sensors::AdapterReading) -> AdapterReading {
+    AdapterReading { load: r.load, dedicated: r.dedicated, shared: r.shared, temperature: r.temperature, watts: r.watts, watt_limit: r.watt_limit }
+}
+
+/// Starts sampling (the strip appeared); the first reading compares with this moment.
+pub fn sensors_start() {
+    *SENSORS.lock().unwrap_or_else(|e| e.into_inner()) = Some(newsroom::sensors::Sensors::new());
+}
+
+pub fn sensors_stop() {
+    *SENSORS.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
+/// One sample. NVML readings are laid over the adapters of the same name, in order.
+pub fn sensors_read(adapters: &[Adapter]) -> Reading {
+    let r = {
+        let mut g = SENSORS.lock().unwrap_or_else(|e| e.into_inner());
+        g.get_or_insert_with(newsroom::sensors::Sensors::new).read()
+    };
+    let mut out = Reading {
+        cpu: r.cpu,
+        ram_used: r.ram_used,
+        ram_total: r.ram_total,
+        adapters: r.adapters.iter().map(|(k, v)| (*k, reading_of(v))).collect(),
+    };
+    let mut taken: HashMap<String, usize> = HashMap::new();
+    for a in adapters {
+        let Some((_, list)) = r.nvidia.iter().find(|(n, _)| *n == a.name) else { continue };
+        let i = taken.entry(a.name.clone()).or_default();
+        if let Some(nv) = list.get(*i) {
+            let e = out.adapters.entry(a.id).or_default();
+            e.load = nv.load.or(e.load);
+            e.dedicated = nv.dedicated.or(e.dedicated);
+            e.temperature = nv.temperature;
+            e.watts = nv.watts;
+            e.watt_limit = nv.watt_limit;
+        }
+        *i += 1;
+    }
+    out
+}
+
+/// The names of GPUs the runtime uses.
+pub fn runtime_gpu_names() -> Vec<String> {
+    if nm::backend() == "cpu" {
+        return Vec::new();
+    }
+    newsroom::machine::Machine::current().gpus.iter().map(|g| g.name.clone()).collect()
+}
+
+fn info_of(g: &newsroom::gguf::Gguf) -> GgufInfo {
+    GgufInfo {
+        architecture: g.architecture.clone(),
+        size_label: g.size_label.clone(),
+        context_length: g.context_length,
+        has_template: g.has_chat_template,
+        is_embedding: g.is_embedding(),
+        readable: true,
+        kv_per_token: g.kv_bytes(1),
+    }
+}
+
+fn local_of(m: &newsroom::gguf::LocalModel) -> LocalModel {
+    LocalModel {
+        path: m.path.clone(),
+        title: m.title.clone(),
+        publisher: m.publisher.clone(),
+        origin: m.origin.clone(),
+        quant: m.quant.clone(),
+        bytes: m.bytes,
+        managed: m.managed,
+        info: m.info.as_ref().map(info_of),
+        projectors: m.projectors.clone(),
+    }
+}
+
+/// The `imports` setting: one path per line.
+pub fn imports() -> Vec<String> {
+    setting("imports").lines().map(str::trim).filter(|l| !l.is_empty()).map(String::from).collect()
+}
+
+pub fn set_imports(list: &[String]) {
+    set_setting("imports", &list.join("\n"));
+}
+
+/// Models.Scan over imports plus the chosen model and embedding paths. Reads headers: call it
+/// off the interface thread.
+pub fn library_scan() -> Res<Vec<LocalModel>> {
+    let mut extra = imports();
+    for k in ["model", "embedding"] {
+        let v = setting(k);
+        if !v.is_empty() && !extra.contains(&v) {
+            extra.push(v);
+        }
+    }
+    // A scanner of its own, so a loading engine does not hold the scan up.
+    let found = Models::new(root()).scan(&extra);
+    let out = found.iter().map(local_of).collect();
+    *LIBRARY.lock().unwrap_or_else(|e| e.into_inner()) = found;
+    Ok(out)
+}
+
+/// Reads a GGUF header; None when unreadable.
+pub fn gguf_read(path: &str) -> Option<GgufInfo> {
+    newsroom::gguf::read(path).as_ref().map(info_of)
+}
+
+pub fn set_context(n: i64) {
+    let _ = with_models(|m| {
+        m.context = n as i32;
+        Ok(())
+    });
+}
+
+pub fn set_gpu_layers(n: Option<i64>) {
+    let _ = with_models(|m| {
+        m.gpu_layers = n.map(|v| v as i32);
+        Ok(())
+    });
+}
+
+static PROJECTOR: Mutex<String> = Mutex::new(String::new());
+
+pub fn set_projector(path: Option<String>) {
+    let p = path.unwrap_or_default();
+    *PROJECTOR.lock().unwrap_or_else(|e| e.into_inner()) = p.clone();
+    let _ = with_models(|m| {
+        m.projector = p;
+        Ok(())
+    });
+}
+
+/// models.Projector: the vision/audio projector in use ("" when none).
+pub fn projector() -> String {
+    PROJECTOR.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+/// The projector for a chat model from its `projector:{model}` setting (auto = first beside it).
+pub fn projector_for(model: &str) -> String {
+    read(|d| nm::projector_setting(d, model))
+}
+
+/// The projector files that sit beside a model.
+pub fn sibling_projectors(model: &str) -> Vec<String> {
+    Models::projectors_for(model)
+}
+
+/// models.Ready(model) → seconds taken to load.
+pub fn models_ready(model: &str, report: Report, cancel: &Cancel) -> Res<f64> {
+    let clock = std::time::Instant::now();
+    {
+        let mut s = SEEN.lock().unwrap_or_else(|e| e.into_inner());
+        if s.1 != model || s.0 != EngineState::Ready {
+            s.0 = EngineState::Loading;
+        }
+    }
+    raise_changed();
+    let r = with_models(|m| m.ready(model, &|s| report(s), &cancel.0, false));
+    raise_changed();
+    r.map(|_| clock.elapsed().as_secs_f64())
+}
+
+pub fn models_stop() {
+    let _ = with_models(|m| {
+        m.stop();
+        Ok(())
+    });
+    raise_changed();
+}
+
+pub fn models_stream(system: &str, prompt: &str, temperature: f64, on_piece: &(dyn Fn(&str) + Send + Sync), cancel: &Cancel) -> Res<StreamStats> {
+    let clock = std::time::Instant::now();
+    let first: Mutex<Option<f64>> = Mutex::new(None);
+    let reply = with_models(|m| {
+        m.stream(system, prompt, temperature, &|piece| {
+            let mut f = first.lock().unwrap_or_else(|e| e.into_inner());
+            if f.is_none() {
+                *f = Some(clock.elapsed().as_secs_f64() * 1000.0);
+            }
+            drop(f);
+            on_piece(piece)
+        }, &cancel.0)
+    })?;
+    let first_token_ms = first.lock().unwrap_or_else(|e| e.into_inner()).unwrap_or(0.0);
+    Ok(StreamStats { tokens_per_second: reply.tokens_per_second, tokens: reply.tokens as i64, first_token_ms, load_seconds: 0.0 })
+}
+
+pub fn console_lines() -> Vec<String> {
+    peek().2
+}
+
+fn weight_of(w: nm::Weight) -> Weight {
+    Weight { name: w.name, revision: w.revision, parts: w.parts.into_iter().map(|p| Part { name: p.name, bytes: p.bytes, hash: p.hash }).collect() }
+}
+
+fn weight_to(w: &Weight) -> nm::Weight {
+    nm::Weight {
+        name: w.name.clone(),
+        revision: w.revision.clone(),
+        parts: w.parts.iter().map(|p| nm::Part { name: p.name.clone(), bytes: p.bytes, hash: p.hash.clone() }).collect(),
+    }
+}
+
+fn err(e: newsroom::Error) -> String {
+    match e {
+        newsroom::Error::Cancelled => CANCELLED.to_string(),
+        e => e.to_string(),
+    }
+}
+
+pub fn hub_search(query: &str, cancel: &Cancel) -> Res<Vec<HubRepo>> {
+    Models::search(query, &cancel.0)
+        .map(|v| v.into_iter().map(|r| HubRepo { id: r.id, downloads: r.downloads, likes: r.likes, updated: r.updated, task: r.task }).collect())
+        .map_err(err)
+}
+
+pub fn hub_files(repo: &str, cancel: &Cancel) -> Res<HubFiles> {
+    Models::files(repo, &cancel.0)
+        .map(|f| HubFiles { weights: f.weights.into_iter().map(weight_of).collect(), projectors: f.projectors.into_iter().map(weight_of).collect() })
+        .map_err(err)
+}
+
+/// models.Install(repo, weight [, projector]) with progress (done, total) → installed path.
+/// Downloads use an engine-free instance so a loaded model keeps answering meanwhile.
+pub fn install(repo: &str, bundle: &[Weight], progress: &(dyn Fn(i64, i64) + Send + Sync), cancel: &Cancel) -> Res<String> {
+    let models = Models::new(root());
+    let total: i64 = bundle.iter().map(|w| w.bytes()).sum();
+    let mut before = 0i64;
+    let mut first = String::new();
+    for w in bundle {
+        let path = models.install(repo, &weight_to(w), &|p: nm::Progress| progress(before + p.done, total), &cancel.0).map_err(err)?;
+        if first.is_empty() {
+            first = path;
+        }
+        before += w.bytes();
+    }
+    Ok(first)
+}
+
+/// models.Delete → bytes freed.
+pub fn delete_model(path: &str) -> Res<i64> {
+    let lm = LIBRARY.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|m| m.path == path).cloned();
+    let Some(lm) = lm else { return Err("That model is no longer in the library.".into()) };
+    with_models(|m| m.delete(&lm))?;
+    Ok(lm.bytes)
+}
+
+/// Memory a model needs at a context (size + KV cache + 700 MiB).
+pub fn needed(model: Option<&LocalModel>, size: i64, context: i64) -> i64 {
+    let kv = match model.and_then(|m| m.info.as_ref()) {
+        Some(i) if i.kv_per_token > 0 => i.kv_per_token.wrapping_mul(context),
+        _ => size / 12,
+    };
+    size + kv + (700i64 << 20)
+}
+
+/// Hardware.Judge(needed).
+pub fn judge(needed: i64) -> Verdict {
+    match newsroom::advisor::judge(needed, &nm::backend()) {
+        newsroom::advisor::Fit::Gpu => Verdict::Gpu,
+        newsroom::advisor::Fit::Shared => Verdict::Shared,
+        newsroom::advisor::Fit::Cpu => Verdict::Cpu,
+        newsroom::advisor::Fit::TooLarge => Verdict::TooLarge,
+    }
+}
+
+fn family(search: &str) -> Option<&'static newsroom::advisor::Family> {
+    newsroom::advisor::FAMILIES.iter().find(|f| f.search == search)
+}
+
+/// Advisor picks for this machine: Quick, Balanced, Best.
+pub fn picks() -> Vec<Pick> {
+    let m = newsroom::machine::Machine::current();
+    let gpu = nm::backend() != "cpu" && !m.shared_memory();
+    let p = newsroom::advisor::pick(m.gpu_memory(), m.ram, gpu);
+    ["quick", "balanced", "best"]
+        .iter()
+        .map(|k| {
+            let f = p.get(k);
+            Pick {
+                key: k.to_string(),
+                family: f.name.into(),
+                search: f.search.into(),
+                quant: newsroom::advisor::quant_for(f.billions).into(),
+                estimate: newsroom::advisor::estimate(f),
+                strength: f.strength.into(),
+            }
+        })
+        .collect()
+}
+
+/// The `why` line of an advisor tier.
+pub fn tier_why(key: &str) -> String {
+    newsroom::advisor::TIERS.iter().find(|t| t.key == key).map(|t| t.why.to_string()).unwrap_or_default()
+}
+
+/// Whether a library file belongs to a pick's family.
+pub fn pick_matches(path: &str, pick: &Pick) -> bool {
+    family(&pick.search).is_some_and(|f| newsroom::advisor::matches(path, f))
+}
+
+/// Resolves a pick to a trusted download (40 s timeout in the caller).
+pub fn resolve_pick(pick: &Pick, cancel: &Cancel) -> Res<Option<Resolved>> {
+    let Some(f) = family(&pick.search) else { return Ok(None) };
+    let found = newsroom::advisor::resolve(f, &cancel.0).map_err(err)?;
+    Ok(found.map(|(repo, w)| Resolved { publisher: repo.split('/').next().unwrap_or("").to_string(), repo, weight: weight_of(w), projector: None }))
+}
+
+/// Advisor.Caution for a model in use (empty when none).
+pub fn caution(model: &LocalModel) -> String {
+    let info = LIBRARY.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|m| m.path == model.path).and_then(|m| m.info.clone());
+    newsroom::advisor::caution(&model.path, info.as_ref())
+}
+
+fn trial_of(r: newsroom::trial::TrialResult) -> TrialResult {
+    TrialResult {
+        model: r.model,
+        found: r.found as i64,
+        total: r.total as i64,
+        invented: r.invented as i64,
+        facts: r.facts as i64,
+        exact_quotes: r.exact_quotes as i64,
+        seconds: r.seconds,
+        when: r.when,
+    }
+}
+
+/// Stored test-story results for the models in the last scan (`model` = file name).
+pub fn trial_results() -> Vec<TrialResult> {
+    let paths: Vec<String> = LIBRARY.lock().unwrap_or_else(|e| e.into_inner()).iter().map(|m| m.path.clone()).collect();
+    paths.iter().filter_map(|p| read(|d| newsroom::trial::stored(d, p).map(|o| o.map(trial_of)))).collect()
+}
+
+/// The test story's fact count.
+pub fn trial_total() -> i64 {
+    newsroom::trial::story().map(|s| s.keys.len() as i64).unwrap_or(0)
+}
+
+/// Runs the loaded model on the test story and saves the result.
+pub fn trial_run(model: &str, cancel: &Cancel) -> Res<TrialResult> {
+    let r = with_models(|m| newsroom::trial::run(m, model, &cancel.0))?;
+    with_desk(|d| newsroom::trial::save(d, &r))?;
+    Ok(trial_of(r))
+}
+
+/// Gguf.Quant(name).
+pub fn quant_of(name: &str) -> String {
+    newsroom::gguf::quant(name)
+}
+
+// ---- lock -----------------------------------------------------------------------------
+
+/// Whether system authentication can confirm the user: PAM can start a transaction for them.
+pub fn authenticator_available() -> bool {
+    crate::pam::available()
+}
+
+/// Checks the current user's password through PAM (Ok(false): wrong). `info` gets PAM's own
+/// messages, e.g. a fingerprint reader's prompt. The password is zeroed after use.
+pub fn authenticate(password: crate::pam::Secret, info: &mut dyn FnMut(&str)) -> Res<bool> {
+    crate::pam::authenticate(password, info)
+}
+
+/// Facts.Family(relation): tie, money, favor, …
+pub fn relation_family(relation: &str) -> String {
+    newsroom::facts::family(relation).to_string()
+}
+
+/// The relation keys in the order the dialogs list them.
+pub fn relations() -> Vec<String> {
+    newsroom::facts::RELATIONS.iter().map(|r| r.0.to_string()).collect()
+}
+
+/// SourceKinds.Year(date) (0 when unknown).
+pub fn year_of_date(date: &str) -> i32 {
+    newsroom::holdings::source_kinds::year(date)
+}
+
+/// SafeName(title) for exported files.
+pub fn safe_name(title: &str) -> String {
+    newsroom::exports::safe_name(title)
+}
+
+/// The export formats: (key, extension).
+pub fn export_formats() -> Vec<(String, String)> {
+    newsroom::exports::FORMATS.iter().map(|f| (f.key.to_string(), f.extension.to_string())).collect()
+}
+
+/// Every fact on file (for the year chart).
+pub fn all_facts() -> Vec<Fact> {
+    read(|d| d.all_facts()).into_iter().map(fact_of).collect()
+}

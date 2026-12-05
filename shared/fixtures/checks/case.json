@@ -1,0 +1,211 @@
+{
+  "_note": "Draft, case and board data for checks 5-11 and 19. {src} stands for the stored id of the RSS article (url https://gazette.example/bridge).",
+  "draft": {
+    "Title": "Bridge review",
+    "Summary": "Inspectors completed the review.",
+    "Claims": [
+      {
+        "Text": "The bridge reopened.",
+        "Source": "{src}",
+        "Quote": "The Rivergate bridge reopened on Tuesday"
+      }
+    ],
+    "OpenQuestion": "When is the next inspection?",
+    "Subjects": null
+  },
+  "model": "fixture",
+  "unsupportedClaims": [
+    {
+      "Text": "Unsupported",
+      "Source": "{src}",
+      "Quote": "An invented quotation"
+    }
+  ],
+  "reviewNotes": "Reviewed copies",
+  "checklistDone": 127,
+  "metaPending": {
+    "States": [],
+    "People": [
+      {
+        "Name": "A. Person",
+        "Role": "Engineer",
+        "Legal": "pending"
+      }
+    ],
+    "Layout": {}
+  },
+  "metaCleared": {
+    "States": [
+      "verified"
+    ],
+    "People": [
+      {
+        "Name": "A. Person",
+        "Role": "Engineer",
+        "Legal": "cleared"
+      }
+    ],
+    "Layout": {}
+  },
+  "revise": {
+    "title": "Bridge review",
+    "summary": "Revised.",
+    "question": "Next?",
+    "claims": [
+      "It reopened."
+    ]
+  },
+  "legacyDraftJson": "{\"Title\":\"T\",\"Summary\":\"S\",\"Claims\":[],\"OpenQuestion\":\"Q\"}",
+  "subjects": [
+    {
+      "Name": "Rivergate bridge",
+      "Kind": "place",
+      "Role": "The crossing"
+    },
+    {
+      "Name": "Invented Person",
+      "Kind": "person",
+      "Role": "Never in the sources"
+    },
+    {
+      "Name": "rivergate BRIDGE",
+      "Kind": "place",
+      "Role": "Duplicate"
+    },
+    {
+      "Name": "Inspectors",
+      "Kind": "robot",
+      "Role": ""
+    }
+  ],
+  "subjectsExpected": [
+    {
+      "Name": "Rivergate bridge",
+      "Kind": "place",
+      "Role": "The crossing"
+    },
+    {
+      "Name": "Inspectors",
+      "Kind": "thing",
+      "Role": ""
+    }
+  ],
+  "groundClaims": [
+    {
+      "Text": "Exact",
+      "Source": "{src}",
+      "Quote": "The Rivergate bridge reopened on Tuesday"
+    },
+    {
+      "Text": "Curly and spaced",
+      "Source": "{src}",
+      "Quote": "“the  Rivergate bridge reopened on tuesday”"
+    },
+    {
+      "Text": "Paraphrased",
+      "Source": "{src}",
+      "Quote": "inspectors completed the structural review of the bridge"
+    },
+    {
+      "Text": "Invented",
+      "Source": "{src}",
+      "Quote": "The mayor resigned over budget fraud allegations"
+    }
+  ],
+  "groundExpected": [
+    {
+      "Text": "Exact",
+      "Source": "{src}",
+      "Quote": "The Rivergate bridge reopened on Tuesday"
+    },
+    {
+      "Text": "Curly and spaced",
+      "Source": "{src}",
+      "Quote": "The Rivergate bridge reopened on Tuesday after inspectors completed a structural review."
+    }
+  ],
+  "boardFigure": {
+    "name": "Rivergate bridge",
+    "kind": "place",
+    "role": "The crossing",
+    "secondRole": "",
+    "file": "C:/nowhere.jpg",
+    "picture": {
+      "Url": "u",
+      "Thumb": "t",
+      "Title": "Bridge",
+      "Credit": "A. Photographer",
+      "License": "CC BY-SA 4.0",
+      "Page": "https://commons.example/p",
+      "Origin": "Wikimedia Commons"
+    },
+    "confirmed": false
+  },
+  "recheckFigures": [
+    {
+      "name": "Harbor Authority",
+      "kind": "organization",
+      "role": "Owns the bridge",
+      "file": "C:/nowhere.jpg",
+      "picture": {
+        "Url": "u",
+        "Thumb": "t",
+        "Title": "Some other agency",
+        "Credit": "X",
+        "License": "CC BY 4.0",
+        "Page": "https://openverse.example/p",
+        "Origin": "Openverse · Flickr"
+      },
+      "confirmed": false,
+      "afterRecheck": "file cleared"
+    },
+    {
+      "name": "Mara Quist",
+      "kind": "person",
+      "role": "Inspector",
+      "file": "C:/nowhere.jpg",
+      "picture": {
+        "Url": "u",
+        "Thumb": "t",
+        "Title": "Mara Quist",
+        "Credit": "X",
+        "License": "CC0",
+        "Page": "https://commons.example/q",
+        "Origin": "Wikidata · inspector"
+      },
+      "confirmed": false,
+      "afterRecheck": "file kept"
+    },
+    {
+      "name": "Old Mill",
+      "kind": "place",
+      "role": "",
+      "file": "C:/nowhere.jpg",
+      "picture": {
+        "Url": "u",
+        "Thumb": "t",
+        "Title": "Unrelated",
+        "Credit": "X",
+        "License": "CC0",
+        "Page": "https://commons.example/m",
+        "Origin": "Openverse"
+      },
+      "confirmed": true,
+      "afterRecheck": "file kept"
+    }
+  ],
+  "keep": [
+    {
+      "title": "Page",
+      "url": "https://records.example/a#x",
+      "body": "short",
+      "date": "2026-01-01"
+    },
+    {
+      "title": "Page",
+      "url": "https://records.example/a",
+      "body": "a much longer reading of the page",
+      "date": "2026-01-01"
+    }
+  ]
+}

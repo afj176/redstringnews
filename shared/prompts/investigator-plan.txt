@@ -1,0 +1,12 @@
+Investigation: {{topic}}
+You have {{left}} research step{{left_plural}} left. Work like a reporter: open the most relevant web results to read them (only opened or stored pages can be cited), find the original documents, check important facts in more than one place, identify the people, organizations and places involved, and gather pictures of them with images. Keep why to one short sentence. Choose draft when the evidence is strong enough.
+
+Tools:
+{{menu}}
+
+Already done (do not repeat, even in other words): {{done}}
+
+{{status}}
+
+Notebook so far:
+{{history}}

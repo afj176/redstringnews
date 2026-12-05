@@ -1,0 +1,194 @@
+using System.Collections.Concurrent;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace Newsroom;
+
+/// <summary>Header facts read from a GGUF file. Tensor data is never touched.</summary>
+public sealed record Gguf(
+    string Architecture,
+    string Name,
+    string SizeLabel,
+    long ContextLength,
+    long Layers,
+    long Embedding,
+    long Heads,
+    long KvHeads,
+    bool HasPooling,
+    bool HasChatTemplate
+)
+{
+    static readonly ConcurrentDictionary<string, Gguf?> cache = new();
+
+    public bool IsEmbedding =>
+        HasPooling || Architecture.Contains("bert", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Approximate bytes used by a 16-bit KV cache at the given context.</summary>
+    public long KvBytes(long context)
+    {
+        if (Layers <= 0 || Embedding <= 0 || Heads <= 0)
+            return 0;
+        var kv = KvHeads > 0 ? KvHeads : Heads;
+        return 2 * 2 * Layers * context * (Embedding / Heads) * kv;
+    }
+
+    public static string Quant(string file)
+    {
+        var m = Regex.Match(
+            file,
+            @"(?<![A-Za-z0-9])(UD-)?(I?Q\d[A-Z0-9_]*|BF16|F16|F32|MXFP4[A-Z0-9_]*)(?=[-.]|$)",
+            RegexOptions.IgnoreCase
+        );
+        return m.Success ? m.Value.ToUpperInvariant() : "";
+    }
+
+    public static Gguf? Read(string path)
+    {
+        try
+        {
+            var key = path + "|" + File.GetLastWriteTimeUtc(path).Ticks;
+            return cache.GetOrAdd(key, _ => Parse(path));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    static Gguf? Parse(string path)
+    {
+        try
+        {
+            using var file = new FileStream(
+                path,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete,
+                1 << 16
+            );
+            using var r = new BinaryReader(file);
+            if (r.ReadUInt32() != 0x46554747 || r.ReadUInt32() < 2)
+                return null;
+            r.ReadUInt64();
+            var count = r.ReadUInt64();
+            if (count > 100_000)
+                return null;
+            var text = new Dictionary<string, string>();
+            var number = new Dictionary<string, long>();
+            for (ulong i = 0; i < count; i++)
+            {
+                var key = ReadString(r);
+                var type = r.ReadUInt32();
+                switch (type)
+                {
+                    case 8:
+                        text[key] = ReadString(r);
+                        break;
+                    case 9:
+                        SkipArray(r);
+                        break;
+                    default:
+                        number[key] = ReadNumber(r, type);
+                        break;
+                }
+            }
+            var arch = text.GetValueOrDefault("general.architecture", "");
+            long N(string k) => number.GetValueOrDefault(arch + "." + k);
+            return new(
+                arch,
+                text.GetValueOrDefault("general.name", ""),
+                text.GetValueOrDefault("general.size_label", ""),
+                N("context_length"),
+                N("block_count"),
+                N("embedding_length"),
+                N("attention.head_count"),
+                N("attention.head_count_kv"),
+                number.ContainsKey(arch + ".pooling_type"),
+                text.ContainsKey("tokenizer.chat_template")
+            );
+        }
+        catch (Exception e)
+            when (e
+                    is IOException
+                        or UnauthorizedAccessException
+                        or InvalidDataException
+                        or OverflowException
+            )
+        {
+            return null;
+        }
+    }
+
+    static string ReadString(BinaryReader r)
+    {
+        var length = r.ReadUInt64();
+        if (length > 16 * 1024 * 1024)
+            throw new InvalidDataException("Unreasonable GGUF string.");
+        return Encoding.UTF8.GetString(r.ReadBytes((int)length));
+    }
+
+    static long ReadNumber(BinaryReader r, uint type) =>
+        type switch
+        {
+            0 or 7 => r.ReadByte(),
+            1 => r.ReadSByte(),
+            2 => r.ReadUInt16(),
+            3 => r.ReadInt16(),
+            4 => r.ReadUInt32(),
+            5 => r.ReadInt32(),
+            6 => (long)r.ReadSingle(),
+            10 => unchecked((long)r.ReadUInt64()),
+            11 => r.ReadInt64(),
+            12 => (long)r.ReadDouble(),
+            _ => throw new InvalidDataException("Unknown GGUF value type."),
+        };
+
+    static void SkipArray(BinaryReader r)
+    {
+        var type = r.ReadUInt32();
+        var count = r.ReadUInt64();
+        int width = type switch
+        {
+            0 or 1 or 7 => 1,
+            2 or 3 => 2,
+            4 or 5 or 6 => 4,
+            10 or 11 or 12 => 8,
+            _ => 0,
+        };
+        if (width > 0)
+        {
+            r.BaseStream.Seek(checked((long)count * width), SeekOrigin.Current);
+            return;
+        }
+        for (ulong i = 0; i < count; i++)
+            if (type == 8)
+            {
+                // Tokenizer tables hold 100k+ short strings; read through the buffer, don't seek.
+                var length = r.ReadUInt64();
+                if (length > 16 * 1024 * 1024)
+                    throw new InvalidDataException("Unreasonable GGUF string.");
+                r.ReadBytes((int)length);
+            }
+            else
+                throw new InvalidDataException("Unsupported GGUF array type.");
+    }
+}
+
+/// <summary>A GGUF on disk, with split shards folded into one entry.</summary>
+public sealed record LocalModel(
+    string Path,
+    string Title,
+    string Publisher,
+    string Origin,
+    string Quant,
+    long Bytes,
+    bool Managed,
+    Gguf? Info,
+    string[] Projectors
+)
+{
+    public bool IsEmbedding => Info?.IsEmbedding == true;
+
+    public static string Clean(string path) =>
+        Regex.Replace(System.IO.Path.GetFileNameWithoutExtension(path), @"-\d{5}-of-\d{5}$", "");
+}

@@ -1,0 +1,8 @@
+Investigation: {{brief}}
+The newsroom's connection finder proposes this possible link. It is a lead, not a finding.
+{{link_title}}
+{{link_detail}}
+
+List up to four specific facts that would confirm it or rule it out (dates, payments, roles, decisions, documents), and for each the one tool and argument most likely to find it. Prefer public records.
+Tools:
+{{menu}}

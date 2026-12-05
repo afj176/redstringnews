@@ -1,0 +1,767 @@
+using Newsroom;
+
+[assembly: System.Runtime.Versioning.SupportedOSPlatform("windows")]
+
+// Same number and date formatting on every OS (shared/spec/decisions.md).
+System.Globalization.CultureInfo.DefaultThreadCurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+var root = Path.Combine(Path.GetTempPath(), "redstring-check-" + Guid.NewGuid());
+using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(15));
+var ct = timeout.Token;
+try
+{
+    using (var db = new Desk(root))
+    {
+        var rows = Wire.Parse(
+            """<rss><channel><item><title>Rivergate bridge reopens after inspection</title><link>https://gazette.example/bridge</link><description>The Rivergate bridge reopened on Tuesday after inspectors completed a structural review.</description></item></channel></rss>""",
+            "https://gazette.example/rss"
+        );
+        var a = rows.Single();
+        Check(
+            Gguf.Quant("Qwen3-8B-UD-Q4_K_XL") == "UD-Q4_K_XL"
+                && Gguf.Quant("gemma-BF16") == "BF16"
+                && Gguf.Quant("Inkling-2-Mini-IQ4_NL") == "IQ4_NL",
+            "Quantization names"
+        );
+        Check(db.AddArticle(a.Title, a.Url, a.Body, a.Date), "RSS ingest");
+        Check(
+            !db.AddArticle(a.Title, a.Url + "#top", a.Body, a.Date),
+            "Canonical URL deduplication"
+        );
+        var atom = Wire.Parse(
+                """<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Inspection clears Rivergate crossing</title><link href="https://journal.example/inspection"/><summary>City engineers released the bridge inspection report on Monday.</summary></entry></feed>""",
+                "https://journal.example/atom"
+            )
+            .Single();
+        db.AddArticle(atom.Title, atom.Url, atom.Body, atom.Date);
+        Check(
+            Newsroom.Index.Leads(db.Articles()).Any(l => l.Sources.Length == 2),
+            "Cross-publisher lead"
+        );
+        var src = db.Articles().Single(r => r.Url == a.Url);
+        Draft draft = new(
+            "Bridge review",
+            "Inspectors completed the review.",
+            [new("The bridge reopened.", src.Id, "The Rivergate bridge reopened on Tuesday")],
+            "When is the next inspection?"
+        );
+        Reject(() =>
+            db.SaveDraft(
+                draft with
+                {
+                    Claims = [new("Unsupported", src.Id, "An invented quotation")],
+                },
+                "fixture",
+                [src]
+            )
+        );
+        var id = db.SaveDraft(draft, "fixture", [src]);
+        Reject(() => db.Transition(id, "Published"));
+        db.Review(id, "Reviewed copies", Desk.ChecklistDone);
+        db.SaveMeta(id, new CaseMeta { People = [new("A. Person", "Engineer", "pending")] });
+        Reject(() => db.Transition(id, "Published"));
+        db.SaveMeta(
+            id,
+            new CaseMeta
+            {
+                People = [new("A. Person", "Engineer", "cleared")],
+                States = ["verified"],
+            }
+        );
+        Check(db.Cases().Single().FactCheck == 100, "Claim rulings persist");
+        db.Revise(db.Cases().Single(), "Bridge review", "Revised.", "Next?", ["It reopened."]);
+        Check(
+            db.Cases().Single() is { FactCheck: 0, Checks: 0, Meta.People.Length: 1 },
+            "Revision clears rulings and checks, keeps people"
+        );
+        db.Review(id, "Reviewed copies", Desk.ChecklistDone);
+        db.Transition(id, "Published");
+        Check(db.Cases().Single().Status == "Published", "Editorial publication gate");
+        Check(
+            System.Text.Json.JsonSerializer.Deserialize<Draft>(
+                """{"Title":"T","Summary":"S","Claims":[],"OpenQuestion":"Q"}"""
+            ) is { Subjects: null },
+            "Drafts saved before subjects still open"
+        );
+        var named = Investigator.Subjects(
+            draft with
+            {
+                Subjects =
+                [
+                    new("Rivergate bridge", "place", "The crossing"),
+                    new("Invented Person", "person", "Never in the sources"),
+                    new("rivergate BRIDGE", "place", "Duplicate"),
+                    new("Inspectors", "robot", ""),
+                ],
+            },
+            [src]
+        );
+        Check(
+            named.Length == 2
+                && named[0].Name == "Rivergate bridge"
+                && named[1] is { Name: "Inspectors", Kind: "thing" },
+            "Subjects must be named in the evidence"
+        );
+        var grounded = Investigator.Ground(
+            draft with
+            {
+                Claims =
+                [
+                    new("Exact", src.Id, "The Rivergate bridge reopened on Tuesday"),
+                    new("Curly and spaced", src.Id, "“the  Rivergate bridge reopened on tuesday”"),
+                    new("Paraphrased", src.Id, "inspectors completed the structural review of the bridge"),
+                    new("Invented", src.Id, "The mayor resigned over budget fraud allegations"),
+                ],
+            },
+            [src]
+        );
+        Check(
+            grounded.Claims.Length == 2
+                && grounded.Claims[1].Quote.StartsWith("The Rivergate bridge reopened on Tuesday after inspectors")
+                && db.SaveDraft(grounded, "fixture", [src]) > 0,
+            "Quotations are held to the sources word for word"
+        );
+        db.AddFigure(id, "Rivergate bridge", "place", "The crossing");
+        db.AddFigure(id, "Rivergate bridge", "place", "");
+        db.SetPicture(id, "Rivergate bridge", "C:/nowhere.jpg", new("u", "t", "Bridge", "A. Photographer", "CC BY-SA 4.0", "https://commons.example/p", "Wikimedia Commons"), false);
+        var pinned = db.Figures(id).Single();
+        db.ConfirmFigure(id, "Rivergate bridge");
+        Check(
+            pinned is { Role: "The crossing", Credit: "A. Photographer", Confirmed: false }
+                && db.Figures(id).Single().Confirmed,
+            "Board subjects keep picture credits"
+        );
+        db.RemoveFigure(id, "Rivergate bridge");
+        var kept = db.Keep("Page", "https://records.example/a#x", "short", "2026-01-01");
+        var again = db.Keep("Page", "https://records.example/a", "a much longer reading of the page", "2026-01-01");
+        Check(
+            kept.Id == again.Id && again.Body.StartsWith("a much"),
+            "Researched pages become citable sources"
+        );
+        var ddg = Research.ParseDuckDuckGo(
+            """
+            <div class="result results_links"><a rel="nofollow" class="result__a" href="https://records.example/filing">Filing &amp; record</a>
+            <a class="result__snippet" href="https://records.example/filing">The <b>county</b> filing.</a></div>
+            <div class="result"><a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fnews.example%2Fstory&amp;rut=1">Story</a></div>
+            <div class="result result--ad"><a class="result__a" href="https://duckduckgo.com/y.js?ad=1">Ad</a></div>
+            """
+        );
+        Check(
+            ddg.Count == 2
+                && ddg[0] is { Title: "Filing & record", Snippet: "The county filing." }
+                && ddg[1].Url == "https://news.example/story",
+            "Web search results parse"
+        );
+        Check(
+            !Research.Public(System.Net.IPAddress.Parse("127.0.0.1"))
+                && !Research.Public(System.Net.IPAddress.Parse("192.168.1.10"))
+                && !Research.Public(System.Net.IPAddress.Parse("10.2.3.4"))
+                && !Research.Public(System.Net.IPAddress.Parse("169.254.169.254"))
+                && !Research.Public(System.Net.IPAddress.Parse("::1"))
+                && !Research.Public(System.Net.IPAddress.Parse("fd00::1"))
+                && Research.Public(System.Net.IPAddress.Parse("93.184.216.34")),
+            "Research cannot reach this PC or the local network"
+        );
+        Check(
+            Research.Sniff([0xFF, 0xD8, 0xFF, 0xE0, 0, 0, 0, 0, 0, 0, 0, 0]) == ".jpg"
+                && Research.Sniff(System.Text.Encoding.ASCII.GetBytes("<html><body>nope")) == null,
+            "Only real pictures are saved"
+        );
+        Check(
+            Research.Fits("Flint River", "river in Michigan, United States", "Flint River", "lead in Flint, Michigan's water")
+                && !Research.Fits("Flint River", "river in Georgia, United States", "Flint River", "lead in Flint, Michigan's water")
+                && Research.Fits("Flint", "city in Genesee County, Michigan, United States", "Flint, Michigan", "water crisis")
+                && !Research.Fits("Rick Snyder", "American politician", "Rick Snyder", "a bakery owner in Lyon"),
+            "Pictures must be of the subject in the story, not a namesake"
+        );
+        var lite = Research.ParseDuckDuckGoLite(
+            """
+            <tr><td><a rel="nofollow" href="https://records.example/filing" class='result-link'>Filing &amp; record</a></td></tr>
+            <tr><td class='result-snippet'>The <b>county</b> filing.</td></tr>
+            <tr><td><a rel="nofollow" href="https://duckduckgo.com/y.js?ad=1" class='result-link'>Ad</a></td></tr>
+            """
+        );
+        Check(
+            lite.Count == 1 && lite[0] is { Title: "Filing & record", Snippet: "The county filing.", Site: "records.example" },
+            "Backup web search results parse"
+        );
+        Check(
+            Investigator.Repeats("web flint lead water", ["web flint lead water"])
+                && Investigator.Repeats("web crisis flint lead water", ["web flint lead water"])
+                && !Investigator.Repeats("web emails governor", ["web flint lead water"])
+                && !Investigator.Repeats("news flint lead water", ["web flint lead water"])
+                && !Investigator.Repeats("open https://b.example/x", ["open https://a.example/x"]),
+            "Reworded repeat searches are caught"
+        );
+        db.AddFigure(id, "Harbor Authority", "organization", "Owns the bridge");
+        db.SetPicture(id, "Harbor Authority", "C:/nowhere.jpg", new("u", "t", "Some other agency", "X", "CC BY 4.0", "https://openverse.example/p", "Openverse · Flickr"), false);
+        db.AddFigure(id, "Mara Quist", "person", "Inspector");
+        db.SetPicture(id, "Mara Quist", "C:/nowhere.jpg", new("u", "t", "Mara Quist", "X", "CC0", "https://commons.example/q", "Wikidata · inspector"), false);
+        db.AddFigure(id, "Old Mill", "place", "");
+        db.SetPicture(id, "Old Mill", "C:/nowhere.jpg", new("u", "t", "Unrelated", "X", "CC0", "https://commons.example/m", "Openverse"), true);
+        Check(
+            db.RecheckPictures() == 1
+                && db.Figures(id).Single(f => f.Name == "Harbor Authority").File == ""
+                && db.Figures(id).Single(f => f.Name == "Mara Quist").File.Length > 0
+                && db.Figures(id).Single(f => f.Name == "Old Mill").File.Length > 0,
+            "Old automatic pictures are held to the current rules"
+        );
+        foreach (var name in new[] { "Harbor Authority", "Mara Quist", "Old Mill" })
+            db.RemoveFigure(id, name);
+        await Memory(db, src);
+        if (args.Contains("--pictures"))
+        {
+            var who = args[Array.IndexOf(args, "--pictures") + 1];
+            var kind = args[Array.IndexOf(args, "--pictures") + 2];
+            if (args.Contains("--rest-wikidata"))
+                Research.Rest("www.wikidata.org", TimeSpan.FromMinutes(5));
+            var problems = new List<string>();
+            foreach (var p in await Research.Pictures(who, kind, args[Array.IndexOf(args, "--pictures") + 3], ct, problems))
+                Console.WriteLine($"{p.Origin} | {p.Title} | {p.License} | ranked {Research.Ranked([p], kind, who, args[Array.IndexOf(args, "--pictures") + 3]).Any()}");
+            Console.WriteLine("problems: " + string.Join(" / ", problems));
+            if (args.Contains("--rest-wikidata"))
+                return;
+            var e = await Research.Profile(who, ct);
+            Console.WriteLine($"entity {e?.Id} {e?.Label} | {e?.Description} | image {e?.Image}");
+            foreach (var p in await Research.Pictures(who, kind, args.Length > Array.IndexOf(args, "--pictures") + 3 ? args[Array.IndexOf(args, "--pictures") + 3] : "", ct))
+            {
+                Console.WriteLine($"{p.Origin} | {p.Title} | {p.License} | {p.Credit} | {p.Thumb}");
+                try { Console.WriteLine("  saved " + await Research.Download(p, root, ct)); }
+                catch (Exception x) { Console.WriteLine("  download failed: " + x.Message); }
+            }
+        }
+        if (args.Contains("--records"))
+        {
+            async Task Show(string name, Func<Task<List<Finding>>> run)
+            {
+                try
+                {
+                    var found = await run();
+                    var first = found.FirstOrDefault();
+                    var line = first == null ? "" : first.Body.Length > 0 ? string.Join(" / ", first.Body.Split('\n').Take(2)) : first.Summary;
+                    Console.WriteLine($"{name}: {found.Count} findings, {found.Sum(f => f.Facts?.Length ?? 0)} facts | {first?.Title} | {first?.Url} | {line}");
+                }
+                catch (Exception e)
+                {
+                    Console.WriteLine($"{name}: FAILED {e.GetBaseException().Message}");
+                }
+            }
+            await Show("courts", () => Research.GovInfo("Flint water lead", true, "", ct));
+            await Show("government", () => Research.GovInfo("Flint water crisis", false, "", ct));
+            await Show("spending", () => Research.Spending("Veolia", ct));
+            await Show("donations", () => Research.Donations("Veolia", "", ct));
+            await Show("lobbying", () => Research.Lobbying("Veolia", ct));
+            await Show("companies", () => Research.Companies("Veolia Environnement", ct));
+            await Show("filings", () => Research.Filings("Flint water", ct));
+            await Show("offshore", () => Research.Offshore("Mossack Fonseca", ct));
+            await Show("sanctions", () => Research.Sanctions("Viktor Bout", root, ct));
+            await Show("nonprofits", () => Research.Nonprofits("Flint Community Schools", ct));
+            await Show("rules", () => Research.Rules("lead service lines", "", ct));
+            await Show("documents", () => Research.Documents("Flint water", ct));
+            await Show("history", () => Research.History("Flint river", ct));
+            await Show("papers", () => Research.Papers("Flint lead water children", ct));
+            await Show("ties", () => Research.Ties("Rick Snyder", "Michigan governor Flint water", ct));
+        }
+        if (args.Contains("--open"))
+        {
+            var page = await Research.Open(args[Array.IndexOf(args, "--open") + 1], ct);
+            Console.WriteLine($"{page.Title} | {page.Url} | {page.Body.Length} chars | {page.Body[..Math.Min(300, page.Body.Length)]}");
+        }
+        if (args.Contains("--research"))
+        {
+            async Task Try(string name, Func<Task<bool>> probe)
+            {
+                try
+                {
+                    Check(await probe(), name);
+                }
+                catch (Exception e)
+                {
+                    Console.WriteLine($"FAIL {name}: {e.GetBaseException().Message}");
+                    Environment.ExitCode = 1;
+                }
+            }
+            await Try("Web search", async () => (await Research.Web("ProPublica nursing home inspections", "", ct)).Count > 3);
+            await Try("Worldwide news", async () => (await Research.News("climate", ct)).Count > 0);
+            await Try("Open a page", async () => (await Research.Open("https://www.propublica.org/about", ct)).Body.Length > 200);
+            await Try("Wikipedia", async () => (await Research.Wikipedia("Flint water crisis", ct))?.Body.Contains("Flint") == true);
+            await Try("Wikidata profile", async () =>
+            {
+                var e = await Research.Profile("Rick Snyder", ct);
+                Console.WriteLine("  " + e?.Facts.Replace("\n", "\n  "));
+                return e?.Facts.Contains("Governor of Michigan") == true;
+            });
+            await Try("Domain record", async () => (await Research.Domain("propublica.org", ct)).Body.Contains("Registration"));
+            await Try("Archive history", async () => (await Research.Archive("propublica.org", ct)).Contains("First capture"));
+            await Try("Place lookup", async () => (await Research.Place("Flint, Michigan", ct)).Contains("43."));
+            await Try("Pictures of a place", async () =>
+            {
+                var found = await Research.Pictures("Golden Gate Bridge", "place", "bridge in San Francisco", ct);
+                var best = Research.Best(found, "place", "Golden Gate Bridge", "bridge in San Francisco");
+                Console.WriteLine($"  {found.Count} found · best {best?.Title} · {best?.License} · {best?.Credit} · {best?.Origin}");
+                if (best == null)
+                    return false;
+                var file = await Research.Download(best, root, ct);
+                return new FileInfo(file).Length > 10_000;
+            });
+            await Try("Portrait needs a matching description", async () =>
+            {
+                const string story = "Michigan governor and politician during the Flint water crisis";
+                var right = Research.Best(await Research.Pictures("Rick Snyder", "person", story, ct), "person", "Rick Snyder", story);
+                var wrong = Research.Best(await Research.Pictures("Rick Snyder", "person", "a bakery owner in Lyon", ct), "person", "Rick Snyder", "a bakery owner in Lyon");
+                Console.WriteLine($"  {right?.Title} · {right?.Origin}");
+                return right != null && wrong == null;
+            });
+            await Try("Local addresses refused", async () =>
+            {
+                try
+                {
+                    await Research.Open("http://127.0.0.1:8080/", ct);
+                    return false;
+                }
+                catch (HttpRequestException)
+                {
+                    return true;
+                }
+            });
+        }
+        if (args.Contains("--online"))
+        {
+            var hits = await Models.Search("unsloth", ct);
+            Check(hits.Length > 0, "Live Hub search");
+            var files = await Models.Files("bartowski/Qwen2.5-1.5B-Instruct-GGUF", ct);
+            Check(files.Weights.Length > 0, "Revision, hash and weight sizes");
+            Check(await Wire.Refresh(db, Console.WriteLine, ct) > 0, "Live wire intake");
+        }
+        if (args.Contains("--machine"))
+        {
+            var m = Machine.Current;
+            Console.WriteLine($"{Machine.Arch} {m.Backend} {m.Api} {m.Toolkit} · {m.Ram >> 20} MB RAM");
+            foreach (var g in m.Gpus)
+                Console.WriteLine($"use {g.Name} · {g.Memory >> 20} MB · integrated {g.Integrated}");
+            foreach (var g in m.Unused)
+                Console.WriteLine($"skip {g.Name} · {g.Memory >> 20} MB · integrated {g.Integrated}");
+            Console.WriteLine(string.Join(", ", Runtimes.For(m).Select(p => p.Name)));
+            var cpu = Devices.Cpu();
+            Console.WriteLine($"cpu {cpu.Name} | {cpu.Performance}P+{cpu.Efficient}E {cpu.Threads}T | L3 {cpu.Cache >> 20} MB | {string.Join(" ", cpu.Features)} | RAM {Devices.InstalledRam >> 30} GB");
+            using var sensors = new Sensors();
+            await Task.Delay(1500);
+            var reading = sensors.Read();
+            Console.WriteLine($"cpu {reading.Cpu:0.0}% ram {reading.RamUsed >> 20}/{reading.RamTotal >> 20} MB");
+            foreach (var found in Devices.Adapters())
+                Console.WriteLine($"{found.Kind} {found.Name} | luid {found.Luid:x} | {found.Dedicated >> 20} MB own {found.Shared >> 20} MB shared | integrated {found.Integrated} | driver {found.Driver} | {reading.Adapters.GetValueOrDefault(found.Luid)}");
+            foreach (var (name, cards) in reading.Nvidia)
+                Console.WriteLine($"nvml {name} {string.Join(" ", cards.Select(c => c.ToString()))}");
+        }
+        if (args.Contains("--embedding"))
+        {
+            const string repo = "ggml-org/bge-small-en-v1.5-Q8_0-GGUF";
+            using var library = new Models(root);
+            var weight = (await Models.Files(repo, ct)).Weights.First();
+            var path = await library.Install(repo, weight, _ => { }, ct);
+            db.Set("embedding", path);
+            var matches = await Semantic.Search(db, "bridge inspection", Console.WriteLine, ct);
+            Check(
+                matches.Any(a => a.Title.Contains("Rivergate")),
+                "Verified Hub weight download and local vector retrieval"
+            );
+        }
+        if (args.Contains("--model"))
+        {
+            var path = args[Array.IndexOf(args, "--model") + 1];
+            // A folder that already holds a runtime saves downloading one.
+            string Arg(string name, string fallback) =>
+                args.Contains(name) ? args[Array.IndexOf(args, name) + 1] : fallback;
+            using var models = new Models(Arg("--runtime-root", root));
+            // --desk writes the case into an existing app folder, to look at it in the app.
+            using var other = args.Contains("--desk") ? new Desk(Arg("--desk", root)) : null;
+            var target = other ?? db;
+            long generated;
+            try
+            {
+                generated = await new Investigator(target, models).Investigate(
+                    Arg("--brief", "Rivergate bridge inspection"),
+                    path,
+                    line => Console.WriteLine("  > " + line),
+                    ct
+                );
+            }
+            finally
+            {
+                if (args.Contains("--trace"))
+                    Console.WriteLine(target.Runs().First().Trace);
+            }
+            var made = target.Cases().Single(c => c.Id == generated);
+            Console.WriteLine($"\n# {made.Draft.Title}\n{made.Draft.Summary}");
+            foreach (var claim in made.Draft.Claims)
+            {
+                var cited = target.Articles().First(a => a.Id == claim.Source);
+                Console.WriteLine($"- {claim.Text}\n    “{claim.Quote}” — {cited.Domain}");
+            }
+            Console.WriteLine("Open question: " + made.Draft.OpenQuestion);
+            foreach (var f in target.Figures(generated))
+                Console.WriteLine($"subject {f.Kind} {f.Name} ({f.Role}) · picture {(f.HasPicture ? Path.GetFileName(f.File) + " · " + f.Credit + " · " + f.License + " · " + f.Origin : "none")}");
+            Console.WriteLine("people " + string.Join(", ", made.Meta.People.Select(p => p.Name)));
+            void Connections()
+            {
+                var (sources, passages, embedded, facts, actors) = target.Holdings();
+                Console.WriteLine($"\nmemory: {sources} sources, {passages} passages, {embedded} embedded, {facts} facts, {actors} parties");
+                Console.WriteLine($"case facts: {target.FactsFrom(target.CaseSources(generated)).Count}");
+                foreach (var l in target.Links(generated))
+                    Console.WriteLine($"link {l.Kind} {l.Score:0.00} {l.Title}\n    {l.Detail.Replace("\n", "\n    ")}");
+                foreach (var f in target.FollowUps(generated))
+                    Console.WriteLine($"follow-up [{f.Status}] {f.Tool}({f.Argument}) — {f.Question}");
+            }
+            Connections();
+            if (args.Contains("--follow"))
+            {
+                var more = await new Investigator(target, models).FollowUp(generated, path, line => Console.WriteLine("  > " + line), ct);
+                Console.WriteLine($"\nfollow-ups found {more} new links");
+                Connections();
+            }
+            Check(made.Draft.Claims.Length > 0, "Live model, tool loop and citation validation");
+        }
+        if (args.Contains("--trial"))
+        {
+            string Arg(string name) => args[Array.IndexOf(args, name) + 1];
+            using var models = new Models(Arg("--runtime-root")) { Context = 8192 };
+            var model = Arg("--trial");
+            await models.Ready(model, Console.WriteLine, ct);
+            var r = await Trial.Run(models, model, ct);
+            Console.WriteLine($"TRIAL {r.Model}: {r.Found}/{r.Total} found, {r.Invented} invented of {r.Facts}, {r.ExactPercent}% exact, {r.Seconds:0.0}s");
+            return;
+        }
+        if (args.Contains("--advisor"))
+        {
+            var pc = Machine.Current;
+            var picks = Advisor.Pick(pc.GpuMemory, pc.Ram, pc.Backend != "cpu" && !pc.SharedMemory);
+            foreach (var (tier, family) in picks)
+            {
+                var found = await Advisor.Resolve(family, ct);
+                Console.WriteLine($"{tier}: {family.Name} -> {(found is { } f ? f.Repo + " / " + f.Weight.Name + " " + (f.Weight.Bytes >> 20) + " MB" : "none")}");
+                if (args.Contains("--install") && args[Array.IndexOf(args, "--install") + 1] == tier && found is { } pick)
+                {
+                    using var models = new Models(args[Array.IndexOf(args, "--runtime-root") + 1]) { Context = 8192 };
+                    long shown = 0;
+                    var file = await models.Install(pick.Repo, pick.Weight, p =>
+                    {
+                        if (Environment.TickCount64 - shown < 15000) return;
+                        shown = Environment.TickCount64;
+                        Console.WriteLine($"  {p.Done >> 20} / {p.Total >> 20} MB");
+                    }, ct);
+                    Console.WriteLine("installed " + file);
+                    await models.Ready(file, Console.WriteLine, ct);
+                    var r = await Trial.Run(models, file, ct);
+                    Console.WriteLine($"TRIAL {r.Model}: {r.Found}/{r.Total} found, {r.Invented} invented of {r.Facts}, {r.ExactPercent}% exact, {r.Seconds:0.0}s");
+                }
+            }
+            return;
+        }
+        if (args.Contains("--followup-case"))
+        {
+            string Arg(string name) => args[Array.IndexOf(args, name) + 1];
+            using var models = new Models(Arg("--runtime-root"));
+            using var target = new Desk(Arg("--desk"));
+            var caseNo = long.Parse(Arg("--followup-case"));
+            var more = await new Investigator(target, models).FollowUp(caseNo, Arg("--followup-model"), line => Console.WriteLine("  > " + line), ct);
+            foreach (var f in target.FollowUps(caseNo))
+                Console.WriteLine($"[{f.Status}] {f.Tool}({f.Argument}) => {f.Result.Split('\n')[0]}");
+            Console.WriteLine($"{more} new links · {target.Holdings()}");
+        }
+        if (args.Contains("--media"))
+        {
+            int pos = Array.IndexOf(args, "--media");
+            using var models = new Models(root) { Projector = args[pos + 2] };
+            await models.Ready(args[pos + 1], _ => { }, ct);
+            foreach (var file in args.Skip(pos + 3))
+            {
+                var result = await models.Describe(
+                    file.EndsWith(".wav") ? "audio/wav" : "image/png",
+                    await File.ReadAllBytesAsync(file, ct),
+                    ct
+                );
+                Check(
+                    !string.IsNullOrWhiteSpace(result),
+                    "Local media inference · " + Path.GetFileName(file)
+                );
+                Console.WriteLine(result);
+            }
+        }
+    }
+    using (var reopened = new Desk(root))
+    {
+        Check(
+            reopened.Cases().Any(c => c.Status == "Published" && c.Notes == "Reviewed copies"),
+            "Persistent archive"
+        );
+    }
+}
+catch (CheckFailed failed)
+{
+    // The runner contract shared by all three apps: FAIL <name> on stderr, exit 1.
+    Console.Error.WriteLine("FAIL " + failed.Message);
+    Environment.ExitCode = 1;
+}
+finally
+{
+    Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+    Directory.Delete(root, true);
+}
+static void Check(bool ok, string name)
+{
+    if (!ok)
+        throw new CheckFailed(name);
+    Console.WriteLine("PASS " + name);
+}
+static void Reject(Action a)
+{
+    try
+    {
+        a();
+    }
+    catch (Exception e) when (e is InvalidDataException or InvalidOperationException or ArgumentException)
+    {
+        return;
+    }
+    throw new CheckFailed("Expected rejection");
+}
+static async Task Memory(Desk db, Article src)
+{
+    await Task.CompletedTask;
+    Check(
+        Desk.FollowUpArgument("lobbying", "Purdue Frederick Company, 1952") == "Purdue Frederick Company"
+            && Desk.FollowUpArgument("spending", "Purdue Pharma | Sackler family") == "Purdue Pharma"
+            && Desk.FollowUpArgument("filings", "Purdue Pharma (1996)") == "Purdue Pharma"
+            && Desk.FollowUpArgument("web", "a, b | c d e f g h i j k l") == "a b c d e f g h i j",
+        "Follow-up lookups get one name, and searches a short query"
+    );
+    Check(
+        db.PassagesOfArticle(src.Id).Count > 0
+            && db.Find("Rivergate inspectors", null).Any(p => p.Passage.Article == src.Id),
+        "Every source is split into passages and searchable by words"
+    );
+    Check(db.CanSearchVectors, "The vector search extension loads");
+    db.PrepareVectors("check", 3);
+    var passage = db.PassagesOfArticle(src.Id)[0].Id;
+    var other = db.PassagesOf(db.Find("Rivergate", null).Select(p => p.Passage.Id)).First(p => p.Id != passage).Id;
+    db.PutVectors(false, [(passage, [1f, 0f, 0f]), (other, [0f, 1f, 0f])]);
+    var near = db.Nearest(false, [0.9f, 0.1f, 0f], 2);
+    Check(near.Count == 2 && near[0].Id == passage && near[0].Distance < near[1].Distance, "Vectors are stored and searched by meaning");
+    var epa = db.Resolve("Environmental Protection Agency (EPA)", "organization");
+    var mdeq = db.Resolve("Michigan Department of Environmental Quality", "organization");
+    var gov = db.Resolve("Gov. Rick Snyder", "person");
+    Check(
+        db.Resolve("EPA", "organization") == epa
+            && db.Resolve("Environmental Protection Agency", "organization") == epa
+            && db.Resolve("MDEQ", "organization") == mdeq
+            && db.Resolve("Rick Snyder", "person") == gov
+            && db.Resolve("Rick Snyder's", "person") == gov
+            && db.Resolve("Rick Scott", "person") != gov,
+        "Names, titles and acronyms resolve to one party"
+    );
+    var memo = db.Keep(
+        "City hired Veolia",
+        "https://records.example/veolia",
+        "In February 2015, the City of Flint paid Veolia $40,000 to review the water system. Veolia's report did not mention lead. Mayor Dayne Walling praised the review.",
+        "2015-03-01"
+    );
+    var stored = Facts.Store(
+        db,
+        memo,
+        new Facts.Found[]
+        {
+            new("City of Flint", "organization", "paid", "Veolia", "organization", "2015-02", "the City of Flint paid Veolia $40,000 to review the water system"),
+            new("Dayne Walling", "person", "decided", "Veolia", "organization", "2015", "Mayor Dayne Walling praised the review of Veolia work"),
+            new("Veolia", "organization", "knew_of", "lead", "text", "2015", "Veolia executives knew about lead in January"),
+            new("City of Flint", "organization", "paid", "Halliburton", "organization", "2015", "the City of Flint paid Halliburton"),
+        }
+    );
+    var facts = db.FactsFrom([memo.Id]);
+    Check(
+        stored == 2
+            && facts.Any(f => f.Relation == "paid" && f.ObjectName == "Veolia" && f.Date == "2015-02")
+            && facts.Any(f => f.SubjectName == "Dayne Walling" && f.Quote == "Mayor Dayne Walling praised the review."),
+        "Facts are kept only when the source names both parties and states them"
+    );
+    Connected(db);
+}
+static void Connected(Desk db)
+{
+    var tip = db.Keep("Builder gave to mayor's campaign", "https://records.example/tip", "Acme Builders donated $25,000 to Friends of Jane Roe in March 2019.", "2019-04-01");
+    var other = db.Keep("Harbor board minutes", "https://records.example/minutes", "Mayor Jane Roe chairs the Harbor Authority. The Harbor Authority awarded Acme Builders a $4 million dredging contract in June 2020. Jane Roe leads Friends of Jane Roe.", "2020-07-01");
+    Facts.Store(db, tip, new RecordFact[] { new("Acme Builders", "organization", "donated_to", "Friends of Jane Roe", "organization", "2019-03", "Acme Builders donated $25,000 to Friends of Jane Roe in March 2019.") });
+    Facts.Store(db, other, new RecordFact[]
+    {
+        new("Jane Roe", "person", "leads", "Harbor Authority", "organization", "2018", "Mayor Jane Roe chairs the Harbor Authority."),
+        new("Harbor Authority", "organization", "contracted_with", "Acme Builders", "organization", "2020-06", "The Harbor Authority awarded Acme Builders a $4 million dredging contract in June 2020."),
+        new("Jane Roe", "person", "leads", "Friends of Jane Roe", "organization", "", "Jane Roe leads Friends of Jane Roe."),
+    });
+    var id = db.SaveDraft(new("Builder and mayor", "A builder gave to a mayor's campaign.", [new("Donation", tip.Id, "Acme Builders donated $25,000 to Friends of Jane Roe")], "Was the contract connected?"), "fixture", [tip]);
+    db.AddCaseSources(id, [tip.Id]);
+    db.AddFigure(id, "Acme Builders", "organization", "Donor");
+    db.AddFigure(id, "Jane Roe", "person", "Mayor");
+    var links = Connections.Find(db, id);
+    Check(
+        links.Any(l => l.Kind == "chain" && l.Title.Contains("Friends of Jane Roe") && l.Facts.Length == 2),
+        "Chains of sourced facts join subjects no single fact connects"
+    );
+    Check(
+        links.Any(l => l.Kind == "timing" && l.Title.Contains("then Harbor Authority had a contract with Acme Builders")),
+        "Money followed by a favor between the same circles is flagged"
+    );
+    Check(
+        links.Any(l => l.Kind == "elsewhere" && l.Title.StartsWith("Jane Roe also appears")),
+        "Subjects found in reporting outside the case resurface"
+    );
+    var saved = db.SaveLinks(id, links);
+    db.JudgeLink(saved.First(l => l.Kind == "chain").Id, "dismissed");
+    var again = db.SaveLinks(id, Connections.Find(db, id));
+    Check(again.Count == 0 && db.Links(id).All(l => l.Kind != "chain"), "Editors' rulings on links survive a new search");
+    Check(Connections.Before("2019-03", "2020-06") && !Connections.Before("2019", "2019-06") && !Connections.Before("", "2020"), "Dates are only ordered when the order is certain");
+    Holdings(db, id, tip, other);
+}
+static void Holdings(Desk db, long caseId, Article tip, Article other)
+{
+    var all = db.Search("Acme Builders", null, "everything", new());
+    Check(all.Any(h => h.Kind == "party" && h.Title.Contains("Acme")) && all.Any(h => h.Kind == "fact") && all.Any(h => h.Kind == "source"),
+        "The memory finds parties, facts and sources in one search");
+    Check(db.Resurfaced(10).Any(r => r.Case.Id == caseId && r.Fact.Source == other.Id),
+        "Facts outside a case about its parties come back into view");
+
+    db.SetConfidential(other.Id, true);
+    var b = Exports.Gather(db, "Acme", [("party", db.Known("Acme Builders")!.Id, "")], new());
+    Check(!db.Shareable().Any(a => a.Id == other.Id)
+            && !db.Search("dredging", null, "sources", new(Confidential: false)).Any()
+            && db.Search("dredging", null, "sources", new()).Any()
+            && b.LeftOut > 0 && b.Sources.All(a => a.Id != other.Id),
+        "Confidential sources stay out of research and exports unless asked for");
+    db.SetConfidential(other.Id, false);
+
+    var col = db.AddCollection("Acme and the mayor");
+    var acme = db.Known("Acme Builders")!.Id;
+    var fact = db.FactsFrom([tip.Id]).First();
+    Check(db.AddToCollection(col, [("party", acme), ("fact", fact.Id), ("source", other.Id)]) == 3
+            && db.AddToCollection(col, [("fact", fact.Id)]) == 0, "Collections keep each thing once");
+    var items = db.Items(col);
+    db.MoveItem(items[2].Id, -2);
+    db.NoteItem(items[0].Id, "Ask the clerk for the signed contract");
+    items = db.Items(col);
+    Check(items[0].Kind == "source" && items[1].Note.StartsWith("Ask the clerk"), "Collection items reorder and keep notes");
+
+    var bundle = Exports.Gather(db, "Acme and the mayor", items.Select(i => (i.Kind, i.Ref, i.Note)), new());
+    var dossier = Exports.Dossier(db, bundle);
+    var csv = Exports.FactsCsv(bundle);
+    System.Text.Json.JsonDocument.Parse(Exports.Json(db, bundle)).Dispose();
+    System.Xml.Linq.XDocument.Parse(Exports.GraphMl(bundle));
+    Check(dossier.Contains("[1]") && dossier.Contains("Acme Builders donated $25,000") && csv.Split('\n')[0].StartsWith("date,subject,relation"),
+        "Exports cite numbered sources with exact quotes");
+    var pack = Path.Combine(Path.GetTempPath(), $"rsn-pack-{Guid.NewGuid():N}.zip");
+    try
+    {
+        Exports.Write(db, bundle, "pack", pack, new());
+        using var zip = System.IO.Compression.ZipFile.OpenRead(pack);
+        var sums = new StreamReader(zip.GetEntry("checksums.sha256")!.Open()).ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        bool ok = sums.Length >= 8 && sums.All(line =>
+        {
+            var parts = line.Trim().Split("  ", 2);
+            using var e = zip.GetEntry(parts[1])!.Open();
+            return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(e)).Equals(parts[0], StringComparison.OrdinalIgnoreCase);
+        });
+        Check(ok && zip.Entries.Any(e => e.FullName.StartsWith("sources/")), "Evidence packs carry their sources and checksums that match");
+    }
+    finally
+    {
+        File.Delete(pack);
+    }
+
+    var roe = db.Known("Jane Roe")!.Id;
+    var walling = db.Resolve("Jon Pike", "person", other.Id);
+    db.Merge(roe, walling);
+    Check(db.Aliases(roe).Contains("jon pike") && db.ActorById(walling) == null, "Two names merge into one party");
+    var back = db.Split(roe, "jon pike");
+    Check(back != roe && db.Aliases(back).Contains("jon pike") && !db.Aliases(roe).Contains("jon pike"), "A wrongly merged name splits back off");
+
+    Reject(() => db.AddEditorFact("Acme Builders", "organization", "paid", "Jane Roe", "person", "2019", tip, "Acme paid Jane Roe in cash"));
+    var mine = db.AddEditorFact("Acme Builders", "organization", "donated_to", "Friends of Jane Roe", "organization", "2019-03", tip, "Acme Builders donated $25,000 to Friends of Jane Roe in March 2019.");
+    var edited = db.FactsByIds([fact.Id]).First();
+    db.EditFact(edited.Id, "funded", "Friends of Jane Roe", "organization", "2019-03-15");
+    var after = db.FactsByIds([fact.Id]).First();
+    Check(after.Relation == "funded" && after.Date == "2019-03-15" && after.Status == "accepted", "Editors correct facts, and corrections count as checked");
+    Check(mine >= 0, "Editors add facts only with a quotation the source contains");
+
+    db.AddWatch("dredging permit");
+    var seen = db.Watches().Single();
+    Check(db.Fresh(seen) == 0, "A new watch starts with nothing new");
+    db.Keep("Permit filed", "https://records.example/permit", "The Harbor Authority filed a dredging permit for the east channel.", "2021-01-01");
+    Check(db.Fresh(db.Watches().Single()) == 1, "Watched searches count new sources that match");
+
+    var story = new Article(0, Trial.Title, "https://example.invalid/trial", Trial.Story, Trial.Date);
+    var perfect = new List<Facts.Found>
+    {
+        new("Harlow County Board of Commissioners", "organization", "approved", "Brightwell Engineering", "organization", "2023-06", "The Harlow County Board of Commissioners approved a $4.2 million contract with Brightwell Engineering in June 2023"),
+        new("Martin Vale", "person", "works_for", "Brightwell Engineering", "organization", "", "Martin Vale, is the chief operating officer of Brightwell Engineering"),
+        new("Brightwell Engineering", "organization", "donated_to", "Harlow Forward", "organization", "2022", "Campaign finance reports show Brightwell Engineering donated $15,000 to the Harlow Forward political action committee in 2022."),
+        new("Brightwell Engineering", "organization", "part_of", "Calder Group", "organization", "", "Brightwell Engineering is a subsidiary of Calder Group, a holding company based in Denver."),
+        new("Dana Okafor", "person", "paid", "Calder Group", "organization", "2021", "Okafor received consulting fees from Calder Group in 2021."),
+    };
+    var score = Trial.Score("check", perfect, 1);
+    Check(score.Found == 4 && score.Invented == 1 && score.ExactQuotes >= 3, "The test story counts facts found and facts invented");
+    Check(Trial.Result.Load("x", score.Save()) is { Found: 4, Invented: 1 }, "Test story results are kept");
+
+    var gb = 1L << 30;
+    var big = Advisor.Pick(24 * gb, 64 * gb, true);
+    var cpu = Advisor.Pick(0, 16 * gb, false);
+    Check(big["quick"].Billions < big["balanced"].Billions && big["balanced"].Billions < big["best"].Billions
+            && big["balanced"].Billions >= 20 && Advisor.Estimate(big["best"]) <= 24 * gb
+            && cpu["best"].Billions <= 15 && cpu["quick"].Billions <= cpu["balanced"].Billions,
+        "Model picks fit the PC and differ by tier");
+    Check(Advisor.Caution("Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf", null).Contains("code") && Advisor.Caution("Qwen3-14B-Q4_K_M.gguf", null) == "",
+        "A model tuned for code is pointed out");
+    BroughtIn(db).GetAwaiter().GetResult();
+}
+static async Task BroughtIn(Desk db)
+{
+    var folder = Path.Combine(Path.GetTempPath(), $"rsn-files-{Guid.NewGuid():N}");
+    Directory.CreateDirectory(folder);
+    var restoreRoot = Path.Combine(Path.GetTempPath(), $"rsn-restore-{Guid.NewGuid():N}");
+    var backup = Path.Combine(Path.GetTempPath(), $"rsn-backup-{Guid.NewGuid():N}.zip");
+    try
+    {
+        File.WriteAllText(Path.Combine(folder, "notes.txt"), "Call with the harbor clerk: the dredging bid was reopened twice before Acme Builders won it.");
+        File.WriteAllText(Path.Combine(folder, "tip.eml"),
+            "From: Source <source@example.org>\r\nTo: Desk <desk@example.org>\r\nSubject: =?UTF-8?Q?Harbor_contract_=E2=80=94_minutes?=\r\nDate: Tue, 3 Mar 2020 10:00:00 +0000\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\nThe board minutes from June show the vote on the dredging contract was 4=\r\n to 3.\r\n");
+        var docx = Path.Combine(folder, "memo.docx");
+        using (var zip = System.IO.Compression.ZipFile.Open(docx, System.IO.Compression.ZipArchiveMode.Create))
+        {
+            using var w = new StreamWriter(zip.CreateEntry("word/document.xml").Open());
+            w.Write("<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body><w:p><w:r><w:t>Internal memo: the Harbor Authority waived the performance bond for Acme Builders.</w:t></w:r></w:p></w:body></w:document>");
+        }
+        var first = await Imports.Bring(db, [folder], true, new Readers(), _ => { }, CancellationToken.None);
+        var again = await Imports.Bring(db, [folder], true, new Readers(), _ => { }, CancellationToken.None);
+        var mail = first.FirstOrDefault(r => r.Path.EndsWith(".eml"));
+        Check(first.Count(r => r.Added) == 3 && again.All(r => !r.Added && r.Source > 0)
+                && mail != null && db.ArticleById(mail.Source) is { } m && m.Title.Contains("Harbor contract — minutes") && m.Body.Contains("4 to 3"),
+            "Files are brought in once: text, email and Word documents");
+        Check(first.Where(r => r.Added).All(r => db.IsConfidential(r.Source)) && db.Search("performance bond", null, "sources", new()).Any(),
+            "Brought-in files are confidential and searchable");
+
+        var about = Backup.Create(db, backup, _ => { }, CancellationToken.None);
+        Check(Backup.Inspect(backup).Sources == about.Sources && about.Sources > 0, "Backups describe and verify themselves");
+        Directory.CreateDirectory(restoreRoot);
+        Backup.Stage(restoreRoot, backup);
+        var kept = Backup.ApplyPending(restoreRoot);
+        using (var restored = new Desk(restoreRoot))
+            Check(kept.Length > 0 && restored.Articles().Count == about.Sources && restored.Search("performance bond", null, "sources", new()).Any(),
+                "A backup restores the whole memory on another PC");
+    }
+    finally
+    {
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        Directory.Delete(folder, true);
+        File.Delete(backup);
+        if (Directory.Exists(restoreRoot))
+            Directory.Delete(restoreRoot, true);
+    }
+}
+
+sealed class CheckFailed(string name) : Exception(name);
