@@ -320,7 +320,7 @@ public sealed partial class DeskWindow
             Header = Column(
                 4,
                 Text(link.Title, 15, dismissed ? Muted : Ink).Clamp(2),
-                Flow(6, Chip(layer.Name, tone), Label($"{facts.Count} sourced facts · {status}", dismissed ? Muted : tone, 11.5))
+                Flow(6, Chip(layer.Name, tone), Label($"{facts.Count} sourced fact{(facts.Count == 1 ? "" : "s")} · {status}", dismissed ? Muted : tone, 11.5))
             ),
             Content = Column(14, body, sides, settle, actions),
             HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -381,7 +381,7 @@ public sealed partial class DeskWindow
                 panel.Children.Add(Text("No chain of four facts or fewer joins them on file.", 13.5, Soft));
             foreach (var path in paths)
             {
-                var col = Column(6, Label($"{path.Facts.Length} facts · {Math.Round(path.Confidence * 100):0}% confidence", Amber, 11.5));
+                var col = Column(6, Label($"{path.Facts.Length} fact{(path.Facts.Length == 1 ? "" : "s")} · {Math.Round(path.Confidence * 100):0}% confidence", Amber, 11.5));
                 foreach (var id in path.Facts)
                     if (known.TryGetValue(id, out var f))
                         col.Children.Add(Text(f.Sentence, 14, Ink));
@@ -543,7 +543,7 @@ public sealed partial class DeskWindow
         }
         return new Expander
         {
-            Header = Column(2, Text("Facts on file for this case", 15, Ink), Label($"{facts.Count} sourced facts · rejecting one removes it from every connection", Muted, 11.5)),
+            Header = Column(2, Text("Facts on file for this case", 15, Ink), Label($"{facts.Count} sourced fact{(facts.Count == 1 ? "" : "s")} · rejecting one removes it from every connection", Muted, 11.5)),
             Content = list,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,

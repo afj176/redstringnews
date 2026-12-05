@@ -188,8 +188,8 @@ struct LinkCard: View {
         let firstLine = link.detail.components(separatedBy: "\n").first ?? ""
         let reason = core.dismissReason(link.reason).map { str("connections.link.dismissedReason", ["reason": $0.lowercased()]) } ?? ""
         let status = dismissed
-            ? str("connections.link.headerDismissed", ["n": facts.count, "reason": reason])
-            : str("connections.link.headerConfidence", ["n": facts.count, "strength": Texts.strength(link.score),
+            ? plural("connections.link.headerDismissed", facts.count, ["reason": reason])
+            : plural("connections.link.headerConfidence", facts.count, ["strength": Texts.strength(link.score),
                                                          "confidence": Texts.percent(link.confidence)])
         return Spine(dismissed ? Th.edge : tone) {
             Expander(expanded: expanded ?? accepted, accessibleName: link.title, onToggle: { expanded = $0 }) {
@@ -313,7 +313,7 @@ struct WhyNotPanel: View {
                 ForEach(Array(paths.enumerated()), id: \.offset) { _, path in
                     Card(12) {
                         Col(6) {
-                            Lbl(str("connections.whyNot.path", ["n": path.facts.count, "confidence": Texts.percent(path.confidence)]), Th.amber, 11.5)
+                            Lbl(plural("connections.whyNot.path", path.facts.count, ["confidence": Texts.percent(path.confidence)]), Th.amber, 11.5)
                             ForEach(Array(path.facts.enumerated()), id: \.offset) { _, id in
                                 if let f = known[id] { Txt(f.sentence, 14) }
                             }

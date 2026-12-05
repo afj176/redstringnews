@@ -406,7 +406,7 @@ struct FactsPanel: View {
         Expander(expanded: expanded, accessibleName: str("connections.facts.title"), onToggle: { expanded = $0 }) {
             Col(2) {
                 Txt(str("connections.facts.title"), 15)
-                Lbl(str("connections.facts.subtitle", ["n": facts.count]), Th.muted, 11.5)
+                Lbl(plural("connections.facts.subtitle", facts.count), Th.muted, 11.5)
             }
         } content: {
             Col(6) {

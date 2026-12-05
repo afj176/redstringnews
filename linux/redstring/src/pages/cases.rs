@@ -4,7 +4,7 @@ use super::*;
 use crate::core::{self, Article, CaseFile, Exhibit, Fact, Link};
 use crate::fmt;
 use crate::pane;
-use crate::shared::{fill, t, tf};
+use crate::shared::{fill, plural_key, t, tf};
 use std::collections::HashMap;
 use crate::shell::{self, job, Ctx, Section};
 use crate::theme::*;
@@ -966,10 +966,10 @@ fn link_card(case: i64, l: &Link, known: &HashMap<i64, Fact>, asked: &[(String, 
             .find(|(k, _)| *k == l.reason)
             .map(|(_, r)| fill(&t("connections.link.dismissedReason"), &[("reason", &r.to_lowercase())]))
             .unwrap_or_default();
-        fill(&t("connections.link.headerDismissed"), &[("n", &n), ("reason", &why)])
+        fill(&plural_key("connections.link.headerDismissed", facts.len() as i64), &[("n", &n), ("reason", &why)])
     } else {
         fill(
-            &t("connections.link.headerConfidence"),
+            &plural_key("connections.link.headerConfidence", facts.len() as i64),
             &[("n", &n), ("strength", &strength_word(l.score)), ("confidence", &format!("{:.0}", (l.confidence * 100.0).round_ties_even()))],
         )
     };
@@ -1113,7 +1113,7 @@ fn why_not_panel<'a>(case: i64, facts: impl Iterator<Item = &'a Fact>) -> gtk::W
             let col = vbox(6);
             col.append(&label(
                 &fill(
-                    &tx("connections.whyNot.path", "{n} facts · {confidence}% confidence"),
+                    &plural_key("connections.whyNot.path", p.facts.len() as i64),
                     &[("n", &p.facts.len().to_string()), ("confidence", &format!("{:.0}", (p.confidence * 100.0).round_ties_even()))],
                 ),
                 "amber",
@@ -1204,7 +1204,7 @@ fn facts_panel(facts: &[Fact]) -> gtk::Widget {
         2,
         &[
             text(&t("connections.facts.title"), 15.0, "ink").upcast(),
-            label(&tf("connections.facts.subtitle", &[("n", &fmt::n0(facts.len() as i64))]), "muted", 11.5).upcast(),
+            label(&pl("connections.facts.subtitle", facts.len() as i64), "muted", 11.5).upcast(),
         ],
     );
     let col = vbox(6);

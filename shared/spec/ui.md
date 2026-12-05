@@ -1487,8 +1487,8 @@ then Label 11.5 muted `Showing all {total} connections`, or `Showing {shown} of 
 layer's string colour; a dismissed link uses muted text and an `edge` spine. Spine(tone) of an
 Expander (expanded when accepted; accessible name = title):
 - header Column(4) [Text(title, 15) max 2; Flow(6) of Chip(layer name, tone) and Label 11.5 in the
-  tone: `{n} sourced facts · strength {strong|moderate|weak} · {round(confidence × 100)}% confidence`
-  (score ≥ 1 strong, ≥ 0.5 moderate, else weak), or for a dismissed link `{n} sourced facts ·
+  tone: `{n} sourced fact(s) · strength {strong|moderate|weak} · {round(confidence × 100)}% confidence`
+  (score ≥ 1 strong, ≥ 0.5 moderate, else weak), or for a dismissed link `{n} sourced fact(s) ·
   Dismissed` + `: {reason text, lower case}` when its reason is a known one];
 - content Column(14):
   1. body Column(6) [first detail line (Text 13 muted) unless empty or it contains `[fact `; per
@@ -1516,7 +1516,7 @@ Flow(8) of combos `First party` and `Second party` (min width 220; the parties o
 the case's facts, each id once, by name ordinal) and Act **Ask** (U+E897): both chosen →
 `WhyNotConnected(case, a, b)`; redraw. The choice and answer are kept until another case is shown.
 Answer: none → Text 13.5 soft `No chain of four facts or fewer joins them on file.`; else per path a
-Card(12) of Column(6): Label 11.5 amber `{n} facts · {round(confidence × 100)}% confidence`; each
+Card(12) of Column(6): Label 11.5 amber `{n} fact(s) · {round(confidence × 100)}% confidence`; each
 fact's sentence (Text 14); each line `· {line}` (Text 13, the last soft, the others muted).
 
 **Follow-ups panel** Column(10): SectionTitle `Follow-ups` + Count(open); Text 13 muted (connections.
@@ -1533,7 +1533,7 @@ companies, filings, offshore, sanctions, nonprofits, rules, government, document
 profile, domain, place, papers.
 
 **Facts panel** Expander (collapsed): header Column(2) [Text `Facts on file for this case` 15; Label
-11.5 muted `{n} sourced facts · rejecting one removes it from every connection`]; content Column(6) of
+11.5 muted `{n} sourced fact(s) · rejecting one removes it from every connection`]; content Column(6) of
 up to 80 facts (dated first, by date): Card(10) Split of Column(2) [Text(sentence, 13.5); Text
 `“{quote}”` 12.5 soft max 3; Label 11 `{domain} · checked|record|read by model` (green/blue/muted)] and
 Row(4) of IconButtons U+E73E `The source says this` (`JudgeFact(true)`), U+E711 `The source does not
