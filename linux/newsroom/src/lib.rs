@@ -1,7 +1,7 @@
 //! Red String News core for Linux. Behaviour follows `shared/spec/` exactly; Windows
 //! (`windows/Newsroom`) is the reference implementation.
 //!
-//! Module map (`shared/spec/PORTING.md`): [`desk`] and [`holdings`] (Desk.cs, Holdings.cs),
+//! Module map: [`desk`] and [`holdings`] (Desk.cs, Holdings.cs),
 //! [`memory`] and [`semantic`] (Memory.cs, Semantic.cs), [`backup`], [`exports`], [`snapshots`],
 //! [`imports`], [`protection`], [`sample`], [`dotnet_json`] (the .NET JSON encoder), [`shared`]
 //! (files under `shared/`), [`facts`] (the storage side of Facts.cs) and [`text`] (string rules
