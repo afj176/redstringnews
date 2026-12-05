@@ -553,7 +553,10 @@ public final class Desk: @unchecked Sendable {
 
     /// Removes the sample case and its sources (not their passages or facts; data.md 5.4).
     public func removeSample(_ model: String, _ urls: String) throws {
-        try exec("DELETE FROM figures WHERE case_id IN (SELECT id FROM cases WHERE model=$p0)", model)
+        for table in ["figures", "links", "followups", "case_sources", "hypotheses", "ideas"] {
+            try exec("DELETE FROM \(table) WHERE case_id IN (SELECT id FROM cases WHERE model=$p0)", model)
+        }
+        try exec("DELETE FROM facts WHERE source IN (SELECT id FROM articles WHERE url LIKE $p0)", urls)
         try exec("DELETE FROM cases WHERE model=$p0", model)
         try exec("DELETE FROM exhibits WHERE source IN (SELECT id FROM articles WHERE url LIKE $p0)", urls)
         try exec("DELETE FROM articles WHERE url LIKE $p0", urls)

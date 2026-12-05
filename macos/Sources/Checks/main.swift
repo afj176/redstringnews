@@ -518,6 +518,7 @@ var status: Int32 = 0
     try harvestedCheck(desk)
     let dock = try learnt(desk, berth)
     try told(desk, dock)
+    try viewed(desk, dock)
     try quick()
 
     // ---- Live modes ------------------------------------------------------------------------
@@ -1192,6 +1193,93 @@ func told(_ db: Desk, _ dock: Int64) throws {
               && steps.allSatisfy { s in first.links.contains { $0.id == s.link } }
               && (try db.addSettle(dock, key)) == 0 && (try db.addSettle(dock, "h:0")) == 0,
               "Every hypothesis says what would settle it")
+}
+
+/// Section 3c: layers, filters and why not (board.md 5).
+func viewed(_ db: Desk, _ dock: Int64) throws {
+    var results: [(name: String, ok: Bool)] = []
+    for name in try fixtureNames("whynot") {
+        let fixture = try Shared.json("fixtures/whynot/" + name + ".json")
+        let c = fixtureContext(fixture)
+        let all = fixtureFacts(fixture)
+        var sources: [Int64: Breakers.Source] = [:]
+        for n in fixture["sources"]?.array ?? [] {
+            let id = n["id"]?.int ?? 0
+            sources[id] = Breakers.Source(id: id, title: n["title"]?.text ?? "", url: n["url"]?.text ?? "", date: n["date"]?.text ?? "",
+                                          confidential: n["confidential"]?.bool ?? false)
+        }
+        c.evidence = Breakers.Evidence(all: all, sources: sources, fine: c.fine, rulings: [])
+        // The first party of that name, in the order the graph met them (as a .NET dictionary keeps it).
+        var met: [Int64] = []
+        var seen = Set<Int64>()
+        for f in c.graph.facts {
+            if seen.insert(f.subject).inserted { met.append(f.subject) }
+            if f.object != 0 && seen.insert(f.object).inserted { met.append(f.object) }
+        }
+        func id(_ party: String) -> Int64 {
+            met.first { DotnetText.ordinalEquals(c.graph.names[$0] ?? "", party) } ?? 0
+        }
+        let got = JSONValue.array((fixture["ask"]?.array ?? []).map { ask in
+            let pair = ask.array ?? []
+            let paths = WhyNot.ask(c, id(pair.first?.text ?? ""), id(pair.count > 1 ? pair[1].text : ""))
+            return JSONValue.strings(paths.map { p in
+                "\(p.facts.map(String.init).joined(separator: "-"))|\(netFixed3(p.confidence))|\(p.lines.joined(separator: " / "))"
+            })
+        })
+        let ok = jsonDeepEquals(got, fixture["expect"] ?? .null)
+        if !ok { FileHandle.standardError.write(Data("whynot \(name): got \(DotnetJSON.encode(got))\n".utf8)) }
+        results.append(("Why not " + name, ok))
+    }
+    for r in results { try check(r.ok, r.name) }
+
+    func f(_ relation: String, _ date: String) -> Fact {
+        Fact(id: 0, subject: 1, subjectName: "A", subjectKind: "organization", relation: relation, object: 2, objectName: "B", objectKind: "organization",
+             value: "", date: date, source: 1, quote: "q", status: "found", origin: "model")
+    }
+    let families = Ontology.families
+    try check(Layers.all.count == 6 && families.allSatisfy { fam in Layers.all.filter { $0.families.contains { DotnetText.ordinalEquals($0, fam) } }.count == 1 }
+              && Layers.of("paid").id == "money" && Layers.of("awarded_contract_to").id == "power" && Layers.of("related_to").id == "people"
+              && Layers.of("knew_of").id == "knowledge" && Layers.of("located_in").id == "place" && Layers.of("works_for").id == "work"
+              && Layers.of("nonsense").id == "work"
+              && Layers.of([f("works_for", ""), f("paid", ""), f("paid", "")]).id == "money" && Layers.of([f("works_for", ""), f("paid", "")]).id == "work"
+              && Layers.width(0) == 1.2 && Layers.width(0.5) == 2.4 && Layers.width(1) == 3.6 && Layers.width(2) == 3.6,
+              "Strings take the colour of their layer and the weight of their confidence")
+
+    let links = try db.allLinks(dock)
+    var ids: [Int64] = []
+    for id in links.flatMap(\.facts) where !ids.contains(id) { ids.append(id) }
+    var facts: [Int64: Fact] = [:]
+    for x in try db.factsByIds(ids) { facts[x.id] = x }
+    let ivo = try db.known("Ivo Lund")?.id ?? 0
+    let shown = LinkFilter().apply(links, facts)
+    let weak = LinkFilter(weak: true).apply(links, facts)
+    let money = LinkFilter(layer: "money", weak: true).apply(links, facts)
+    let party = LinkFilter(party: ivo, weak: true).apply(links, facts)
+    let years = LinkFilter(from: 2021, to: 2021, weak: true).apply(links, facts)
+    let sure = LinkFilter(confidence: 0.8, weak: true).apply(links, facts)
+    let pattern = LinkFilter(pattern: "brainstorm", weak: true).apply(links, facts)
+    var after: [Link] = [], dismissed: [Link] = []
+    if let first = shown.first {
+        try db.judgeLink(first.id, "dismissed")
+        after = LinkFilter().apply(try db.allLinks(dock), facts)
+        dismissed = LinkFilter(dismissed: true).apply(try db.allLinks(dock), facts)
+        try db.judgeLink(first.id, "new")
+    }
+    try check(links.count == 6 && shown.count == 1 && weak.count == 6 && money.count == 3 && party.count == 2 && years.count == 4
+              && sure.count == 5 && pattern.count == 1 && after.isEmpty && dismissed.count == 1 && dismissed[0].id == shown[0].id,
+              "Filters show only the links an editor asks for")
+
+    let before = try db.allFacts().count
+    let sample = try Sample.load(db)
+    let sampleLinks = try db.allLinks(sample)
+    let sampleStories = try db.hypotheses(sample)
+    let sampleFacts = try db.allFacts().count - before
+    try Sample.remove(db)
+    let gone = try !db.cases().contains { $0.model == Sample.model } && db.allLinks(sample).isEmpty && db.allFacts().count == before
+    try check(sampleFacts == 8 && sampleLinks.count == 13
+              && sampleLinks[0].title == "Northbrook Water Authority is in 6 record lines but barely in the reporting"
+              && sampleStories.count == 1 && sampleStories[0].links.count == 13 && gone,
+              "The sample case shows its connections, and leaves nothing behind")
 }
 
 /// Section 3c: connections for a case among 100,000 facts are found within the budget (connections.md 11).
