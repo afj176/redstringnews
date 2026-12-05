@@ -103,13 +103,20 @@ fn debug_snapshot() {
         if let Ok(id) = core::sample_load() {
             if let Ok(i) = tab.parse::<usize>() {
                 pages::cases::set_tab(i);
+                // REDSTRING_SNAPSHOT_WEAK=1 ticks "Show weak leads" on the Connections tab.
+                if std::env::var("REDSTRING_SNAPSHOT_WEAK").is_ok_and(|v| v == "1") {
+                    pages::cases::debug_show_weak(id);
+                }
                 shell::open_case(id);
             } else {
                 shell::draw();
             }
         }
     }
-    if let Some(i) = std::env::var("REDSTRING_SNAPSHOT_MEMORY_TAB").ok().and_then(|v| v.parse().ok()) {
+    // REDSTRING_SNAPSHOT_MEMORY_TAB=<n> or search, collections, safekeeping, packs.
+    if let Some(i) = std::env::var("REDSTRING_SNAPSHOT_MEMORY_TAB").ok().and_then(|v| {
+        v.parse().ok().or_else(|| ["search", "collections", "safekeeping", "packs"].iter().position(|k| *k == v))
+    }) {
         pages::memory::st(|s| s.tab = i);
         shell::draw();
     }

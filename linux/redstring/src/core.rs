@@ -280,6 +280,8 @@ pub struct Fact {
     pub origin: String,
     /// `stated`, `alleged`, `disputed`, `planned`, `reported` or `not` (did not happen).
     pub modality: String,
+    /// The core's own fact, for the calls that take one.
+    pub raw: Option<Arc<newsroom::memory::Fact>>,
 }
 
 impl Fact {
@@ -313,6 +315,17 @@ pub struct Link {
     pub facts: Vec<i64>,
     /// `kind:a-b` (actor ids of the two ends for chains).
     pub signature: String,
+    /// The pattern that made it.
+    pub pattern: String,
+    /// How well the evidence holds it up, 0-1.
+    pub confidence: f64,
+    /// The lines for it and against it (`{id}\t{text}`), joined by `\n`.
+    pub support: String,
+    pub against: String,
+    /// A dismissal reason key, or "".
+    pub reason: String,
+    /// The core's own link, for the calls that take one.
+    pub raw: Option<Arc<newsroom::memory::Link>>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -632,7 +645,9 @@ fn figure(f: nd::Figure) -> Figure {
 }
 
 fn fact_of(f: newsroom::memory::Fact) -> Fact {
+    let raw = Some(Arc::new(f.clone()));
     Fact {
+        raw,
         id: f.id,
         subject: f.subject,
         subject_name: f.subject_name,
@@ -1365,11 +1380,233 @@ pub fn import_bring(paths: &[String], confidential: bool, report: Report, cancel
 
 // ---- connections -----------------------------------------------------------------------
 
+fn link_of(l: newsroom::memory::Link) -> Link {
+    let raw = Some(Arc::new(l.clone()));
+    Link {
+        id: l.id,
+        case_id: l.case,
+        kind: l.kind,
+        title: l.title,
+        detail: l.detail,
+        score: l.score,
+        status: l.status,
+        facts: l.facts,
+        signature: l.signature,
+        pattern: l.pattern,
+        confidence: l.confidence,
+        support: l.support,
+        against: l.against,
+        reason: l.reason,
+        raw,
+    }
+}
+
+/// desk.Links(case): the links not dismissed.
 pub fn links(case: i64) -> Vec<Link> {
-    read(|d| d.links(case))
+    read(|d| d.links(case)).into_iter().map(link_of).collect()
+}
+
+/// desk.AllLinks(case): dismissed ones too (accepted first, dismissed last, then by score).
+pub fn all_links(case: i64) -> Vec<Link> {
+    read(|d| d.all_links(case)).into_iter().map(link_of).collect()
+}
+
+/// desk.FactsByIds(ids).
+pub fn facts_by_ids(ids: &[i64]) -> Vec<Fact> {
+    read(|d| d.facts_by_ids(ids)).into_iter().map(fact_of).collect()
+}
+
+/// desk.JudgeLink(id, status, reason).
+pub fn judge_link_why(id: i64, status: &str, reason: &str) -> Res<()> {
+    with_desk(|d| d.judge_link(id, status, reason))
+}
+
+/// Breakers.Reasons: the dismissal reasons, key and text, in file order.
+pub fn dismiss_reasons() -> Vec<(String, String)> {
+    newsroom::breakers::reasons().map(|r| r.to_vec()).unwrap_or_default()
+}
+
+// ---- views (board.md) ------------------------------------------------------------------
+
+pub use newsroom::views::{LinkFilter, Path as WhyPath};
+
+/// One layer strings are drawn in: id, name and string colour (`#RRGGBB`).
+#[derive(Clone, Debug, Default)]
+pub struct Layer {
+    pub id: String,
+    pub name: String,
+    pub string: String,
+}
+
+fn layer(l: &newsroom::views::Layer) -> Layer {
+    Layer { id: l.id.clone(), name: l.name.clone(), string: l.string.clone() }
+}
+
+/// Layers.All.
+pub fn layers() -> Vec<Layer> {
+    newsroom::views::layers().map(|all| all.iter().map(layer).collect()).unwrap_or_default()
+}
+
+fn raw_facts(facts: &[Fact]) -> Vec<&newsroom::memory::Fact> {
+    facts.iter().filter_map(|f| f.raw.as_deref()).collect()
+}
+
+/// Layers.Of(facts): the layer most of the facts are in.
+pub fn layer_of(facts: &[Fact]) -> Layer {
+    newsroom::views::layer_of_facts(&raw_facts(facts)).map(layer).unwrap_or_default()
+}
+
+/// Layers.Width(confidence): a string's width on the board.
+pub fn layer_width(confidence: f64) -> f64 {
+    newsroom::views::width(confidence)
+}
+
+/// filter.Apply(links, facts).
+pub fn filter_links(filter: &LinkFilter, links: &[Link], facts: &HashMap<i64, Fact>) -> Vec<Link> {
+    let mut kept = Vec::new();
+    for l in links {
+        let of: Vec<&newsroom::memory::Fact> = l.facts.iter().filter_map(|id| facts.get(id)).filter_map(|f| f.raw.as_deref()).collect();
+        let Some(raw) = l.raw.as_deref() else { continue };
+        if filter.keeps(raw, &of).unwrap_or(false) {
+            kept.push(l.clone());
+        }
+    }
+    kept
+}
+
+/// desk.WhyNotConnected(case, a, b).
+pub fn why_not(case: i64, a: i64, b: i64) -> Res<Vec<WhyPath>> {
+    with_desk(|d| d.why_not_connected(case, a, b))
+}
+
+// ---- stories (stories.md) --------------------------------------------------------------
+
+pub use newsroom::memory::Fact as RawFact;
+pub use newsroom::stories::{Hypothesis, Step};
+
+/// Stories.Settle(link, facts): the steps that would settle a link.
+pub fn settle(link: &Link, facts: &[Fact]) -> Vec<Step> {
+    match link.raw.as_deref() {
+        Some(l) => newsroom::stories::settle(l, &raw_facts(facts)),
+        None => Vec::new(),
+    }
+}
+
+pub fn hypotheses(case: i64) -> Vec<Hypothesis> {
+    read(|d| d.hypotheses(case))
+}
+
+/// Stories.Brief(h, titles of its sources).
+pub fn brief(h: &Hypothesis, titles: &HashMap<i64, String>) -> String {
+    newsroom::stories::brief(h, titles)
+}
+
+pub fn watched(case: i64, key: &str) -> bool {
+    read(|d| d.watched(case, key))
+}
+
+pub fn doubted(case: i64, key: &str) -> bool {
+    read(|d| d.doubted(case, key))
+}
+
+pub fn watch_hypothesis(case: i64, key: &str, on: bool) -> Res<()> {
+    with_desk(|d| if on { d.watch_hypothesis(case, key) } else { d.unwatch_hypothesis(case, key) })
+}
+
+/// desk.AddSettle(case, key) → follow-ups added.
+pub fn add_settle(case: i64, key: &str) -> Res<i64> {
+    with_desk(|d| d.add_settle(case, key)).map(|n| n as i64)
+}
+
+/// desk.Doubt(case, models) → follow-ups added (the model must be ready).
+pub fn doubt(case: i64, cancel: &Cancel) -> Res<i64> {
+    with_worker(|d, m| d.doubt(case, &*m, &cancel.0)).map(|n| n as i64)
+}
+
+// ---- packs (board.md 4) ----------------------------------------------------------------
+
+/// A pack as the Packs tab shows it.
+#[derive(Clone, Debug, Default)]
+pub struct PackInfo {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub author: String,
+    pub about: String,
+    pub patterns: i64,
+    pub breakers: i64,
+    pub lenses: i64,
+    pub domains: i64,
+    pub builtin: bool,
+}
+
+fn pack_info(p: &newsroom::packs::Pack, builtin: bool) -> PackInfo {
+    PackInfo {
+        id: p.id.clone(),
+        name: p.name.clone(),
+        version: p.version.clone(),
+        author: p.author.clone(),
+        about: p.about.clone(),
+        patterns: p.sets.iter().map(|s| s.patterns.len() as i64).sum(),
+        breakers: p.breakers.len() as i64,
+        lenses: p.lenses.len() as i64,
+        domains: p.domains.len() as i64,
+        builtin,
+    }
+}
+
+/// desk.AllPacks(): those that come with the app, then the imported ones.
+pub fn all_packs() -> Vec<PackInfo> {
+    let builtin: Vec<String> = newsroom::packs::builtin().map(|b| b.iter().map(|p| p.id.clone()).collect()).unwrap_or_default();
+    read(|d| d.all_packs()).iter().map(|p| pack_info(p, builtin.contains(&p.id))).collect()
+}
+
+/// A learned or named pattern: its `why` and `id`.
+pub fn named_patterns() -> Vec<(String, String)> {
+    read(|d| d.named_patterns()).iter().map(pattern_line).collect()
+}
+
+pub fn learned_patterns() -> Vec<(String, String)> {
+    read(|d| d.learned_patterns()).iter().map(pattern_line).collect()
+}
+
+fn pattern_line(p: &serde_json::Value) -> (String, String) {
+    let s = |k: &str| match &p[k] {
+        serde_json::Value::Null => String::new(),
+        serde_json::Value::String(s) => s.clone(),
+        v => v.to_string(),
+    };
+    (s("why"), s("id"))
+}
+
+/// A harvested scheme: its first template's name and summary, case count and flags.
+#[derive(Clone, Debug, Default)]
+pub struct SchemeInfo {
+    pub name: String,
+    pub summary: String,
+    pub count: i64,
+    pub flags: Vec<String>,
+}
+
+pub fn harvest_library() -> Vec<SchemeInfo> {
+    read(|d| d.harvest_library())
         .into_iter()
-        .map(|l| Link { id: l.id, case_id: l.case, kind: l.kind, title: l.title, detail: l.detail, score: l.score, status: l.status, facts: l.facts, signature: l.signature })
+        .map(|s| SchemeInfo { name: s.first.name.clone(), summary: s.first.summary.clone(), count: s.count() as i64, flags: s.flags })
         .collect()
+}
+
+/// desk.ImportPack(folder) → the pack's name.
+pub fn import_pack(folder: &Path) -> Res<String> {
+    with_desk(|d| d.import_pack(folder)).map(|p| p.name)
+}
+
+pub fn remove_pack(id: &str) -> Res<()> {
+    with_desk(|d| d.remove_pack(id))
+}
+
+/// desk.ExportPack / desk.ExportHarvest → the pack's name.
+pub fn export_pack(harvest: bool, folder: &Path, id: &str, name: &str, author: &str, about: &str) -> Res<String> {
+    with_desk(|d| if harvest { d.export_harvest(folder, id, name, author, about) } else { d.export_pack(folder, id, name, author, about) }).map(|p| p.name)
 }
 
 pub fn judge_link(id: i64, status: &str) -> Res<()> {

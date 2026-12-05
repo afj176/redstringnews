@@ -35,10 +35,21 @@ struct Node {
     src: Option<usize>,
 }
 
+/// A connection drawn between two subjects (board.md 1): its layer's colour, its width by
+/// confidence, and whether an editor accepted it.
+#[derive(Clone)]
+struct Lead {
+    a: String,
+    b: String,
+    color: String,
+    width: f64,
+    accepted: bool,
+}
+
 struct Yarn {
     a: usize,
     b: usize,
-    lead: bool,
+    lead: Option<Lead>,
 }
 
 struct Board {
@@ -244,7 +255,7 @@ fn add_node(b: &Rc<Board>, id: String, kind: &'static str, paper: gtk::Box, name
 }
 
 fn tie(b: &Board, a: usize, c: usize) {
-    b.strings.borrow_mut().push(Yarn { a, b: c, lead: false });
+    b.strings.borrow_mut().push(Yarn { a, b: c, lead: None });
 }
 
 fn build(b: &Rc<Board>, c: &CaseFile) {
@@ -313,44 +324,56 @@ fn build(b: &Rc<Board>, c: &CaseFile) {
             }
         }
     }
-    // Leads: chains whose two ends are both on the board.
+    // Leads: connections whose ends are both on the board.
     let subject = |name: &str| -> Option<usize> {
         let key = core::name_key(name);
         b.nodes.borrow().iter().position(|n| (n.kind == "person" || n.kind == "subject") && core::name_key(&n.id[1..]) == key)
     };
-    for (x, y) in board_leads(c, &figures) {
-        if let (Some(from), Some(to)) = (subject(&x), subject(&y)) {
+    for lead in board_leads(c, &figures) {
+        if let (Some(from), Some(to)) = (subject(&lead.a), subject(&lead.b)) {
             if from == to {
                 continue;
             }
-            let dup = b.strings.borrow().iter().any(|s| s.lead && ((s.a == from && s.b == to) || (s.a == to && s.b == from)));
+            let dup = b.strings.borrow().iter().any(|s| s.lead.is_some() && ((s.a == from && s.b == to) || (s.a == to && s.b == from)));
             if !dup {
-                b.strings.borrow_mut().push(Yarn { a: from, b: to, lead: true });
+                b.strings.borrow_mut().push(Yarn { a: from, b: to, lead: Some(lead) });
             }
         }
     }
 }
 
-/// Chains whose two ends (actor ids in the link signature `chain:a-b`) are named on the board.
-fn board_leads(c: &CaseFile, figures: &[Figure]) -> Vec<(String, String)> {
+/// Links the editor has not dismissed whose ends are both on the board, by card name, with the
+/// colour of their layer and the weight of their confidence (board.md 1).
+fn board_leads(c: &CaseFile, figures: &[Figure]) -> Vec<Lead> {
     let mut on_board: HashMap<i64, String> = HashMap::new();
     for name in figures.iter().map(|f| f.name.clone()).chain(c.meta.people.iter().map(|p| p.name.clone())) {
         if let Some(actor) = core::known(&name).first() {
             on_board.entry(*actor).or_insert(name);
         }
     }
+    let links = core::links(c.id);
+    let ids: Vec<i64> = links.iter().flat_map(|l| l.facts.iter().copied()).collect();
+    let facts: HashMap<i64, core::Fact> = core::facts_by_ids(&ids).into_iter().map(|f| (f.id, f)).collect();
     let mut out = Vec::new();
-    for l in core::links(c.id).into_iter().filter(|l| l.kind == "chain") {
-        let Some(ends) = l.signature.split(':').nth(1) else { continue };
-        let parts: Vec<&str> = ends.split('-').collect();
-        if parts.len() != 2 {
-            continue;
-        }
-        if let (Ok(a), Ok(bb)) = (parts[0].parse::<i64>(), parts[1].parse::<i64>()) {
-            if let (Some(x), Some(y)) = (on_board.get(&a), on_board.get(&bb)) {
-                out.push((x.clone(), y.clone()));
+    for l in &links {
+        let mine: Vec<core::Fact> = l.facts.iter().filter_map(|id| facts.get(id).cloned()).collect();
+        let mut ends: Vec<i64> = Vec::new();
+        for id in mine.iter().flat_map(|f| [f.subject, f.object]) {
+            if on_board.contains_key(&id) && !ends.contains(&id) {
+                ends.push(id);
             }
         }
+        if ends.len() < 2 {
+            continue;
+        }
+        let layer = core::layer_of(&mine);
+        out.push(Lead {
+            a: on_board[&ends[0]].clone(),
+            b: on_board[&ends[ends.len() - 1]].clone(),
+            color: layer.string,
+            width: core::layer_width(l.confidence),
+            accepted: l.status == "accepted",
+        });
     }
     out
 }
@@ -910,43 +933,45 @@ fn draw_strings(b: &Board, cr: &cairo::Context) {
         let touching = hot.map(|h| h == s.a || h == s.b);
         let dim = if touching == Some(false) { 0.16 } else { 1.0 };
         let is_hot = touching == Some(true);
+        if let Some(l) = &s.lead {
+            // A connection: its layer's colour and its confidence's weight, dashed (4 on, 3 off,
+            // in stroke widths) until an editor accepts it; hot = opaque and 1 wider.
+            let shadow = l.width + 1.0;
+            set_rgba(cr, "#000000", 120.0 / 255.0 * dim);
+            cr.set_line_width(shadow);
+            let dash = [4.0 * shadow, 3.0 * shadow];
+            cr.set_dash(if l.accepted { &[] } else { &dash }, 0.0);
+            curve(cr, pa, pb, (2.0, 5.0));
+            let _ = cr.stroke();
+            let main = l.width + if is_hot { 1.0 } else { 0.0 };
+            set_rgba(cr, &l.color, if is_hot { 1.0 } else { 230.0 / 255.0 * dim });
+            cr.set_line_width(main);
+            let dash = [4.0 * main, 3.0 * main];
+            cr.set_dash(if l.accepted { &[] } else { &dash }, 0.0);
+            curve(cr, pa, pb, (0.0, 0.0));
+            let _ = cr.stroke();
+            continue;
+        }
         // Shadow.
         set_rgba(cr, "#000000", 120.0 / 255.0 * dim);
-        cr.set_line_width(if s.lead { 3.0 } else { 4.2 });
-        if s.lead {
-            cr.set_dash(&[12.0, 9.0], 0.0);
-        } else {
-            cr.set_dash(&[], 0.0);
-        }
+        cr.set_line_width(4.2);
+        cr.set_dash(&[], 0.0);
         curve(cr, pa, pb, (2.0, 5.0));
         let _ = cr.stroke();
         // Main.
-        if s.lead {
-            if is_hot {
-                set_rgba(cr, "#FFC14D", 1.0);
-            } else {
-                set_rgba(cr, "#E8A33A", 230.0 / 255.0 * dim);
-            }
-            cr.set_line_width(2.0);
-            cr.set_dash(&[8.0, 6.0], 0.0);
+        if is_hot {
+            set_rgba(cr, "#FF4A3D", 1.0);
         } else {
-            if is_hot {
-                set_rgba(cr, "#FF4A3D", 1.0);
-            } else {
-                set_rgba(cr, "#C8302A", 215.0 / 255.0 * dim);
-            }
-            cr.set_line_width(2.6);
-            cr.set_dash(&[], 0.0);
+            set_rgba(cr, "#C8302A", 215.0 / 255.0 * dim);
         }
+        cr.set_line_width(2.6);
         curve(cr, pa, pb, (0.0, 0.0));
         let _ = cr.stroke();
         // Fiber.
-        if !s.lead {
-            set_rgba(cr, "#EE857C", 150.0 / 255.0 * dim);
-            cr.set_line_width(1.1);
-            curve(cr, pa, pb, (-0.4, -0.9));
-            let _ = cr.stroke();
-        }
+        set_rgba(cr, "#EE857C", 150.0 / 255.0 * dim);
+        cr.set_line_width(1.1);
+        curve(cr, pa, pb, (-0.4, -0.9));
+        let _ = cr.stroke();
     }
 }
 

@@ -638,8 +638,11 @@ button.toast-close:hover {{ background-color: rgba(255,255,255,0.06); }}
 /// Segoe Fluent glyphs that Adwaita has no close match for, drawn for this app as symbolic SVGs
 /// (16 × 16, filled outlines of 1.25-unit strokes so GTK can recolour them): E70D ChevronDown,
 /// E70E ChevronUp, the check box tick, E71F/E8A3 zoom, E9A6 fit, E777 restore, EDE1 export,
-/// E8B5 import, E718 pin and E71B link. Written to the user cache and added to the icon search path.
+/// E8B5 import, E718 pin, E71B link, E82F lightbulb, E897 help and E9CE unknown. Written to the user cache and added to the icon search path.
 const RUNTIME_ICONS: &[(&str, &str)] = &[
+    ("rsn-lightbulb-symbolic", "M5.375 12.6 L5.375 10.9 A5 5 0 1 1 10.625 10.9 L10.625 12.6 Z M9.375 11.35 L9.375 10.133 A3.75 3.75 0 1 0 6.625 10.133 L6.625 11.35 Z M6 13.6 L10 13.6 L10 14.85 L6 14.85 Z"),
+    ("rsn-help-symbolic", "M4.6 5.2 A3.4 3.4 0 1 1 10.604 7.386 L8.625 9.2 L8.625 11.2 L7.375 11.2 L7.375 8.6 L9.647 6.582 A2.15 2.15 0 1 0 5.85 5.2 Z M7 13.9 A1 1 0 1 1 9 13.9 A1 1 0 1 1 7 13.9 Z"),
+    ("rsn-unknown-symbolic", "M0.9 8 A7.1 7.1 0 1 1 15.1 8 A7.1 7.1 0 1 1 0.9 8 Z M2.15 8 A5.85 5.85 0 1 0 13.85 8 A5.85 5.85 0 1 0 2.15 8 Z M5.7 6.3 A2.3 2.3 0 1 1 9.762 7.778 L8.625 8.7 L8.625 10 L7.375 10 L7.375 8.2 L8.804 6.975 A1.05 1.05 0 1 0 6.95 6.3 Z M7.15 11.75 A0.85 0.85 0 1 1 8.85 11.75 A0.85 0.85 0 1 1 7.15 11.75 Z"),
     ("rsn-chevron-down-symbolic", "M2.27 5.77 L3.53 4.51 L8 8.99 L12.47 4.51 L13.73 5.77 L8 11.49 Z"),
     ("rsn-chevron-up-symbolic", "M2.27 10.23 L3.53 11.49 L8 7.01 L12.47 11.49 L13.73 10.23 L8 4.51 Z"),
     ("rsn-check-symbolic", "M2.73 8.89 L6.31 12.35 L13.28 5.27 L12.32 4.33 L6.29 10.45 L3.67 7.91 Z"),
@@ -784,7 +787,7 @@ pub enum G {
     CheckMark, Delete, Save, Play, MapPin, Globe, UpdateRestore, Contact, Unlock, Calendar, RedEye,
     Bank, FolderOpen, Download, ZoomIn, Document, OpenInNewWindow, Rename, Import, Characters, Cut,
     Copy, Font, Audio, OpenFile, SyncFolder, FitPage, CheckList, ChevronDown, ChevronUp, Edit,
-    Export, Info, Warning, ErrorBadge,
+    Export, Info, Warning, ErrorBadge, Lightbulb, Undo, Help, Unknown,
 }
 
 fn icon_names(g: G) -> &'static [&'static str] {
@@ -847,6 +850,10 @@ fn icon_names(g: G) -> &'static [&'static str] {
         Info => &["rsn-info-symbolic", "dialog-information-symbolic"],
         Warning => &["rsn-exclamation-symbolic", "dialog-warning-symbolic"],
         ErrorBadge => &["window-close-symbolic"],
+        Lightbulb => &["rsn-lightbulb-symbolic", "dialog-information-symbolic"],
+        Undo => &["edit-undo-symbolic"],
+        Help => &["rsn-help-symbolic", "dialog-question-symbolic"],
+        Unknown => &["rsn-unknown-symbolic", "dialog-question-symbolic"],
     }
 }
 

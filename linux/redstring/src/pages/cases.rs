@@ -4,23 +4,30 @@ use super::*;
 use crate::core::{self, Article, CaseFile, Exhibit, Fact, Link};
 use crate::fmt;
 use crate::pane;
-use crate::shared::{t, tf};
+use crate::shared::{fill, t, tf};
+use std::collections::HashMap;
 use crate::shell::{self, job, Ctx, Section};
 use crate::theme::*;
 use gtk::prelude::*;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
+type WhyState = (i64, i64, i64, Option<Vec<core::WhyPath>>);
+
 thread_local! {
+    /// The connections filter and the case it belongs to.
+    static LINK_FILTER: RefCell<(i64, core::LinkFilter)> = RefCell::new((0, core::LinkFilter::default()));
+    /// Why not?: the case, the two parties chosen and the answer.
+    static WHY: RefCell<WhyState> = const { RefCell::new((0, 0, 0, None)) };
     /// The chosen tab, remembered across cases for the session.
     static TAB: Cell<usize> = const { Cell::new(0) };
     /// Copilot question and answer, kept for the case shown.
     static COPILOT: RefCell<(i64, String, String)> = const { RefCell::new((0, String::new(), String::new())) };
 }
 
-/// Chooses the case tab (0 Board, 1 Dossier, 2 Review, 3 Connections).
+/// Chooses the case tab (0 Board, 1 Dossier, 2 Review, 3 Connections, 4 Hypotheses).
 pub fn set_tab(i: usize) {
-    TAB.with(|t| t.set(i.min(3)));
+    TAB.with(|t| t.set(i.min(4)));
 }
 
 /// The article for a source id, or the "no longer on the wire" stand-in.
@@ -247,6 +254,7 @@ pub fn case_view(c: &CaseFile, archive: bool) -> gtk::Widget {
         (t("caseView.tab.dossier"), Some(G::Document)),
         (t("caseView.tab.review"), Some(G::CheckList)),
         (t("caseView.tab.connections"), Some(G::Link)),
+        (tx("caseView.tab.hypotheses", "Hypotheses"), Some(G::Lightbulb)),
     ];
     let chosen = TAB.with(|t| t.get());
     // The case tabs sit 10 to the left (ui.md 9.3: margin left −10).
@@ -267,7 +275,8 @@ pub fn case_view(c: &CaseFile, archive: bool) -> gtk::Widget {
         let content: gtk::Widget = match chosen {
             1 => dossier(c),
             2 => review(c),
-            _ => connections(c),
+            3 => connections(c),
+            _ => crate::pages::hypotheses::tab(c),
         };
         pad(&content, 0, 4, 14, 20);
         let sw = gtk::ScrolledWindow::new();
@@ -672,17 +681,93 @@ pub const TOOLS: [&str; 37] = [
     "government", "documents", "history", "ties", "wiki", "profile", "domain", "place", "papers",
 ];
 
+/// The confidence steps of the filter bar.
+const CONFIDENCE_STEPS: [(&str, &str, f64); 4] = [
+    ("connections.filter.confidence.any", "Any confidence", 0.0),
+    ("connections.filter.confidence.50", "At least 50%", 0.5),
+    ("connections.filter.confidence.65", "At least 65%", 0.65),
+    ("connections.filter.confidence.80", "At least 80%", 0.8),
+];
+
+/// The kinds in order; any other kind is "Other leads".
+const LINK_KINDS: [&str; 6] = ["chain", "timing", "elsewhere", "similar", "brainstorm", ""];
+
+fn kind_title(kind: &str) -> (String, String) {
+    match kind {
+        "brainstorm" => (
+            tx("connections.kind.brainstorm.title", "Ideas the facts bear out"),
+            tx("connections.kind.brainstorm.explain", "Imagined by the model, then found on the record. Check them like any other lead."),
+        ),
+        "" => (tx("connections.kind.other.title", "Other leads"), tx("connections.kind.other.explain", "Found by patterns from packs and from what the newsroom learned.")),
+        k => (t(&format!("connections.kind.{k}.title")), t(&format!("connections.kind.{k}.explain"))),
+    }
+}
+
+/// The filter, kept for the session and reset when another case is shown (ui.md 9.12).
+fn link_filter(case: i64) -> core::LinkFilter {
+    LINK_FILTER.with(|f| {
+        let mut f = f.borrow_mut();
+        if f.0 != case {
+            *f = (case, core::LinkFilter::default());
+            WHY.with(|w| *w.borrow_mut() = (case, 0, 0, None));
+        }
+        f.1.clone()
+    })
+}
+
+fn set_link_filter(filter: core::LinkFilter) {
+    let changed = LINK_FILTER.with(|f| {
+        let mut f = f.borrow_mut();
+        if f.1 == filter {
+            return false;
+        }
+        f.1 = filter;
+        true
+    });
+    if changed {
+        shell::draw();
+    }
+}
+
+/// Development aid: shows weak leads on the case's Connections tab.
+pub fn debug_show_weak(case: i64) {
+    let mut f = link_filter(case);
+    f.weak = true;
+    LINK_FILTER.with(|x| x.borrow_mut().1 = f);
+}
+
+/// The parties of facts: subjects and non-zero objects, each id once, by name ordinal.
+fn parties_of<'a>(facts: impl Iterator<Item = &'a Fact>) -> Vec<(String, i64)> {
+    let mut out: Vec<(String, i64)> = Vec::new();
+    for f in facts {
+        let mut add = |name: &str, id: i64| {
+            if !out.iter().any(|p| p.1 == id) {
+                out.push((name.to_string(), id));
+            }
+        };
+        add(&f.subject_name, f.subject);
+        if f.object != 0 {
+            add(&f.object_name, f.object);
+        }
+    }
+    out.sort_by(|a, b| a.0.cmp(&b.0));
+    out
+}
+
 fn connections(c: &CaseFile) -> gtk::Widget {
     let id = c.id;
-    let links: Vec<Link> = core::links(id).into_iter().filter(|l| l.status != "dismissed").collect();
-    let all_links = core::links(id);
+    let filter = link_filter(id);
+    let all_links = core::all_links(id);
+    let ids: Vec<i64> = all_links.iter().flat_map(|l| l.facts.iter().copied()).collect();
+    let link_facts: HashMap<i64, Fact> = core::facts_by_ids(&ids).into_iter().map(|f| (f.id, f)).collect();
+    let links = core::filter_links(&filter, &all_links, &link_facts);
     let facts = core::case_facts(id);
     let follow = core::follow_ups(id);
     let open_n = follow.iter().filter(|f| !f.done).count() as i64;
     let root = vbox(18);
 
     let find = if all_links.is_empty() {
-        job(&t("connections.find"), true, None, move |ctx| find_connections(ctx, id))
+        job(&t("connections.find"), true, Some(G::Link), move |ctx| find_connections(ctx, id))
     } else {
         job(&t("connections.lookAgain"), false, Some(G::Link), move |ctx| find_connections(ctx, id))
     };
@@ -700,27 +785,131 @@ fn connections(c: &CaseFile) -> gtk::Widget {
             G::Link,
             &t("connections.empty.title"),
             &t("connections.empty.body"),
-            &[job(&t("connections.find"), true, None, move |ctx| find_connections(ctx, id)).upcast()],
+            &[job(&t("connections.find"), true, Some(G::Link), move |ctx| find_connections(ctx, id)).upcast()],
         ));
     }
-    for (kind, tone) in [("chain", "red"), ("timing", "amber"), ("elsewhere", "blue"), ("similar", "green")] {
-        let of: Vec<&Link> = links.iter().filter(|l| l.kind == kind).collect();
+    if !all_links.is_empty() {
+        root.append(&filter_bar(&filter, &all_links, &link_facts, links.len()));
+    }
+    let asked: Vec<(String, String)> = follow.iter().map(|f| (f.tool.clone(), f.question.clone())).collect();
+    for kind in LINK_KINDS {
+        let of: Vec<&Link> = links.iter().filter(|l| if kind.is_empty() { !LINK_KINDS.contains(&l.kind.as_str()) } else { l.kind == kind }).collect();
         if of.is_empty() {
             continue;
         }
+        let (title, explain) = kind_title(kind);
         let col = vbox(10);
-        col.append(&section_title(&t(&format!("connections.kind.{kind}.title")), Some(count(of.len() as i64).upcast())));
-        col.append(&text(&t(&format!("connections.kind.{kind}.explain")), 13.0, "muted"));
+        col.append(&section_title(&title, Some(count(of.len() as i64).upcast())));
+        col.append(&text(&explain, 13.0, "muted"));
         for l in of {
-            col.append(&link_card(l, tone));
+            col.append(&link_card(id, l, &link_facts, &asked));
         }
         root.append(&col);
+    }
+    if !all_links.is_empty() {
+        root.append(&why_not_panel(id, link_facts.values().chain(facts.iter())));
     }
     root.append(&follow_ups_panel(id, &follow, open_n));
     if !facts.is_empty() {
         root.append(&facts_panel(&facts));
     }
     root.upcast()
+}
+
+/// A filter combo: each item's label and value; choosing one redraws with the new filter.
+fn filter_pick<T: Clone + PartialEq + 'static>(
+    name: &str,
+    items: Vec<(String, T)>,
+    current: &T,
+    width: i32,
+    filter: &core::LinkFilter,
+    with: impl Fn(&mut core::LinkFilter, T) + 'static,
+) -> gtk::Widget {
+    let labels: Vec<String> = items.iter().map(|i| i.0.clone()).collect();
+    let at = items.iter().position(|i| &i.1 == current).unwrap_or(0);
+    let base = filter.clone();
+    combo(&labels, at, width, name, move |i| {
+        if let Some((_, v)) = items.get(i) {
+            let mut f = base.clone();
+            with(&mut f, v.clone());
+            set_link_filter(f);
+        }
+    })
+    .upcast()
+}
+
+/// A year box: applied on Enter or losing focus; a whole number 1700–2100, else empty.
+fn filter_year(name: &str, value: i32, filter: &core::LinkFilter, with: fn(&mut core::LinkFilter, i32)) -> gtk::Widget {
+    let e = entry(name, name);
+    e.set_text(&if value == 0 { String::new() } else { value.to_string() });
+    e.set_size_request(92, -1);
+    e.set_width_chars(1);
+    e.set_max_width_chars(1);
+    e.set_hexpand(false);
+    let base = filter.clone();
+    let apply = Rc::new(move |e: &gtk::Entry| {
+        let y = e.text().trim().parse::<i32>().ok().filter(|y| (1700..=2100).contains(y)).unwrap_or(0);
+        let mut f = base.clone();
+        with(&mut f, y);
+        set_link_filter(f);
+    });
+    let a = apply.clone();
+    e.connect_activate(move |e| a(e));
+    let focus = gtk::EventControllerFocus::new();
+    let e2 = e.clone();
+    focus.connect_leave(move |_| {
+        let (a, e) = (apply.clone(), e2.clone());
+        gtk::glib::idle_add_local_once(move || a(&e));
+    });
+    e.add_controller(focus);
+    e.upcast()
+}
+
+fn filter_tick(label_text: &str, value: bool, filter: &core::LinkFilter, with: fn(&mut core::LinkFilter, bool)) -> gtk::Widget {
+    let base = filter.clone();
+    checkbox(label_text, value, move |on| {
+        let mut f = base.clone();
+        with(&mut f, on);
+        set_link_filter(f);
+    })
+    .upcast()
+}
+
+/// What the editor asks the list to show (board.md 2). Each change redraws.
+fn filter_bar(f: &core::LinkFilter, all: &[Link], facts: &HashMap<i64, Fact>, shown: usize) -> gtk::Widget {
+    let mut layers = vec![(tx("connections.filter.layer.all", "All layers"), String::new())];
+    layers.extend(core::layers().into_iter().map(|l| (l.name, l.id)));
+    let mut patterns: Vec<String> = all.iter().map(|l| l.pattern.clone()).filter(|p| !p.is_empty()).collect();
+    patterns.sort();
+    patterns.dedup();
+    let mut pattern_items = vec![(tx("connections.filter.pattern.all", "All patterns"), String::new())];
+    pattern_items.extend(patterns.into_iter().map(|p| (p.clone(), p)));
+    let mut party_items = vec![(tx("connections.filter.party.anyone", "Anyone"), 0i64)];
+    party_items.extend(parties_of(facts.values()));
+    let confidence: Vec<(String, f64)> = CONFIDENCE_STEPS.iter().map(|(k, en, v)| (tx(k, en), *v)).collect();
+    let bar = pane::flow(
+        8,
+        &[
+            filter_pick(&tx("connections.filter.layer", "Layer"), layers, &f.layer, 150, f, |f, v| f.layer = v),
+            filter_pick(&tx("connections.filter.pattern", "Pattern"), pattern_items, &f.pattern, 150, f, |f, v| f.pattern = v),
+            filter_pick(&tx("connections.filter.party", "Party"), party_items, &f.party, 150, f, |f, v| f.party = v),
+            filter_year(&tx("connections.filter.from", "From year"), f.from, f, |f, v| f.from = v),
+            filter_year(&tx("connections.filter.to", "To year"), f.to, f, |f, v| f.to = v),
+            filter_pick(&tx("connections.filter.confidence", "Confidence"), confidence, &f.confidence, 140, f, |f, v| f.confidence = v),
+            filter_tick(&tx("connections.filter.weak", "Show weak leads"), f.weak, f, |f, v| f.weak = v),
+            filter_tick(&tx("connections.filter.dismissed", "Show dismissed"), f.dismissed, f, |f, v| f.dismissed = v),
+        ],
+    );
+    let hidden = all.len() - shown;
+    let note = if hidden == 0 {
+        fill(&tx("connections.filter.showingAll", "Showing all {total} connections"), &[("total", &all.len().to_string())])
+    } else {
+        fill(
+            &tx("connections.filter.showing", "Showing {shown} of {total} connections · {hidden} hidden by the filters"),
+            &[("shown", &shown.to_string()), ("total", &all.len().to_string()), ("hidden", &hidden.to_string())],
+        )
+    };
+    column(8, &[bar.upcast(), label(&note, "muted", 11.5).upcast()]).upcast()
 }
 
 async fn find_connections(ctx: Ctx, id: i64) -> Res<()> {
@@ -744,30 +933,60 @@ fn fact_meta(f: &Fact) -> (String, String) {
     (a.title.clone(), a.domain())
 }
 
-fn link_card(l: &Link, tone: &str) -> gtk::Widget {
-    let strength = if l.score >= 1.0 { "strong" } else if l.score >= 0.5 { "moderate" } else { "weak" };
+fn strength_word(score: f64) -> String {
+    let strength = if score >= 1.0 { "strong" } else if score >= 0.5 { "moderate" } else { "weak" };
+    t(&format!("connections.strength.{strength}"))
+}
+
+/// A FOR or AGAINST column: each line after its tab, or a note when there are none.
+fn reasons_column(title: &str, lines: &str, tone: &str, none: &str) -> gtk::Widget {
+    let col = vbox(4);
+    col.append(&label(title, tone, 11.5));
+    let mut any = false;
+    for l in lines.split('\n').filter(|l| !l.is_empty()) {
+        let r = l.split_once('\t').map_or(l, |(_, r)| r);
+        col.append(&text(&format!("· {r}"), 13.0, "soft"));
+        any = true;
+    }
+    if !any {
+        col.append(&text(none, 13.0, "muted"));
+    }
+    col.upcast()
+}
+
+fn link_card(case: i64, l: &Link, known: &HashMap<i64, Fact>, asked: &[(String, String)]) -> gtk::Widget {
+    let facts: Vec<Fact> = l.facts.iter().filter_map(|id| known.get(id).cloned()).collect();
+    let layer = core::layer_of(&facts);
+    let tone = layer.string.clone();
+    let dismissed = l.status == "dismissed";
+    let status = if dismissed {
+        let why = core::dismiss_reasons().into_iter().find(|(k, _)| *k == l.reason).map(|(_, t)| format!(": {}", t.to_lowercase())).unwrap_or_default();
+        format!("{}{why}", tx("connections.link.dismissed", "Dismissed"))
+    } else {
+        fill(
+            &tx("connections.link.status", "strength {strength} · {percent}% confidence"),
+            &[("strength", &strength_word(l.score)), ("percent", &format!("{:.0}", (l.confidence * 100.0).round_ties_even()))],
+        )
+    };
+    let meta = fill(&tx("connections.link.meta", "{n} sourced facts · {status}"), &[("n", &facts.len().to_string()), ("status", &status)]);
+    let meta_label = label(&meta, if dismissed { "muted" } else { &tone }, 11.5).nowrap();
+    meta_label.set_valign(gtk::Align::Center);
     let header = column(
         4,
         &[
-            text(&l.title, 15.0, "ink").lines(2).upcast(),
-            label(
-                &tf("connections.link.header", &[("n", &l.facts.len().to_string()), ("strength", &t(&format!("connections.strength.{strength}")))]),
-                tone,
-                11.5,
-            )
-            .upcast(),
+            text(&l.title, 15.0, if dismissed { "muted" } else { "ink" }).lines(2).upcast(),
+            pane::flow(6, &[chip(&layer.name, &tone, false).upcast(), meta_label.upcast()]).upcast(),
         ],
     );
     let body = vbox(6);
-    if let Some(first) = l.detail.lines().next() {
-        if !first.contains("[fact ") && !first.trim().is_empty() {
+    if let Some(first) = l.detail.split('\n').next() {
+        if !first.contains("[fact ") && !first.is_empty() {
             body.append(&text(first, 13.0, "muted"));
         }
     }
-    for fid in &l.facts {
-        let Some(f) = core::fact(*fid) else { continue };
-        let (title, domain) = fact_meta(&f);
-        let record = if f.status == "record" { t("connections.link.officialRecord") } else { String::new() };
+    for f in &facts {
+        let (title, domain) = fact_meta(f);
+        let record = if f.origin == "record" { t("connections.link.officialRecord") } else { String::new() };
         let left = column(
             2,
             &[
@@ -779,31 +998,135 @@ fn link_card(l: &Link, tone: &str) -> gtk::Widget {
         let url = source(f.source).url;
         body.append(&split(&left, &icon_button(G::OpenInNewWindow, &t("common.openSource"), move || shell::open_url(&url)), 12));
     }
-    let accepted = l.status == "accepted";
+    let sides = pane::stars(
+        &[1.0, 1.0],
+        16,
+        &[
+            reasons_column(&tx("connections.link.for", "FOR"), &l.support, "green", &tx("connections.link.forNone", "Nothing on record speaks for it beyond the facts.")),
+            reasons_column(&tx("connections.link.against", "AGAINST"), &l.against, "red", &tx("connections.link.againstNone", "Nothing on record argues against it yet.")),
+        ],
+    );
+    let settle = vbox(6);
+    settle.append(&label(&tx("connections.link.settle", "WHAT WOULD SETTLE IT"), "amber", 11.5));
+    let steps = core::settle(l, &facts);
+    for step in &steps {
+        let added = asked.iter().any(|(tool, q)| *tool == step.tool && *q == step.question);
+        let (lid, q, tool, arg) = (l.id, step.question.clone(), step.tool.clone(), step.argument.clone());
+        let add = act(
+            &if added { tx("connections.link.added", "Added") } else { tx("connections.link.addFollowUp", "Add as follow-up") },
+            false,
+            Some(if added { G::CheckMark } else { G::Add }),
+            move || {
+                shell::try_(|| core::add_follow_up(case, lid, &q, &tool, &arg));
+                shell::draw();
+            },
+        );
+        add.set_sensitive(!added);
+        let left = column(2, &[text(&step.question, 13.5, "ink").upcast(), label(&format!("{} · {}", step.tool, step.argument), "muted", 11.0).upcast()]);
+        settle.append(&split(&left, &add, 12));
+    }
+    if steps.is_empty() {
+        settle.append(&text(&tx("connections.link.settleNone", "No step is known for this kind of connection yet."), 13.0, "muted"));
+    }
     let lid = l.id;
-    let pursue = act(&t(if accepted { "connections.link.pursued" } else { "connections.link.pursue" }), accepted, Some(G::CheckMark), move || {
-        shell::try_(|| core::judge_link(lid, if accepted { "new" } else { "accepted" }));
-        shell::draw();
+    let actions: Vec<gtk::Widget> = if dismissed {
+        vec![act(&tx("connections.link.restore", "Restore"), false, Some(G::Undo), move || {
+            shell::try_(|| core::judge_link(lid, "new"));
+            shell::draw();
+        })
+        .upcast()]
+    } else {
+        let accepted = l.status == "accepted";
+        let pursue = act(&t(if accepted { "connections.link.pursued" } else { "connections.link.pursue" }), accepted, Some(G::CheckMark), move || {
+            shell::try_(|| core::judge_link(lid, if accepted { "new" } else { "accepted" }));
+            shell::draw();
+        });
+        let dismiss = drop_down_button(&t("connections.link.dismiss"), Some(G::Cancel), move || {
+            core::dismiss_reasons()
+                .into_iter()
+                .map(|(key, text_)| {
+                    menu_item(&text_, None, move || {
+                        shell::try_(|| core::judge_link_why(lid, "dismissed", &key));
+                        shell::draw();
+                    })
+                })
+                .collect()
+        });
+        set_name(&dismiss, &tx("connections.link.dismissWithReason", "Dismiss, with a reason"));
+        vec![pursue.upcast(), dismiss.upcast()]
+    };
+    let content = column(14, &[body.upcast(), sides.upcast(), settle.upcast(), row(6, &actions).upcast()]);
+    let ex = expander(&header, &content, l.status == "accepted", &l.title, |_| {});
+    spine(&ex, if dismissed { "edge" } else { &tone }).upcast()
+}
+
+/// Why are two parties not connected? (board.md 3): the nearest paths and what stopped each.
+fn why_not_panel<'a>(case: i64, facts: impl Iterator<Item = &'a Fact>) -> gtk::Widget {
+    let parties = Rc::new(parties_of(facts));
+    let (why_case, why_a, why_b, paths) = WHY.with(|w| w.borrow().clone());
+    let panel = vbox(10);
+    panel.append(&section_title(&tx("connections.why.title", "Why not?"), None));
+    panel.append(&text(
+        &tx("connections.why.body", "Pick two parties to see the nearest chains of facts between them, and what kept each one off the list."),
+        13.0,
+        "muted",
+    ));
+    // The placeholder is the first item; choosing it chooses no one.
+    let party = |name: String, current: i64| -> (gtk::DropDown, Rc<Cell<usize>>) {
+        let mut items = vec![name.clone()];
+        items.extend(parties.iter().map(|p| p.0.clone()));
+        let at = parties.iter().position(|p| p.1 == current).map_or(0, |i| i + 1);
+        let chosen = Rc::new(Cell::new(at));
+        let c2 = chosen.clone();
+        let d = combo(&items, at, 220, &name, move |i| c2.set(i));
+        (d, chosen)
+    };
+    let (a, ai) = party(tx("connections.why.first", "First party"), why_a);
+    let (b, bi) = party(tx("connections.why.second", "Second party"), why_b);
+    let ps = parties.clone();
+    let ask = act(&tx("connections.why.ask", "Ask"), false, Some(G::Help), move || {
+        let (x, y) = (ai.get(), bi.get());
+        if x == 0 || y == 0 {
+            return;
+        }
+        let (pa, pb) = (ps[x - 1].1, ps[y - 1].1);
+        match core::why_not(case, pa, pb) {
+            Ok(paths) => {
+                WHY.with(|w| *w.borrow_mut() = (case, pa, pb, Some(paths)));
+                shell::draw();
+            }
+            Err(e) => shell::fail(&e),
+        }
     });
-    let dismiss = act(&t("connections.link.dismiss"), false, Some(G::Cancel), move || {
-        shell::try_(|| core::judge_link(lid, "dismissed"));
-        shell::draw();
-    });
-    let content = column(10, &[body.upcast(), row(6, &[pursue.upcast(), dismiss.upcast()]).upcast()]);
-    let ex = expander(&header, &content, accepted, &l.title, |_| {});
-    // Spine of an expander: a bar on the left edge.
-    let o = gtk::Overlay::new();
-    o.set_child(Some(&ex));
-    let bar = vbox(0);
-    bar.set_size_request(3, -1);
-    bar.set_halign(gtk::Align::Start);
-    bar.set_margin_top(6);
-    bar.set_margin_bottom(6);
-    bar.set_can_target(false);
-    bar.add_css_class("spine");
-    add_dyn(&bar, &format!("& {{ background-color: {}; }}", css(tone)));
-    o.add_overlay(&bar);
-    o.upcast()
+    panel.append(&pane::flow(8, &[a.upcast(), b.upcast(), ask.upcast()]));
+    if let (Some(paths), true) = (paths, why_case == case) {
+        let ids: Vec<i64> = paths.iter().flat_map(|p| p.facts.iter().copied()).collect();
+        let known: HashMap<i64, Fact> = core::facts_by_ids(&ids).into_iter().map(|f| (f.id, f)).collect();
+        if paths.is_empty() {
+            panel.append(&text(&tx("connections.why.none", "No chain of four facts or fewer joins them on file."), 13.5, "soft"));
+        }
+        for p in &paths {
+            let col = vbox(6);
+            col.append(&label(
+                &fill(
+                    &tx("connections.why.path", "{n} facts · {percent}% confidence"),
+                    &[("n", &p.facts.len().to_string()), ("percent", &format!("{:.0}", (p.confidence * 100.0).round_ties_even()))],
+                ),
+                "amber",
+                11.5,
+            ));
+            for id in &p.facts {
+                if let Some(f) = known.get(id) {
+                    col.append(&text(&f.sentence(), 14.0, "ink"));
+                }
+            }
+            for (i, line) in p.lines.iter().enumerate() {
+                col.append(&text(&format!("· {line}"), 13.0, if i + 1 == p.lines.len() { "soft" } else { "muted" }));
+            }
+            panel.append(&card(&col, 12));
+        }
+    }
+    panel.upcast()
 }
 
 fn follow_ups_panel(id: i64, follow: &[core::FollowUp], open_n: i64) -> gtk::Widget {

@@ -154,6 +154,10 @@ named as below (draw them to match the Segoe shapes; fall back to the Adwaita ic
 | U+E734 | FavoriteStar | star outline | Models tab "Recommended" | `star` | `starred-symbolic` (outline: `non-starred-symbolic`) |
 | U+E73A | CheckboxComposite | checked box | Memory tray "{n} chosen" | `checkmark.square` | `checkbox-checked-symbolic` |
 | U+E73E | CheckMark | tick | Worth pursuing; source says this; This is the right…; Checked; Use it; On this PC | `checkmark` | `object-select-symbolic` |
+| U+E82F | Lightbulb | light bulb | Case tab "Hypotheses"; no hypotheses empty | `lightbulb` | `rsn-lightbulb-symbolic` |
+| U+E897 | Help | question mark | Why not? "Ask" | `questionmark.circle` | `rsn-help-symbolic` (fallback `help-about-symbolic`) |
+| U+E9CE | Unknown | question mark in a circle | Ask the sceptic | `questionmark.bubble` | `rsn-unknown-symbolic` |
+| U+E7A7 | Undo | curved arrow back | Restore a dismissed connection | `arrow.uturn.backward` | `edit-undo-symbolic` |
 | U+E74D | Delete | trash can | Remove feed; Remove follow-up; Remove picture; Remove from board; Delete collection; Forget source; Delete download… | `trash` | `user-trash-symbolic` |
 | U+E74E | Save | floppy disk | Keep a copy now; export Save | `square.and.arrow.down` | `document-save-symbolic` |
 | U+E768 | Play | play triangle | Run follow-ups; Load model; Try it Run | `play` | `media-playback-start-symbolic` |

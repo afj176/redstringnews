@@ -4,10 +4,12 @@ pub mod archive;
 pub mod board;
 pub mod cases;
 pub mod desk;
+pub mod hypotheses;
 pub mod log;
 pub mod memory;
 pub mod memory2;
 pub mod models;
+pub mod packs;
 pub mod subjects;
 pub mod wire;
 
@@ -36,6 +38,12 @@ pub fn draw(s: Section) -> gtk::Widget {
 }
 
 /// A `.one`/`.other` string with `{n}` in N0.
+/// A visible string from en.json, or the given English when en.json has no such key yet.
+pub fn tx(key: &str, english: &str) -> String {
+    let v = t(key);
+    if v == key { english.to_string() } else { v }
+}
+
 pub fn pl(key: &str, n: i64) -> String {
     fill(&plural_key(key, n), &[("n", &fmt::n0(n))])
 }

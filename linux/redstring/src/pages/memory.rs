@@ -79,13 +79,14 @@ pub fn draw() -> gtk::Widget {
     let bring = act(&t("memory.bringIn"), true, Some(G::Import), memory2::bring_in);
     let title = page_title(&t("memory.title"), &t("memory.subtitle"), &[bring.upcast()]);
     let tab = st(|s| s.tab);
-    let tabs = selector(&[(t("memory.tab.search"), None), (t("memory.tab.collections"), None), (t("memory.tab.safekeeping"), None)], tab, |i| {
+    let tabs = selector(&[(t("memory.tab.search"), None), (t("memory.tab.collections"), None), (t("memory.tab.safekeeping"), None), (tx("memory.tab.packs", "Packs"), None)], tab, |i| {
         st(|s| s.tab = i);
         redraw();
     });
     let body: gtk::Widget = match tab {
         1 => memory2::collections_tab(),
         2 => memory2::safekeeping_tab(),
+        3 => super::packs::tab(),
         _ => search_tab(),
     };
     sheet(&[title.upcast(), tabs.upcast(), body]).upcast()
