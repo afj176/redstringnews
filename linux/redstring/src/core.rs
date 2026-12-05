@@ -1373,7 +1373,7 @@ pub fn links(case: i64) -> Vec<Link> {
 }
 
 pub fn judge_link(id: i64, status: &str) -> Res<()> {
-    with_desk(|d| d.judge_link(id, status))
+    with_desk(|d| d.judge_link(id, status, ""))
 }
 
 pub fn follow_ups(case: i64) -> Vec<FollowUp> {

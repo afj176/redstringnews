@@ -4,6 +4,7 @@
 //! elsewhere in the newsroom. Everything is built only from stored facts and is a lead for an
 //! editor to check, never a finding.
 
+use crate::breakers;
 use crate::desk::Desk;
 use crate::patterns;
 use crate::memory::{Fact, Link};
@@ -61,7 +62,7 @@ impl Graph {
 }
 
 fn link(kind: &str, signature: String, title: String, detail: String, facts: Vec<i64>, score: f64) -> Link {
-    Link { id: 0, case: 0, kind: kind.into(), signature, title, detail, facts, score: round3(score), status: "new".into(), created: String::new() }
+    Link { id: 0, case: 0, kind: kind.into(), signature, title, detail, facts, score: round3(score), status: "new".into(), ..Link::default() }
 }
 
 /// The facts connections are made from: all but rejected ones, and those the source says did
@@ -85,7 +86,21 @@ pub fn find(desk: &Desk, case_id: i64) -> Result<Vec<Link>> {
     let sources: HashSet<i64> = desk.case_sources(case_id)?.into_iter().collect();
     let titles = source_titles(desk, &all)?;
     let case_of = case_of_source(desk, case_id)?;
-    let c = context(all, sources, &board, titles, case_of, Some(desk));
+    let mut c = context(all, sources, &board, titles, case_of, Some(desk));
+    // What the breakers weigh links by (breakers.md 2): every stored fact, the sources, the
+    // parties' finer kinds (looked up when asked) and the editors' rulings.
+    let stored = desk.all_facts()?;
+    let confidential = desk.confidential()?;
+    let mut described = HashMap::new();
+    for id in crate::text::distinct(stored.iter().map(|f| f.source)) {
+        let source = match desk.article_by_id(id)? {
+            Some(a) => breakers::Source { id, title: a.title, url: a.url, date: crate::text::left16(&a.date, 10), confidential: confidential.contains(&id) },
+            None => breakers::Source { id, title: format!("source {id}"), url: String::new(), date: String::new(), confidential: confidential.contains(&id) },
+        };
+        described.insert(id, source);
+    }
+    let fine = breakers::cached_fine(move |id| desk.fine(id).unwrap_or_default());
+    c.evidence = Some(breakers::Evidence::new(stored, described, fine, desk.rulings()?));
     let mut found = Vec::new();
     for set in patterns::sets()? {
         found.extend(patterns::run_set(set, &c)?);

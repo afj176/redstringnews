@@ -128,7 +128,7 @@ impl Passage {
 }
 
 /// Something the connection finder noticed for a case.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Default)]
 pub struct Link {
     pub id: i64,
     pub case: i64,
@@ -140,7 +140,21 @@ pub struct Link {
     pub score: f64,
     pub status: String,
     pub created: String,
+    /// The pattern that made it (`breakers.md`).
+    pub pattern: String,
+    /// How much it would matter if real, 0-1.
+    pub strength: f64,
+    /// How well the evidence holds it up, 0-1.
+    pub confidence: f64,
+    /// The lines for it, joined by `\n`.
+    pub support: String,
+    /// The lines against it (`{breaker id}\t{text}`), joined by `\n`.
+    pub against: String,
+    /// A dismissal reason key, or "".
+    pub reason: String,
 }
+
+const LINK_COLUMNS: &str = "id,case_id,kind,signature,title,detail,facts,score,status,created,pattern,strength,confidence,support,against,reason";
 
 impl Link {
     fn from_row(r: &Row) -> rusqlite::Result<Link> {
@@ -156,6 +170,12 @@ impl Link {
             score: r.get(7)?,
             status: r.get(8)?,
             created: r.get(9)?,
+            pattern: r.get(10)?,
+            strength: r.get(11)?,
+            confidence: r.get(12)?,
+            support: r.get(13)?,
+            against: r.get(14)?,
+            reason: r.get(15)?,
         })
     }
 }
@@ -225,7 +245,8 @@ pub fn blob(v: &[f32]) -> Vec<u8> {
 impl Desk {
     pub(crate) fn open_memory(&mut self) -> Result<()> {
         self.db.execute_batch(SECTION3)?;
-        // Facts and parties gained the source's wording, modality, qualifiers and finer kinds.
+        // Facts and parties gained the source's wording, modality, qualifiers and finer kinds;
+        // links gained their pattern, strength, confidence, for and against, and a dismissal reason.
         for (table, column, kind) in [
             ("facts", "phrase", "TEXT NOT NULL DEFAULT ''"),
             ("facts", "modality", "TEXT NOT NULL DEFAULT 'stated'"),
@@ -234,6 +255,12 @@ impl Desk {
             ("facts", "place", "TEXT NOT NULL DEFAULT ''"),
             ("facts", "ends", "TEXT NOT NULL DEFAULT ''"),
             ("actors", "fine", "TEXT NOT NULL DEFAULT ''"),
+            ("links", "pattern", "TEXT NOT NULL DEFAULT ''"),
+            ("links", "strength", "REAL NOT NULL DEFAULT 0"),
+            ("links", "confidence", "REAL NOT NULL DEFAULT 0"),
+            ("links", "support", "TEXT NOT NULL DEFAULT ''"),
+            ("links", "against", "TEXT NOT NULL DEFAULT ''"),
+            ("links", "reason", "TEXT NOT NULL DEFAULT ''"),
         ] {
             if self.read(&format!("SELECT name FROM pragma_table_info('{table}') WHERE name='{column}'"), &[], |_| Ok(1))?.is_empty() {
                 self.exec(&format!("ALTER TABLE {table} ADD COLUMN {column} {kind}"), &[])?;
@@ -773,7 +800,7 @@ impl Desk {
 
     pub fn link_by_id(&self, id: i64) -> Result<Option<Link>> {
         Ok(self
-            .read("SELECT id,case_id,kind,signature,title,detail,facts,score,status,created FROM links WHERE id=$p0", &[&id], Link::from_row)?
+            .read(&format!("SELECT {LINK_COLUMNS} FROM links WHERE id=$p0"), &[&id], Link::from_row)?
             .into_iter()
             .next())
     }
@@ -781,7 +808,7 @@ impl Desk {
     /// A case's links that are not dismissed: accepted first, then by score.
     pub fn links(&self, case_id: i64) -> Result<Vec<Link>> {
         self.read(
-            "SELECT id,case_id,kind,signature,title,detail,facts,score,status,created FROM links WHERE case_id=$p0 AND status<>'dismissed' ORDER BY status='accepted' DESC, score DESC",
+            &format!("SELECT {LINK_COLUMNS} FROM links WHERE case_id=$p0 AND status<>'dismissed' ORDER BY status='accepted' DESC, score DESC"),
             &[&case_id],
             Link::from_row,
         )
@@ -803,8 +830,8 @@ impl Desk {
             for l in found {
                 let facts = Json::from(l.facts.clone()).to_compact();
                 self.exec(
-                    "INSERT INTO links(case_id,kind,signature,title,detail,facts,score) VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6) ON CONFLICT(case_id,signature) DO UPDATE SET title=excluded.title,detail=excluded.detail,facts=excluded.facts,score=excluded.score",
-                    &[&case_id, &l.kind, &l.signature, &l.title, &l.detail, &facts, &l.score],
+                    "INSERT INTO links(case_id,kind,signature,title,detail,facts,score,pattern,strength,confidence,support,against) VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7,$p8,$p9,$p10,$p11) ON CONFLICT(case_id,signature) DO UPDATE SET title=excluded.title,detail=excluded.detail,facts=excluded.facts,score=excluded.score,pattern=excluded.pattern,strength=excluded.strength,confidence=excluded.confidence,support=excluded.support,against=excluded.against",
+                    &[&case_id, &l.kind, &l.signature, &l.title, &l.detail, &facts, &l.score, &l.pattern, &l.strength, &l.confidence, &l.support, &l.against],
                 )?;
             }
             Ok(())
@@ -812,11 +839,30 @@ impl Desk {
         Ok(self.links(case_id)?.into_iter().filter(|l| !before.contains(&l.signature)).collect())
     }
 
-    /// Rules on a link: `accepted` or `dismissed`; anything else makes it `new` again.
-    pub fn judge_link(&self, id: i64, status: &str) -> Result<()> {
+    /// Rules on a link: `accepted` or `dismissed`; anything else makes it `new` again. A
+    /// dismissal may carry one of the reasons in `shared/breakers/editors.json`, which later
+    /// links between the same parties are weighed by; any other reason is stored as "".
+    pub fn judge_link(&self, id: i64, status: &str, reason: &str) -> Result<()> {
         let status = if status == "accepted" || status == "dismissed" { status } else { "new" };
-        self.exec("UPDATE links SET status=$p1 WHERE id=$p0", &[&id, &status])?;
+        let known = status == "dismissed" && crate::breakers::reasons()?.iter().any(|(k, _)| k == reason);
+        let reason = if known { reason } else { "" };
+        self.exec("UPDATE links SET status=$p1,reason=$p2 WHERE id=$p0", &[&id, &status, &reason])?;
         Ok(())
+    }
+
+    /// Every link an editor accepted or dismissed, in any case, oldest first.
+    pub fn rulings(&self) -> Result<Vec<crate::breakers::Ruling>> {
+        self.read("SELECT pattern,status,reason,facts,against FROM links WHERE status IN ('accepted','dismissed') ORDER BY id", &[], |r| {
+            let facts: String = r.get(3)?;
+            let against: String = r.get(4)?;
+            Ok(crate::breakers::Ruling {
+                pattern: r.get(0)?,
+                status: r.get(1)?,
+                reason: r.get(2)?,
+                facts: serde_json::from_str::<Option<Vec<i64>>>(&facts).ok().flatten().unwrap_or_default(),
+                against: against.split('\n').filter(|l| !l.is_empty()).map(|l| l.split('\t').next().unwrap_or("").to_string()).collect(),
+            })
+        })
     }
 
     /// A case's follow-ups, open ones first.

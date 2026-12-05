@@ -796,6 +796,12 @@ enum Schema {
         ("facts", "place", "TEXT NOT NULL DEFAULT ''"),
         ("facts", "ends", "TEXT NOT NULL DEFAULT ''"),
         ("actors", "fine", "TEXT NOT NULL DEFAULT ''"),
+        ("links", "pattern", "TEXT NOT NULL DEFAULT ''"),
+        ("links", "strength", "REAL NOT NULL DEFAULT 0"),
+        ("links", "confidence", "REAL NOT NULL DEFAULT 0"),
+        ("links", "support", "TEXT NOT NULL DEFAULT ''"),
+        ("links", "against", "TEXT NOT NULL DEFAULT ''"),
+        ("links", "reason", "TEXT NOT NULL DEFAULT ''"),
     ]
 
     static let holdings = """

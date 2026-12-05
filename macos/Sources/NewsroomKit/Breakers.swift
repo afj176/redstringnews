@@ -1,0 +1,461 @@
+// Breakers and scoring (shared/spec/breakers.md; windows/Newsroom/Breakers.cs): the reasons a
+// connection might not be what it seems, read from shared/breakers, and the strength and
+// confidence every link carries with its lines for and against.
+import Foundation
+
+public enum Breakers {
+    public struct Breaker: Sendable {
+        public let id: String
+        public let group: String
+        public let weight: Double
+        public let veto: Bool
+        public let text: String
+        /// Every field but id, weight, veto and text: the breaker's parameters.
+        public let params: [JSONMember]
+
+        func param(_ key: String) -> JSONValue? { params.first { DotnetText.ordinalEquals($0.key, key) }?.value }
+    }
+
+    /// An editor's ruling on a link, as later links are weighed by it.
+    public struct Ruling: Sendable {
+        public let pattern: String
+        public let status: String
+        public let reason: String
+        public let facts: [Int64]
+        public let against: [String]
+
+        public init(pattern: String, status: String, reason: String, facts: [Int64], against: [String]) {
+            self.pattern = pattern
+            self.status = status
+            self.reason = reason
+            self.facts = facts
+            self.against = against
+        }
+    }
+
+    public struct Source: Sendable {
+        public let id: Int64
+        public let title: String
+        public let url: String
+        public let date: String
+        public let confidential: Bool
+
+        public init(id: Int64, title: String, url: String, date: String, confidential: Bool) {
+            self.id = id
+            self.title = title
+            self.url = url
+            self.date = date
+            self.confidential = confidential
+        }
+    }
+
+    /// Facts with the same subject, relation, object and value (ordinal).
+    struct SameKey: Hashable {
+        let subject: Int64
+        let relation: Units
+        let object: Int64
+        let value: Units
+
+        init(_ f: Fact) {
+            subject = f.subject
+            relation = Units(f.relation)
+            object = f.object
+            value = Units(f.value)
+        }
+    }
+
+    /// What breakers look at beyond the pattern's facts (breakers.md 2).
+    public final class Evidence {
+        public let all: [Fact]
+        public let sources: [Int64: Source]
+        public let fine: (Int64) -> String
+        public let rulings: [Ruling]
+        public let byId: [Int64: Fact]
+        let same: [SameKey: [Fact]]
+
+        public init(all: [Fact], sources: [Int64: Source], fine: @escaping (Int64) -> String, rulings: [Ruling]) {
+            self.all = all
+            self.sources = sources
+            self.fine = fine
+            self.rulings = rulings
+            var byId: [Int64: Fact] = [:]
+            var same: [SameKey: [Fact]] = [:]
+            for f in all {
+                if byId[f.id] == nil { byId[f.id] = f }
+                same[SameKey(f), default: []].append(f)
+            }
+            self.byId = byId
+            self.same = same
+        }
+
+        public func sourceOf(_ id: Int64) -> Source {
+            sources[id] ?? Source(id: id, title: "source \(id)", url: "", date: "", confidential: false)
+        }
+
+        func sameAs(_ f: Fact) -> [Fact] { same[SameKey(f)] ?? [] }
+    }
+
+    static let known: [String] = [
+        "id.single-word-name", "id.common-name",
+        "time.uncertain", "time.reporting-date", "time.tie-ended", "time.before-tie",
+        "src.single-source", "src.not-independent", "src.opinion", "src.satire-or-fiction", "src.aggregator", "src.anonymous-only", "src.quote-weak",
+        "fact.alleged", "fact.contradicted", "fact.planned-not-done", "fact.hedged", "fact.rumoured", "fact.amount-mismatch",
+        "ruling.dismissed-similar", "ruling.reason",
+        "safe.private-individual", "safe.victim", "safe.confidential-source", "safe.protected-traits", "safe.guilt-by-association",
+    ]
+
+    static let loaded: (all: [Breaker], reasons: [Units: String]) = {
+        do {
+            return try load()
+        } catch {
+            fatalError("The breaker files cannot be read: \(error)")
+        }
+    }()
+
+    /// Every breaker of `shared/breakers/index.json`, in index then file order.
+    public static var all: [Breaker] { loaded.all }
+
+    /// The dismissal reasons (`editors.json` `reasons`), by key (ordinal).
+    static var reasons: [Units: String] { loaded.reasons }
+
+    /// The text of a dismissal reason key, or nil when it is not one.
+    public static func reason(_ key: String) -> String? { reasons[Units(key)] }
+
+    /// Reads shared/breakers. Throws `invalidData` for a breaker id no code runs.
+    static func load() throws -> (all: [Breaker], reasons: [Units: String]) {
+        var all: [Breaker] = []
+        var reasons: [Units: String] = [:]
+        for file in try Shared.json("breakers/index.json")["files"]?.array ?? [] {
+            let group = try Shared.json("breakers/" + file.text)
+            for o in group["breakers"]?.array ?? [] {
+                let id = o["id"]?.text ?? ""
+                if !known.contains(where: { DotnetText.ordinalEquals($0, id) }) {
+                    throw NewsroomError.invalidData("Unknown breaker " + id)
+                }
+                let extra = (o.members ?? []).filter { !["id", "weight", "veto", "text"].contains($0.key) }
+                all.append(Breaker(id: id, group: group["group"]?.text ?? "", weight: o["weight"]?.double ?? 0,
+                                   veto: o["veto"]?.bool ?? false, text: o["text"]?.text ?? "", params: extra))
+            }
+            for r in group["reasons"]?.array ?? [] {
+                reasons[Units(r["key"]?.text ?? "")] = r["text"]?.text ?? ""
+            }
+        }
+        return (all, reasons)
+    }
+
+    static func list(_ b: Breaker, _ key: String) -> [String] { b.param(key)?.array?.map(\.text) ?? [] }
+
+    static func has(_ list: [String], _ s: String) -> Bool { list.contains { DotnetText.ordinalEquals($0, s) } }
+
+    static let circleTies = ["works_for", "leads", "member_of", "owns", "part_of", "founded"]
+
+    /// A URL's host, lower case, without a leading `www.`.
+    public static func domain(_ url: String) -> String {
+        var u = Array(DotnetText.lowerInvariant(url).utf16)
+        let at = DotnetText.indexOfOrdinal(u, Array("://".utf16))
+        if at >= 0 { u = Array(u[(at + 3)...]) }
+        if let end = u.firstIndex(where: { $0 == 0x2F || $0 == 0x3F || $0 == 0x23 || $0 == 0x3A }) {
+            u = Array(u[..<end])
+        }
+        let d = DotnetText.string(u)
+        return DotnetText.startsWithOrdinal(d, "www.") ? DotnetText.substring(d, from: 4) : d
+    }
+
+    static func inDomains(_ domain: String, _ list: [String]) -> Bool {
+        !domain.isEmpty && list.contains { DotnetText.ordinalEquals(domain, $0) || DotnetText.endsWithOrdinal(domain, "." + $0) }
+    }
+
+    static func containsAny(_ text: String, _ markers: [String]) -> Bool {
+        let t = DotnetText.lowerInvariant(text)
+        return markers.contains { DotnetText.containsOrdinal(t, $0) }
+    }
+
+    struct Party {
+        let id: Int64
+        let name: String
+        let kind: String
+    }
+
+    /// The link's parties: subjects and party objects of its facts, first seen first.
+    static func parties(_ facts: [Fact]) -> [Party] {
+        var seen: [Party] = []
+        for f in facts {
+            if !seen.contains(where: { $0.id == f.subject }) { seen.append(Party(id: f.subject, name: f.subjectName, kind: f.subjectKind)) }
+            if f.object > 0 && !seen.contains(where: { $0.id == f.object }) { seen.append(Party(id: f.object, name: f.objectName, kind: f.objectKind)) }
+        }
+        return seen
+    }
+
+    static func partiesOf(_ factIds: [Int64], _ e: Evidence) -> Set<Int64> {
+        var set = Set<Int64>()
+        for id in factIds {
+            if let f = e.byId[id] {
+                set.insert(f.subject)
+                if f.object > 0 { set.insert(f.object) }
+            }
+        }
+        return set
+    }
+
+    static func fill(_ text: String, _ values: [(String, String)]) -> String {
+        var t = text
+        for (k, v) in values { t = DotnetText.replace(t, "{" + k + "}", v) }
+        return t
+    }
+
+    /// The latest of the facts' dates: replaced only by one certainly later.
+    static func latest(_ facts: [Fact]) -> String {
+        var latest = ""
+        for f in facts where DotnetText.length(f.date) >= 4 {
+            if latest.isEmpty || Connections.before(latest, f.date) { latest = f.date }
+        }
+        return latest
+    }
+
+    /// `Ontology.Norm(s).Split(' ')`.
+    static func words(_ s: String) -> [String] { DotnetText.split(Ontology.norm(s), " ") }
+
+    /// Distinct, in first-seen order.
+    static func distinct(_ ids: [Int64]) -> [Int64] {
+        var seen = Set<Int64>()
+        return ids.filter { seen.insert($0).inserted }
+    }
+
+    /// The lines one breaker writes for a link; none when it does not fire.
+    public static func lines(_ b: Breaker, _ link: Link, _ facts: [Fact], _ c: Patterns.Context, _ e: Evidence) -> [String] {
+        var lines: [String] = []
+        let parties = Breakers.parties(facts)
+        let sourceIds = distinct(facts.map(\.source))
+        switch b.id {
+        case "id.single-word-name":
+            for p in parties where p.kind == "person" && words(p.name).count == 1 {
+                lines.append(fill(b.text, [("party", p.name)]))
+            }
+        case "id.common-name":
+            let surnames = list(b, "surnames")
+            for p in parties where p.kind == "person" {
+                let w = words(p.name)
+                if (w.count == 2 || w.count == 3) && has(surnames, w[w.count - 1]) {
+                    lines.append(fill(b.text, [("party", p.name)]))
+                }
+            }
+        case "time.uncertain":
+            if link.kind == "timing" {
+                for f in facts where DotnetText.length(f.date) == 4 {
+                    lines.append(fill(b.text, [("fact", f.sentence), ("date", f.date)]))
+                }
+            }
+        case "time.reporting-date":
+            for f in facts where DotnetText.length(f.date) == 10 && DotnetText.ordinalEquals(e.sourceOf(f.source).date, f.date) {
+                lines.append(fill(b.text, [("fact", f.sentence), ("date", f.date)]))
+            }
+        case "time.tie-ended", "time.before-tie":
+            let latest = Breakers.latest(facts)
+            if latest.isEmpty { break }
+            let own = Set(facts.map(\.id))
+            for i in 0..<parties.count {
+                for j in (i + 1)..<max(i + 1, parties.count) {
+                    let a = parties[i].id, z = parties[j].id
+                    let ties = e.all.filter { f in
+                        !own.contains(f.id) && f.modality != "not" && circleTies.contains(f.relation)
+                            && ((f.subject == a && f.object == z) || (f.subject == z && f.object == a))
+                    }
+                    if ties.isEmpty { continue }
+                    if b.id == "time.tie-ended" && ties.allSatisfy({ !$0.until.isEmpty && Connections.before($0.until, latest) }) {
+                        lines.append(fill(b.text, [("date", ties[0].until), ("fact", ties[0].sentence)]))
+                    }
+                    if b.id == "time.before-tie" && ties.allSatisfy({ !$0.date.isEmpty && Connections.before(latest, $0.date) }) {
+                        lines.append(fill(b.text, [("date", ties[0].date), ("fact", ties[0].sentence)]))
+                    }
+                }
+            }
+        case "src.single-source":
+            if facts.count >= 2 && sourceIds.count == 1 {
+                lines.append(fill(b.text, [("source", e.sourceOf(sourceIds[0]).title)]))
+            }
+        case "src.not-independent":
+            let domains = sourceIds.map { domain(e.sourceOf($0).url) }
+            if sourceIds.count >= 2 && !domains[0].isEmpty && domains.allSatisfy({ DotnetText.ordinalEquals($0, domains[0]) }) {
+                lines.append(fill(b.text, [("count", String(sourceIds.count)), ("domain", domains[0])]))
+            }
+        case "src.opinion":
+            for s in sourceIds.map(e.sourceOf) where containsAny(s.url, list(b, "paths")) || containsAny(s.title, list(b, "titles")) {
+                lines.append(fill(b.text, [("source", s.title)]))
+            }
+        case "src.satire-or-fiction":
+            for s in sourceIds.map(e.sourceOf) where inDomains(domain(s.url), list(b, "domains")) || containsAny(s.title, ["satire"]) {
+                lines.append(fill(b.text, [("source", s.title)]))
+            }
+        case "src.aggregator":
+            for s in sourceIds.map(e.sourceOf) where inDomains(domain(s.url), list(b, "domains")) {
+                lines.append(fill(b.text, [("source", s.title), ("domain", domain(s.url))]))
+            }
+        case "src.anonymous-only":
+            for f in facts where containsAny(f.quote, list(b, "markers")) {
+                lines.append(fill(b.text, [("fact", f.sentence)]))
+            }
+        case "src.quote-weak":
+            for f in facts {
+                let quote = Set(words(f.quote).map(Units.init))
+                for (name, present) in [(f.subjectName, true), (f.objectName, f.object > 0)] {
+                    let w = words(name).filter { DotnetText.length($0) >= 3 }
+                    if present && !w.isEmpty && !w.contains(where: { quote.contains(Units($0)) }) {
+                        lines.append(fill(b.text, [("fact", f.sentence), ("party", name)]))
+                    }
+                }
+            }
+        case "fact.alleged", "fact.planned-not-done":
+            let modality = b.id == "fact.alleged" ? "alleged" : "planned"
+            for f in facts where f.modality == modality {
+                lines.append(fill(b.text, [("fact", f.sentence)]))
+            }
+        case "fact.contradicted":
+            for f in facts {
+                if f.modality == "disputed" {
+                    lines.append(fill(b.text, [("fact", f.sentence)]))
+                    continue
+                }
+                if let not = e.sameAs(f).first(where: { $0.source != f.source && $0.modality == "not" }) {
+                    lines.append(fill(b.param("text-other")?.text ?? "", [("source", e.sourceOf(not.source).title), ("fact", f.sentence)]))
+                }
+            }
+        case "fact.hedged":
+            for f in facts where f.modality == "reported" || (f.modality == "stated" && containsAny(f.quote, list(b, "markers"))) {
+                lines.append(fill(b.text, [("fact", f.sentence)]))
+            }
+        case "fact.rumoured":
+            for f in facts where containsAny(f.quote, list(b, "markers")) {
+                lines.append(fill(b.text, [("fact", f.sentence)]))
+            }
+        case "fact.amount-mismatch":
+            for f in facts {
+                var seen = Set<Units>()
+                var amounts: [String] = []
+                for o in e.sameAs(f) where o.modality != "not" && !o.amount.isEmpty && seen.insert(Units(o.amount)).inserted {
+                    amounts.append(o.amount)
+                }
+                if amounts.count >= 2 {
+                    lines.append(fill(b.text, [("fact", f.sentence), ("amounts", amounts.joined(separator: ", "))]))
+                }
+            }
+        case "ruling.dismissed-similar":
+            if link.pattern.isEmpty { break }
+            let needed = Int(b.param("count")?.int ?? 2)
+            let similar = e.rulings.filter { $0.status == "dismissed" && DotnetText.ordinalEquals($0.pattern, link.pattern) }.map { partiesOf($0.facts, e) }
+            for p in parties {
+                let n = similar.filter { $0.contains(p.id) }.count
+                if n >= needed { lines.append(fill(b.text, [("count", String(n)), ("party", p.name)])) }
+            }
+        case "ruling.reason":
+            for r in e.rulings where r.status == "dismissed" {
+                guard let text = reasons[Units(r.reason)] else { continue }
+                let theirs = partiesOf(r.facts, e)
+                let shared = parties.filter { theirs.contains($0.id) }.map(\.name)
+                if shared.count >= 2 {
+                    lines.append(fill(b.text, [("parties", shared.joined(separator: " and ")), ("reason", text)]))
+                }
+            }
+        case "safe.private-individual":
+            for p in parties where e.fine(p.id) == "person/private individual" {
+                lines.append(fill(b.text, [("party", p.name)]))
+            }
+        case "safe.victim":
+            let kinds = list(b, "kinds")
+            for f in facts where Facts.family(f.relation) == "harm" && has(kinds, e.fine(f.subject)) {
+                lines.append(fill(b.text, [("party", f.subjectName)]))
+            }
+        case "safe.confidential-source":
+            for f in facts where e.sourceOf(f.source).confidential && !c.caseSources.contains(f.source) {
+                lines.append(fill(b.text, [("fact", f.sentence)]))
+            }
+        case "safe.protected-traits":
+            let kinds = list(b, "kinds")
+            func protected(_ id: Int64) -> Bool { id > 0 && has(kinds, e.fine(id)) }
+            if facts.count >= 2 && facts.allSatisfy({ protected($0.subject) || protected($0.object) }),
+               let p = parties.first(where: { protected($0.id) }) {
+                lines.append(fill(b.text, [("party", p.name)]))
+            }
+        case "safe.guilt-by-association":
+            let branches = list(b, "branches")
+            if !facts.isEmpty && facts.allSatisfy({ f in branches.contains { Ontology.under(f.relation, $0) } }) {
+                lines.append(b.text)
+            }
+        default:
+            break
+        }
+        return lines
+    }
+
+    /// Weighs links (breakers.md 4): strength, confidence, lines for and against. Links a breaker
+    /// vetoes, or with confidence under 0.25, are left out.
+    public static func judge(_ links: [Link], _ c: Patterns.Context, _ e: Evidence) -> [Link] {
+        var kept: [Link] = []
+        for link in links {
+            let facts = link.facts.compactMap { e.byId[$0] }
+            if facts.isEmpty { continue }
+            var support: [String] = []
+            var against: [String] = []
+            var weakest = Double.greatestFiniteMagnitude
+            for f in facts {
+                var s = f.status == "record" ? 2.0 : f.status == "accepted" ? 1.5 : 0.5
+                let others = distinct(e.sameAs(f).filter { $0.source != f.source && $0.modality != "not" }.map(\.source)).count
+                if others > 0 {
+                    s += 0.5
+                    support.append("\(f.sentence): also in \(others) other source\(others == 1 ? "" : "s")")
+                }
+                weakest = min(weakest, s)
+            }
+            let sources = distinct(facts.map(\.source)).count
+            var x = weakest + min(0.75, 0.25 * Double(sources - 1))
+            if sources >= 2 { support.append("\(sources) independent sources") }
+            var accepted = 0, dismissed = 0
+            if !link.pattern.isEmpty {
+                for r in e.rulings where DotnetText.ordinalEquals(r.pattern, link.pattern) {
+                    if r.status == "accepted" { accepted += 1 } else { dismissed += 1 }
+                }
+            }
+            var record: String? = nil
+            if accepted + dismissed > 0 {
+                let adjust = 0.5 * Foundation.log((1.0 + Double(accepted)) / (1.0 + Double(dismissed)))
+                x += adjust
+                if adjust > 0 {
+                    support.append("Editors accepted \(accepted) of \(accepted + dismissed) links like this")
+                } else if adjust < 0 {
+                    record = "ruling.record\tEditors dismissed \(dismissed) of \(accepted + dismissed) links like this"
+                }
+            }
+            var veto = false
+            for b in all {
+                let lines = Breakers.lines(b, link, facts, c, e)
+                if lines.isEmpty { continue }
+                for l in lines { against.append(b.id + "\t" + l) }
+                if b.veto {
+                    veto = true
+                    continue
+                }
+                let right = e.rulings.filter { $0.status == "dismissed" && has($0.against, b.id) }.count
+                let wrong = e.rulings.filter { $0.status == "accepted" && has($0.against, b.id) }.count
+                let factor = Swift.min(2, Swift.max(0.5, (1.0 + Double(right)) / (1.0 + Double(wrong))))
+                var weight = b.weight
+                if b.id == "ruling.reason" && e.rulings.contains(where: { r in
+                    r.status == "dismissed" && has(list(b, "stronger"), r.reason)
+                        && parties(facts).filter { partiesOf(r.facts, e).contains($0.id) }.count >= 2
+                }) {
+                    weight *= 2
+                }
+                x -= weight * factor
+            }
+            if let record { against.append(record) }
+            let confidence = roundNet(1 / (1 + Foundation.exp(-x)), 3)
+            if veto || confidence < 0.25 { continue }
+            var l = link
+            l.strength = roundNet(Swift.min(1, link.score), 3)
+            l.confidence = confidence
+            l.score = roundNet(link.score * confidence, 3)
+            l.support = support.joined(separator: "\n")
+            l.against = against.joined(separator: "\n")
+            kept.append(l)
+        }
+        return kept
+    }
+}

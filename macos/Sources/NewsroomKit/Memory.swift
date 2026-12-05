@@ -107,17 +107,31 @@ public struct Passage: Sendable, Equatable {
 /// reporting.
 public struct Link: Sendable, Equatable {
     public let id: Int64
-    public let caseId: Int64
+    public var caseId: Int64
     public let kind: String
     public let signature: String
     public let title: String
     public let detail: String
     public let facts: [Int64]
-    public let score: Double
+    /// The pattern's score, or once weighed, the pattern's score × confidence (breakers.md 4).
+    public var score: Double
     public let status: String
     public let created: String
+    /// The pattern that made it.
+    public var pattern: String
+    /// How much it would matter if real (0–1).
+    public var strength: Double
+    /// How well the evidence holds it up (0–1).
+    public var confidence: Double
+    /// The lines for it, joined by newlines.
+    public var support: String
+    /// The lines against it (`{breaker id}<TAB>{text}`), joined by newlines.
+    public var against: String
+    /// An editor's dismissal reason key, or "".
+    public let reason: String
 
-    public init(id: Int64, caseId: Int64, kind: String, signature: String, title: String, detail: String, facts: [Int64], score: Double, status: String, created: String) {
+    public init(id: Int64, caseId: Int64, kind: String, signature: String, title: String, detail: String, facts: [Int64], score: Double, status: String, created: String,
+                pattern: String = "", strength: Double = 0, confidence: Double = 0, support: String = "", against: String = "", reason: String = "") {
         self.id = id
         self.caseId = caseId
         self.kind = kind
@@ -128,6 +142,12 @@ public struct Link: Sendable, Equatable {
         self.score = score
         self.status = status
         self.created = created
+        self.pattern = pattern
+        self.strength = strength
+        self.confidence = confidence
+        self.support = support
+        self.against = against
+        self.reason = reason
     }
 }
 
@@ -160,7 +180,8 @@ extension Desk {
 
     func openMemory() throws {
         try exec(Schema.memory)
-        // Facts and parties gained the source's wording, modality, qualifiers and finer kinds.
+        // Facts and parties gained the source's wording, modality, qualifiers and finer kinds;
+        // links gained their pattern, strength, confidence, for and against, and a dismissal reason.
         for (table, column, type) in Schema.memoryColumns {
             if try read("SELECT name FROM pragma_table_info('\(table)') WHERE name='\(column)'", map: { _ in 1 }).isEmpty {
                 try exec("ALTER TABLE \(table) ADD COLUMN \(column) \(type)")
@@ -627,19 +648,22 @@ extension Desk {
     static func readLink(_ r: Row) throws -> Link {
         let facts = (try? DotnetJSON.parse(r.string(6)))?.array?.compactMap { $0.int } ?? []
         return Link(id: r.int64(0), caseId: r.int64(1), kind: r.string(2), signature: r.string(3), title: r.string(4), detail: r.string(5),
-                    facts: facts, score: r.double(7), status: r.string(8), created: r.string(9))
+                    facts: facts, score: r.double(7), status: r.string(8), created: r.string(9),
+                    pattern: r.string(10), strength: r.double(11), confidence: r.double(12), support: r.string(13), against: r.string(14), reason: r.string(15))
     }
 
+    static let linkColumns = "id,case_id,kind,signature,title,detail,facts,score,status,created,pattern,strength,confidence,support,against,reason"
+
     public func linkById(_ id: Int64) throws -> Link? {
-        try read("SELECT id,case_id,kind,signature,title,detail,facts,score,status,created FROM links WHERE id=$p0", id, map: Desk.readLink).first
+        try read("SELECT \(Desk.linkColumns) FROM links WHERE id=$p0", id, map: Desk.readLink).first
     }
 
     public func links(_ caseId: Int64) throws -> [Link] {
-        try read("SELECT id,case_id,kind,signature,title,detail,facts,score,status,created FROM links WHERE case_id=$p0 AND status<>'dismissed' ORDER BY status='accepted' DESC, score DESC", caseId, map: Desk.readLink)
+        try read("SELECT \(Desk.linkColumns) FROM links WHERE case_id=$p0 AND status<>'dismissed' ORDER BY status='accepted' DESC, score DESC", caseId, map: Desk.readLink)
     }
 
     /// Replaces a case's unreviewed links with a fresh set. Links an editor accepted or
-    /// dismissed keep that ruling; new findings are returned so they can be announced.
+    /// dismissed keep that ruling and reason; new findings are returned so they can be announced.
     public func saveLinks(_ caseId: Int64, _ found: [Link]) throws -> [Link] {
         let before = Set(try read("SELECT signature FROM links WHERE case_id=$p0", caseId) { $0.string(0) })
         try batch {
@@ -649,15 +673,29 @@ extension Desk {
             }
             for l in found {
                 try exec(
-                    "INSERT INTO links(case_id,kind,signature,title,detail,facts,score) VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6) ON CONFLICT(case_id,signature) DO UPDATE SET title=excluded.title,detail=excluded.detail,facts=excluded.facts,score=excluded.score",
-                    caseId, l.kind, l.signature, l.title, l.detail, DotnetJSON.encode(.ints(l.facts)), l.score)
+                    "INSERT INTO links(case_id,kind,signature,title,detail,facts,score,pattern,strength,confidence,support,against) VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7,$p8,$p9,$p10,$p11) ON CONFLICT(case_id,signature) DO UPDATE SET title=excluded.title,detail=excluded.detail,facts=excluded.facts,score=excluded.score,pattern=excluded.pattern,strength=excluded.strength,confidence=excluded.confidence,support=excluded.support,against=excluded.against",
+                    caseId, l.kind, l.signature, l.title, l.detail, DotnetJSON.encode(.ints(l.facts)), l.score,
+                    l.pattern, l.strength, l.confidence, l.support, l.against)
             }
         }
         return try links(caseId).filter { !before.contains($0.signature) }
     }
 
-    public func judgeLink(_ id: Int64, _ status: String) throws {
-        try exec("UPDATE links SET status=$p1 WHERE id=$p0", id, status == "accepted" || status == "dismissed" ? status : "new")
+    /// An editor's ruling on a link. A dismissal may carry one of the reasons in
+    /// shared/breakers/editors.json, which later links between the same parties are weighed by.
+    public func judgeLink(_ id: Int64, _ status: String, _ reason: String = "") throws {
+        let s = status == "accepted" || status == "dismissed" ? status : "new"
+        try exec("UPDATE links SET status=$p1,reason=$p2 WHERE id=$p0", id, s,
+                 s == "dismissed" && Breakers.reasons[Units(reason)] != nil ? reason : "")
+    }
+
+    /// Every link an editor accepted or dismissed, in any case, oldest first.
+    public func rulings() throws -> [Breakers.Ruling] {
+        try read("SELECT pattern,status,reason,facts,against FROM links WHERE status IN ('accepted','dismissed') ORDER BY id") { r in
+            let facts = (try? DotnetJSON.parse(r.string(3)))?.array?.compactMap { $0.int } ?? []
+            let against = DotnetText.split(r.string(4), "\n").filter { !$0.isEmpty }.map { DotnetText.split($0, "\t")[0] }
+            return Breakers.Ruling(pattern: r.string(0), status: r.string(1), reason: r.string(2), facts: facts, against: against)
+        }
     }
 
     public func followUps(_ caseId: Int64) throws -> [FollowUp] {

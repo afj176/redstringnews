@@ -56,6 +56,8 @@ public enum Patterns {
         public let caseOf: [Int64: String]
         public let inCase: [Fact]
         public let desk: Desk?
+        /// What breakers weigh links by; without it links are not judged (pattern fixtures).
+        public var evidence: Breakers.Evidence?
         private var circles: [Int64: Set<Int64>] = [:]
 
         init(graph: Connections.Graph, actors: OrderedIds, ends: [Int64], caseSources: Set<Int64>, titles: [Int64: String],
@@ -175,13 +177,19 @@ public enum Patterns {
         throw NewsroomError.invalidData("Unknown test " + s)
     }
 
-    /// Every link a set makes for the context: in pattern order, each signature once, ordered and limited.
+    /// Every link a set makes for the context: in pattern order, each signature once, weighed by
+    /// the breakers when there is evidence, then ordered and limited.
     public static func run(_ set: PatternSet, _ c: Context) throws -> [Link] {
         var seen = Swift.Set<Units>()
         var links: [Link] = []
         for p in set.patterns {
-            for l in try run(set, p, c) where seen.insert(Units(l.signature)).inserted { links.append(l) }
+            for l in try run(set, p, c) where seen.insert(Units(l.signature)).inserted {
+                var marked = l
+                marked.pattern = p.id
+                links.append(marked)
+            }
         }
+        if let e = c.evidence { links = Breakers.judge(links, c, e) }
         if set.order == "score" {
             // OrderByDescending(score).ThenBy(signature, ordinal): stable.
             links = links.enumerated().sorted { x, y in

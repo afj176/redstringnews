@@ -68,7 +68,8 @@ Time (`time.json`)
 | `time.tie-ended` | 0.8 | for each pair of link parties joined by a *tie fact* (below), when every such fact has an `ends` date and each is certainly before the link's latest date (`Connections.Before`) |
 | `time.before-tie` | 0.8 | for each pair of link parties joined by a tie fact, when every such fact's date is certainly after the link's latest date |
 
-A *tie fact* is any stored fact, other than the link's own, whose relation is a circle relation
+A *tie fact* is any stored fact, other than the link's own and other than those whose modality is
+`not`, whose relation is a circle relation
 (`patterns.md` §4.1) and that joins the two parties in either direction. The latest date is the
 greatest of the link's fact dates under `Before`, scanning in order and replacing it only when
 the next is certainly later; undated facts are skipped. Pairs are taken in party order (first

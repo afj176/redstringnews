@@ -78,6 +78,8 @@ pub struct Context<'a> {
     pub case_of: HashMap<i64, String>,
     pub in_case: Vec<Fact>,
     pub desk: Option<&'a Desk>,
+    /// What breakers weigh links by; without it links are not judged (pattern fixtures).
+    pub evidence: Option<crate::breakers::Evidence<'a>>,
     circles: RefCell<HashMap<i64, HashSet<i64>>>,
 }
 
@@ -94,7 +96,7 @@ impl<'a> Context<'a> {
         desk: Option<&'a Desk>,
     ) -> Context<'a> {
         let actor_set = actors.iter().copied().collect();
-        Context { graph, actors, actor_set, ends, case_sources, titles, case_of, in_case, desk, circles: RefCell::new(HashMap::new()) }
+        Context { graph, actors, actor_set, ends, case_sources, titles, case_of, in_case, desk, evidence: None, circles: RefCell::new(HashMap::new()) }
     }
 
     fn in_circle(&self, actor: i64, party: i64) -> bool {
@@ -230,13 +232,16 @@ pub fn read_test(node: &Value) -> Result<Test> {
     Err(Error::InvalidData(format!("Unknown test {s}")))
 }
 
-/// Every link a set makes for the context: in pattern order, each signature once, ordered and
-/// limited.
+/// Every link a set makes for the context: in pattern order, each signature once, weighed by
+/// the breakers when there is evidence, then ordered and limited.
 pub fn run_set(set: &Set, c: &Context) -> Result<Vec<Link>> {
     let mut seen = HashSet::new();
     let mut links = Vec::new();
     for p in &set.patterns {
-        links.extend(run(set, p, c)?.into_iter().filter(|l| seen.insert(l.signature.clone())));
+        links.extend(run(set, p, c)?.into_iter().map(|l| Link { pattern: p.id.clone(), ..l }).filter(|l| seen.insert(l.signature.clone())));
+    }
+    if let Some(e) = &c.evidence {
+        links = crate::breakers::judge(links, c, e)?;
     }
     if set.order == "score" {
         links.sort_by(|a, b| b.score.total_cmp(&a.score).then_with(|| a.signature.cmp(&b.signature)));
@@ -417,7 +422,7 @@ fn make(set: &Set, p: &Pattern, st: &State, c: &Context) -> Link {
         facts: slots.iter().map(|f| f.id).collect(),
         score: connections::round3(score),
         status: "new".into(),
-        created: String::new(),
+        ..Link::default()
     }
 }
 

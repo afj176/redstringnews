@@ -505,6 +505,8 @@ var status: Int32 = 0
               && sharing == [filing.id] && (try desk.sourcesMentioning("email", "tips@kestrel-holdings.com")).isEmpty,
               "Sources are scanned for identifiers once")
     try patterned()
+    try broken()
+    try weighed(desk)
 
     // ---- Live modes ------------------------------------------------------------------------
     if CommandLine.arguments.contains("--pictures") {
@@ -557,6 +559,122 @@ do {
 db?.close()
 remove(root)
 exit(status)
+
+func fixtureFacts(_ fixture: JSONValue) -> [Fact] {
+    func str(_ n: JSONValue, _ key: String) -> String { n[key]?.text ?? "" }
+    func num(_ n: JSONValue, _ key: String) -> Int64 { n[key]?.int ?? 0 }
+    return (fixture["facts"]?.array ?? []).map { n in
+        Fact(id: num(n, "id"), subject: num(n, "subject"), subjectName: str(n, "subjectName"), subjectKind: str(n, "subjectKind"),
+             relation: str(n, "relation"), object: num(n, "object"), objectName: str(n, "objectName"), objectKind: str(n, "objectKind"),
+             value: str(n, "value"), date: str(n, "date"), source: num(n, "source"), quote: str(n, "quote"),
+             status: str(n, "status").isEmpty ? "proposed" : str(n, "status"), origin: "model",
+             modality: str(n, "modality").isEmpty ? "stated" : str(n, "modality"), amount: str(n, "amount"), until: str(n, "until"))
+    }
+}
+
+/// Section 3b: every breaker writes exactly the lines its fixture expects (shared/spec/breakers.md 5).
+func broken() throws {
+    for b in Breakers.all {
+        let fixture = try Shared.json("fixtures/breakers/" + b.id + ".json")
+        let all = fixtureFacts(fixture)
+        let usable = all.filter { $0.modality != "not" }
+        let caseSources = (fixture["case"]?.array ?? []).compactMap(\.int)
+        var titles: [Int64: String] = [:]
+        for f in all { titles[f.source] = "source \(f.source)" }
+        let context = Connections.context(usable, caseSources, [], titles, [:], nil)
+        var sources: [Int64: Breakers.Source] = [:]
+        for n in fixture["sources"]?.array ?? [] {
+            let id = n["id"]?.int ?? 0
+            sources[id] = Breakers.Source(id: id, title: n["title"]?.text ?? "", url: n["url"]?.text ?? "", date: n["date"]?.text ?? "",
+                                          confidential: n["confidential"]?.bool ?? false)
+        }
+        var fine: [Int64: String] = [:]
+        for m in fixture["fine"]?.members ?? [] { if let id = Int64(m.key) { fine[id] = m.value.text } }
+        let rulings = (fixture["rulings"]?.array ?? []).map { n in
+            Breakers.Ruling(pattern: n["pattern"]?.text ?? "", status: n["status"]?.text ?? "", reason: n["reason"]?.text ?? "",
+                            facts: (n["facts"]?.array ?? []).compactMap(\.int), against: (n["against"]?.array ?? []).map(\.text))
+        }
+        let evidence = Breakers.Evidence(all: all, sources: sources, fine: { fine[$0] ?? "" }, rulings: rulings)
+        let links = fixture["links"]?.array ?? []
+        let expect = fixture["expect"]?.array ?? []
+        var ok = links.count == expect.count
+        var i = 0
+        while ok && i < links.count {
+            let ids = (links[i]["facts"]?.array ?? []).compactMap(\.int)
+            let link = Link(id: 0, caseId: 0, kind: links[i]["kind"]?.text ?? "", signature: "fixture:\(i)", title: "", detail: "", facts: ids,
+                            score: 1, status: "new", created: "", pattern: links[i]["pattern"]?.text ?? "")
+            let lines = Breakers.lines(b, link, ids.compactMap { evidence.byId[$0] }, context, evidence)
+            let want = (expect[i].array ?? []).map(\.text)
+            ok = lines.count == want.count && zip(lines, want).allSatisfy { DotnetText.ordinalEquals($0, $1) }
+            if !ok {
+                FileHandle.standardError.write(Data("\(b.id) link \(i): got [\(lines.joined(separator: " | "))]\n".utf8))
+            }
+            i += 1
+        }
+        try check(ok, "Breaker " + b.id)
+    }
+}
+
+/// Section 3c: links on a desk carry strength, confidence, for and against; dismissal reasons are learned.
+func weighed(_ db: Desk) throws {
+    let grant = try db.keep("Port grant record", "https://records.example/port-grant", "Tern Logistics donated $40,000 to Friends of Orrin Marsh in April 2021.", "2021-05-01")
+    let minutes = try db.keep("Port council minutes", "https://council.example/minutes-2022", "Orrin Marsh chairs the Port Council. The Port Council awarded Tern Logistics a berth contract in January 2022. Orrin Marsh leads Friends of Orrin Marsh.", "2022-02-01")
+    let column = try db.keep("Dock talk", "https://news.example/opinion/dock-talk", "Tern Logistics donated to Friends of Orrin Marsh in April 2021, and look what happened.", "2022-03-01")
+    try Facts.store(db, grant, [RecordFact(subject: "Tern Logistics", subjectKind: "organization", relation: "donated_to", object: "Friends of Orrin Marsh", objectKind: "organization", date: "2021-04", line: "Tern Logistics donated $40,000 to Friends of Orrin Marsh in April 2021.")])
+    try Facts.store(db, minutes, [
+        RecordFact(subject: "Orrin Marsh", subjectKind: "person", relation: "leads", object: "Port Council", objectKind: "organization", date: "2019", line: "Orrin Marsh chairs the Port Council."),
+        RecordFact(subject: "Port Council", subjectKind: "organization", relation: "contracted_with", object: "Tern Logistics", objectKind: "organization", date: "2022-01", line: "The Port Council awarded Tern Logistics a berth contract in January 2022."),
+        RecordFact(subject: "Orrin Marsh", subjectKind: "person", relation: "leads", object: "Friends of Orrin Marsh", objectKind: "organization", date: "", line: "Orrin Marsh leads Friends of Orrin Marsh."),
+    ])
+    try Facts.store(db, column, [RecordFact(subject: "Tern Logistics", subjectKind: "organization", relation: "donated_to", object: "Friends of Orrin Marsh", objectKind: "organization", date: "2021-04", line: "Tern Logistics donated to Friends of Orrin Marsh in April 2021, and look what happened.")])
+    let id = try db.saveDraft(Draft(title: "Port berth", summary: "A shipper gave to a council chair's group.",
+                                    claims: [Claim(text: "Donation", source: grant.id, quote: "Tern Logistics donated $40,000")],
+                                    openQuestion: "Was the berth connected?"), "fixture", [grant])
+    try db.addCaseSources(id, [grant.id])
+    try db.addFigure(id, "Tern Logistics", "organization", "Donor")
+    try db.addFigure(id, "Orrin Marsh", "person", "Chair")
+    func timed(_ links: [Link], _ source: Int64) throws -> Link? {
+        for l in links where l.pattern == "timing.money-then-favor" {
+            if try db.factsByIds(l.facts).contains(where: { $0.source == source && $0.relation == "donated_to" }) { return l }
+        }
+        return nil
+    }
+    func lines(_ s: String) -> [String] { DotnetText.split(s, "\n") }
+    let found = try Connections.find(db, id)
+    let plain = try timed(found, grant.id)
+    let opinion = try timed(found, column.id)
+    _ = try db.saveLinks(id, found)
+    let stored = try timed(try db.links(id), grant.id)
+    var ok = false
+    if let plain, let opinion, let stored {
+        ok = plain.strength > 0 && plain.strength <= 1
+            && plain.confidence > opinion.confidence && plain.confidence < 1
+            && lines(plain.support).contains("2 independent sources")
+            && lines(plain.support).contains { DotnetText.endsWithOrdinal($0, ": also in 1 other source") }
+            && lines(opinion.against).contains("src.opinion\tDock talk is opinion, not reporting.")
+            && !DotnetText.containsOrdinal(plain.against, "src.opinion")
+            && stored.confidence == plain.confidence && stored.support == plain.support && stored.against == plain.against && stored.strength == plain.strength
+    }
+    try check(ok, "Links carry strength, confidence and the case for and against them")
+    guard let plain, let stored, let dismissed = try timed(try db.links(id), column.id) else {
+        throw NewsroomError.invalidOperation("Sequence contains no matching element")
+    }
+    try db.judgeLink(dismissed.id, "dismissed", "identity")
+    let again = try timed(try Connections.find(db, id), grant.id)
+    try db.judgeLink(stored.id, "dismissed", "not a reason")
+    let unknownReason = try db.linkById(stored.id)?.reason
+    try db.judgeLink(stored.id, "new")
+    let dismissedReason = try db.linkById(dismissed.id)?.reason
+    let finalReason = try db.linkById(stored.id)?.reason
+    var learned = false
+    if let again {
+        learned = dismissedReason == "identity" && unknownReason == "" && finalReason == ""
+            && again.confidence < plain.confidence
+            && lines(again.against).contains("ruling.reason\tAn editor dismissed a link between Tern Logistics and Friends of Orrin Marsh and Port Council: Same name, different party.")
+            && lines(again.against).contains("ruling.record\tEditors dismissed 1 of 1 links like this")
+    }
+    try check(learned, "Editors' reasons for dismissing teach the finder")
+}
 
 /// Section 3a: every pattern with a fixture finds exactly what the fixture expects (shared/spec/patterns.md 8).
 func patterned() throws {
