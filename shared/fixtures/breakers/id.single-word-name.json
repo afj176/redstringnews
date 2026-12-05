@@ -1,0 +1,73 @@
+{
+ "facts": [
+  {
+   "id": 1,
+   "subject": 1,
+   "subjectName": "Madonna",
+   "subjectKind": "person",
+   "relation": "donated_to",
+   "object": 2,
+   "objectName": "Acme Builders",
+   "objectKind": "organization",
+   "date": "2019-03",
+   "source": 1,
+   "quote": "Madonna donated to Acme Builders."
+  },
+  {
+   "id": 2,
+   "subject": 3,
+   "subjectName": "Jane Roe",
+   "subjectKind": "person",
+   "relation": "donated_to",
+   "object": 2,
+   "objectName": "Acme Builders",
+   "objectKind": "organization",
+   "date": "2019-03",
+   "source": 2,
+   "quote": "Jane Roe donated to Acme Builders."
+  }
+ ],
+ "sources": [
+  {
+   "id": 1,
+   "title": "Report 1",
+   "url": "https://outlet1.example/story",
+   "date": "2020-01-01",
+   "confidential": false
+  },
+  {
+   "id": 2,
+   "title": "Report 2",
+   "url": "https://outlet2.example/story",
+   "date": "2020-01-01",
+   "confidential": false
+  }
+ ],
+ "fine": {},
+ "case": [
+  1
+ ],
+ "rulings": [],
+ "links": [
+  {
+   "kind": "timing",
+   "pattern": "timing.money-then-favor",
+   "facts": [
+    1
+   ]
+  },
+  {
+   "kind": "timing",
+   "pattern": "timing.money-then-favor",
+   "facts": [
+    2
+   ]
+  }
+ ],
+ "expect": [
+  [
+   "Madonna is named by one word only; it may be more than one person."
+  ],
+  []
+ ]
+}

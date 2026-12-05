@@ -1,0 +1,110 @@
+{
+ "facts": [
+  {
+   "id": 1,
+   "subject": 1,
+   "subjectName": "Ann Lee",
+   "subjectKind": "person",
+   "relation": "member_of",
+   "object": 4,
+   "objectName": "St Mark's Church",
+   "objectKind": "organization",
+   "date": "",
+   "source": 1,
+   "quote": "Ann Lee member of St Mark's Church."
+  },
+  {
+   "id": 2,
+   "subject": 3,
+   "subjectName": "Bo Park",
+   "subjectKind": "person",
+   "relation": "member_of",
+   "object": 4,
+   "objectName": "St Mark's Church",
+   "objectKind": "organization",
+   "date": "",
+   "source": 2,
+   "quote": "Bo Park member of St Mark's Church."
+  },
+  {
+   "id": 3,
+   "subject": 3,
+   "subjectName": "Bo Park",
+   "subjectKind": "person",
+   "relation": "works_for",
+   "object": 2,
+   "objectName": "Harbor Authority",
+   "objectKind": "organization",
+   "date": "",
+   "source": 2,
+   "quote": "Bo Park works for Harbor Authority."
+  },
+  {
+   "id": 4,
+   "subject": 5,
+   "subjectName": "Cal Dunn",
+   "subjectKind": "person",
+   "relation": "member_of",
+   "object": 4,
+   "objectName": "St Mark's Church",
+   "objectKind": "organization",
+   "date": "",
+   "source": 3,
+   "quote": "Cal Dunn member of St Mark's Church."
+  }
+ ],
+ "sources": [
+  {
+   "id": 1,
+   "title": "Report 1",
+   "url": "https://outlet1.example/story",
+   "date": "2020-01-01",
+   "confidential": false
+  },
+  {
+   "id": 2,
+   "title": "Report 2",
+   "url": "https://outlet2.example/story",
+   "date": "2020-01-01",
+   "confidential": false
+  },
+  {
+   "id": 3,
+   "title": "Report 3",
+   "url": "https://outlet3.example/story",
+   "date": "2020-01-01",
+   "confidential": false
+  }
+ ],
+ "fine": {
+  "4": "organization/church"
+ },
+ "case": [
+  1
+ ],
+ "rulings": [],
+ "links": [
+  {
+   "kind": "chain",
+   "pattern": "path.chain",
+   "facts": [
+    1,
+    2
+   ]
+  },
+  {
+   "kind": "chain",
+   "pattern": "path.chain",
+   "facts": [
+    1,
+    3
+   ]
+  }
+ ],
+ "expect": [
+  [
+   "Only St Mark's Church, a religious or community body, joins these parties."
+  ],
+  []
+ ]
+}

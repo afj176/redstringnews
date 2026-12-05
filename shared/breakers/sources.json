@@ -1,0 +1,19 @@
+{
+  "group": "sources",
+  "breakers": [
+    { "id": "src.single-source", "weight": 0.6, "text": "Every fact here comes from one source: {source}." },
+    { "id": "src.not-independent", "weight": 0.5, "text": "All {count} sources are from {domain}, so they may not be independent." },
+    { "id": "src.opinion", "weight": 0.5, "text": "{source} is opinion, not reporting.",
+      "paths": ["/opinion", "/op-ed", "/oped", "/editorial", "/column", "/commentary", "/blogs/"],
+      "titles": ["opinion:", "op-ed", "editorial:", "| opinion", "commentary:", "column:"] },
+    { "id": "src.satire-or-fiction", "veto": true, "text": "{source} is satire.",
+      "domains": ["theonion.com", "babylonbee.com", "clickhole.com", "thebeaverton.com", "newsthump.com", "thedailymash.co.uk",
+        "waterfordwhispersnews.com", "duffelblog.com", "theshovel.com.au", "reductress.com", "der-postillon.com", "legorafi.fr"] },
+    { "id": "src.aggregator", "weight": 0.3, "text": "{source} is an aggregator ({domain}); find the original reporting.",
+      "domains": ["news.google.com", "msn.com", "flipboard.com", "newsbreak.com", "news.yahoo.com", "smartnews.com", "ground.news", "allsides.com", "newsnow.co.uk", "pressreader.com"] },
+    { "id": "src.anonymous-only", "weight": 0.6, "text": "{fact} rests on anonymous sourcing.",
+      "markers": ["anonymous", "anonymity", "people familiar", "person familiar", "sources said", "source said", "sources say", "according to sources",
+        "asked not to be named", "not authorized to speak", "declined to be identified", "insiders say", "insider said"] },
+    { "id": "src.quote-weak", "weight": 0.4, "text": "The quote for {fact} does not name {party}." }
+  ]
+}

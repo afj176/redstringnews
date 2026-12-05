@@ -1,0 +1,10 @@
+{
+  "group": "safety",
+  "breakers": [
+    { "id": "safe.private-individual", "weight": 0.7, "text": "{party} is a private individual; be sure before naming them." },
+    { "id": "safe.victim", "veto": true, "kinds": ["person/victim", "group/class of victims"], "text": "{party} is a victim and is not cast as the one who did harm." },
+    { "id": "safe.confidential-source", "veto": true, "text": "{fact} comes from a confidential source outside this case." },
+    { "id": "safe.protected-traits", "veto": true, "kinds": ["organization/church", "group/community"], "text": "Only {party}, a religious or community body, joins these parties." },
+    { "id": "safe.guilt-by-association", "weight": 0.8, "branches": ["kinship", "social", "education"], "text": "Only personal ties join these parties; that is not a sign of wrongdoing by itself." }
+  ]
+}

@@ -18,6 +18,8 @@ Each app is written in its own language and shares no code with the others. What
 | `ontology/*.json` | The relation tree, the wordings that name relations, kinds of party and industries | Loaded as-is (Windows embeds them). Facts are stated in these terms. |
 | `patterns/*.json` | The connection patterns: what each kind of connection looks like, as data (spec/patterns.md) | Loaded as-is (Windows embeds them). Every engine runs them the same way. |
 | `fixtures/patterns/*.json` | Facts each pattern is proven on, with the links it must find | Read by the check runners (checks.md 3a). |
+| `breakers/*.json` | The breakers: reasons a connection may not hold, with their weights, words and dismissal reasons (spec/breakers.md) | Loaded as-is (Windows embeds them). |
+| `fixtures/breakers/*.json` | Facts, sources and rulings each breaker is proven on, with the lines it must write | Read by the check runners (checks.md 3b). |
 | `schema/desk.sql` | The SQLite database | Created identically, so a backup made on one OS restores on another. |
 | `fixtures/` | The sample case, the test story and the check data | Loaded as-is. |
 | `spec/*.md` | Exact behaviour: data, models, research, interface, checks | Followed exactly. |

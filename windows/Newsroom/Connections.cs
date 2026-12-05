@@ -50,6 +50,16 @@ public static class Connections
         var all = Usable(desk);
         var board = desk.Figures(caseId).Select(f => desk.Known(f.Name)?.Id ?? 0).Where(id => id > 0).ToHashSet();
         var context = Context(all, desk.CaseSources(caseId).ToHashSet(), board, SourceTitles(desk, all), CaseOfSource(desk, caseId), desk);
+        var stored = desk.AllFacts();
+        var confidential = desk.Confidential();
+        var sources = stored.Select(f => f.Source).Distinct().ToDictionary(
+            id => id,
+            id => desk.ArticleById(id) is { } a
+                ? new Breakers.Source(id, a.Title, a.Url, a.Date.Length > 10 ? a.Date[..10] : a.Date, confidential.Contains(id))
+                : new Breakers.Source(id, "source " + id, "", "", confidential.Contains(id))
+        );
+        var fine = new Dictionary<long, string>();
+        context.Evidence = new(stored, sources, id => fine.TryGetValue(id, out var k) ? k : fine[id] = desk.Fine(id), desk.Rulings());
         return Patterns.Sets.SelectMany(set => Patterns.Run(set, context)).Select(l => l with { Case = caseId }).ToList();
     }
 

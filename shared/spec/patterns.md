@@ -33,8 +33,10 @@ same way.
 | `order` | `score`: links sorted by score, highest first, ties by signature (ordinal); `found`: the order the patterns produce them |
 | `patterns` | the patterns, run in file order |
 
-A set's links are every pattern's links in file order; a link whose signature was already made by
-the set is dropped; then the set's `order` is applied, then its `limit`.
+A set's links are every pattern's links in file order, each marked with its pattern's id; a link
+whose signature was already made by the set is dropped; on a case (not in pattern fixtures) the
+links are then weighed and some left out (`breakers.md` §4); then the set's `order` is applied, by
+the weighed score, then its `limit`.
 
 ## 2. A pattern
 

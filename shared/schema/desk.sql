@@ -114,7 +114,13 @@ CREATE TABLE IF NOT EXISTS followups(id INTEGER PRIMARY KEY,case_id INTEGER NOT 
 --        ALTER TABLE facts ADD COLUMN place TEXT NOT NULL DEFAULT ''
 --        ALTER TABLE facts ADD COLUMN ends TEXT NOT NULL DEFAULT ''
 --        ALTER TABLE actors ADD COLUMN fine TEXT NOT NULL DEFAULT ''
---      (on a new database all seven run, so new and upgraded files are identical).
+--        ALTER TABLE links ADD COLUMN pattern TEXT NOT NULL DEFAULT ''
+--        ALTER TABLE links ADD COLUMN strength REAL NOT NULL DEFAULT 0
+--        ALTER TABLE links ADD COLUMN confidence REAL NOT NULL DEFAULT 0
+--        ALTER TABLE links ADD COLUMN support TEXT NOT NULL DEFAULT ''
+--        ALTER TABLE links ADD COLUMN against TEXT NOT NULL DEFAULT ''
+--        ALTER TABLE links ADD COLUMN reason TEXT NOT NULL DEFAULT ''
+--      (on a new database all thirteen run, so new and upgraded files are identical).
 --   a) Load sqlite-vec (entry point sqlite3_vec_init). Failure => vector search off.
 --   b) Back-fill passages for articles stored before passages existed, in ONE transaction:
 --        SELECT id,title,body FROM articles WHERE id NOT IN (SELECT article FROM passages)

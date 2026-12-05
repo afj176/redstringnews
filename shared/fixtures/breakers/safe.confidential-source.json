@@ -1,0 +1,73 @@
+{
+ "facts": [
+  {
+   "id": 1,
+   "subject": 1,
+   "subjectName": "Ann Lee",
+   "subjectKind": "person",
+   "relation": "paid",
+   "object": 2,
+   "objectName": "Harbor Authority",
+   "objectKind": "organization",
+   "date": "2019-03",
+   "source": 1,
+   "quote": "Ann Lee paid Harbor Authority."
+  },
+  {
+   "id": 2,
+   "subject": 2,
+   "subjectName": "Harbor Authority",
+   "subjectKind": "organization",
+   "relation": "contracted_with",
+   "object": 3,
+   "objectName": "Bo Park",
+   "objectKind": "person",
+   "date": "2020-06",
+   "source": 2,
+   "quote": "Harbor Authority contracted with Bo Park."
+  }
+ ],
+ "sources": [
+  {
+   "id": 1,
+   "title": "Report 1",
+   "url": "https://outlet1.example/story",
+   "date": "2020-01-01",
+   "confidential": true
+  },
+  {
+   "id": 2,
+   "title": "Report 2",
+   "url": "https://outlet2.example/story",
+   "date": "2020-01-01",
+   "confidential": true
+  }
+ ],
+ "fine": {},
+ "case": [
+  1
+ ],
+ "rulings": [],
+ "links": [
+  {
+   "kind": "timing",
+   "pattern": "timing.money-then-favor",
+   "facts": [
+    1
+   ]
+  },
+  {
+   "kind": "timing",
+   "pattern": "timing.money-then-favor",
+   "facts": [
+    2
+   ]
+  }
+ ],
+ "expect": [
+  [],
+  [
+   "Harbor Authority had a contract with Bo Park (2020-06) comes from a confidential source outside this case."
+  ]
+ ]
+}

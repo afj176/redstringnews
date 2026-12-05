@@ -1,0 +1,88 @@
+{
+ "facts": [
+  {
+   "id": 1,
+   "subject": 1,
+   "subjectName": "Ann Lee",
+   "subjectKind": "person",
+   "relation": "friend_of",
+   "object": 3,
+   "objectName": "Bo Park",
+   "objectKind": "person",
+   "date": "",
+   "source": 1,
+   "quote": "Ann Lee friend of Bo Park."
+  },
+  {
+   "id": 2,
+   "subject": 3,
+   "subjectName": "Bo Park",
+   "subjectKind": "person",
+   "relation": "spouse_of",
+   "object": 5,
+   "objectName": "Cal Dunn",
+   "objectKind": "person",
+   "date": "",
+   "source": 2,
+   "quote": "Bo Park spouse of Cal Dunn."
+  },
+  {
+   "id": 3,
+   "subject": 3,
+   "subjectName": "Bo Park",
+   "subjectKind": "person",
+   "relation": "works_for",
+   "object": 2,
+   "objectName": "Harbor Authority",
+   "objectKind": "organization",
+   "date": "",
+   "source": 2,
+   "quote": "Bo Park works for Harbor Authority."
+  }
+ ],
+ "sources": [
+  {
+   "id": 1,
+   "title": "Report 1",
+   "url": "https://outlet1.example/story",
+   "date": "2020-01-01",
+   "confidential": false
+  },
+  {
+   "id": 2,
+   "title": "Report 2",
+   "url": "https://outlet2.example/story",
+   "date": "2020-01-01",
+   "confidential": false
+  }
+ ],
+ "fine": {},
+ "case": [
+  1
+ ],
+ "rulings": [],
+ "links": [
+  {
+   "kind": "chain",
+   "pattern": "path.chain",
+   "facts": [
+    1,
+    2
+   ]
+  },
+  {
+   "kind": "chain",
+   "pattern": "path.chain",
+   "facts": [
+    1,
+    3
+   ]
+  }
+ ],
+ "expect": [
+  [
+   "Only personal ties join these parties; that is not a sign of wrongdoing by itself."
+  ],
+  []
+ ]
+}

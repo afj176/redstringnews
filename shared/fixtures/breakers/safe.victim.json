@@ -1,0 +1,75 @@
+{
+ "facts": [
+  {
+   "id": 1,
+   "subject": 1,
+   "subjectName": "Ann Lee",
+   "subjectKind": "person",
+   "relation": "injured",
+   "object": 3,
+   "objectName": "Bo Park",
+   "objectKind": "person",
+   "date": "2019-03",
+   "source": 1,
+   "quote": "Ann Lee injured Bo Park."
+  },
+  {
+   "id": 2,
+   "subject": 3,
+   "subjectName": "Bo Park",
+   "subjectKind": "person",
+   "relation": "injured",
+   "object": 1,
+   "objectName": "Ann Lee",
+   "objectKind": "person",
+   "date": "2020-06",
+   "source": 2,
+   "quote": "Bo Park injured Ann Lee."
+  }
+ ],
+ "sources": [
+  {
+   "id": 1,
+   "title": "Report 1",
+   "url": "https://outlet1.example/story",
+   "date": "2020-01-01",
+   "confidential": false
+  },
+  {
+   "id": 2,
+   "title": "Report 2",
+   "url": "https://outlet2.example/story",
+   "date": "2020-01-01",
+   "confidential": false
+  }
+ ],
+ "fine": {
+  "1": "person/victim"
+ },
+ "case": [
+  1
+ ],
+ "rulings": [],
+ "links": [
+  {
+   "kind": "timing",
+   "pattern": "timing.money-then-favor",
+   "facts": [
+    1
+   ]
+  },
+  {
+   "kind": "timing",
+   "pattern": "timing.money-then-favor",
+   "facts": [
+    2
+   ]
+  }
+ ],
+ "expect": [
+  [
+   "Ann Lee is a victim and is not cast as the one who did harm."
+  ],
+  []
+ ]
+}

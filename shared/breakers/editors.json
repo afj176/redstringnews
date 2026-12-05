@@ -1,0 +1,15 @@
+{
+  "group": "editors",
+  "breakers": [
+    { "id": "ruling.dismissed-similar", "weight": 0.7, "count": 2, "text": "Editors dismissed {count} links like this involving {party}." },
+    { "id": "ruling.reason", "weight": 1.0, "stronger": ["identity"], "text": "An editor dismissed a link between {parties}: {reason}." }
+  ],
+  "reasons": [
+    { "key": "identity", "text": "Same name, different party" },
+    { "key": "ordinary", "text": "Ordinary for parties like these" },
+    { "key": "sources", "text": "The sources do not hold it up" },
+    { "key": "timing", "text": "The timing does not work" },
+    { "key": "explained", "text": "There is a good explanation" },
+    { "key": "other", "text": "Not relevant" }
+  ]
+}
