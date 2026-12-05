@@ -1,0 +1,91 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 20,
+      "subjectName": "Harbor Health Study",
+      "subjectKind": "thing",
+      "relation": "cites",
+      "object": 21,
+      "objectName": "Dredging Safety Review",
+      "objectKind": "thing",
+      "date": "2019",
+      "source": 1,
+      "quote": "The Harbor Health Study relies on the Dredging Safety Review."
+    },
+    {
+      "id": 2,
+      "subject": 21,
+      "subjectName": "Dredging Safety Review",
+      "subjectKind": "thing",
+      "relation": "cites",
+      "object": 20,
+      "objectName": "Harbor Health Study",
+      "objectKind": "thing",
+      "date": "2020",
+      "source": 2,
+      "quote": "The Dredging Safety Review cites the Harbor Health Study."
+    },
+    {
+      "id": 3,
+      "subject": 22,
+      "subjectName": "Silt Paper",
+      "subjectKind": "thing",
+      "relation": "cites",
+      "object": 23,
+      "objectName": "Port Sediment Note",
+      "objectKind": "thing",
+      "date": "2019",
+      "source": 3,
+      "quote": "The Silt Paper cites the Port Sediment Note."
+    },
+    {
+      "id": 4,
+      "subject": 23,
+      "subjectName": "Port Sediment Note",
+      "subjectKind": "thing",
+      "relation": "cites",
+      "object": 22,
+      "objectName": "Silt Paper",
+      "objectKind": "thing",
+      "date": "2020",
+      "source": 4,
+      "quote": "The Port Sediment Note cites the Silt Paper."
+    },
+    {
+      "id": 5,
+      "subject": 22,
+      "subjectName": "Silt Paper",
+      "subjectKind": "thing",
+      "relation": "cites",
+      "object": 24,
+      "objectName": "National Sediment Survey",
+      "objectKind": "thing",
+      "date": "2019",
+      "source": 5,
+      "quote": "The Silt Paper also draws on the National Sediment Survey."
+    }
+  ],
+  "case": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "board": [],
+  "fine": {
+    "20": "document/report",
+    "21": "document/report",
+    "22": "document/report",
+    "23": "document/memo",
+    "24": "document/report"
+  },
+  "expect": [
+    {
+      "signature": "timing:doc.citation-loop:20-21",
+      "title": "Harbor Health Study and Dredging Safety Review cite each other, and neither cites anything else on record",
+      "score": 0.65
+    }
+  ]
+}

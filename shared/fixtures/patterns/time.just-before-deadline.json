@@ -1,0 +1,104 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Kestrel Holdings",
+      "subjectKind": "organization",
+      "relation": "due_by",
+      "object": 2,
+      "objectName": "Election Commission",
+      "objectKind": "organization",
+      "date": "2022-03-31",
+      "source": 1,
+      "quote": "Kestrel Holdings had to file its quarterly donor report with the Election Commission by 31 March 2022.",
+      "value": "quarterly donor report"
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Kestrel Holdings",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 3,
+      "objectName": "Friends of Orrin Marsh",
+      "objectKind": "organization",
+      "date": "2022-03-10",
+      "source": 2,
+      "quote": "Kestrel Holdings paid Friends of Orrin Marsh $5,000 on 10 March 2022.",
+      "amount": "$5,000"
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Kestrel Holdings",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 3,
+      "objectName": "Friends of Orrin Marsh",
+      "objectKind": "organization",
+      "date": "2022-03-28",
+      "source": 3,
+      "quote": "Kestrel Holdings paid Friends of Orrin Marsh $40,000 on 28 March 2022.",
+      "amount": "$40,000"
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "Kestrel Holdings",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 3,
+      "objectName": "Friends of Orrin Marsh",
+      "objectKind": "organization",
+      "date": "2022-04-05",
+      "source": 4,
+      "quote": "Kestrel Holdings paid Friends of Orrin Marsh $60,000 on 5 April 2022.",
+      "amount": "$60,000"
+    },
+    {
+      "id": 5,
+      "subject": 1,
+      "subjectName": "Kestrel Holdings",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 3,
+      "objectName": "Friends of Orrin Marsh",
+      "objectKind": "organization",
+      "date": "2022-04-30",
+      "source": 5,
+      "quote": "Kestrel Holdings paid Friends of Orrin Marsh $2,000 on 30 April 2022.",
+      "amount": "$2,000"
+    },
+    {
+      "id": 6,
+      "subject": 1,
+      "subjectName": "Kestrel Holdings",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 3,
+      "objectName": "Friends of Orrin Marsh",
+      "objectKind": "organization",
+      "date": "2022-03",
+      "source": 6,
+      "quote": "Kestrel Holdings paid Friends of Orrin Marsh in March 2022."
+    }
+  ],
+  "case": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "board": [],
+  "fine": {},
+  "expect": [
+    {
+      "signature": "timing:time.just-before-deadline:1-3",
+      "title": "Kestrel Holdings paid Friends of Orrin Marsh (2022-03-28), in the week before its deadline with Election Commission (quarterly donor report, 2022-03-31)",
+      "score": 0.433
+    }
+  ]
+}

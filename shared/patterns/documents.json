@@ -177,6 +177,114 @@
     }
    ],
    "fixture": "patterns/doc.leak-match.json"
+  },
+  {
+   "id": "doc.version-drift",
+   "title": "{o} wrote {d1}, about {z}; {m.subject} {m.phrase} {m.object} ({m.date}), and {d2} replaced it ({v.date})",
+   "why": "What was changed: a document revised soon after its subject met its author. Read both versions side by side; most revisions are routine.",
+   "strength": 1.2,
+   "match": [
+    {
+     "as": "v",
+     "relation": [
+      "version_of"
+     ],
+     "subject": "d2",
+     "object": "d1",
+     "party": true
+    },
+    {
+     "as": "a",
+     "relation": [
+      "wrote_document",
+      "commissioned_report_on"
+     ],
+     "subject": "o",
+     "object": "d1",
+     "party": true
+    },
+    {
+     "as": "i",
+     "relation": [
+      "is_about"
+     ],
+     "subject": "d1",
+     "object": "z",
+     "party": true
+    },
+    {
+     "as": "m",
+     "relation": [
+      "met_with",
+      "communicated_with",
+      "lobbied",
+      "pressured"
+     ],
+     "subject": "z",
+     "object": "o",
+     "party": true,
+     "either": true
+    }
+   ],
+   "where": [
+    "z is not o",
+    "m before v",
+    "within(m, v, 1)"
+   ],
+   "fixture": "patterns/doc.version-drift.json"
+  },
+  {
+   "id": "doc.citation-loop",
+   "title": "{d1} and {d2} cite each other, and neither cites anything else on record",
+   "why": "Circular evidence: two documents that lean only on each other have no independent base. Other citations may simply not have been read.",
+   "strength": 1.0,
+   "key": [
+    "d1",
+    "d2"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "cites"
+     ],
+     "subject": "d1",
+     "object": "d2",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "cites"
+     ],
+     "subject": "d2",
+     "object": "d1",
+     "party": true
+    },
+    {
+     "as": "e",
+     "relation": [
+      "cites"
+     ],
+     "subject": "d1",
+     "party": true,
+     "absent": true
+    },
+    {
+     "as": "f",
+     "relation": [
+      "cites"
+     ],
+     "subject": "d2",
+     "party": true,
+     "absent": true
+    }
+   ],
+   "where": [
+    "e.object is not d2",
+    "f.object is not d1"
+   ],
+   "fixture": "patterns/doc.citation-loop.json"
   }
  ]
 }

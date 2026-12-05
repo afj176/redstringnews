@@ -212,6 +212,70 @@
    "fixture": "patterns/time.weekend-holiday.json"
   },
   {
+   "id": "time.just-before-deadline",
+   "title": "{x} {a.phrase} {a.target} ({a.date}), in the week before its deadline with {y} ({d.value}, {d.date})",
+   "why": "Beating the clock: an act timed just inside a reporting, election or legal deadline. Many deadlines are met at the last minute for no reason at all.",
+   "strength": 1.0,
+   "dated": true,
+   "match": [
+    {
+     "as": "d",
+     "relation": [
+      "due_by"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "a",
+     "relation": [
+      "family:money",
+      "family:favor",
+      "family:denial"
+     ],
+     "subject": "x"
+    }
+   ],
+   "where": [
+    "a before d",
+    "within-days(a, d, 7)"
+   ],
+   "fixture": "patterns/time.just-before-deadline.json"
+  },
+  {
+   "id": "time.just-after-deadline",
+   "title": "{x} {a.phrase} {a.target} ({a.date}), within two weeks after its deadline with {y} passed ({d.value}, {d.date})",
+   "why": "Hiding in the gap: what happens just after a reporting period closes stays out of view until the next one. It may be ordinary business resuming.",
+   "strength": 1.0,
+   "dated": true,
+   "match": [
+    {
+     "as": "d",
+     "relation": [
+      "due_by"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "a",
+     "relation": [
+      "family:money",
+      "family:favor",
+      "family:denial"
+     ],
+     "subject": "x"
+    }
+   ],
+   "where": [
+    "a after d",
+    "within-days(d, a, 14)"
+   ],
+   "fixture": "patterns/time.just-after-deadline.json"
+  },
+  {
    "id": "time.same-day",
    "title": "{a.subject} {a.phrase} {a.object} and {b.subject} {b.phrase} {b.target} the same day ({a.date})",
    "why": "Money and a favor on the same day.",

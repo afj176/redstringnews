@@ -982,6 +982,7 @@ same checks.
 | **10. Board and app** (built) | layered strings, for/against panel, filters, why-not, dismissal reasons, hypotheses tab, packs page | screens match across platforms (the temporary Mac pipeline, or a Mac) |
 | **11. Website** (built) | the site describes the engine as it now is | copy only claims what the app does |
 | **12. Deferred patterns: the language as it is** (built) | `time.gap`, `office.vacancy-exploit`, `topic.topic-migration`, `doc.leak-match`, written in the phase 2 language with no engine change | each pattern's fixture, with its near misses, passes on all platforms |
+| **13. Deferred patterns: new relations** (built) | `due_by`, `uses_exemption`, `disclosed`, `cites`, `version_of`, `went_dark` in `relations.json` with their wordings; `time.just-before-deadline`, `time.just-after-deadline`, `place.dark-period`, `doc.citation-loop`, `doc.version-drift`, `tie.hidden-direction`, `rule.loophole-users`; the `time.regular-cycle` breaker (§6.2) | each fixture passes on all platforms; the tree still has 29 families |
 
 Phase 4 built most of §4.1–4.7 and 4.9–4.15 under the ids listed there, plus a few more of its
 own (`shared/patterns/`). It left 19 for later, because they needed what the app did not yet read.
@@ -991,10 +992,17 @@ Phase 12 found four of them expressible after all:
 - `topic.topic-migration`: six slots are enough.
 - `doc.leak-match`: the finer kinds `document/leak` and `document/filing`.
 
+Phase 13 added six relations, so that seven more could be written:
+- `due_by` (a deadline: the fact's date, with what was due as its value):
+  `time.just-before-deadline`, `time.just-after-deadline`.
+- `went_dark` (a vessel or aircraft reported to stop transmitting): `place.dark-period`. It reads
+  what sources report; it does not read position data.
+- `cites`: `doc.citation-loop`.
+- `version_of`: `doc.version-drift`. It reads a reported revision; it does not compare kept copies.
+- `disclosed`: `tie.hidden-direction`.
+- `uses_exemption`: `rule.loophole-users`.
+
 Still left:
-- Need new relations: deadlines (`time.just-before-deadline`, `time.just-after-deadline`), tracks
-  (`place.dark-period`), document versions and citations (`doc.version-drift`,
-  `doc.citation-loop`), `tie.hidden-direction` and `rule.loophole-users`.
 - Need a new test: name parsing (`identity.initials-match`) and source kinds (`absent.coverage`).
 - Need path operators: other cases and missing paths (`chain.cross-case`, `chain.board-closure`,
   `chain.all-short`).

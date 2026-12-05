@@ -1,0 +1,93 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 10,
+      "subjectName": "Ocean Pearl",
+      "subjectKind": "thing",
+      "relation": "went_dark",
+      "object": 11,
+      "objectName": "Strait of Hormuz",
+      "objectKind": "place",
+      "date": "2023-05-02",
+      "source": 1,
+      "quote": "The tanker Ocean Pearl switched off its transponder near the Strait of Hormuz on 2 May 2023."
+    },
+    {
+      "id": 2,
+      "subject": 10,
+      "subjectName": "Ocean Pearl",
+      "subjectKind": "thing",
+      "relation": "was_at",
+      "object": 12,
+      "objectName": "Bandar Abbas",
+      "objectKind": "place",
+      "date": "2023-05-04",
+      "source": 2,
+      "quote": "Satellite images show the Ocean Pearl at Bandar Abbas on 4 May 2023."
+    },
+    {
+      "id": 3,
+      "subject": 10,
+      "subjectName": "Ocean Pearl",
+      "subjectKind": "thing",
+      "relation": "entered",
+      "object": 13,
+      "objectName": "Rotterdam",
+      "objectKind": "place",
+      "date": "2023-05-20",
+      "source": 3,
+      "quote": "The Ocean Pearl entered Rotterdam on 20 May 2023."
+    },
+    {
+      "id": 4,
+      "subject": 14,
+      "subjectName": "Sea Lark",
+      "subjectKind": "thing",
+      "relation": "went_dark",
+      "object": 15,
+      "objectName": "Gulf of Cadiz",
+      "objectKind": "place",
+      "date": "2023-06-01",
+      "source": 4,
+      "quote": "The Sea Lark stopped transmitting in the Gulf of Cadiz on 1 June 2023."
+    },
+    {
+      "id": 5,
+      "subject": 14,
+      "subjectName": "Sea Lark",
+      "subjectKind": "thing",
+      "relation": "was_at",
+      "object": 16,
+      "objectName": "Lisbon",
+      "objectKind": "place",
+      "date": "2023-06-02",
+      "source": 5,
+      "quote": "The Sea Lark was at Lisbon on 2 June 2023."
+    }
+  ],
+  "case": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "board": [],
+  "fine": {
+    "10": "asset/vessel",
+    "14": "asset/vessel",
+    "12": "place/port",
+    "13": "place/port",
+    "16": "place/city",
+    "11": "place/body of water",
+    "15": "place/body of water"
+  },
+  "expect": [
+    {
+      "signature": "timing:place.dark-period:1-2",
+      "title": "Ocean Pearl was reported dark near Strait of Hormuz (2023-05-02) and was at Bandar Abbas within three days (2023-05-04)",
+      "score": 0.672
+    }
+  ]
+}
