@@ -425,6 +425,88 @@
    "fixture": "patterns/topic.same-topic-other-industry.json"
   },
   {
+   "id": "topic.topic-migration",
+   "title": "{p} worked on {t} for {x} ({i1}, {m.date}), then for {y} ({i2}, {n.date})",
+   "why": "A playbook moving on: the same hands and the same issue in a new industry. It may be ordinary specialism; compare what was asked for each time.",
+   "strength": 0.8,
+   "key": [
+    "p",
+    "t",
+    "i1",
+    "i2"
+   ],
+   "match": [
+    {
+     "as": "m",
+     "relation": [
+      "consulted_for",
+      "advised",
+      "represented",
+      "funded"
+     ],
+     "subject": "p",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "n",
+     "relation": [
+      "consulted_for",
+      "advised",
+      "represented",
+      "funded"
+     ],
+     "subject": "p",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "a",
+     "relation": [
+      "works_on_topic",
+      "is_about"
+     ],
+     "subject": "x",
+     "object": "t",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "works_on_topic",
+      "is_about"
+     ],
+     "subject": "y",
+     "object": "t",
+     "party": true
+    },
+    {
+     "as": "i",
+     "relation": [
+      "in_industry"
+     ],
+     "subject": "x",
+     "object": "i1",
+     "party": true
+    },
+    {
+     "as": "j",
+     "relation": [
+      "in_industry"
+     ],
+     "subject": "y",
+     "object": "i2",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not y",
+    "n after m",
+    "i1 is not i2"
+   ],
+   "fixture": "patterns/topic.topic-migration.json"
+  },
+  {
    "id": "topic.issue-network",
    "title": "{a.subject} is one of {t}'s field of five or more",
    "why": "The whole field at once.",

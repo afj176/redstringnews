@@ -131,6 +131,52 @@
     }
    ],
    "fixture": "patterns/doc.recipients.json"
+  },
+  {
+   "id": "doc.leak-match",
+   "title": "{l}, a leak, and {f}, a public filing, agree about {x} ({a.date}, {b.date})",
+   "why": "Corroboration: a leaked record agrees with a public one. Agreement does not prove the leak genuine; one may be copied from the other.",
+   "strength": 1.1,
+   "key": [
+    "l",
+    "f",
+    "x"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "is_about"
+     ],
+     "subject": "l",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "is_about"
+     ],
+     "subject": "f",
+     "object": "x",
+     "party": true
+    }
+   ],
+   "where": [
+    "fine(l) is document/leak",
+    "fine(f) is document/filing",
+    {
+     "any": [
+      [
+       "amount(a) near amount(b)"
+      ],
+      [
+       "a same-day b"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/doc.leak-match.json"
   }
  ]
 }

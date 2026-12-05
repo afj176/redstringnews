@@ -458,6 +458,78 @@
    "fixture": "patterns/time.anniversary.json"
   },
   {
+   "id": "time.gap",
+   "title": "{x} {a.phrase} {y} a year apart ({a.date}, {b.date}), then nothing on record until {d.date}",
+   "why": "Something missing: a regular record falls silent for a year or more. The gap may only be in what was read; look for the missing filing or payment.",
+   "strength": 0.9,
+   "dated": true,
+   "key": [
+    "x",
+    "y"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "any"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "any"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "d",
+     "relation": [
+      "any"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "e",
+     "relation": [
+      "any"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true,
+     "absent": true
+    }
+   ],
+   "where": [
+    "b.relation is a.relation",
+    "b after a",
+    "within-days(a, b, 380)",
+    {
+     "not": [
+      "within-days(a, b, 350)"
+     ]
+    },
+    "d.relation is a.relation",
+    "d after b",
+    "within-days(b, d, 1500)",
+    {
+     "not": [
+      "within-days(b, d, 700)"
+     ]
+    },
+    "e.relation is a.relation",
+    "e after b",
+    "d after e"
+   ],
+   "fixture": "patterns/time.gap.json"
+  },
+  {
    "id": "time.dormant-revival",
    "title": "{x}, founded {f.date}, left no record until {a.subject} {a.phrase} it ({a.date})",
    "why": "Shelf companies revived for use.",

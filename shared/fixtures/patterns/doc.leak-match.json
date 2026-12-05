@@ -1,0 +1,112 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 40,
+      "subjectName": "Marlow ledger",
+      "subjectKind": "thing",
+      "relation": "is_about",
+      "object": 13,
+      "objectName": "Marlow Dredging",
+      "objectKind": "organization",
+      "date": "2020-03",
+      "source": 1,
+      "quote": "The leaked Marlow ledger records a $2.1 million payment by Marlow Dredging in March 2020.",
+      "amount": "$2.1 million"
+    },
+    {
+      "id": 2,
+      "subject": 41,
+      "subjectName": "Marlow annual return",
+      "subjectKind": "thing",
+      "relation": "is_about",
+      "object": 13,
+      "objectName": "Marlow Dredging",
+      "objectKind": "organization",
+      "date": "2021-01",
+      "source": 2,
+      "quote": "Marlow Dredging's annual return lists a $2 million payment.",
+      "amount": "$2 million"
+    },
+    {
+      "id": 3,
+      "subject": 42,
+      "subjectName": "Gull return",
+      "subjectKind": "thing",
+      "relation": "is_about",
+      "object": 16,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "2020-02",
+      "source": 3,
+      "quote": "Gull Dredging's return lists $5 million in fees.",
+      "amount": "$5 million"
+    },
+    {
+      "id": 4,
+      "subject": 43,
+      "subjectName": "Gull memo",
+      "subjectKind": "thing",
+      "relation": "is_about",
+      "object": 16,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "2020-05",
+      "source": 4,
+      "quote": "A leaked Gull memo puts the fees at $9 million.",
+      "amount": "$9 million"
+    },
+    {
+      "id": 5,
+      "subject": 44,
+      "subjectName": "Kestrel return 2020",
+      "subjectKind": "thing",
+      "relation": "is_about",
+      "object": 15,
+      "objectName": "Kestrel Holdings",
+      "objectKind": "organization",
+      "date": "2021-04-30",
+      "source": 5,
+      "quote": "Kestrel Holdings' 2020 return was filed on 30 April 2021.",
+      "amount": "$1 million"
+    },
+    {
+      "id": 6,
+      "subject": 45,
+      "subjectName": "Kestrel return 2021",
+      "subjectKind": "thing",
+      "relation": "is_about",
+      "object": 15,
+      "objectName": "Kestrel Holdings",
+      "objectKind": "organization",
+      "date": "2021-04-30",
+      "source": 6,
+      "quote": "Kestrel Holdings' 2021 return was filed on 30 April 2021.",
+      "amount": "$1 million"
+    }
+  ],
+  "case": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "board": [],
+  "fine": {
+    "40": "document/leak",
+    "41": "document/filing",
+    "42": "document/filing",
+    "43": "document/leak",
+    "44": "document/filing",
+    "45": "document/filing"
+  },
+  "expect": [
+    {
+      "signature": "timing:doc.leak-match:13-40-41",
+      "title": "Marlow ledger, a leak, and Marlow annual return, a public filing, agree about Marlow Dredging (2020-03, 2021-01)",
+      "score": 0.902
+    }
+  ]
+}

@@ -981,17 +981,29 @@ same checks.
 | **9. Stories** (built) | hypotheses, competing-hypotheses matrix, sceptic pass, settle steps, watching | hypothesis fixtures produce the expected accounts and steps |
 | **10. Board and app** (built) | layered strings, for/against panel, filters, why-not, dismissal reasons, hypotheses tab, packs page | screens match across platforms (the temporary Mac pipeline, or a Mac) |
 | **11. Website** (built) | the site describes the engine as it now is | copy only claims what the app does |
+| **12. Deferred patterns: the language as it is** (built) | `time.gap`, `office.vacancy-exploit`, `topic.topic-migration`, `doc.leak-match`, written in the phase 2 language with no engine change | each pattern's fixture, with its near misses, passes on all platforms |
 
 Phase 4 built most of §4.1–4.7 and 4.9–4.15 under the ids listed there, plus a few more of its
-own (`shared/patterns/`). Left for later, because they need what the app does not yet read:
-pictures (`identity.same-photo`), name parsing (`identity.initials-match`,
-`identity.unnamed-official`), document versions and citations (`doc.version-drift`,
-`doc.citation-loop`, `doc.leak-match`, `share.typo`), deadlines and regular records
-(`time.just-before-deadline`, `time.just-after-deadline`, `time.gap`), tracks (`place.dark-period`),
-other cases and missing paths (`chain.cross-case`, `chain.board-closure`, `chain.all-short`), and
-`tie.hidden-direction`, `rule.loophole-users`, `office.vacancy-exploit`, `topic.topic-migration`,
-`absent.coverage`. §6.5–6.10 are built as breakers, most as rules in the pattern language
-(breakers.md §6).
+own (`shared/patterns/`). It left 19 for later, because they needed what the app did not yet read.
+Phase 12 found four of them expressible after all:
+- `time.gap`: absent slots can say "no record in between".
+- `office.vacancy-exploit`: a holder's `until` and an absent holder at the decision's date.
+- `topic.topic-migration`: six slots are enough.
+- `doc.leak-match`: the finer kinds `document/leak` and `document/filing`.
+
+Still left:
+- Need new relations: deadlines (`time.just-before-deadline`, `time.just-after-deadline`), tracks
+  (`place.dark-period`), document versions and citations (`doc.version-drift`,
+  `doc.citation-loop`), `tie.hidden-direction` and `rule.loophole-users`.
+- Need a new test: name parsing (`identity.initials-match`) and source kinds (`absent.coverage`).
+- Need path operators: other cases and missing paths (`chain.cross-case`, `chain.board-closure`,
+  `chain.all-short`).
+- Need inputs the app does not read at all:
+  - pictures tied to the party they show (`identity.same-photo`);
+  - unnamed parties kept by extraction (`identity.unnamed-official`);
+  - comparing source bodies against a spelling dictionary (`share.typo`).
+
+§6.5–6.10 are built as breakers, most as rules in the pattern language (breakers.md §6).
 
 Phase 1 and 2 are the foundation, and nothing in them is visible to an editor except better
 facts. Phases 5 to 8 are what take it past any list, and past any one person.
