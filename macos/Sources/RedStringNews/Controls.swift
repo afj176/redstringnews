@@ -566,16 +566,17 @@ struct SelectorItem: View {
     @State var hover = false
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 4) {
+            VStack(spacing: 8) {
                 HStack(spacing: 8) {
                     if let icon { Image(systemName: icon.name).font(.system(size: 16)) }
-                    Text(verbatim: title).font(Fonts.ui(14))
+                    Text(verbatim: title).font(Fonts.ui(14)).winLine(14)
                 }
-                .foregroundColor(on || hover ? Th.c("components.selectorBar.selectedText") : Th.c("components.selectorBar.unselectedText"))
+                .foregroundColor(Th.c("components.selectorBar.selectedText"))
                 RoundedRectangle(cornerRadius: 1.5).fill(on ? Th.c("components.selectorBar.indicator.color") : Color.clear)
                     .frame(width: 16, height: 3)
             }
-            .padding(EdgeInsets(top: 6, leading: 10, bottom: 2, trailing: 10))
+            .padding(EdgeInsets(top: 11, leading: 12, bottom: 2, trailing: 12))
+            .background(RoundedRectangle(cornerRadius: 4).fill(hover ? Color.white.opacity(0.04) : Color.clear))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

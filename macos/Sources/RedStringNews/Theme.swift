@@ -77,6 +77,11 @@ enum Fonts {
 
     static func ui(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .system(size: size, weight: weight) }
 
+    static func monoNS(_ size: CGFloat) -> NSFont {
+        first(["CascadiaMono-Regular", "Cascadia Mono", "SFMono-Regular", "Menlo-Regular"], size)
+            ?? .monospacedSystemFont(ofSize: size, weight: .regular)
+    }
+
     static func mono(_ size: CGFloat) -> Font {
         if let f = first(["CascadiaMono-Regular", "Cascadia Mono", "SFMono-Regular", "Menlo-Regular"], size) { return Font(f as CTFont) }
         return .system(size: size, design: .monospaced)
@@ -130,8 +135,9 @@ enum Fonts {
 struct WinLine: ViewModifier {
     var size: CGFloat
     var factor: CGFloat = 1.33
+    var font: NSFont? = nil
     func body(content: Content) -> some View {
-        let f = NSFont.systemFont(ofSize: size)
+        let f = font ?? NSFont.systemFont(ofSize: size)
         let natural = f.ascender - f.descender + f.leading
         let extra = max(0, size * factor - natural)
         return content.lineSpacing(extra).padding(.vertical, extra / 2)
@@ -140,6 +146,8 @@ struct WinLine: ViewModifier {
 
 extension View {
     func winLine(_ size: CGFloat, _ factor: CGFloat = 1.33) -> some View { modifier(WinLine(size: size, factor: factor)) }
+    /// Cascadia Mono lines as DirectWrite sets them: 1.162 em.
+    func monoLine(_ size: CGFloat) -> some View { modifier(WinLine(size: size, factor: 1.162, font: Fonts.monoNS(size))) }
 }
 
 /// Barlow is a little wider than Bahnschrift (Condensed Bold by 0.035 em a letter, SemiCondensed
@@ -160,6 +168,7 @@ func Txt(_ s: String, _ size: CGFloat = 14, _ color: Color = Th.ink, weight: Fon
 /// Label: mono 11 muted, UPPER, letter-spacing 0.07em.
 func Lbl(_ s: String, _ color: Color = Th.muted, _ size: CGFloat = 11) -> some View {
     Text(verbatim: Fmt.upper(s)).font(Fonts.mono(size)).tracking(size * 0.07).foregroundColor(color)
+        .monoLine(size)
         .fixedSize(horizontal: false, vertical: true)
 }
 
@@ -461,7 +470,7 @@ struct Chip: View {
     init(_ text: String, _ color: Color = Th.muted, filled: Bool = false) { self.text = text; self.color = color; self.filled = filled }
     var body: some View {
         Text(verbatim: Fmt.upper(text)).font(Fonts.mono(10.5)).tracking(10.5 * 0.07).foregroundColor(color)
-            .lineLimit(1).fixedSize()
+            .lineLimit(1).monoLine(10.5).fixedSize()
             .padding(EdgeInsets(top: 2, leading: 7, bottom: 3, trailing: 7))
             .background(RoundedRectangle(cornerRadius: 3).fill(color.opacity(filled ? 0.2 : 0.07)))
             .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(color.opacity(0.45), lineWidth: 1))
