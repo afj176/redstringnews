@@ -1,0 +1,120 @@
+{
+ "kind": "chain",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "public-contracts.loser-paid",
+   "title": "{w} beat {l} for a contract ({a.date}), then gave {l} work ({b.date})",
+   "why": "A winner that hands work to the bidder it beat may have paid it to lose: a classic sign of bid rigging.",
+   "strength": 1.3,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "outbid"
+     ],
+     "subject": "w",
+     "object": "l",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "subcontracts_to"
+     ],
+     "subject": "w",
+     "object": "l",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 2)"
+   ],
+   "fixture": "patterns/public-contracts.loser-paid.json"
+  },
+  {
+   "id": "public-contracts.taking-turns",
+   "title": "{x} and {y} bid together, then took turns winning {o}'s contracts ({a.date}, {b.date})",
+   "why": "Bidders who meet in the same tenders and win one after another may be sharing the work out between them.",
+   "strength": 1.2,
+   "dated": true,
+   "match": [
+    {
+     "as": "c",
+     "relation": [
+      "bid_alongside"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true,
+     "either": true
+    },
+    {
+     "as": "a",
+     "relation": [
+      "awarded_contract_to",
+      "contracted_with"
+     ],
+     "subject": "o",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "awarded_contract_to",
+      "contracted_with"
+     ],
+     "subject": "o",
+     "object": "y",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 2)",
+    "x is not y"
+   ],
+   "fixture": "patterns/public-contracts.taking-turns.json"
+  },
+  {
+   "id": "public-contracts.emergency-again",
+   "title": "{o} gave {x} emergency contracts again ({a.date}, {b.date})",
+   "why": "Emergency contracts skip competition; when the same firm gets them again and again, the emergency may be the excuse.",
+   "strength": 1.0,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "awarded_contract_to",
+      "contracted_with"
+     ],
+     "subject": "o",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "awarded_contract_to",
+      "contracted_with"
+     ],
+     "subject": "o",
+     "object": "x",
+     "party": true
+    }
+   ],
+   "where": [
+    "a.role has emergency or urgent",
+    "b.role has emergency or urgent",
+    "b after a",
+    "within(a, b, 1)"
+   ],
+   "fixture": "patterns/public-contracts.emergency-again.json"
+  }
+ ]
+}

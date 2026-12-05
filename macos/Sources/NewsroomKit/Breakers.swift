@@ -171,24 +171,34 @@ public enum Breakers {
         var reasons: [Units: String] = [:]
         for file in try Shared.json("breakers/index.json")["files"]?.array ?? [] {
             let group = try Shared.json("breakers/" + file.text)
-            for o in group["breakers"]?.array ?? [] {
-                let id = o["id"]?.text ?? ""
-                let extra = (o.members ?? []).filter { !["id", "weight", "veto", "text"].contains($0.key) }
-                let rule = o["each"].map { !$0.isNull } ?? false ? try Patterns.readRule(o) : nil
-                if rule == nil && !known.contains(where: { DotnetText.ordinalEquals($0, id) }) {
-                    throw NewsroomError.invalidData("Unknown breaker " + id)
+            for b in try read(group, rulesOnly: false) {
+                if all.contains(where: { DotnetText.ordinalEquals($0.id, b.id) }) {
+                    throw NewsroomError.invalidData("Breaker listed twice: " + b.id)
                 }
-                if all.contains(where: { DotnetText.ordinalEquals($0.id, id) }) {
-                    throw NewsroomError.invalidData("Breaker listed twice: " + id)
-                }
-                all.append(Breaker(id: id, group: group["group"]?.text ?? "", weight: o["weight"]?.double ?? 0,
-                                   veto: o["veto"]?.bool ?? false, text: o["text"]?.text ?? "", params: extra, rule: rule))
+                all.append(b)
             }
             for r in group["reasons"]?.array ?? [] {
                 reasons[Units(r["key"]?.text ?? "")] = r["text"]?.text ?? ""
             }
         }
         return (all, reasons)
+    }
+
+    /// A file's breakers (breakers.md 1). With `rulesOnly` (a domain pack, packs.md 2) every
+    /// breaker must be a rule: a pack never names code.
+    public static func read(_ group: JSONValue, rulesOnly: Bool) throws -> [Breaker] {
+        var list: [Breaker] = []
+        for o in group["breakers"]?.array ?? [] {
+            let id = o["id"]?.text ?? ""
+            let extra = (o.members ?? []).filter { !["id", "weight", "veto", "text"].contains($0.key) }
+            let rule = o["each"].map { !$0.isNull } ?? false ? try Patterns.readRule(o) : nil
+            if rule == nil && (rulesOnly || !known.contains(where: { DotnetText.ordinalEquals($0, id) })) {
+                throw NewsroomError.invalidData("Unknown breaker " + id)
+            }
+            list.append(Breaker(id: id, group: group["group"]?.text ?? "", weight: o["weight"]?.double ?? 0,
+                                veto: o["veto"]?.bool ?? false, text: o["text"]?.text ?? "", params: extra, rule: rule))
+        }
+        return list
     }
 
     static func list(_ b: Breaker, _ key: String) -> [String] { b.param(key)?.array?.map(\.text) ?? [] }
@@ -523,7 +533,7 @@ public enum Breakers {
                 }
             }
             var veto = false
-            for b in all {
+            for b in c.breakerSet {
                 let lines = Breakers.lines(b, link, facts, c, e)
                 if lines.isEmpty { continue }
                 for l in lines { against.append(b.id + "\t" + l) }

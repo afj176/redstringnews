@@ -1,0 +1,71 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Corva Paving",
+      "subjectKind": "organization",
+      "relation": "outbid",
+      "object": 2,
+      "objectName": "Delmont Roads",
+      "objectKind": "organization",
+      "date": "2020-03-01",
+      "source": 1,
+      "quote": "Corva Paving outbid Delmont Roads."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Corva Paving",
+      "subjectKind": "organization",
+      "relation": "subcontracts_to",
+      "object": 2,
+      "objectName": "Delmont Roads",
+      "objectKind": "organization",
+      "date": "2020-06-01",
+      "source": 2,
+      "quote": "Corva Paving subcontracts to Delmont Roads."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Corva Paving",
+      "subjectKind": "organization",
+      "relation": "outbid",
+      "object": 3,
+      "objectName": "Ester Asphalt",
+      "objectKind": "organization",
+      "date": "2020-03-01",
+      "source": 3,
+      "quote": "Corva Paving outbid Ester Asphalt."
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "Corva Paving",
+      "subjectKind": "organization",
+      "relation": "subcontracts_to",
+      "object": 3,
+      "objectName": "Ester Asphalt",
+      "objectKind": "organization",
+      "date": "2019-01-01",
+      "source": 4,
+      "quote": "Corva Paving subcontracts to Ester Asphalt."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:public-contracts.loser-paid:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "chain:public-contracts.loser-paid:1-2",
+      "title": "Corva Paving beat Delmont Roads for a contract (2020-03-01), then gave Delmont Roads work (2020-06-01)",
+      "score": 0.523
+    }
+  ]
+}

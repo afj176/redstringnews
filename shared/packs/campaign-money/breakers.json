@@ -1,0 +1,28 @@
+{
+ "group": "campaign-money",
+ "breakers": [
+  {
+   "id": "campaign-money.refunded",
+   "weight": 1.0,
+   "text": "{o} refunded the gift from {s} ({g.date}).",
+   "each": "fact",
+   "match": [
+    {
+     "as": "g",
+     "relation": [
+      "refunded"
+     ],
+     "subject": "o",
+     "object": "s",
+     "party": true
+    }
+   ],
+   "where": [
+    "f.relation is donated_to"
+   ],
+   "patterns": [
+    "campaign-money."
+   ]
+  }
+ ]
+}

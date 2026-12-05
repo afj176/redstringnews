@@ -680,6 +680,10 @@ public sealed class Investigator(Desk desk, Models models)
         log("Looking for connections");
         var fresh = desk.SaveLinks(caseId, Connections.Find(desk, caseId));
         log(fresh.Count == 0 ? "No new connections." : $"{fresh.Count} new possible connection{(fresh.Count == 1 ? "" : "s")} to review.");
+        // The questions an investigator asks of the case's parties (packs.md 5.3).
+        var asked = desk.AskLenses(caseId);
+        if (asked > 0)
+            log($"{asked} research question{(asked == 1 ? "" : "s")} to follow up.");
         try
         {
             await MissingPieces(caseId, log, ct);

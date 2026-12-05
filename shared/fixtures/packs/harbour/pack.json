@@ -1,0 +1,38 @@
+{
+ "id": "harbour",
+ "name": "Harbour desk",
+ "version": "2",
+ "author": "Harbour Desk",
+ "about": "What our port team looks for.",
+ "sources": [
+  "Harbour Desk reporting notes (2024)"
+ ],
+ "patterns": [
+  "patterns.json"
+ ],
+ "domains": [
+  {
+   "id": "harbour.berth-holders",
+   "group": "ownership",
+   "name": "berth holder",
+   "words": "berth holders",
+   "when": [
+    "name has logistics"
+   ]
+  }
+ ],
+ "lenses": [
+  {
+   "id": "harbour.berths",
+   "ask": "Who else holds a berth from {party}?",
+   "kinds": [
+    "organization"
+   ],
+   "groups": [
+    "institution"
+   ],
+   "tool": "web",
+   "argument": "{party} berth holders"
+  }
+ ]
+}

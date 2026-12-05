@@ -1,0 +1,10 @@
+{
+ "group": "bad",
+ "breakers": [
+  {
+   "id": "bad-code.single-source",
+   "weight": 1.0,
+   "text": "A breaker that names code."
+  }
+ ]
+}

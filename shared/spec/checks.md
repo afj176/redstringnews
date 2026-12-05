@@ -23,7 +23,8 @@ Contents
    `REDSTRING_HOME` or from a previous run is read. On exit, success or failure, the runner closes
    every database connection and deletes that folder recursively.
 2. **Other temporary paths**, all in the system temp dir, all deleted when the check that made them
-   ends (success or failure): `rsn-pack-<32 hex>.zip` (check 37), `rsn-files-<32 hex>/`,
+   ends (success or failure): `rsn-pack-<32 hex>.zip` (check 37), `rsn-domain-pack-<32 hex>/`
+   (the pack checks of 3c), `rsn-files-<32 hex>/`,
    `rsn-restore-<32 hex>/`, `rsn-backup-<32 hex>.zip` (checks 48-51). `Backup.Create` itself also
    uses and deletes `rsn-backup-<32 hex>.sqlite3` and `<backup>.partial`.
 3. **Output.** For every check that passes, print exactly `PASS <name>` followed by a newline to
@@ -31,7 +32,7 @@ Contents
    plain ASCII; the apostrophe in check 29 is U+0027). In offline mode nothing else is printed to
    standard output. Output is UTF-8.
 4. **Order.** Checks run and print in the order of section 3. Checks 1-57 always run first; then the
-   pattern checks of section 3a, the breaker checks of 3b and the six checks of 3c; then any
+   pattern checks of section 3a, the breaker checks of 3b and the ten checks of 3c; then any
    live modes requested on the command line (section 4), in the fixed order given there; then
    check 58 (`Persistent archive`) last. `--trial`, `--advisor`, and `--pictures … --rest-wikidata`
    end the run early, so check 58 is not run in those modes.
@@ -723,10 +724,13 @@ fixture's `expect` exactly (count, and in order signature, title and score). Its
 
 and go on with every pattern of the seed library (phase 4), file by file in index order, then the
 13 network measures (`Pattern net.cut-point` … `Pattern net.coverage-gap`) and `Pattern
-shape.unusual` (phase 5), 216 lines in all. The list is the pattern files themselves; no port lists them in code.
+shape.unusual` (phase 5), then the patterns of the packs that come with the app, pack by pack in
+`shared/packs/index.json` order (`Pattern shells.staffless-winner` … `Pattern
+campaign-money.gift-returned`), each on its fixture in the pack's `fixtures/patterns/` (`packs.md`
+§1), 224 lines in all. The list is the pattern files themselves; no port lists them in code.
 
 Checks 26-29 run through the same engine: `Connections.Find` is every set of
-`shared/patterns/index.json` run on the case (`patterns.md` §1).
+`shared/patterns/index.json` run on the case (`patterns.md` §1), after the packs' (`packs.md` §4).
 
 ### 3b. Breaker checks
 
@@ -734,7 +738,10 @@ After the pattern checks, one check per breaker in the order of `shared/breakers
 then file order, named `Breaker <id>`: it runs the breaker alone on each link of
 `shared/fixtures/breakers/<id>.json` and passes when the lines it writes equal the fixture's
 `expect` for every link (`breakers.md` §7). A breaker without a fixture stops the run. About 100
-lines, from `Breaker id.single-word-name` to `Breaker industry.trade-association`.
+lines, from `Breaker id.single-word-name` to `Breaker industry.trade-association`, then the breakers of
+the packs that come with the app, pack by pack, each on `fixtures/breakers/<id>.json` in its pack
+(`Breaker shells.has-staff`, `Breaker public-contracts.open-tender`, `Breaker
+campaign-money.refunded`).
 
 ### 3c. Weighing on a desk
 
@@ -801,6 +808,62 @@ On the "Port berth" case of the checks above: `link` = the first of `db.Links(ca
   a title starting `Berth for donations!: Tern Logistics donated to Friends of Orrin Marsh; Port
   Council had a contract with Tern Logistics`;
 - exactly 2 links of `found` have pattern `id` (the grant's donation and the column's).
+
+#### `A domain pack written as data alone finds its cases`
+
+On the "Port berth" case. `SamplePack(name)` writes every file of `shared/fixtures/packs/<name>/`
+(with its folders) to a new folder `rsn-domain-pack-<32 hex>` and returns it.
+`folder = SamplePack("harbour")`; `pack = db.ImportPack(folder)`, then the folder is deleted;
+`copy` = `<desk root>/packs/harbour`; `imported = db.ImportedPacks()`; `found` = the links of
+`Connections.Find(db, case)` with pattern `harbour.donor-contractor`; `db.RemovePack("harbour")`;
+`after = Connections.Find(db, case)`.
+
+- `pack.Id` is `harbour`; `copy` holds `pack.json`, `patterns.json` and
+  `fixtures/patterns/harbour.donor-contractor.json`, and not `notes.txt.json`;
+- `imported` has 1 pack, author `Harbour Desk`, version `2`;
+- `found` has 2 links, each titled `Tern Logistics gave to Friends of Orrin Marsh (2021-04), then won
+  a contract from Port Council (2022-01)`;
+- no link of `after` has that pattern, `copy` is gone and `db.ImportedPacks()` is empty.
+
+#### `A pack that would run code or break a rule is refused`
+
+The folders `SamplePack` gives for `bad-reserved`, `bad-code`, `bad-path` and `bad-prefix`, and one
+holding the files of the first pack that comes with the app (`shells`), each given to
+`db.ImportPack`; then every folder is deleted.
+
+- all 5 are refused (`InvalidDataException`, or the port's equivalent);
+- `db.ImportedPacks()` is empty and `<desk root>/packs/bad-code` does not exist;
+- the packs that come with the app are `shells`, `public-contracts`, `campaign-money`, in order.
+
+#### `The newsroom's named patterns travel as a pack`
+
+On the "Port berth" case, after the named-pattern check (one named pattern,
+`named.berth-for-donations`). `pack = db.ExportPack(folder, "port-desk", "Port desk", "Port Desk",
+"Shapes our editors named.")` with `folder` a new `rsn-domain-pack-<32 hex>`; `imported =
+db.ImportPack(folder)`, then the folder is deleted; `found = Connections.Find(db, case)`;
+`db.RemovePack("port-desk")`.
+
+- `pack` has 1 set of 1 pattern, id `port-desk.berth-for-donations`, and sources exactly `Patterns
+  named by the editors of Port Desk`;
+- `imported.Author` is `Port Desk`;
+- exactly 2 links of `found` have pattern `port-desk.berth-for-donations`.
+
+#### `Lenses cross every domain, and a case's questions become research steps`
+
+`crossing` = the crossing (`packs.md` §5.2) of every lens and every domain, the packs' that come with
+the app included; `added = db.AskLenses(case)`; `again = db.AskLenses(case)`; `asked` = the case's
+follow-ups with link 0, in `FollowUps` order.
+
+- `crossing` is 10390; `added` is 8 and `again` is 0;
+- `asked`, as `tool|argument|question`, is exactly:
+  1. `companies|Tern Logistics|Who really owns Tern Logistics?`
+  2. `filings|Friends of Orrin Marsh beneficial owner|Who controls Friends of Orrin Marsh behind its nonprofits and charities structure?`
+  3. `donations|Tern Logistics|Whom has Tern Logistics given political money to?`
+  4. `web|Friends of Orrin Marsh registered address|Which other nonprofits and charities share Friends of Orrin Marsh's owners, address or agent?`
+  5. `ties|Tern Logistics|Who are Tern Logistics' documented partners, relatives and boards?`
+  6. `documents|Friends of Orrin Marsh accounts|Where did the money in Friends of Orrin Marsh come from, and where did it go?`
+  7. `spending|Tern Logistics|What public money has Tern Logistics received?`
+  8. `web|Friends of Orrin Marsh foreign investor|Is there foreign money behind Friends of Orrin Marsh?`
 
 #### `Connections among 100,000 facts are found in under 5 seconds`
 

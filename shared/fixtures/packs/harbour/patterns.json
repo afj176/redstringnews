@@ -1,0 +1,38 @@
+{
+ "kind": "chain",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "harbour.donor-contractor",
+   "title": "{x} gave to {a.object} ({a.date}), then won a contract from {c} ({b.date})",
+   "why": "A donor that later wins a contract.",
+   "strength": 1.0,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "donated_to"
+     ],
+     "subject": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "contracted_with",
+      "awarded_contract_to"
+     ],
+     "subject": "c",
+     "object": "x",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a"
+   ],
+   "fixture": "patterns/harbour.donor-contractor.json"
+  }
+ ]
+}

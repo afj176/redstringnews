@@ -511,6 +511,10 @@ var status: Int32 = 0
     try cappedCheck()
     try shaped()
     try namedCheck(desk, berth)
+    try packed(desk, berth)
+    try refused(desk)
+    try exported(desk, berth)
+    try asked(desk, berth)
     try quick()
 
     // ---- Live modes ------------------------------------------------------------------------
@@ -598,45 +602,52 @@ func cappedCheck() throws {
 
 /// Section 3b: every breaker writes exactly the lines its fixture expects (shared/spec/breakers.md 5).
 func broken() throws {
-    for b in Breakers.all {
-        let fixture = try Shared.json("fixtures/breakers/" + b.id + ".json")
-        let all = fixtureFacts(fixture)
-        let usable = all.filter { $0.modality != "not" }
-        let caseSources = (fixture["case"]?.array ?? []).compactMap(\.int)
-        var titles: [Int64: String] = [:]
-        for f in all { titles[f.source] = "source \(f.source)" }
-        let context = Connections.context(usable, caseSources, [], titles, [:], nil)
-        var sources: [Int64: Breakers.Source] = [:]
-        for n in fixture["sources"]?.array ?? [] {
-            let id = n["id"]?.int ?? 0
-            sources[id] = Breakers.Source(id: id, title: n["title"]?.text ?? "", url: n["url"]?.text ?? "", date: n["date"]?.text ?? "",
-                                          confidential: n["confidential"]?.bool ?? false)
+    for b in Breakers.all { try broke(b, try Shared.json("fixtures/breakers/" + b.id + ".json")) }
+    for pack in Packs.builtin {
+        for b in pack.breakers {
+            guard let bytes = pack.files["fixtures/breakers/\(b.id).json"] else { throw NewsroomError.invalidData("Missing fixture for " + b.id) }
+            try broke(b, try DotnetJSON.parse(bytes: bytes))
         }
-        let fine = fixtureFine(fixture)
-        context.fine = { fine[$0] ?? "" }
-        let rulings = (fixture["rulings"]?.array ?? []).map { n in
-            Breakers.Ruling(pattern: n["pattern"]?.text ?? "", status: n["status"]?.text ?? "", reason: n["reason"]?.text ?? "",
-                            facts: (n["facts"]?.array ?? []).compactMap(\.int), against: (n["against"]?.array ?? []).map(\.text))
-        }
-        let evidence = Breakers.Evidence(all: all, sources: sources, fine: { fine[$0] ?? "" }, rulings: rulings)
-        let links = fixture["links"]?.array ?? []
-        let expect = fixture["expect"]?.array ?? []
-        var ok = links.count == expect.count
-        var i = 0
-        while ok && i < links.count {
-            let ids = (links[i]["facts"]?.array ?? []).compactMap(\.int)
-            let link = Link(id: 0, caseId: 0, kind: links[i]["kind"]?.text ?? "", signature: "fixture:\(i)", title: "", detail: "", facts: ids,
-                            score: 1, status: "new", created: "", pattern: links[i]["pattern"]?.text ?? "")
-            let lines = Breakers.lines(b, link, ids.compactMap { evidence.byId[$0] }, context, evidence)
-            let want = (expect[i].array ?? []).map(\.text)
-            ok = lines.count == want.count && zip(lines, want).allSatisfy { DotnetText.ordinalEquals($0, $1) }
-            if !ok {
-                FileHandle.standardError.write(Data("\(b.id) link \(i): got [\(lines.joined(separator: " | "))]\n".utf8))
-            }
-            i += 1
-        }
-        try check(ok, "Breaker " + b.id)
     }
+}
+
+func broke(_ b: Breakers.Breaker, _ fixture: JSONValue) throws {
+    let all = fixtureFacts(fixture)
+    let usable = all.filter { $0.modality != "not" }
+    let caseSources = (fixture["case"]?.array ?? []).compactMap(\.int)
+    var titles: [Int64: String] = [:]
+    for f in all { titles[f.source] = "source \(f.source)" }
+    let context = Connections.context(usable, caseSources, [], titles, [:], nil)
+    var sources: [Int64: Breakers.Source] = [:]
+    for n in fixture["sources"]?.array ?? [] {
+        let id = n["id"]?.int ?? 0
+        sources[id] = Breakers.Source(id: id, title: n["title"]?.text ?? "", url: n["url"]?.text ?? "", date: n["date"]?.text ?? "",
+                                      confidential: n["confidential"]?.bool ?? false)
+    }
+    let fine = fixtureFine(fixture)
+    context.fine = { fine[$0] ?? "" }
+    let rulings = (fixture["rulings"]?.array ?? []).map { n in
+        Breakers.Ruling(pattern: n["pattern"]?.text ?? "", status: n["status"]?.text ?? "", reason: n["reason"]?.text ?? "",
+                        facts: (n["facts"]?.array ?? []).compactMap(\.int), against: (n["against"]?.array ?? []).map(\.text))
+    }
+    let evidence = Breakers.Evidence(all: all, sources: sources, fine: { fine[$0] ?? "" }, rulings: rulings)
+    let links = fixture["links"]?.array ?? []
+    let expect = fixture["expect"]?.array ?? []
+    var ok = links.count == expect.count
+    var i = 0
+    while ok && i < links.count {
+        let ids = (links[i]["facts"]?.array ?? []).compactMap(\.int)
+        let link = Link(id: 0, caseId: 0, kind: links[i]["kind"]?.text ?? "", signature: "fixture:\(i)", title: "", detail: "", facts: ids,
+                        score: 1, status: "new", created: "", pattern: links[i]["pattern"]?.text ?? "")
+        let lines = Breakers.lines(b, link, ids.compactMap { evidence.byId[$0] }, context, evidence)
+        let want = (expect[i].array ?? []).map(\.text)
+        ok = lines.count == want.count && zip(lines, want).allSatisfy { DotnetText.ordinalEquals($0, $1) }
+        if !ok {
+            FileHandle.standardError.write(Data("\(b.id) link \(i): got [\(lines.joined(separator: " | "))]\n".utf8))
+        }
+        i += 1
+    }
+    try check(ok, "Breaker " + b.id)
 }
 
 /// Section 3c: links on a desk carry strength, confidence, for and against; dismissal reasons are learned.
@@ -740,6 +751,121 @@ func namedCheck(_ db: Desk, _ berth: Int64) throws {
     try check(ok, "An editor names a shape, and the library runs it first")
 }
 
+/// A sample pack of shared/fixtures/packs, written out to a new `rsn-domain-pack-<32 hex>` folder as an
+/// editor would have it.
+func samplePack(_ name: String) throws -> String {
+    let folder = tempPath("rsn-domain-pack-" + DotnetText.guidN())
+    let fm = FileManager.default
+    try fm.createDirectory(atPath: folder, withIntermediateDirectories: true)
+    guard let from = Shared.url("fixtures/packs/" + name)?.path else { throw NewsroomError.io("Missing sample pack " + name) }
+    for case let rel as String in fm.enumerator(atPath: from)?.allObjects ?? [] where rel.hasSuffix(".json") {
+        let source = (from as NSString).appendingPathComponent(rel)
+        var isDirectory: ObjCBool = false
+        if !fm.fileExists(atPath: source, isDirectory: &isDirectory) || isDirectory.boolValue { continue }
+        let target = (folder as NSString).appendingPathComponent(rel)
+        try fm.createDirectory(atPath: (target as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+        try fm.copyItem(atPath: source, toPath: target)
+    }
+    return folder
+}
+
+/// Section 3c: a pack written as data alone, once imported, finds its cases; removed, it stops (packs.md 6).
+func packed(_ db: Desk, _ berth: Int64) throws {
+    let folder = try samplePack("harbour")
+    let pack: Packs.Pack
+    do {
+        pack = try db.importPack(folder)
+        remove(folder)
+    } catch {
+        remove(folder)
+        throw error
+    }
+    let fm = FileManager.default
+    let copy = ((db.root as NSString).appendingPathComponent("packs") as NSString).appendingPathComponent("harbour")
+    func has(_ rel: String) -> Bool { fm.fileExists(atPath: (copy as NSString).appendingPathComponent(rel)) }
+    let copied = has("pack.json") && has("patterns.json") && has("fixtures/patterns/harbour.donor-contractor.json") && !has("notes.txt.json")
+    let imported = try db.importedPacks()
+    let found = try Connections.find(db, berth).filter { $0.pattern == "harbour.donor-contractor" }
+    try db.removePack("harbour")
+    let after = try Connections.find(db, berth)
+    try check(pack.id == "harbour" && copied && imported.count == 1 && imported[0].author == "Harbour Desk" && imported[0].version == "2"
+              && found.count == 2 && found.allSatisfy { $0.title == "Tern Logistics gave to Friends of Orrin Marsh (2021-04), then won a contract from Port Council (2022-01)" }
+              && after.allSatisfy { $0.pattern != "harbour.donor-contractor" } && !fm.fileExists(atPath: copy) && (try db.importedPacks()).isEmpty,
+              "A domain pack written as data alone finds its cases")
+}
+
+/// Section 3c: a pack that names code, a path or another's ids is refused whole (packs.md 3).
+func refused(_ db: Desk) throws {
+    var folders: [String] = []
+    defer { for f in folders { remove(f) } }
+    for name in ["bad-reserved", "bad-code", "bad-path", "bad-prefix"] { folders.append(try samplePack(name)) }
+    let builtin = tempPath("rsn-domain-pack-" + DotnetText.guidN())
+    folders.append(builtin)
+    for name in Packs.builtin[0].paths {
+        let file = (builtin as NSString).appendingPathComponent(name)
+        try FileManager.default.createDirectory(atPath: (file as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+        try Data(Packs.builtin[0].files[name]!).write(to: URL(fileURLWithPath: file))
+    }
+    var count = 0
+    for folder in folders {
+        do {
+            try db.importPack(folder)
+        } catch let e as NewsroomError {
+            if case .invalidData = e { count += 1 } else { throw e }
+        }
+    }
+    for f in folders { remove(f) }
+    folders = []
+    let badCode = ((db.root as NSString).appendingPathComponent("packs") as NSString).appendingPathComponent("bad-code")
+    try check(count == 5 && (try db.importedPacks()).isEmpty && !FileManager.default.fileExists(atPath: badCode)
+              && Packs.builtin.map(\.id) == ["shells", "public-contracts", "campaign-money"],
+              "A pack that would run code or break a rule is refused")
+}
+
+/// Section 3c: the newsroom's named patterns leave as a pack and come back in (packs.md 7).
+func exported(_ db: Desk, _ berth: Int64) throws {
+    let folder = tempPath("rsn-domain-pack-" + DotnetText.guidN())
+    let pack: Packs.Pack
+    let imported: Packs.Pack
+    do {
+        pack = try db.exportPack(folder, "port-desk", "Port desk", "Port Desk", "Shapes our editors named.")
+        imported = try db.importPack(folder)
+        remove(folder)
+    } catch {
+        remove(folder)
+        throw error
+    }
+    let found = try Connections.find(db, berth)
+    try db.removePack("port-desk")
+    try check(pack.sets.count == 1 && pack.sets[0].patterns.count == 1 && pack.sets[0].patterns[0].id == "port-desk.berth-for-donations"
+              && pack.sources == ["Patterns named by the editors of Port Desk"] && imported.author == "Port Desk"
+              && found.filter { $0.pattern == "port-desk.berth-for-donations" }.count == 2,
+              "The newsroom's named patterns travel as a pack")
+}
+
+/// Section 3c: lenses cross every domain; a case's questions become its research steps (packs.md 5).
+func asked(_ db: Desk, _ berth: Int64) throws {
+    let crossing = Lenses.crossing(Lenses.all + Packs.builtin.flatMap(\.lenses), Lenses.domains + Packs.builtin.flatMap(\.domains))
+    let added = try db.askLenses(berth)
+    let again = try db.askLenses(berth)
+    let asked = try db.followUps(berth).filter { $0.link == 0 }.map { "\($0.tool)|\($0.argument)|\($0.question)" }
+    let want = [
+        "companies|Tern Logistics|Who really owns Tern Logistics?",
+        "filings|Friends of Orrin Marsh beneficial owner|Who controls Friends of Orrin Marsh behind its nonprofits and charities structure?",
+        "donations|Tern Logistics|Whom has Tern Logistics given political money to?",
+        "web|Friends of Orrin Marsh registered address|Which other nonprofits and charities share Friends of Orrin Marsh's owners, address or agent?",
+        "ties|Tern Logistics|Who are Tern Logistics' documented partners, relatives and boards?",
+        "documents|Friends of Orrin Marsh accounts|Where did the money in Friends of Orrin Marsh come from, and where did it go?",
+        "spending|Tern Logistics|What public money has Tern Logistics received?",
+        "web|Friends of Orrin Marsh foreign investor|Is there foreign money behind Friends of Orrin Marsh?",
+    ]
+    if asked != want || crossing != 10390 || added != 8 || again != 0 {
+        FileHandle.standardError.write(Data("crossing \(crossing), added \(added), again \(again)\n\(asked.joined(separator: "\n"))\n".utf8))
+    }
+    try check(crossing == 10390 && added == 8 && again == 0 && asked.count == want.count && zip(asked, want).allSatisfy { DotnetText.ordinalEquals($0, $1) },
+              "Lenses cross every domain, and a case's questions become research steps")
+}
+
 /// Section 3c: connections for a case among 100,000 facts are found within the budget (connections.md 11).
 func quick() throws {
     var x: UInt64 = 1
@@ -779,24 +905,33 @@ func quick() throws {
 /// Section 3a: every pattern with a fixture finds exactly what the fixture expects (shared/spec/patterns.md 8).
 func patterned() throws {
     for set in Patterns.sets {
-        for pattern in set.patterns where !pattern.fixture.isEmpty {
-            let fixture = try Shared.json("fixtures/" + pattern.fixture)
-            func str(_ n: JSONValue, _ key: String) -> String { n[key]?.text ?? "" }
-            let facts = fixtureFacts(fixture).filter { $0.modality != "not" }
-            let caseSources = (fixture["case"]?.array ?? []).compactMap(\.int)
-            let board = (fixture["board"]?.array ?? []).compactMap(\.int)
-            var titles: [Int64: String] = [:]
-            for f in facts { titles[f.source] = "source \(f.source)" }
-            let context = Connections.context(facts, caseSources, board, titles, [:], nil)
-            let fine = fixtureFine(fixture)
-            context.fine = { fine[$0] ?? "" }
-            let got = try Patterns.run(set, pattern, context)
-            let expect = fixture["expect"]?.array ?? []
-            try check(got.count == expect.count
-                      && zip(got, expect).allSatisfy { g, e in
-                          g.signature == str(e, "signature") && g.title == str(e, "title") && g.score == e["score"]?.double
-                      },
-                      "Pattern " + pattern.id)
+        for pattern in set.patterns where !pattern.fixture.isEmpty { try matched(set, pattern, try Shared.json("fixtures/" + pattern.fixture)) }
+    }
+    for pack in Packs.builtin {
+        for set in pack.sets {
+            for pattern in set.patterns where !pattern.fixture.isEmpty {
+                guard let bytes = pack.files["fixtures/" + pattern.fixture] else { throw NewsroomError.invalidData("Missing fixture " + pattern.fixture) }
+                try matched(set, pattern, try DotnetJSON.parse(bytes: bytes))
+            }
         }
     }
+}
+
+func matched(_ set: Patterns.PatternSet, _ pattern: Patterns.Pattern, _ fixture: JSONValue) throws {
+    func str(_ n: JSONValue, _ key: String) -> String { n[key]?.text ?? "" }
+    let facts = fixtureFacts(fixture).filter { $0.modality != "not" }
+    let caseSources = (fixture["case"]?.array ?? []).compactMap(\.int)
+    let board = (fixture["board"]?.array ?? []).compactMap(\.int)
+    var titles: [Int64: String] = [:]
+    for f in facts { titles[f.source] = "source \(f.source)" }
+    let context = Connections.context(facts, caseSources, board, titles, [:], nil)
+    let fine = fixtureFine(fixture)
+    context.fine = { fine[$0] ?? "" }
+    let got = try Patterns.run(set, pattern, context)
+    let expect = fixture["expect"]?.array ?? []
+    try check(got.count == expect.count
+              && zip(got, expect).allSatisfy { g, e in
+                  g.signature == str(e, "signature") && g.title == str(e, "title") && g.score == e["score"]?.double
+              },
+              "Pattern " + pattern.id)
 }

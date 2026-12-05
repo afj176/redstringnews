@@ -1,6 +1,6 @@
 # Breakers and scoring: how a connection is weighed
 
-Status: **built** (connections phases 3 and 4). The exact contract every engine follows;
+Status: **built** (connections phases 3, 4 and 6). The exact contract every engine follows;
 `connections.md` §6 and §7 are the design it grows toward.
 
 A pattern says a connection might be there. Breakers are the reasons it might not be: each looks
@@ -13,7 +13,9 @@ the evidence holds it up), and two lists: **for** and **against**, in plain word
 
 ## 1. Files
 
-`shared/breakers/index.json` lists the breaker files in order; each file is one group:
+`shared/breakers/index.json` lists the breaker files in order; each file is one group. Domain packs
+carry breaker files of the same form, every breaker in them a rule (§6), and their breakers weigh
+links after these (`packs.md` §3–4):
 
 ```json
 { "group": "sources", "breakers": [

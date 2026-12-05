@@ -185,32 +185,17 @@ fn str_of(v: &Value) -> String {
 }
 
 fn load() -> Result<Loaded> {
-    let mut all = Vec::new();
+    let mut all: Vec<Breaker> = Vec::new();
     let mut reasons: Vec<(String, String)> = Vec::new();
     let index = json("index.json")?;
     let files = index.get("files").and_then(Value::as_array).ok_or_else(|| Error::InvalidData("breakers/index.json has no files".into()))?;
     for file in files {
         let group = json(&str_of(file))?;
-        for b in group.get("breakers").and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[]) {
-            let o = b.as_object().ok_or_else(|| Error::InvalidData("A breaker is not an object".into()))?;
-            let params: Map<String, Value> = o.iter().filter(|(k, _)| !matches!(k.as_str(), "id" | "weight" | "veto" | "text")).map(|(k, v)| (k.clone(), v.clone())).collect();
-            let id = o.get("id").map(str_of).unwrap_or_default();
-            let rule = if o.get("each").is_some_and(|v| !v.is_null()) { Some(crate::patterns::read_rule(b)?) } else { None };
-            if rule.is_none() && !KNOWN.contains(&id.as_str()) {
-                return Err(Error::InvalidData(format!("Unknown breaker {id}")));
+        for b in read(&group, false)? {
+            if all.iter().any(|x| x.id == b.id) {
+                return Err(Error::InvalidData(format!("Breaker listed twice: {}", b.id)));
             }
-            if all.iter().any(|x: &Breaker| x.id == id) {
-                return Err(Error::InvalidData(format!("Breaker listed twice: {id}")));
-            }
-            all.push(Breaker {
-                id,
-                group: group.get("group").map(str_of).unwrap_or_default(),
-                weight: o.get("weight").and_then(Value::as_f64).unwrap_or(0.0),
-                veto: o.get("veto").and_then(Value::as_bool).unwrap_or(false),
-                text: o.get("text").map(str_of).unwrap_or_default(),
-                params,
-                rule,
-            });
+            all.push(b);
         }
         for r in group.get("reasons").and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[]) {
             let key = r.get("key").map(str_of).unwrap_or_default();
@@ -222,6 +207,32 @@ fn load() -> Result<Loaded> {
         }
     }
     Ok(Loaded { all, reasons })
+}
+
+/// A file's breakers (breakers.md 1). With `rules_only` (a domain pack, packs.md 2) every
+/// breaker must be a rule: a pack never names code.
+pub fn read(group: &Value, rules_only: bool) -> Result<Vec<Breaker>> {
+    let mut list = Vec::new();
+    let breakers = group.get("breakers").and_then(Value::as_array).ok_or_else(|| Error::InvalidData("A breaker file has no breakers".into()))?;
+    for b in breakers {
+        let o = b.as_object().ok_or_else(|| Error::InvalidData("A breaker is not an object".into()))?;
+        let params: Map<String, Value> = o.iter().filter(|(k, _)| !matches!(k.as_str(), "id" | "weight" | "veto" | "text")).map(|(k, v)| (k.clone(), v.clone())).collect();
+        let id = o.get("id").map(str_of).unwrap_or_default();
+        let rule = if o.get("each").is_some_and(|v| !v.is_null()) { Some(crate::patterns::read_rule(b)?) } else { None };
+        if rule.is_none() && (rules_only || !KNOWN.contains(&id.as_str())) {
+            return Err(Error::InvalidData(format!("Unknown breaker {id}")));
+        }
+        list.push(Breaker {
+            id,
+            group: group.get("group").map(str_of).unwrap_or_default(),
+            weight: o.get("weight").and_then(Value::as_f64).unwrap_or(0.0),
+            veto: o.get("veto").and_then(Value::as_bool).unwrap_or(false),
+            text: o.get("text").map(str_of).unwrap_or_default(),
+            params,
+            rule,
+        });
+    }
+    Ok(list)
 }
 
 /// Every breaker, in index then file order.
@@ -589,7 +600,11 @@ pub fn lines(b: &Breaker, link: &Link, facts: &[&Fact], c: &Context, e: &Evidenc
 /// Weighs links (breakers.md 4): strength, confidence, lines for and against. Links a breaker
 /// vetoes, or with confidence under 0.25, are left out.
 pub fn judge(links: Vec<Link>, c: &Context, e: &Evidence) -> Result<Vec<Link>> {
-    let all = all()?;
+    // The library's breakers, then the domain packs' (packs.md 4).
+    let all: &[Breaker] = match &c.breaker_set {
+        Some(set) => set,
+        None => all()?,
+    };
     let mut kept = Vec::new();
     for link in links {
         let facts: Vec<&Fact> = link.facts.iter().filter_map(|id| e.by_id.get(id)).collect();

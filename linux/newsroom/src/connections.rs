@@ -104,10 +104,13 @@ pub fn find(desk: &Desk, case_id: i64) -> Result<Vec<Link>> {
     let shared = fine.clone();
     c.fine = Box::new(move |id| shared(id));
     c.evidence = Some(breakers::Evidence::new(stored, described, move |id| fine(id), desk.rulings()?));
-    // The newsroom's named patterns run first (generate.md 3).
+    // The newsroom's named patterns run first (generate.md 3), then the domain packs' (packs.md 4).
     let named = desk.named_patterns()?;
     let own = if named.is_empty() { None } else { Some(patterns::named(&named)?) };
-    let mut found = capped(run_sets(own.iter().chain(patterns::sets()?.iter()), &c)?);
+    let packs = desk.all_packs()?;
+    c.breaker_set = Some(breakers::all()?.iter().chain(packs.iter().flat_map(|p| p.breakers.iter())).cloned().collect());
+    let sets = own.iter().chain(packs.iter().flat_map(|p| p.sets.iter())).chain(patterns::sets()?.iter());
+    let mut found = capped(run_sets(sets, &c)?);
     for l in &mut found {
         l.case = case_id;
     }

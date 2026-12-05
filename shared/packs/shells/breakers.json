@@ -1,0 +1,17 @@
+{
+ "group": "shells",
+ "breakers": [
+  {
+   "id": "shells.has-staff",
+   "weight": 0.8,
+   "text": "{f.object} has staff on record: at least 3 people work for it.",
+   "each": "fact",
+   "where": [
+    "count(works_for, any, o, subjects) >= 3"
+   ],
+   "patterns": [
+    "shells."
+   ]
+  }
+ ]
+}

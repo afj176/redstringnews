@@ -1,0 +1,75 @@
+{
+ "kind": "chain",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "campaign-money.shared-vendor",
+   "title": "{c} and {k} both paid {v} within a month ({a.date}, {b.date})",
+   "why": "A campaign and an outside group that use the same vendor at the same time may be coordinating, which the law forbids.",
+   "strength": 1.2,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "paid",
+      "transferred_to"
+     ],
+     "subject": "c",
+     "object": "v",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "paid",
+      "transferred_to"
+     ],
+     "subject": "k",
+     "object": "v",
+     "party": true
+    }
+   ],
+   "where": [
+    "fine(c) is organization/campaign",
+    "fine(k) is organization/political action committee",
+    "within-days(a, b, 30)"
+   ],
+   "fixture": "patterns/campaign-money.shared-vendor.json"
+  },
+  {
+   "id": "campaign-money.gift-returned",
+   "title": "{d} gave {c} {a.amount}, and {c} later paid {d} {b.amount}",
+   "why": "A donor paid many times its gift by the campaign it funded: the gift may have bought the business.",
+   "strength": 1.1,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "donated_to"
+     ],
+     "subject": "d",
+     "object": "c",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "paid",
+      "transferred_to"
+     ],
+     "subject": "c",
+     "object": "d",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "amount(b) >= 5 x amount(a)"
+   ],
+   "fixture": "patterns/campaign-money.gift-returned.json"
+  }
+ ]
+}

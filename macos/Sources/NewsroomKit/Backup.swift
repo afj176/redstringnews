@@ -6,7 +6,7 @@ import Foundation
 
 public enum Backup {
     static let pending = "restore.pending"
-    static let folders = ["media", "snapshots"]
+    static let folders = ["media", "snapshots", "packs"]
 
     /// What a backup holds (`backup.json`).
     public struct Contents: Sendable, Equatable {

@@ -161,6 +161,9 @@ public static class Patterns
         /// <summary>A party's finer kind (<c>actors.fine</c>); "" when unknown.</summary>
         public Func<long, string> Fine { get; set; } = _ => "";
 
+        /// <summary>The breakers links are weighed by: the library's, then the domain packs' (packs.md 4).</summary>
+        public IReadOnlyList<Breakers.Breaker> BreakerSet { get; set; } = Newsroom.Breakers.All;
+
         public HashSet<long> Circle(long actor) =>
             circles.TryGetValue(actor, out var c) ? c : circles[actor] = Connections.Circle(Graph, actor);
 
@@ -273,7 +276,8 @@ public static class Patterns
 
     static string Str(JsonNode? n, string key) => n?[key]?.ToString() ?? "";
 
-    static Set ReadSet(JsonNode file) =>
+    /// <summary>A file of patterns (patterns.md 1).</summary>
+    public static Set ReadSet(JsonNode file) =>
         new(Str(file, "kind"), (int)file["limit"]!, Str(file, "order"), file["patterns"]!.AsArray().Select(p => ReadPattern(p!.AsObject())).ToList());
 
     static Pattern ReadPattern(JsonObject p) => ReadPattern(p, []);

@@ -526,6 +526,9 @@ public final class Investigator: @unchecked Sendable {
         log("Looking for connections")
         let fresh = try desk.saveLinks(caseId, try Connections.find(desk, caseId))
         log(fresh.isEmpty ? "No new connections." : "\(fresh.count) new possible connection\(fresh.count == 1 ? "" : "s") to review.")
+        // The questions an investigator asks of the case's parties (packs.md 5.3).
+        let asked = try desk.askLenses(caseId)
+        if asked > 0 { log("\(asked) research question\(asked == 1 ? "" : "s") to follow up.") }
         do {
             try await missingPieces(caseId, log)
         } catch where Investigator.readable(error) {

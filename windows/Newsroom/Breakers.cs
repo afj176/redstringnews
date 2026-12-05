@@ -84,26 +84,40 @@ public static class Breakers
         foreach (var file in Load("index.json")["files"]!.AsArray())
         {
             var group = Load(file!.ToString());
-            foreach (var b in group["breakers"]!.AsArray())
+            foreach (var b in Read(group, false))
             {
-                var o = b!.AsObject();
-                var extra = new JsonObject();
-                foreach (var (k, v) in o)
-                    if (k is not ("id" or "weight" or "veto" or "text"))
-                        extra[k] = v?.DeepClone();
-                var id = o["id"]!.ToString();
-                var rule = o["each"] != null ? Patterns.ReadRule(o) : null;
-                if (rule == null && !known.Contains(id))
-                    throw new InvalidDataException("Unknown breaker " + id);
-                if (all.Any(x => x.Id == id))
-                    throw new InvalidDataException("Breaker listed twice: " + id);
-                all.Add(new(id, group["group"]!.ToString(), o["weight"]?.GetValue<double>() ?? 0, o["veto"]?.GetValue<bool>() ?? false, o["text"]!.ToString(), extra, rule));
+                if (all.Any(x => x.Id == b.Id))
+                    throw new InvalidDataException("Breaker listed twice: " + b.Id);
+                all.Add(b);
             }
             foreach (var r in group["reasons"]?.AsArray() ?? [])
                 reasons[r!["key"]!.ToString()] = r["text"]!.ToString();
         }
         All = all;
         Reasons = reasons;
+    }
+
+    /// <summary>
+    /// A file's breakers (breakers.md 1). With <paramref name="rulesOnly"/> (a domain pack, packs.md 2)
+    /// every breaker must be a rule: a pack never names code.
+    /// </summary>
+    public static List<Breaker> Read(JsonNode group, bool rulesOnly)
+    {
+        var list = new List<Breaker>();
+        foreach (var b in group["breakers"]!.AsArray())
+        {
+            var o = b!.AsObject();
+            var extra = new JsonObject();
+            foreach (var (k, v) in o)
+                if (k is not ("id" or "weight" or "veto" or "text"))
+                    extra[k] = v?.DeepClone();
+            var id = o["id"]!.ToString();
+            var rule = o["each"] != null ? Patterns.ReadRule(o) : null;
+            if (rule == null && (rulesOnly || !known.Contains(id)))
+                throw new InvalidDataException("Unknown breaker " + id);
+            list.Add(new(id, group["group"]!.ToString(), o["weight"]?.GetValue<double>() ?? 0, o["veto"]?.GetValue<bool>() ?? false, o["text"]!.ToString(), extra, rule));
+        }
+        return list;
     }
 
     static JsonNode Load(string file)
@@ -457,7 +471,7 @@ public static class Breakers
                     record = $"ruling.record\tEditors dismissed {dismissed} of {accepted + dismissed} links like this";
             }
             var veto = false;
-            foreach (var b in All)
+            foreach (var b in c.BreakerSet)
             {
                 var lines = Lines(b, link, facts, c, e);
                 if (lines.Count == 0)

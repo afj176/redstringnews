@@ -1,0 +1,15 @@
+{
+ "id": "bad-path",
+ "name": "Harbour desk",
+ "version": "2",
+ "author": "Harbour Desk",
+ "about": "What our port team looks for.",
+ "sources": [
+  "Harbour Desk reporting notes (2024)"
+ ],
+ "patterns": [
+  "../patterns.json"
+ ],
+ "domains": [],
+ "lenses": []
+}

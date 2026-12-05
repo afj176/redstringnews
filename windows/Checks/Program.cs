@@ -726,6 +726,10 @@ static void Holdings(Desk db, long caseId, Article tip, Article other)
     Capped();
     Shaped();
     Named(db, berth);
+    Packed(db, berth);
+    Refused(db);
+    Exported(db, berth);
+    Asked(db, berth);
     Quick();
 }
 static System.Text.Json.Nodes.JsonNode Fixture(string path)
@@ -749,8 +753,14 @@ static List<Fact> FixtureFacts(System.Text.Json.Nodes.JsonNode fixture)
 static void Broken()
 {
     foreach (var b in Breakers.All)
+        Broke(b, Fixture("breakers/" + b.Id + ".json"));
+    foreach (var pack in Packs.Builtin)
+        foreach (var b in pack.Breakers)
+            Broke(b, System.Text.Json.Nodes.JsonNode.Parse(pack.Files[$"fixtures/breakers/{b.Id}.json"])!);
+}
+static void Broke(Breakers.Breaker b, System.Text.Json.Nodes.JsonNode fixture)
+{
     {
-        var fixture = Fixture("breakers/" + b.Id + ".json");
         var all = FixtureFacts(fixture);
         var usable = all.Where(f => f.Modality != "not").ToList();
         var caseSources = fixture["case"]!.AsArray().Select(n => n!.GetValue<long>()).ToHashSet();
@@ -877,6 +887,113 @@ static void Named(Desk db, long berth)
         "An editor names a shape, and the library runs it first"
     );
 }
+// A sample pack of shared/fixtures/packs, written out to a folder as an editor would have it.
+static string SamplePack(string name)
+{
+    var folder = Path.Combine(Path.GetTempPath(), $"rsn-domain-pack-{Guid.NewGuid():N}");
+    var assembly = typeof(Program).Assembly;
+    var prefix = $"fixtures/packs/{name}/";
+    foreach (var resource in assembly.GetManifestResourceNames())
+    {
+        var path = resource.Replace('\\', '/');
+        if (!path.StartsWith(prefix, StringComparison.Ordinal))
+            continue;
+        var file = Path.Combine([folder, .. path[prefix.Length..].Split('/')]);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        using var from = assembly.GetManifestResourceStream(resource)!;
+        using var to = File.Create(file);
+        from.CopyTo(to);
+    }
+    return folder;
+}
+// Section 3c: a pack written as data alone, once imported, finds its cases; removed, it stops (packs.md 6).
+static void Packed(Desk db, long berth)
+{
+    var folder = SamplePack("harbour");
+    var pack = db.ImportPack(folder);
+    Directory.Delete(folder, true);
+    var copy = Path.Combine(db.Root, "packs", "harbour");
+    var copied = File.Exists(Path.Combine(copy, "pack.json")) && File.Exists(Path.Combine(copy, "patterns.json"))
+        && File.Exists(Path.Combine(copy, "fixtures", "patterns", "harbour.donor-contractor.json")) && !File.Exists(Path.Combine(copy, "notes.txt.json"));
+    var imported = db.ImportedPacks();
+    var found = Connections.Find(db, berth).Where(l => l.Pattern == "harbour.donor-contractor").ToList();
+    db.RemovePack("harbour");
+    var after = Connections.Find(db, berth);
+    Check(
+        pack.Id == "harbour" && copied && imported.Count == 1 && imported[0].Author == "Harbour Desk" && imported[0].Version == "2"
+            && found.Count == 2 && found.All(l => l.Title == "Tern Logistics gave to Friends of Orrin Marsh (2021-04), then won a contract from Port Council (2022-01)")
+            && after.All(l => l.Pattern != "harbour.donor-contractor") && !Directory.Exists(copy) && db.ImportedPacks().Count == 0,
+        "A domain pack written as data alone finds its cases"
+    );
+}
+// Section 3c: a pack that names code, a path or another's ids is refused whole (packs.md 3).
+static void Refused(Desk db)
+{
+    var builtin = Path.Combine(Path.GetTempPath(), $"rsn-domain-pack-{Guid.NewGuid():N}");
+    foreach (var (name, bytes) in Packs.Builtin[0].Files)
+    {
+        var file = Path.Combine([builtin, .. name.Split('/')]);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllBytes(file, bytes);
+    }
+    string[] folders = [SamplePack("bad-reserved"), SamplePack("bad-code"), SamplePack("bad-path"), SamplePack("bad-prefix"), builtin];
+    var refused = folders.Count(folder =>
+    {
+        try
+        {
+            db.ImportPack(folder);
+            return false;
+        }
+        catch (InvalidDataException)
+        {
+            return true;
+        }
+    });
+    foreach (var folder in folders)
+        Directory.Delete(folder, true);
+    Check(
+        refused == 5 && db.ImportedPacks().Count == 0 && !Directory.Exists(Path.Combine(db.Root, "packs", "bad-code"))
+            && Packs.Builtin.Select(p => p.Id).SequenceEqual(["shells", "public-contracts", "campaign-money"]),
+        "A pack that would run code or break a rule is refused"
+    );
+}
+// Section 3c: the newsroom's named patterns leave as a pack and come back in (packs.md 7).
+static void Exported(Desk db, long berth)
+{
+    var folder = Path.Combine(Path.GetTempPath(), $"rsn-domain-pack-{Guid.NewGuid():N}");
+    var pack = db.ExportPack(folder, "port-desk", "Port desk", "Port Desk", "Shapes our editors named.");
+    var imported = db.ImportPack(folder);
+    Directory.Delete(folder, true);
+    var found = Connections.Find(db, berth);
+    db.RemovePack("port-desk");
+    Check(
+        pack.Sets.Count == 1 && pack.Sets[0].Patterns.Count == 1 && pack.Sets[0].Patterns[0].Id == "port-desk.berth-for-donations"
+            && pack.Sources.SequenceEqual(["Patterns named by the editors of Port Desk"]) && imported.Author == "Port Desk"
+            && found.Count(l => l.Pattern == "port-desk.berth-for-donations") == 2,
+        "The newsroom's named patterns travel as a pack"
+    );
+}
+// Section 3c: lenses cross every domain; a case's questions become its research steps (packs.md 5).
+static void Asked(Desk db, long berth)
+{
+    var crossing = Lenses.Crossing([.. Lenses.All, .. Packs.Builtin.SelectMany(p => p.Lenses)], [.. Lenses.Domains, .. Packs.Builtin.SelectMany(p => p.Domains)]);
+    var added = db.AskLenses(berth);
+    var again = db.AskLenses(berth);
+    var asked = db.FollowUps(berth).Where(f => f.Link == 0).ToList();
+    string[] want =
+    [
+        "companies|Tern Logistics|Who really owns Tern Logistics?",
+        "filings|Friends of Orrin Marsh beneficial owner|Who controls Friends of Orrin Marsh behind its nonprofits and charities structure?",
+        "donations|Tern Logistics|Whom has Tern Logistics given political money to?",
+        "web|Friends of Orrin Marsh registered address|Which other nonprofits and charities share Friends of Orrin Marsh's owners, address or agent?",
+        "ties|Tern Logistics|Who are Tern Logistics' documented partners, relatives and boards?",
+        "documents|Friends of Orrin Marsh accounts|Where did the money in Friends of Orrin Marsh come from, and where did it go?",
+        "spending|Tern Logistics|What public money has Tern Logistics received?",
+        "web|Friends of Orrin Marsh foreign investor|Is there foreign money behind Friends of Orrin Marsh?",
+    ];
+    Check(crossing == 10390 && added == 8 && again == 0 && asked.Select(f => $"{f.Tool}|{f.Argument}|{f.Question}").SequenceEqual(want),
+        "Lenses cross every domain, and a case's questions become research steps");
+}
 // Section 3c: connections for a case among 100,000 facts are found within the budget (connections.md 11).
 static void Quick()
 {
@@ -915,10 +1032,15 @@ static void Patterned()
 {
     foreach (var set in Patterns.Sets)
         foreach (var pattern in set.Patterns.Where(p => p.Fixture != ""))
+            Matched(set, pattern, Fixture(pattern.Fixture));
+    foreach (var pack in Packs.Builtin)
+        foreach (var set in pack.Sets)
+            foreach (var pattern in set.Patterns.Where(p => p.Fixture != ""))
+                Matched(set, pattern, System.Text.Json.Nodes.JsonNode.Parse(pack.Files["fixtures/" + pattern.Fixture])!);
+}
+static void Matched(Patterns.Set set, Patterns.Pattern pattern, System.Text.Json.Nodes.JsonNode fixture)
+{
         {
-            using var stream = typeof(Program).Assembly.GetManifestResourceStream("fixtures/" + pattern.Fixture)
-                ?? throw new InvalidOperationException("Missing fixture " + pattern.Fixture);
-            var fixture = System.Text.Json.Nodes.JsonNode.Parse(stream)!;
             string Str(System.Text.Json.Nodes.JsonNode n, string key) => n[key]?.ToString() ?? "";
             var facts = FixtureFacts(fixture).Where(f => f.Modality != "not").ToList();
             var caseSources = fixture["case"]!.AsArray().Select(n => n!.GetValue<long>()).ToHashSet();

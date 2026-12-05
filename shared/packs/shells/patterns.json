@@ -1,0 +1,121 @@
+{
+ "kind": "chain",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "shells.staffless-winner",
+   "title": "{x} won {a.amount} from {o} with no staff or products on record",
+   "why": "A company with nobody working for it and nothing it makes or supplies won a large public contract.",
+   "strength": 1.2,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "awarded_contract_to",
+      "contracted_with"
+     ],
+     "subject": "o",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "works_for"
+     ],
+     "object": "x",
+     "absent": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "makes",
+      "supplies"
+     ],
+     "subject": "x",
+     "absent": true
+    }
+   ],
+   "where": [
+    "amount(a) >= 1000000",
+    "kind(x) is organization"
+   ],
+   "fixture": "patterns/shells.staffless-winner.json"
+  },
+  {
+   "id": "shells.officer-of-many",
+   "title": "{p} signs for many companies, among them {x}, which won {b.amount} from {o}",
+   "why": "One person on the paperwork of many companies is often a nominee lending a name to firms others control.",
+   "strength": 1.1,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "under:governance"
+     ],
+     "subject": "p",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "awarded_contract_to",
+      "contracted_with"
+     ],
+     "subject": "o",
+     "object": "x",
+     "party": true
+    }
+   ],
+   "where": [
+    "kind(p) is person",
+    "count(under:governance, p, any, objects) >= 4"
+   ],
+   "fixture": "patterns/shells.officer-of-many.json"
+  },
+  {
+   "id": "shells.secret-owner",
+   "title": "{y}, owned through {x} in {z}, won {b.amount} from {o}",
+   "why": "Public money went to a company whose owner sits in a secrecy jurisdiction, where the real owner can stay hidden.",
+   "strength": 1.2,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "owns",
+      "beneficial_owner_of",
+      "shareholder_of"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "registered_in"
+     ],
+     "subject": "x",
+     "object": "z",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "awarded_contract_to",
+      "contracted_with"
+     ],
+     "subject": "o",
+     "object": "y",
+     "party": true
+    }
+   ],
+   "where": [
+    "fine(z) is place/secrecy jurisdiction"
+   ],
+   "fixture": "patterns/shells.secret-owner.json"
+  }
+ ]
+}
