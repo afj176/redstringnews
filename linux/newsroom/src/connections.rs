@@ -104,16 +104,40 @@ pub fn find(desk: &Desk, case_id: i64) -> Result<Vec<Link>> {
     let shared = fine.clone();
     c.fine = Box::new(move |id| shared(id));
     c.evidence = Some(breakers::Evidence::new(stored, described, move |id| fine(id), desk.rulings()?));
-    // The newsroom's named patterns run first (generate.md 3), then the domain packs' (packs.md 4),
-    // then the harvested schemes (harvest.md 6), then the library.
+    // The newsroom's named patterns run first (generate.md 3), then the learned ones (learn.md 2),
+    // the domain packs' (packs.md 4), the harvested schemes (harvest.md 6) and the library; last,
+    // the brainstormed ideas the facts bear out (learn.md 4).
     let named = desk.named_patterns()?;
     let own = if named.is_empty() { None } else { Some(patterns::named(&named)?) };
+    let learned_patterns = desk.learned_patterns()?;
+    let learned = if learned_patterns.is_empty() { None } else { Some(patterns::named(&learned_patterns)?) };
     let packs = desk.all_packs()?;
     let harvested = desk.harvest_library()?;
     let schemes = if harvested.is_empty() { None } else { Some(crate::harvest::set(&harvested)?) };
     c.breaker_set = Some(breakers::all()?.iter().chain(packs.iter().flat_map(|p| p.breakers.iter())).cloned().collect());
-    let sets = own.iter().chain(packs.iter().flat_map(|p| p.sets.iter())).chain(schemes.iter()).chain(patterns::sets()?.iter());
-    let mut found = capped(run_sets(sets, &c)?);
+    let sets = own
+        .iter()
+        .chain(learned.iter())
+        .chain(packs.iter().flat_map(|p| p.sets.iter()))
+        .chain(schemes.iter())
+        .chain(patterns::sets()?.iter());
+    let mut sets_found = run_sets(sets, &c)?;
+    if learned.is_some() {
+        // A learned pattern finding a link editors already ruled on in this case is not news.
+        let sorted = |v: &[i64]| {
+            let mut v = v.to_vec();
+            v.sort_unstable();
+            v
+        };
+        let ruled: Vec<Vec<i64>> = desk.ruled_links(case_id)?.iter().map(|l| sorted(&l.facts)).collect();
+        let at = usize::from(own.is_some());
+        sets_found[at].retain(|l| !ruled.contains(&sorted(&l.facts)));
+    }
+    let ideas = desk.ideas(case_id)?;
+    if !ideas.is_empty() {
+        sets_found.push(crate::learn::links(&ideas, &c)?);
+    }
+    let mut found = capped(sets_found);
     for l in &mut found {
         l.case = case_id;
     }

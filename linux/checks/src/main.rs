@@ -855,7 +855,158 @@ fn threads(db: &Desk) -> Run<()> {
     exported(db, berth)?;
     asked(db, berth)?;
     harvested(db)?;
+    learnt(db, berth)?;
     quick()
+}
+
+/// The fixture names of one folder of `shared/fixtures`, without `.json`, in ordinal order.
+fn fixture_names(folder: &str) -> Run<Vec<String>> {
+    let mut names: Vec<String> = std::fs::read_dir(shared::root()?.join("fixtures").join(folder))?
+        .filter_map(|e| e.ok())
+        .filter_map(|e| e.file_name().to_str().and_then(|n| n.strip_suffix(".json")).map(str::to_string))
+        .collect();
+    names.sort_by(|a, b| a.encode_utf16().cmp(b.encode_utf16()));
+    Ok(names)
+}
+
+/// The context of a pattern fixture (patterns.md 8), without a board.
+fn fixture_context(fixture: &Value) -> newsroom::patterns::Context<'static> {
+    let facts: Vec<newsroom::memory::Fact> = fixture_facts(fixture).into_iter().filter(|f| f.modality != "not").collect();
+    let case_sources = fixture["case"].as_array().map(|a| a.iter().filter_map(Value::as_i64).collect()).unwrap_or_default();
+    let titles = newsroom::text::distinct(facts.iter().map(|f| f.source)).into_iter().map(|id| (id, format!("source {id}"))).collect();
+    let mut context = connections::context(facts, case_sources, &[], titles, Default::default(), None);
+    let fine: std::collections::HashMap<i64, String> = fixture["fine"]
+        .as_object()
+        .map(|o| o.iter().filter_map(|(k, v)| Some((k.parse::<i64>().ok()?, v.as_str().map_or_else(|| v.to_string(), str::to_string)))).collect())
+        .unwrap_or_default();
+    context.fine = Box::new(move |id| fine.get(&id).cloned().unwrap_or_default());
+    context
+}
+
+/// Section 3c: predicted ties, brainstormed ideas and learned patterns (learn.md 5).
+fn learnt(db: &Desk, berth: i64) -> Run<()> {
+    use newsroom::learn::{self, Act, Idea};
+    let mut results = Vec::new();
+    for name in fixture_names("predict")? {
+        let fixture = shared::fixture_json(&format!("predict/{name}.json"))?;
+        let c = fixture_context(&fixture);
+        let name_of = |p: i64| c.graph.names.get(&p).cloned().unwrap_or_default();
+        let got: Vec<Value> = learn::ties(&c)
+            .iter()
+            .map(|t| Value::String(format!("{}|{}|{:.3}|{}|{}", name_of(t.a), name_of(t.b), t.score, t.question, t.argument)))
+            .collect();
+        let got = Value::Array(got);
+        let ok = got == fixture["expect"];
+        if !ok {
+            eprintln!("predict {name}: got {got}");
+        }
+        results.push((format!("Predict {name}"), ok));
+    }
+    for name in fixture_names("brainstorm")? {
+        let fixture = shared::fixture_json(&format!("brainstorm/{name}.json"))?;
+        let c = fixture_context(&fixture);
+        let ideas = learn::read(&fixture["answer"].to_string());
+        let links: Vec<Value> = learn::links(&ideas, &c)?.iter().map(|l| Value::String(format!("{}|{}|{:.3}", l.signature, l.title, l.score))).collect();
+        let steps: Vec<Value> = ideas
+            .iter()
+            .filter(|i| learn::proof(i, &c).is_none() && !i.question.is_empty())
+            .map(|i| Value::String(format!("{}|{}|{}", i.question, i.tool, Desk::follow_up_argument(&i.tool, &i.argument))))
+            .collect();
+        let got = serde_json::json!({ "ideas": ideas.len(), "links": links, "steps": steps });
+        let round = ideas.iter().all(|i| learn::from_json(&learn::to_json(i)).map(|back| learn::to_json(&back) == learn::to_json(i)).unwrap_or(false));
+        let ok = got == fixture["expect"] && round && learn::read("[]").is_empty() && learn::read("not json").is_empty() && learn::read("{\"Ideas\": 3}").is_empty();
+        if !ok {
+            eprintln!("brainstorm {name}: got {got}");
+        }
+        results.push((format!("Brainstorm {name}"), ok));
+    }
+    for (name, ok) in &results {
+        pass(name, *ok)?;
+    }
+
+    // An accepted link becomes a pattern, which finds its twin in another case and not the link itself.
+    let Some(link) = db.links(berth)?.into_iter().find(|l| l.pattern == "timing.money-then-favor") else {
+        return Err(Stop::Error("Sequence contains no matching element".into()));
+    };
+    db.judge_link(link.id, "accepted", "")?;
+    let learned = db.learned_patterns()?;
+    let same = connections::find(db, berth)?.into_iter().filter(|l| l.pattern.starts_with("learned.")).count();
+    let gift = db.keep("Dock fund record", "https://records.example/dock-fund", "Gannet Shipping donated $25,000 to Friends of Ivo Lund in March 2020.", "2020-04-01")?;
+    let board = db.keep("Dock board minutes", "https://board.example/minutes-2021", "Ivo Lund chairs the Dock Board. The Dock Board contracted with Gannet Shipping in May 2021.", "2021-06-01")?;
+    facts::store_records(
+        db,
+        &gift,
+        &[RecordFact::new("Gannet Shipping", "organization", "donated_to", "Friends of Ivo Lund", "organization", "2020-03", "Gannet Shipping donated $25,000 to Friends of Ivo Lund in March 2020.")],
+    )?;
+    facts::store_records(
+        db,
+        &board,
+        &[
+            RecordFact::new("Ivo Lund", "person", "leads", "Dock Board", "organization", "2018", "Ivo Lund chairs the Dock Board."),
+            RecordFact::new("Dock Board", "organization", "contracted_with", "Gannet Shipping", "organization", "2021-05", "The Dock Board contracted with Gannet Shipping in May 2021."),
+            RecordFact::new("Ivo Lund", "person", "leads", "Friends of Ivo Lund", "organization", "", "Ivo Lund chairs the Dock Board."),
+        ],
+    )?;
+    let dock = db.save_draft(
+        &Draft::new("Dock board", "A shipper gave to a board chair's group.", vec![Claim::new("Donation", gift.id, "Gannet Shipping donated $25,000")], "Was the contract connected?"),
+        "fixture",
+        std::slice::from_ref(&gift),
+    )?;
+    db.add_case_sources(dock, &[gift.id])?;
+    let twins: Vec<_> = connections::find(db, dock)?.into_iter().filter(|l| l.pattern == "learned.timing-money-then-favor").collect();
+    let twice = db.learn(link.id)?;
+    db.judge_link(link.id, "new", "")?;
+    pass(
+        "An accepted link becomes a pattern that finds its twin in another case",
+        learned.len() == 1
+            && learned[0]["id"].as_str() == Some("learned.timing-money-then-favor")
+            && same == 0
+            && twice.is_empty()
+            && twins.len() == 1
+            && twins[0].title == "Like a connection editors accepted: Gannet Shipping donated to Friends of Ivo Lund; Dock Board had a contract with Gannet Shipping"
+            && db.learned_patterns()?.is_empty(),
+    )?;
+
+    // The ties the graph says are probably there become research steps, once.
+    let before: std::collections::HashSet<i64> = db.follow_ups(dock)?.iter().map(|f| f.id).collect();
+    let added = db.predict_ties(dock)?;
+    let again = db.predict_ties(dock)?;
+    let asked: Vec<String> = db.follow_ups(dock)?.into_iter().filter(|f| !before.contains(&f.id)).map(|f| format!("{}|{}|{}", f.tool, f.argument, f.question)).collect();
+    pass(
+        "Predicted ties become research steps",
+        added == 2
+            && again == 0
+            && asked
+                == [
+                    "web|Friends of Ivo Lund Dock Board|Is there a tie between Friends of Ivo Lund and Dock Board (2018–2021)? Both are tied to Gannet Shipping and Ivo Lund.",
+                    "web|Gannet Shipping Ivo Lund|Is there a tie between Gannet Shipping and Ivo Lund (2018–2021)? Both are tied to Dock Board and Friends of Ivo Lund.",
+                ],
+    )?;
+
+    // Brainstormed ideas reach the board only when the facts bear them out; the rest are questions.
+    let thought = [
+        Idea::new(
+            "The shipper gave to the chair's group and won a contract.",
+            vec![Act::new("Gannet Shipping", "donated to", "Friends of Ivo Lund"), Act::new("Dock Board", "contracted with", "Gannet Shipping")],
+            "Did the chair vote on the contract?",
+            "documents",
+            "Dock Board vote Gannet Shipping",
+        ),
+        Idea::new("The chair owns part of the shipper.", vec![Act::new("Ivo Lund", "owns", "Gannet Shipping")], "Does Ivo Lund own shares in Gannet Shipping?", "companies", "Gannet Shipping"),
+    ];
+    let steps = db.add_ideas(dock, &thought)?;
+    let steps_again = db.add_ideas(dock, &thought)?;
+    let shown: Vec<_> = connections::find(db, dock)?.into_iter().filter(|l| l.pattern == "brainstorm").collect();
+    pass(
+        "Brainstormed ideas reach the board only when the facts bear them out",
+        steps == 1
+            && steps_again == 0
+            && db.ideas(dock)?.len() == 2
+            && shown.len() == 1
+            && shown[0].title == "Imagined, then found on the record: The shipper gave to the chair's group and won a contract."
+            && shown[0].facts.len() == 2
+            && db.follow_ups(dock)?.iter().any(|f| f.question == "Does Ivo Lund own shares in Gannet Shipping?" && f.tool == "companies"),
+    )
 }
 
 /// The facts of a pattern or breaker fixture (patterns.md 8, breakers.md 5), all of them.

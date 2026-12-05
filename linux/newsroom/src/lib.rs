@@ -33,6 +33,7 @@ pub mod holdings;
 pub mod identifiers;
 pub mod imports;
 pub mod investigator;
+pub mod learn;
 pub mod lenses;
 pub mod llm;
 pub mod machine;

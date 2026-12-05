@@ -824,6 +824,20 @@ impl<'a> Investigator<'a> {
         if asked > 0 {
             log(&format!("{asked} research question{} to follow up.", plural(asked)));
         }
+        // Ties the shape of the graph says are probably there (learn.md 3).
+        let predicted = desk.predict_ties(case_id)?;
+        if predicted > 0 {
+            log(&format!("{predicted} predicted tie{} to look for.", plural(predicted)));
+        }
+        // The model brainstorms; only what the facts bear out is shown (learn.md 4).
+        match desk.brainstorm_case(case_id, &*self.models, cancel) {
+            Ok(steps) if steps > 0 => log(&format!("{steps} brainstormed idea{} to check.", plural(steps))),
+            Ok(_) => {}
+            Err(e @ (Error::Http(_) | Error::InvalidData(_) | Error::Other(_) | Error::Io(_))) if !cancel.is_cancelled() => {
+                log(&format!("Ideas could not be brainstormed: {e}"))
+            }
+            Err(e) => return Err(e),
+        }
         match self.missing_pieces(case_id, log, cancel) {
             Ok(()) => {}
             Err(e @ (Error::Http(_) | Error::InvalidData(_) | Error::Other(_) | Error::Io(_))) if !cancel.is_cancelled() => {
