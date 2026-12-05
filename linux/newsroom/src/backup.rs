@@ -11,7 +11,7 @@ use std::path::{Component, Path, PathBuf};
 use zip::write::SimpleFileOptions;
 
 const PENDING: &str = "restore.pending";
-const FOLDERS: [&str; 2] = ["media", "snapshots"];
+const FOLDERS: [&str; 3] = ["media", "snapshots", "packs"];
 
 /// What a backup holds (`backup.json`).
 #[derive(Clone, Debug, PartialEq, Default, Deserialize)]

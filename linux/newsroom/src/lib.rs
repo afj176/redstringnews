@@ -6,6 +6,7 @@
 //! [`imports`], [`protection`], [`sample`], [`dotnet_json`] (the .NET JSON encoder), [`shared`]
 //! (files under `shared/`), [`ontology`] and [`identifiers`] (Ontology.cs, Identifiers.cs),
 //! [`connections`], [`patterns`] and [`breakers`] (Connections.cs, Patterns.cs, Breakers.cs),
+//! [`packs`] and [`lenses`] (Packs.cs, Lenses.cs),
 //! [`facts`] (the storage side of Facts.cs) and [`text`] (string rules
 //! that imitate .NET, plus `Wire.Plain`/`Wire.Readable`/`Index.Terms`/`Research.Bare`).
 //!
@@ -31,12 +32,14 @@ pub mod holdings;
 pub mod identifiers;
 pub mod imports;
 pub mod investigator;
+pub mod lenses;
 pub mod llm;
 pub mod machine;
 pub mod memory;
 pub mod models;
 pub mod network;
 pub mod ontology;
+pub mod packs;
 pub mod patterns;
 pub mod protection;
 pub mod records;

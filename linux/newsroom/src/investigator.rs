@@ -812,6 +812,11 @@ impl<'a> Investigator<'a> {
         log("Looking for connections");
         let fresh = desk.save_links(case_id, &connections::find(desk, case_id)?)?;
         log(&if fresh.is_empty() { "No new connections.".to_string() } else { format!("{} new possible connection{} to review.", fresh.len(), plural(fresh.len())) });
+        // The questions an investigator asks of the case's parties (packs.md 5.3).
+        let asked = desk.ask_lenses(case_id)?;
+        if asked > 0 {
+            log(&format!("{asked} research question{} to follow up.", plural(asked)));
+        }
         match self.missing_pieces(case_id, log, cancel) {
             Ok(()) => {}
             Err(e @ (Error::Http(_) | Error::InvalidData(_) | Error::Other(_) | Error::Io(_))) if !cancel.is_cancelled() => {

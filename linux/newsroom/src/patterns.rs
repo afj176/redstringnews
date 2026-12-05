@@ -94,6 +94,9 @@ pub struct Context<'a> {
     pub evidence: Option<crate::breakers::Evidence<'a>>,
     /// A party's finer kind (`actors.fine`); "" when unknown.
     pub fine: Box<dyn Fn(i64) -> String + 'a>,
+    /// The breakers links are weighed by: the library's, then the domain packs' (packs.md 4);
+    /// `None` for the library's alone.
+    pub breaker_set: Option<Vec<crate::breakers::Breaker>>,
     circles: RefCell<HashMap<i64, Rc<HashSet<i64>>>>,
     wide: RefCell<HashMap<(i64, String), Rc<HashSet<i64>>>>,
     kinds: OnceCell<HashMap<i64, String>>,
@@ -136,6 +139,7 @@ impl<'a> Context<'a> {
             board: HashSet::new(),
             evidence: None,
             fine: Box::new(|_| String::new()),
+            breaker_set: None,
             circles: RefCell::new(HashMap::new()),
             wide: RefCell::new(HashMap::new()),
             kinds: OnceCell::new(),

@@ -850,6 +850,10 @@ fn threads(db: &Desk) -> Run<()> {
     capped()?;
     shaped()?;
     named(db, berth)?;
+    packed(db, berth)?;
+    refused(db)?;
+    exported(db, berth)?;
+    asked(db, berth)?;
     quick()
 }
 
@@ -889,63 +893,75 @@ fn fixture_facts(fixture: &Value) -> Vec<newsroom::memory::Fact> {
 
 /// Section 3b: every breaker writes exactly the lines its fixture expects (breakers.md 5).
 fn broken() -> Run<()> {
+    for b in newsroom::breakers::all()? {
+        broke(b, &shared::fixture_json(&format!("breakers/{}.json", b.id))?)?;
+    }
+    for pack in newsroom::packs::builtin()? {
+        for b in &pack.breakers {
+            let Some(bytes) = pack.files.get(&format!("fixtures/breakers/{}.json", b.id)) else {
+                return Err(Stop::Error(format!("Missing fixture for breaker {}", b.id)));
+            };
+            broke(b, &serde_json::from_slice(bytes).map_err(|e| Stop::Error(e.to_string()))?)?;
+        }
+    }
+    Ok(())
+}
+
+/// One breaker on its fixture (breakers.md 7).
+fn broke(b: &newsroom::breakers::Breaker, fixture: &Value) -> Run<()> {
     use newsroom::breakers::{self, Evidence, Ruling, Source};
     use newsroom::memory::Link;
     use std::collections::{HashMap, HashSet};
     let strings = |v: &Value| -> Vec<String> { v.as_array().map(|a| a.iter().map(|x| x.as_str().unwrap_or("").to_string()).collect()).unwrap_or_default() };
     let longs = |v: &Value| -> Vec<i64> { v.as_array().map(|a| a.iter().filter_map(Value::as_i64).collect()).unwrap_or_default() };
-    for b in breakers::all()? {
-        let fixture = shared::fixture_json(&format!("breakers/{}.json", b.id))?;
-        let all = fixture_facts(&fixture);
-        let usable: Vec<_> = all.iter().filter(|f| f.modality != "not").cloned().collect();
-        let case_sources: HashSet<i64> = longs(&fixture["case"]).into_iter().collect();
-        let titles = newsroom::text::distinct(all.iter().map(|f| f.source)).into_iter().map(|id| (id, format!("source {id}"))).collect();
-        let mut context = connections::context(usable, case_sources, &[], titles, Default::default(), None);
-        let sources: HashMap<i64, Source> = fixture["sources"]
-            .as_array()
-            .map(Vec::as_slice)
-            .unwrap_or(&[])
-            .iter()
-            .map(|n| {
-                let id = n["id"].as_i64().unwrap_or(0);
-                (id, Source { id, title: s(n, "title").into(), url: s(n, "url").into(), date: s(n, "date").into(), confidential: n["confidential"].as_bool().unwrap_or(false) })
-            })
-            .collect();
-        let fine: HashMap<i64, String> = fixture["fine"]
-            .as_object()
-            .map(|o| o.iter().filter_map(|(k, v)| Some((k.parse::<i64>().ok()?, v.as_str().unwrap_or("").to_string()))).collect())
-            .unwrap_or_default();
-        let rulings: Vec<Ruling> = fixture["rulings"]
-            .as_array()
-            .map(Vec::as_slice)
-            .unwrap_or(&[])
-            .iter()
-            .map(|n| Ruling { pattern: s(n, "pattern").into(), status: s(n, "status").into(), reason: s(n, "reason").into(), facts: longs(&n["facts"]), against: strings(&n["against"]) })
-            .collect();
-        let fine_too = fine.clone();
-        context.fine = Box::new(move |id| fine_too.get(&id).cloned().unwrap_or_default());
-        let evidence = Evidence::new(all, sources, move |id| fine.get(&id).cloned().unwrap_or_default(), rulings);
-        let links = fixture["links"].as_array().map(Vec::as_slice).unwrap_or(&[]);
-        let expect = fixture["expect"].as_array().map(Vec::as_slice).unwrap_or(&[]);
-        let mut ok = links.len() == expect.len();
-        for (i, (l, want)) in links.iter().zip(expect).enumerate() {
-            if !ok {
-                break;
-            }
-            let ids = longs(&l["facts"]);
-            let link = Link { kind: s(l, "kind").into(), signature: format!("fixture:{i}"), facts: ids.clone(), score: 1.0, status: "new".into(), pattern: s(l, "pattern").into(), ..Link::default() };
-            let Some(facts) = ids.iter().map(|id| evidence.by_id.get(id)).collect::<Option<Vec<_>>>() else {
-                return Err(Stop::Error(format!("The fixture for {} names a fact it does not have", b.id)));
-            };
-            let lines = breakers::lines(b, &link, &facts, &context, &evidence)?;
-            ok = lines == strings(want);
-            if !ok {
-                eprintln!("{} link {i}: got [{}]", b.id, lines.join(" | "));
-            }
+    let all = fixture_facts(fixture);
+    let usable: Vec<_> = all.iter().filter(|f| f.modality != "not").cloned().collect();
+    let case_sources: HashSet<i64> = longs(&fixture["case"]).into_iter().collect();
+    let titles = newsroom::text::distinct(all.iter().map(|f| f.source)).into_iter().map(|id| (id, format!("source {id}"))).collect();
+    let mut context = connections::context(usable, case_sources, &[], titles, Default::default(), None);
+    let sources: HashMap<i64, Source> = fixture["sources"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or(&[])
+        .iter()
+        .map(|n| {
+            let id = n["id"].as_i64().unwrap_or(0);
+            (id, Source { id, title: s(n, "title").into(), url: s(n, "url").into(), date: s(n, "date").into(), confidential: n["confidential"].as_bool().unwrap_or(false) })
+        })
+        .collect();
+    let fine: HashMap<i64, String> = fixture["fine"]
+        .as_object()
+        .map(|o| o.iter().filter_map(|(k, v)| Some((k.parse::<i64>().ok()?, v.as_str().unwrap_or("").to_string()))).collect())
+        .unwrap_or_default();
+    let rulings: Vec<Ruling> = fixture["rulings"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or(&[])
+        .iter()
+        .map(|n| Ruling { pattern: s(n, "pattern").into(), status: s(n, "status").into(), reason: s(n, "reason").into(), facts: longs(&n["facts"]), against: strings(&n["against"]) })
+        .collect();
+    let fine_too = fine.clone();
+    context.fine = Box::new(move |id| fine_too.get(&id).cloned().unwrap_or_default());
+    let evidence = Evidence::new(all, sources, move |id| fine.get(&id).cloned().unwrap_or_default(), rulings);
+    let links = fixture["links"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+    let expect = fixture["expect"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+    let mut ok = links.len() == expect.len();
+    for (i, (l, want)) in links.iter().zip(expect).enumerate() {
+        if !ok {
+            break;
         }
-        pass(&format!("Breaker {}", b.id), ok)?;
+        let ids = longs(&l["facts"]);
+        let link = Link { kind: s(l, "kind").into(), signature: format!("fixture:{i}"), facts: ids.clone(), score: 1.0, status: "new".into(), pattern: s(l, "pattern").into(), ..Link::default() };
+        let Some(facts) = ids.iter().map(|id| evidence.by_id.get(id)).collect::<Option<Vec<_>>>() else {
+            return Err(Stop::Error(format!("The fixture for {} names a fact it does not have", b.id)));
+        };
+        let lines = breakers::lines(b, &link, &facts, &context, &evidence)?;
+        ok = lines == strings(want);
+        if !ok {
+            eprintln!("{} link {i}: got [{}]", b.id, lines.join(" | "));
+        }
     }
-    Ok(())
+    pass(&format!("Breaker {}", b.id), ok)
 }
 
 /// Section 3c: at most 60 links show, shared out across the sets (patterns.md 1).
@@ -1107,6 +1123,133 @@ fn named(db: &Desk, berth: i64) -> Run<()> {
     )
 }
 
+/// A sample pack of `shared/fixtures/packs`, written out to a new `rsn-domain-pack-<guid>` folder
+/// as an editor would have it (checks.md 3c).
+fn sample_pack(name: &str) -> Run<Temp> {
+    fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
+        std::fs::create_dir_all(to)?;
+        for entry in std::fs::read_dir(from)? {
+            let entry = entry?;
+            let target = to.join(entry.file_name());
+            if entry.file_type()?.is_dir() {
+                copy(&entry.path(), &target)?;
+            } else {
+                std::fs::copy(entry.path(), &target)?;
+            }
+        }
+        Ok(())
+    }
+    let folder = temp("rsn-domain-pack-", "");
+    copy(&shared::root()?.join("fixtures").join("packs").join(name), &folder.0)?;
+    Ok(folder)
+}
+
+/// Section 3c: a pack written as data alone, once imported, finds its cases; removed, it stops
+/// (packs.md 6).
+fn packed(db: &Desk, berth: i64) -> Run<()> {
+    let folder = sample_pack("harbour")?;
+    let pack = db.import_pack(&folder.0)?;
+    drop(folder);
+    let copy = db.root().join("packs").join("harbour");
+    let copied = copy.join("pack.json").is_file()
+        && copy.join("patterns.json").is_file()
+        && copy.join("fixtures").join("patterns").join("harbour.donor-contractor.json").is_file()
+        && !copy.join("notes.txt.json").exists();
+    let imported = db.imported_packs()?;
+    let found: Vec<_> = connections::find(db, berth)?.into_iter().filter(|l| l.pattern == "harbour.donor-contractor").collect();
+    db.remove_pack("harbour")?;
+    let after = connections::find(db, berth)?;
+    pass(
+        "A domain pack written as data alone finds its cases",
+        pack.id == "harbour"
+            && copied
+            && imported.len() == 1
+            && imported[0].author == "Harbour Desk"
+            && imported[0].version == "2"
+            && found.len() == 2
+            && found.iter().all(|l| l.title == "Tern Logistics gave to Friends of Orrin Marsh (2021-04), then won a contract from Port Council (2022-01)")
+            && after.iter().all(|l| l.pattern != "harbour.donor-contractor")
+            && !copy.exists()
+            && db.imported_packs()?.is_empty(),
+    )
+}
+
+/// Section 3c: a pack that names code, a path or another's ids is refused whole (packs.md 3).
+fn refused(db: &Desk) -> Run<()> {
+    let builtin = newsroom::packs::builtin()?;
+    let own = temp("rsn-domain-pack-", "");
+    for (name, bytes) in &builtin[0].files {
+        let file = name.split('/').fold(own.0.clone(), |p, part| p.join(part));
+        if let Some(parent) = file.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(&file, bytes)?;
+    }
+    let folders = [sample_pack("bad-reserved")?, sample_pack("bad-code")?, sample_pack("bad-path")?, sample_pack("bad-prefix")?, own];
+    let mut refused = 0;
+    for folder in &folders {
+        match db.import_pack(&folder.0) {
+            Ok(_) => {}
+            Err(e) if e.is_rejection() => refused += 1,
+            Err(e) => return Err(e.into()),
+        }
+    }
+    drop(folders);
+    pass(
+        "A pack that would run code or break a rule is refused",
+        refused == 5
+            && db.imported_packs()?.is_empty()
+            && !db.root().join("packs").join("bad-code").exists()
+            && builtin.iter().map(|p| p.id.as_str()).collect::<Vec<_>>() == ["shells", "public-contracts", "campaign-money"],
+    )
+}
+
+/// Section 3c: the newsroom's named patterns leave as a pack and come back in (packs.md 7).
+fn exported(db: &Desk, berth: i64) -> Run<()> {
+    let folder = temp("rsn-domain-pack-", "");
+    let pack = db.export_pack(&folder.0, "port-desk", "Port desk", "Port Desk", "Shapes our editors named.")?;
+    let imported = db.import_pack(&folder.0)?;
+    drop(folder);
+    let found = connections::find(db, berth)?;
+    db.remove_pack("port-desk")?;
+    pass(
+        "The newsroom's named patterns travel as a pack",
+        pack.sets.len() == 1
+            && pack.sets[0].patterns.len() == 1
+            && pack.sets[0].patterns[0].id == "port-desk.berth-for-donations"
+            && pack.sources == ["Patterns named by the editors of Port Desk"]
+            && imported.author == "Port Desk"
+            && found.iter().filter(|l| l.pattern == "port-desk.berth-for-donations").count() == 2,
+    )
+}
+
+/// Section 3c: lenses cross every domain; a case's questions become its research steps
+/// (packs.md 5).
+fn asked(db: &Desk, berth: i64) -> Run<()> {
+    use newsroom::lenses;
+    let builtin = newsroom::packs::builtin()?;
+    let all_lenses: Vec<_> = lenses::all()?.iter().chain(builtin.iter().flat_map(|p| p.lenses.iter())).cloned().collect();
+    let all_domains: Vec<_> = lenses::domains()?.iter().chain(builtin.iter().flat_map(|p| p.domains.iter())).cloned().collect();
+    let crossing = lenses::crossing(&all_lenses, &all_domains);
+    let added = db.ask_lenses(berth)?;
+    let again = db.ask_lenses(berth)?;
+    let asked: Vec<String> = db.follow_ups(berth)?.into_iter().filter(|f| f.link == 0).map(|f| format!("{}|{}|{}", f.tool, f.argument, f.question)).collect();
+    let want = [
+        "companies|Tern Logistics|Who really owns Tern Logistics?",
+        "filings|Friends of Orrin Marsh beneficial owner|Who controls Friends of Orrin Marsh behind its nonprofits and charities structure?",
+        "donations|Tern Logistics|Whom has Tern Logistics given political money to?",
+        "web|Friends of Orrin Marsh registered address|Which other nonprofits and charities share Friends of Orrin Marsh's owners, address or agent?",
+        "ties|Tern Logistics|Who are Tern Logistics' documented partners, relatives and boards?",
+        "documents|Friends of Orrin Marsh accounts|Where did the money in Friends of Orrin Marsh come from, and where did it go?",
+        "spending|Tern Logistics|What public money has Tern Logistics received?",
+        "web|Friends of Orrin Marsh foreign investor|Is there foreign money behind Friends of Orrin Marsh?",
+    ];
+    if asked != want || crossing != 10390 {
+        eprintln!("crossing {crossing}, added {added}, again {again}\n{}", asked.join("\n"));
+    }
+    pass("Lenses cross every domain, and a case's questions become research steps", crossing == 10390 && added == 8 && again == 0 && asked == want)
+}
+
 /// Section 3c: connections for a case among 100,000 facts are found within the budget
 /// (connections.md 11).
 fn quick() -> Run<()> {
@@ -1170,32 +1313,47 @@ fn quick() -> Run<()> {
 
 /// Section 3a: every pattern with a fixture finds exactly what the fixture expects (patterns.md 8).
 fn patterned() -> Run<()> {
-    use newsroom::memory::Fact;
     use newsroom::patterns;
     for set in patterns::sets()? {
         for pattern in set.patterns.iter().filter(|p| !p.fixture.is_empty()) {
-            let fixture = shared::fixture_json(&pattern.fixture)?;
-            let facts: Vec<Fact> = fixture_facts(&fixture).into_iter().filter(|f| f.modality != "not").collect();
-            let ids = |key: &str| -> Vec<i64> { fixture[key].as_array().map(|a| a.iter().filter_map(Value::as_i64).collect()).unwrap_or_default() };
-            let case_sources = ids("case").into_iter().collect();
-            let board = newsroom::text::distinct(ids("board"));
-            let titles = newsroom::text::distinct(facts.iter().map(|f| f.source)).into_iter().map(|id| (id, format!("source {id}"))).collect();
-            let mut context = connections::context(facts, case_sources, &board, titles, Default::default(), None);
-            let fine: std::collections::HashMap<i64, String> = fixture["fine"]
-                .as_object()
-                .map(|o| o.iter().filter_map(|(k, v)| Some((k.parse::<i64>().ok()?, v.as_str().unwrap_or("").to_string()))).collect())
-                .unwrap_or_default();
-            context.fine = Box::new(move |id| fine.get(&id).cloned().unwrap_or_default());
-            let got = patterns::run(set, pattern, &context)?;
-            let expect = fixture["expect"].as_array().map(Vec::as_slice).unwrap_or(&[]);
-            pass(
-                &format!("Pattern {}", pattern.id),
-                got.len() == expect.len()
-                    && got.iter().zip(expect).all(|(l, e)| l.signature == s(e, "signature") && l.title == s(e, "title") && Some(l.score) == e["score"].as_f64()),
-            )?;
+            matched(set, pattern, &shared::fixture_json(&pattern.fixture)?)?;
+        }
+    }
+    for pack in newsroom::packs::builtin()? {
+        for set in &pack.sets {
+            for pattern in set.patterns.iter().filter(|p| !p.fixture.is_empty()) {
+                let Some(bytes) = pack.files.get(&format!("fixtures/{}", pattern.fixture)) else {
+                    return Err(Stop::Error(format!("Missing fixture {}", pattern.fixture)));
+                };
+                matched(set, pattern, &serde_json::from_slice(bytes).map_err(|e| Stop::Error(e.to_string()))?)?;
+            }
         }
     }
     Ok(())
+}
+
+/// One pattern on its fixture (patterns.md 8).
+fn matched(set: &newsroom::patterns::Set, pattern: &newsroom::patterns::Pattern, fixture: &Value) -> Run<()> {
+    use newsroom::memory::Fact;
+    use newsroom::patterns;
+    let facts: Vec<Fact> = fixture_facts(fixture).into_iter().filter(|f| f.modality != "not").collect();
+    let ids = |key: &str| -> Vec<i64> { fixture[key].as_array().map(|a| a.iter().filter_map(Value::as_i64).collect()).unwrap_or_default() };
+    let case_sources = ids("case").into_iter().collect();
+    let board = newsroom::text::distinct(ids("board"));
+    let titles = newsroom::text::distinct(facts.iter().map(|f| f.source)).into_iter().map(|id| (id, format!("source {id}"))).collect();
+    let mut context = connections::context(facts, case_sources, &board, titles, Default::default(), None);
+    let fine: std::collections::HashMap<i64, String> = fixture["fine"]
+        .as_object()
+        .map(|o| o.iter().filter_map(|(k, v)| Some((k.parse::<i64>().ok()?, v.as_str().unwrap_or("").to_string()))).collect())
+        .unwrap_or_default();
+    context.fine = Box::new(move |id| fine.get(&id).cloned().unwrap_or_default());
+    let got = patterns::run(set, pattern, &context)?;
+    let expect = fixture["expect"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+    pass(
+        &format!("Pattern {}", pattern.id),
+        got.len() == expect.len()
+            && got.iter().zip(expect).all(|(l, e)| l.signature == s(e, "signature") && l.title == s(e, "title") && Some(l.score) == e["score"].as_f64()),
+    )
 }
 
 /// Check 37's assertions on an evidence pack.

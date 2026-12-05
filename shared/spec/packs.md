@@ -78,8 +78,8 @@ and differs between engines).
    cannot name a code breaker. Every breaker id starts with `<id>.` and is not used twice in the
    pack (patterns and breakers share the ids). For each, `fixtures/breakers/<breaker id>.json` is
    asked for and kept when found.
-6. `domains`, then `lenses` (§5), with every id starting with `<id>.`.
-7. `name`, `version`, `author` and `about` must be text, not empty after trimming.
+6. `name`, `version`, `author` and `about` must be text, not empty after trimming.
+7. `domains`, then `lenses` (§5), with every id starting with `<id>.`.
 
 Anything else that cannot be read (a pattern the engine cannot parse, a missing field) also
 refuses the pack. Which rule is found broken first, when a pack breaks several, decides only the message.
