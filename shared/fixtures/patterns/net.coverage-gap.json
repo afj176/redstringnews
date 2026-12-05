@@ -1,0 +1,110 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Tor Vance",
+      "subjectKind": "person",
+      "relation": "met_with",
+      "object": 2,
+      "objectName": "Una Bell",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Tor Vance met with Una Bell."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Tor Vance",
+      "subjectKind": "person",
+      "relation": "met_with",
+      "object": 2,
+      "objectName": "Una Bell",
+      "objectKind": "person",
+      "date": "",
+      "source": 2,
+      "quote": "Tor Vance met with Una Bell."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Tor Vance",
+      "subjectKind": "person",
+      "relation": "met_with",
+      "object": 2,
+      "objectName": "Una Bell",
+      "objectKind": "person",
+      "date": "",
+      "source": 3,
+      "quote": "Tor Vance met with Una Bell."
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "Tor Vance",
+      "subjectKind": "person",
+      "relation": "met_with",
+      "object": 2,
+      "objectName": "Una Bell",
+      "objectKind": "person",
+      "date": "",
+      "source": 4,
+      "quote": "Tor Vance met with Una Bell."
+    },
+    {
+      "id": 5,
+      "subject": 1,
+      "subjectName": "Tor Vance",
+      "subjectKind": "person",
+      "relation": "met_with",
+      "object": 2,
+      "objectName": "Una Bell",
+      "objectKind": "person",
+      "date": "",
+      "source": 5,
+      "quote": "Tor Vance met with Una Bell."
+    },
+    {
+      "id": 6,
+      "subject": 2,
+      "subjectName": "Una Bell",
+      "subjectKind": "person",
+      "relation": "paid",
+      "object": 3,
+      "objectName": "Vend One",
+      "objectKind": "organization",
+      "date": "",
+      "source": 6,
+      "quote": "Una Bell paid Vend One."
+    },
+    {
+      "id": 7,
+      "subject": 2,
+      "subjectName": "Una Bell",
+      "subjectKind": "person",
+      "relation": "paid",
+      "object": 4,
+      "objectName": "Vend Two",
+      "objectKind": "organization",
+      "date": "",
+      "source": 7,
+      "quote": "Una Bell paid Vend Two."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:net.coverage-gap:1"
+  ],
+  "expect": [
+    {
+      "signature": "chain:net.coverage-gap:1",
+      "title": "Tor Vance is in 5 sources, which say only 1 thing about it",
+      "score": 0.5
+    }
+  ]
+}

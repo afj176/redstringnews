@@ -280,6 +280,7 @@ Every reader must treat a missing file as "not set", as Windows does.
 | `case_sources` | Sources a case drew on. |
 | `links` | Connection-finder findings per case. `facts` = JSON array of fact ids (`[1,2,3]`). `status` ∈ `new`, `accepted`, `dismissed`. `pattern` the pattern id; `strength`, `confidence` 0–1; `support` and `against` the lines for and against, joined by `\n` (against lines are `{breaker id}\t{text}`); `reason` a dismissal reason key or `''` (`breakers.md`). |
 | `followups` | `status` ∈ `open`, `done`. |
+| `named_patterns` | Patterns editors named (`generate.md` §3). `name` the pattern's name (`named.{slug}`), unique; `pattern` its JSON; `link` the link it was made from. |
 | `source_info` | `confidential` 0/1, `origin` (absolute import path), `sha256` (lowercase hex of the imported file). |
 | `collections`, `collection_items` | Item `kind` ∈ `source`, `passage`, `fact`, `party`, `link`. `ref` = id. |
 | `watches` | Watched searches. `seen` = the highest `articles.id` when last looked at. |
@@ -830,6 +831,8 @@ Otherwise one transaction:
 | `SaveLinks(case, found) → new links` | See below. |
 | `JudgeLink(id, status, reason = "")` | `UPDATE links SET status=?,reason=? WHERE id=?`. The status is `accepted` or `dismissed`, anything else becomes `new`. The reason is kept only with `dismissed` and only when it is a key of `shared/breakers/editors.json` `reasons`; otherwise `''`. |
 | `Rulings()` | `SELECT pattern,status,reason,facts,against FROM links WHERE status IN ('accepted','dismissed') ORDER BY id`; `against` becomes the breaker ids (the part of each line before the tab). |
+| `NamePattern(link, name) → id` | `generate.md` §3: the link's facts (`FactsByIds`, in the link's order, the case's own sources first) through `Patterns.Generalise`; `""` when there is no link or pattern, or when `SELECT id FROM named_patterns WHERE name=?` finds the name; else `INSERT INTO named_patterns(name,pattern,link) VALUES(?,?,?)` with the pattern's JSON, and its id is returned. |
+| `NamedPatterns()` | `SELECT pattern FROM named_patterns ORDER BY id`, each parsed as a JSON object. |
 
 `SaveLinks(case, found)`:
 

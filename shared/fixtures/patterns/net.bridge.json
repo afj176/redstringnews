@@ -1,0 +1,98 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Ann Hale",
+      "subjectKind": "person",
+      "relation": "leads",
+      "object": 2,
+      "objectName": "Cove Ltd",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Ann Hale leads or led Cove Ltd."
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Ben Ruiz",
+      "subjectKind": "person",
+      "relation": "leads",
+      "object": 4,
+      "objectName": "Dock Co",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Ben Ruiz leads or led Dock Co."
+    },
+    {
+      "id": 3,
+      "subject": 5,
+      "subjectName": "Quill Partners",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 1,
+      "objectName": "Ann Hale",
+      "objectKind": "person",
+      "date": "",
+      "source": 3,
+      "quote": "Quill Partners paid Ann Hale."
+    },
+    {
+      "id": 4,
+      "subject": 5,
+      "subjectName": "Quill Partners",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 3,
+      "objectName": "Ben Ruiz",
+      "objectKind": "person",
+      "date": "",
+      "source": 4,
+      "quote": "Quill Partners paid Ben Ruiz."
+    },
+    {
+      "id": 5,
+      "subject": 6,
+      "subjectName": "Rook Advisers",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 1,
+      "objectName": "Ann Hale",
+      "objectKind": "person",
+      "date": "",
+      "source": 5,
+      "quote": "Rook Advisers paid Ann Hale."
+    },
+    {
+      "id": 6,
+      "subject": 6,
+      "subjectName": "Rook Advisers",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Cove Ltd",
+      "objectKind": "organization",
+      "date": "",
+      "source": 6,
+      "quote": "Rook Advisers paid Cove Ltd."
+    }
+  ],
+  "case": [
+    1,
+    2
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:net.bridge:5"
+  ],
+  "expect": [
+    {
+      "signature": "chain:net.bridge:5",
+      "title": "Quill Partners, outside the case, alone joins Ann Hale and Ben Ruiz",
+      "score": 1
+    }
+  ]
+}

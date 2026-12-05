@@ -1,0 +1,209 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Member A",
+      "subjectKind": "person",
+      "relation": "associate_of",
+      "object": 2,
+      "objectName": "Member B",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Member A is an associate of Member B."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Member A",
+      "subjectKind": "person",
+      "relation": "associate_of",
+      "object": 3,
+      "objectName": "Member C",
+      "objectKind": "person",
+      "date": "",
+      "source": 2,
+      "quote": "Member A is an associate of Member C."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Member A",
+      "subjectKind": "person",
+      "relation": "associate_of",
+      "object": 4,
+      "objectName": "Member D",
+      "objectKind": "person",
+      "date": "",
+      "source": 3,
+      "quote": "Member A is an associate of Member D."
+    },
+    {
+      "id": 4,
+      "subject": 2,
+      "subjectName": "Member B",
+      "subjectKind": "person",
+      "relation": "associate_of",
+      "object": 3,
+      "objectName": "Member C",
+      "objectKind": "person",
+      "date": "",
+      "source": 4,
+      "quote": "Member B is an associate of Member C."
+    },
+    {
+      "id": 5,
+      "subject": 2,
+      "subjectName": "Member B",
+      "subjectKind": "person",
+      "relation": "associate_of",
+      "object": 4,
+      "objectName": "Member D",
+      "objectKind": "person",
+      "date": "",
+      "source": 5,
+      "quote": "Member B is an associate of Member D."
+    },
+    {
+      "id": 6,
+      "subject": 3,
+      "subjectName": "Member C",
+      "subjectKind": "person",
+      "relation": "associate_of",
+      "object": 4,
+      "objectName": "Member D",
+      "objectKind": "person",
+      "date": "",
+      "source": 6,
+      "quote": "Member C is an associate of Member D."
+    },
+    {
+      "id": 7,
+      "subject": 5,
+      "subjectName": "Member E",
+      "subjectKind": "person",
+      "relation": "associate_of",
+      "object": 6,
+      "objectName": "Member F",
+      "objectKind": "person",
+      "date": "",
+      "source": 7,
+      "quote": "Member E is an associate of Member F."
+    },
+    {
+      "id": 8,
+      "subject": 5,
+      "subjectName": "Member E",
+      "subjectKind": "person",
+      "relation": "associate_of",
+      "object": 7,
+      "objectName": "Member G",
+      "objectKind": "person",
+      "date": "",
+      "source": 8,
+      "quote": "Member E is an associate of Member G."
+    },
+    {
+      "id": 9,
+      "subject": 5,
+      "subjectName": "Member E",
+      "subjectKind": "person",
+      "relation": "associate_of",
+      "object": 8,
+      "objectName": "Member H",
+      "objectKind": "person",
+      "date": "",
+      "source": 9,
+      "quote": "Member E is an associate of Member H."
+    },
+    {
+      "id": 10,
+      "subject": 6,
+      "subjectName": "Member F",
+      "subjectKind": "person",
+      "relation": "associate_of",
+      "object": 7,
+      "objectName": "Member G",
+      "objectKind": "person",
+      "date": "",
+      "source": 10,
+      "quote": "Member F is an associate of Member G."
+    },
+    {
+      "id": 11,
+      "subject": 6,
+      "subjectName": "Member F",
+      "subjectKind": "person",
+      "relation": "associate_of",
+      "object": 8,
+      "objectName": "Member H",
+      "objectKind": "person",
+      "date": "",
+      "source": 11,
+      "quote": "Member F is an associate of Member H."
+    },
+    {
+      "id": 12,
+      "subject": 7,
+      "subjectName": "Member G",
+      "subjectKind": "person",
+      "relation": "associate_of",
+      "object": 8,
+      "objectName": "Member H",
+      "objectKind": "person",
+      "date": "",
+      "source": 12,
+      "quote": "Member G is an associate of Member H."
+    },
+    {
+      "id": 13,
+      "subject": 9,
+      "subjectName": "Vic Rowe",
+      "subjectKind": "person",
+      "relation": "met_with",
+      "object": 1,
+      "objectName": "Member A",
+      "objectKind": "person",
+      "date": "",
+      "source": 13,
+      "quote": "Vic Rowe met with Member A."
+    },
+    {
+      "id": 14,
+      "subject": 9,
+      "subjectName": "Vic Rowe",
+      "subjectKind": "person",
+      "relation": "met_with",
+      "object": 5,
+      "objectName": "Member E",
+      "objectKind": "person",
+      "date": "",
+      "source": 14,
+      "quote": "Vic Rowe met with Member E."
+    }
+  ],
+  "case": [
+    1,
+    7,
+    13
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:net.community:5",
+    "chain:net.community:9"
+  ],
+  "expect": [
+    {
+      "signature": "chain:net.community:5",
+      "title": "Member E moves between 2 groups in the case",
+      "score": 0.6
+    },
+    {
+      "signature": "chain:net.community:9",
+      "title": "Vic Rowe moves between 2 groups in the case",
+      "score": 0.6
+    }
+  ]
+}

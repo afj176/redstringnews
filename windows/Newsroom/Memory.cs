@@ -117,6 +117,7 @@ public sealed partial class Desk
             CREATE INDEX IF NOT EXISTS mentions_value ON mentions(kind,value);
             CREATE TABLE IF NOT EXISTS mentions_read(source INTEGER PRIMARY KEY);
             CREATE TABLE IF NOT EXISTS followups(id INTEGER PRIMARY KEY,case_id INTEGER NOT NULL,link INTEGER NOT NULL DEFAULT 0,question TEXT NOT NULL,tool TEXT NOT NULL,argument TEXT NOT NULL,status TEXT DEFAULT 'open',result TEXT DEFAULT '',UNIQUE(case_id,question));
+            CREATE TABLE IF NOT EXISTS named_patterns(id INTEGER PRIMARY KEY,name TEXT UNIQUE NOT NULL,pattern TEXT NOT NULL,link INTEGER NOT NULL DEFAULT 0,created TEXT DEFAULT CURRENT_TIMESTAMP);
             """
         );
         // Facts and parties gained the source's wording, modality, qualifiers and finer kinds;
@@ -746,6 +747,32 @@ public sealed partial class Desk
         var s = status is "accepted" or "dismissed" ? status : "new";
         Exec("UPDATE links SET status=$p1,reason=$p2 WHERE id=$p0", id, s, s == "dismissed" && Breakers.Reasons.ContainsKey(reason) ? reason : "");
     }
+
+    /// <summary>
+    /// An editor names a link's shape: its facts become a pattern of the newsroom's own library,
+    /// which every later search runs first (generate.md 3). Returns the pattern's id, or "" when
+    /// there is no such link, the name has no letters or digits, or the name is taken.
+    /// </summary>
+    public string NamePattern(long linkId, string name)
+    {
+        if (LinkById(linkId) is not { } link)
+            return "";
+        var byId = FactsByIds(link.Facts).ToDictionary(f => f.Id);
+        var facts = link.Facts.Where(byId.ContainsKey).Select(id => byId[id]).ToList();
+        var inCase = CaseSources(link.Case).ToHashSet();
+        facts = facts.Where(f => inCase.Contains(f.Source)).Concat(facts.Where(f => !inCase.Contains(f.Source))).ToList();
+        if (Patterns.Generalise(name, facts) is not { } pattern)
+            return "";
+        var slug = pattern["name"]!.ToString();
+        if (Read("SELECT id FROM named_patterns WHERE name=$p0", r => r.GetInt64(0), slug).Count > 0)
+            return "";
+        Exec("INSERT INTO named_patterns(name,pattern,link) VALUES($p0,$p1,$p2)", slug, pattern.ToJsonString(), linkId);
+        return pattern["id"]!.ToString();
+    }
+
+    /// <summary>The patterns editors have named, oldest first.</summary>
+    public List<System.Text.Json.Nodes.JsonObject> NamedPatterns() =>
+        Read("SELECT pattern FROM named_patterns ORDER BY id", r => System.Text.Json.Nodes.JsonNode.Parse(r.GetString(0))!.AsObject());
 
     /// <summary>Every link an editor accepted or dismissed, in any case, oldest first.</summary>
     public List<Breakers.Ruling> Rulings() =>

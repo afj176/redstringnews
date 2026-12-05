@@ -1,0 +1,190 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Member P1",
+      "subjectKind": "person",
+      "relation": "associate_of",
+      "object": 2,
+      "objectName": "Member P2",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Member P1 is an associate of Member P2."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Member P1",
+      "subjectKind": "person",
+      "relation": "associate_of",
+      "object": 3,
+      "objectName": "Member P3",
+      "objectKind": "person",
+      "date": "",
+      "source": 2,
+      "quote": "Member P1 is an associate of Member P3."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Member P1",
+      "subjectKind": "person",
+      "relation": "associate_of",
+      "object": 4,
+      "objectName": "Member P4",
+      "objectKind": "person",
+      "date": "",
+      "source": 3,
+      "quote": "Member P1 is an associate of Member P4."
+    },
+    {
+      "id": 4,
+      "subject": 2,
+      "subjectName": "Member P2",
+      "subjectKind": "person",
+      "relation": "associate_of",
+      "object": 3,
+      "objectName": "Member P3",
+      "objectKind": "person",
+      "date": "",
+      "source": 4,
+      "quote": "Member P2 is an associate of Member P3."
+    },
+    {
+      "id": 5,
+      "subject": 2,
+      "subjectName": "Member P2",
+      "subjectKind": "person",
+      "relation": "associate_of",
+      "object": 4,
+      "objectName": "Member P4",
+      "objectKind": "person",
+      "date": "",
+      "source": 5,
+      "quote": "Member P2 is an associate of Member P4."
+    },
+    {
+      "id": 6,
+      "subject": 3,
+      "subjectName": "Member P3",
+      "subjectKind": "person",
+      "relation": "associate_of",
+      "object": 4,
+      "objectName": "Member P4",
+      "objectKind": "person",
+      "date": "",
+      "source": 6,
+      "quote": "Member P3 is an associate of Member P4."
+    },
+    {
+      "id": 7,
+      "subject": 5,
+      "subjectName": "Member Q5",
+      "subjectKind": "person",
+      "relation": "associate_of",
+      "object": 6,
+      "objectName": "Member Q6",
+      "objectKind": "person",
+      "date": "",
+      "source": 7,
+      "quote": "Member Q5 is an associate of Member Q6."
+    },
+    {
+      "id": 8,
+      "subject": 5,
+      "subjectName": "Member Q5",
+      "subjectKind": "person",
+      "relation": "associate_of",
+      "object": 7,
+      "objectName": "Member Q7",
+      "objectKind": "person",
+      "date": "",
+      "source": 8,
+      "quote": "Member Q5 is an associate of Member Q7."
+    },
+    {
+      "id": 9,
+      "subject": 5,
+      "subjectName": "Member Q5",
+      "subjectKind": "person",
+      "relation": "associate_of",
+      "object": 8,
+      "objectName": "Member Q8",
+      "objectKind": "person",
+      "date": "",
+      "source": 9,
+      "quote": "Member Q5 is an associate of Member Q8."
+    },
+    {
+      "id": 10,
+      "subject": 6,
+      "subjectName": "Member Q6",
+      "subjectKind": "person",
+      "relation": "associate_of",
+      "object": 7,
+      "objectName": "Member Q7",
+      "objectKind": "person",
+      "date": "",
+      "source": 10,
+      "quote": "Member Q6 is an associate of Member Q7."
+    },
+    {
+      "id": 11,
+      "subject": 6,
+      "subjectName": "Member Q6",
+      "subjectKind": "person",
+      "relation": "associate_of",
+      "object": 8,
+      "objectName": "Member Q8",
+      "objectKind": "person",
+      "date": "",
+      "source": 11,
+      "quote": "Member Q6 is an associate of Member Q8."
+    },
+    {
+      "id": 12,
+      "subject": 7,
+      "subjectName": "Member Q7",
+      "subjectKind": "person",
+      "relation": "associate_of",
+      "object": 8,
+      "objectName": "Member Q8",
+      "objectKind": "person",
+      "date": "",
+      "source": 12,
+      "quote": "Member Q7 is an associate of Member Q8."
+    },
+    {
+      "id": 13,
+      "subject": 4,
+      "subjectName": "Member P4",
+      "subjectKind": "person",
+      "relation": "met_with",
+      "object": 8,
+      "objectName": "Member Q8",
+      "objectKind": "person",
+      "date": "",
+      "source": 13,
+      "quote": "Member P4 met with Member Q8."
+    }
+  ],
+  "case": [
+    1,
+    7,
+    13
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:net.homophily-break:4-8"
+  ],
+  "expect": [
+    {
+      "signature": "chain:net.homophily-break:4-8",
+      "title": "Member P4 and Member Q8 are tied, though their groups otherwise never mix",
+      "score": 0.774
+    }
+  ]
+}

@@ -30,6 +30,37 @@ public static class Breakers
             all.GroupBy(f => (f.Subject, f.Relation, f.Object, f.Value)).ToDictionary(g => g.Key, g => g.ToList());
 
         public Source SourceOf(long id) => Sources.GetValueOrDefault(id) ?? new(id, "source " + id, "", "", false);
+
+        Dictionary<long, List<Fact>>? touching;
+        Dictionary<long, int>? perSource;
+
+        /// <summary>The facts naming the party as subject or object, in the order of <see cref="All"/>.</summary>
+        public List<Fact> Touching(long party)
+        {
+            if (touching == null)
+            {
+                touching = [];
+                foreach (var f in All)
+                {
+                    (touching.TryGetValue(f.Subject, out var a) ? a : touching[f.Subject] = []).Add(f);
+                    if (f.Object > 0 && f.Object != f.Subject)
+                        (touching.TryGetValue(f.Object, out var b) ? b : touching[f.Object] = []).Add(f);
+                }
+            }
+            return touching.GetValueOrDefault(party) ?? [];
+        }
+
+        /// <summary>How many facts come from the source.</summary>
+        public int FactsFrom(long source)
+        {
+            if (perSource == null)
+            {
+                perSource = [];
+                foreach (var f in All)
+                    perSource[f.Source] = perSource.GetValueOrDefault(f.Source) + 1;
+            }
+            return perSource.GetValueOrDefault(source);
+        }
     }
 
     public static readonly IReadOnlyList<Breaker> All;
@@ -166,8 +197,8 @@ public static class Breakers
             {
                 var first = facts[0];
                 var kind = first.SubjectKind;
-                var total = c.Graph.Facts.Where(f => f.SubjectKind == kind).Select(f => f.Subject).Distinct().Count();
-                var users = c.Graph.Facts.Where(f => f.SubjectKind == kind && f.Relation == first.Relation).Select(f => f.Subject).Distinct().Count();
+                var total = c.Subjects(kind, "");
+                var users = c.Subjects(kind, first.Relation);
                 if (users >= Num("min", 5) && users >= Num("share", 0.3) * total)
                     lines.Add(Fill(b.Text, ("count", users.ToString()), ("total", total.ToString()), ("party", first.SubjectName), ("phrase", Facts.Phrase(first.Relation))));
                 break;
@@ -188,7 +219,7 @@ public static class Breakers
             case "net.size-artifact":
                 if (sourceIds.Count == 1)
                 {
-                    var count = e.All.Count(f => f.Source == sourceIds[0]);
+                    var count = e.FactsFrom(sourceIds[0]);
                     if (count >= Num("facts", 25))
                         lines.Add(Fill(b.Text, ("source", e.SourceOf(sourceIds[0]).Title), ("count", count.ToString())));
                 }
@@ -237,7 +268,7 @@ public static class Breakers
                     for (int j = i + 1; j < parties.Count; j++)
                     {
                         var (a, z) = (parties[i].Id, parties[j].Id);
-                        var ties = e.All.Where(f => !own.Contains(f.Id) && f.Modality != "not" && circleTies.Contains(f.Relation)
+                        var ties = e.Touching(a).Where(f => !own.Contains(f.Id) && f.Modality != "not" && circleTies.Contains(f.Relation)
                             && ((f.Subject == a && f.Object == z) || (f.Subject == z && f.Object == a))).ToList();
                         if (ties.Count == 0)
                             continue;

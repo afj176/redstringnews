@@ -1,0 +1,158 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Ann Hale",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 2,
+      "objectName": "Bay Trust",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Ann Hale works or worked for Bay Trust."
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Cora Lind",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 2,
+      "objectName": "Bay Trust",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Cora Lind works or worked for Bay Trust."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Ann Hale",
+      "subjectKind": "person",
+      "relation": "related_to",
+      "object": 3,
+      "objectName": "Cora Lind",
+      "objectKind": "person",
+      "date": "",
+      "source": 3,
+      "quote": "Ann Hale is family of Cora Lind."
+    },
+    {
+      "id": 4,
+      "subject": 6,
+      "subjectName": "Eli Ford",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 5,
+      "objectName": "Dune Works",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Eli Ford works or worked for Dune Works."
+    },
+    {
+      "id": 5,
+      "subject": 7,
+      "subjectName": "Yara Pell",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 5,
+      "objectName": "Dune Works",
+      "objectKind": "organization",
+      "date": "",
+      "source": 5,
+      "quote": "Yara Pell works or worked for Dune Works."
+    },
+    {
+      "id": 6,
+      "subject": 7,
+      "subjectName": "Yara Pell",
+      "subjectKind": "person",
+      "relation": "related_to",
+      "object": 6,
+      "objectName": "Eli Ford",
+      "objectKind": "person",
+      "date": "",
+      "source": 6,
+      "quote": "Yara Pell is family of Eli Ford."
+    },
+    {
+      "id": 7,
+      "subject": 4,
+      "subjectName": "Kit Moss",
+      "subjectKind": "person",
+      "relation": "associate_of",
+      "object": 1,
+      "objectName": "Ann Hale",
+      "objectKind": "person",
+      "date": "",
+      "source": 7,
+      "quote": "Kit Moss is an associate of Ann Hale."
+    },
+    {
+      "id": 8,
+      "subject": 4,
+      "subjectName": "Kit Moss",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 2,
+      "objectName": "Bay Trust",
+      "objectKind": "organization",
+      "date": "",
+      "source": 8,
+      "quote": "Kit Moss works or worked for Bay Trust."
+    },
+    {
+      "id": 9,
+      "subject": 4,
+      "subjectName": "Kit Moss",
+      "subjectKind": "person",
+      "relation": "leads",
+      "object": 5,
+      "objectName": "Dune Works",
+      "objectKind": "organization",
+      "date": "",
+      "source": 9,
+      "quote": "Kit Moss leads or led Dune Works."
+    },
+    {
+      "id": 10,
+      "subject": 4,
+      "subjectName": "Kit Moss",
+      "subjectKind": "person",
+      "relation": "associate_of",
+      "object": 6,
+      "objectName": "Eli Ford",
+      "objectKind": "person",
+      "date": "",
+      "source": 10,
+      "quote": "Kit Moss is an associate of Eli Ford."
+    }
+  ],
+  "case": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:net.cut-point:4"
+  ],
+  "expect": [
+    {
+      "signature": "chain:net.cut-point:4",
+      "title": "Without Kit Moss, the case's parties fall into 2 separate groups",
+      "score": 0.387
+    }
+  ]
+}

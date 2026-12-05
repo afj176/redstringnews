@@ -1,0 +1,202 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 3,
+      "subjectName": "Trade Agency",
+      "subjectKind": "organization",
+      "relation": "investigated",
+      "object": 1,
+      "objectName": "Kel Freight",
+      "objectKind": "organization",
+      "date": "2018",
+      "source": 1,
+      "quote": "Trade Agency investigated Kel Freight."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Kel Freight",
+      "subjectKind": "organization",
+      "relation": "contracted_with",
+      "object": 4,
+      "objectName": "Client 1",
+      "objectKind": "organization",
+      "date": "2015",
+      "source": 2,
+      "quote": "Kel Freight had a contract with Client 1."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Kel Freight",
+      "subjectKind": "organization",
+      "relation": "contracted_with",
+      "object": 5,
+      "objectName": "Client 2",
+      "objectKind": "organization",
+      "date": "2016",
+      "source": 3,
+      "quote": "Kel Freight had a contract with Client 2."
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "Kel Freight",
+      "subjectKind": "organization",
+      "relation": "contracted_with",
+      "object": 6,
+      "objectName": "Client 3",
+      "objectKind": "organization",
+      "date": "2016",
+      "source": 4,
+      "quote": "Kel Freight had a contract with Client 3."
+    },
+    {
+      "id": 5,
+      "subject": 1,
+      "subjectName": "Kel Freight",
+      "subjectKind": "organization",
+      "relation": "contracted_with",
+      "object": 7,
+      "objectName": "Client 4",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 5,
+      "quote": "Kel Freight had a contract with Client 4."
+    },
+    {
+      "id": 6,
+      "subject": 1,
+      "subjectName": "Kel Freight",
+      "subjectKind": "organization",
+      "relation": "contracted_with",
+      "object": 8,
+      "objectName": "Client 5",
+      "objectKind": "organization",
+      "date": "2020",
+      "source": 6,
+      "quote": "Kel Freight had a contract with Client 5."
+    },
+    {
+      "id": 7,
+      "subject": 1,
+      "subjectName": "Kel Freight",
+      "subjectKind": "organization",
+      "relation": "contracted_with",
+      "object": 9,
+      "objectName": "Client 6",
+      "objectKind": "organization",
+      "date": "2020",
+      "source": 7,
+      "quote": "Kel Freight had a contract with Client 6."
+    },
+    {
+      "id": 8,
+      "subject": 3,
+      "subjectName": "Trade Agency",
+      "subjectKind": "organization",
+      "relation": "investigated",
+      "object": 2,
+      "objectName": "Lark Haul",
+      "objectKind": "organization",
+      "date": "2018",
+      "source": 8,
+      "quote": "Trade Agency investigated Lark Haul."
+    },
+    {
+      "id": 9,
+      "subject": 2,
+      "subjectName": "Lark Haul",
+      "subjectKind": "organization",
+      "relation": "contracted_with",
+      "object": 4,
+      "objectName": "Client 1",
+      "objectKind": "organization",
+      "date": "2015",
+      "source": 9,
+      "quote": "Lark Haul had a contract with Client 1."
+    },
+    {
+      "id": 10,
+      "subject": 2,
+      "subjectName": "Lark Haul",
+      "subjectKind": "organization",
+      "relation": "contracted_with",
+      "object": 5,
+      "objectName": "Client 2",
+      "objectKind": "organization",
+      "date": "2016",
+      "source": 10,
+      "quote": "Lark Haul had a contract with Client 2."
+    },
+    {
+      "id": 11,
+      "subject": 2,
+      "subjectName": "Lark Haul",
+      "subjectKind": "organization",
+      "relation": "contracted_with",
+      "object": 6,
+      "objectName": "Client 3",
+      "objectKind": "organization",
+      "date": "2016",
+      "source": 11,
+      "quote": "Lark Haul had a contract with Client 3."
+    },
+    {
+      "id": 12,
+      "subject": 2,
+      "subjectName": "Lark Haul",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 4,
+      "objectName": "Client 1",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 12,
+      "quote": "Lark Haul paid Client 1."
+    },
+    {
+      "id": 13,
+      "subject": 2,
+      "subjectName": "Lark Haul",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 5,
+      "objectName": "Client 2",
+      "objectKind": "organization",
+      "date": "2020",
+      "source": 13,
+      "quote": "Lark Haul paid Client 2."
+    },
+    {
+      "id": 14,
+      "subject": 2,
+      "subjectName": "Lark Haul",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 6,
+      "objectName": "Client 3",
+      "objectKind": "organization",
+      "date": "2020",
+      "source": 14,
+      "quote": "Lark Haul paid Client 3."
+    }
+  ],
+  "case": [
+    1,
+    8
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:net.ego-change:1"
+  ],
+  "expect": [
+    {
+      "signature": "chain:net.ego-change:1",
+      "title": "Kel Freight's ties changed after Trade Agency investigated Kel Freight (2018): 3 parties before, 3 after, 0 in both",
+      "score": 1
+    }
+  ]
+}

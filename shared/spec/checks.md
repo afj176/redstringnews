@@ -31,7 +31,7 @@ Contents
    plain ASCII; the apostrophe in check 29 is U+0027). In offline mode nothing else is printed to
    standard output. Output is UTF-8.
 4. **Order.** Checks run and print in the order of section 3. Checks 1-57 always run first; then the
-   pattern checks of section 3a, the breaker checks of 3b and the three checks of 3c; then any
+   pattern checks of section 3a, the breaker checks of 3b and the six checks of 3c; then any
    live modes requested on the command line (section 4), in the fixed order given there; then
    check 58 (`Persistent archive`) last. `--trial`, `--advisor`, and `--pictures … --rest-wikidata`
    end the run early, so check 58 is not run in those modes.
@@ -721,8 +721,9 @@ fixture's `expect` exactly (count, and in order signature, title and score). Its
 - `Pattern timing.revolving-door`
 - `Pattern elsewhere.other-sources`
 
-and go on with every pattern of the seed library (phase 4), file by file in index order, about 200
-lines in all. The list is the pattern files themselves; no port lists them in code.
+and go on with every pattern of the seed library (phase 4), file by file in index order, then the
+13 network measures (`Pattern net.cut-point` … `Pattern net.coverage-gap`) and `Pattern
+shape.unusual` (phase 5), 216 lines in all. The list is the pattern files themselves; no port lists them in code.
 
 Checks 26-29 run through the same engine: `Connections.Find` is every set of
 `shared/patterns/index.json` run on the case (`patterns.md` §1).
@@ -777,6 +778,48 @@ No desk. `sets` = 24 lists of links, list `i` holding links with signatures `s{i
 
 - `kept` has 60 links; their signatures in order are, for each list `i` from 0 to 23, `s{i}:0` …
   up to `s{i}:{n-1}`, with `n` = 1 for list 1, 3 for lists 0 and 2 to 13, and 2 for lists 14 to 23.
+
+#### `An unusual shape is found without a pattern for it`
+
+No desk. The facts, case and board of `shared/fixtures/patterns/shape.unusual.json` (source titles
+`source {id}`, no finer kinds); `sets = Connections.RunSets(<every set of the index>, context)`
+without breakers.
+
+- the index's last set is one pattern with operator `shape`;
+- the last list's first link has the facts 1, 2 and 3 (in any order);
+- no link of any other list holds all of 1, 2 and 3.
+
+#### `An editor names a shape, and the library runs it first`
+
+On the "Port berth" case of the checks above: `link` = the first of `db.Links(case)` with pattern
+`timing.money-then-favor`; `id = db.NamePattern(link.Id, "Berth for {donations}!")`;
+`taken = db.NamePattern(link.Id, "berth for donations")`; `empty = db.NamePattern(link.Id, " !! ")`;
+`found = Connections.Find(db, case)`.
+
+- `id` is `named.berth-for-donations`; `taken` and `empty` are `""`; `db.NamedPatterns()` has 1;
+- `found`'s first link has pattern `id`, kind `chain`, the same facts as `link` (in any order) and
+  a title starting `Berth for donations!: Tern Logistics donated to Friends of Orrin Marsh; Port
+  Council had a contract with Tern Logistics`;
+- exactly 2 links of `found` have pattern `id` (the grant's donation and the column's).
+
+#### `Connections among 100,000 facts are found in under 5 seconds`
+
+No desk. Facts made by a generator every port writes the same way: `x` an unsigned 64-bit number,
+first 1; `R(m)`: `x = x × 6364136223846793005 + 1442695040888963407` (wrapping), then
+`(x >> 33) mod m`. With 20,000 parties, for `i` from 1 to 100,000, in this order: `s = 1 +
+R(R(20000) + 1)`; `o = 1 + R(20000)`, and `o = s mod 20000 + 1` when it equals `s`; the relation
+`Facts.Common[R(29)]`; the year `2005 + R(18)`; the month `1 + R(12)`. The fact has id `i`, subject
+`s` named `Party {s}`, object `o` named `Party {o}`, kinds `person, organization, person,
+organization, organization, place, thing` by id mod 7, no value, date `{year}-{month, 2 digits}`,
+source `1 + (i − 1) / 4` (integer division), quote `q`, status `record` when `i` is a multiple of
+3 and `found` otherwise, origin `model`, modality `stated`.
+
+Timed from here: the context of those facts with case sources 1 to 10 and no board (source titles
+`source {id}`), evidence of every fact with source `{id, "source {id}", "", "", false}`, no finer
+kinds and no rulings; `kept = Connections.Capped(Connections.RunSets(<every set of the index>,
+context))`.
+
+- `kept` is not empty, and the time is under 5 seconds.
 
 ### 58. `Persistent archive`
 

@@ -331,7 +331,9 @@
    ],
    "where": [
     "b after a",
+    "within-days(a, b, 14)",
     "c after b",
+    "within-days(a, c, 14)",
     "d after c",
     "within-days(a, d, 14)"
    ],

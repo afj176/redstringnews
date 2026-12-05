@@ -1,0 +1,117 @@
+{
+ "kind": "chain",
+ "limit": 8,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "net.cut-point",
+   "why": "The case hangs together through this party. Find out what it does for each side.",
+   "operator": "network",
+   "measure": "cut-point",
+   "min": 2,
+   "fixture": "patterns/net.cut-point.json"
+  },
+  {
+   "id": "net.bridge",
+   "why": "A broker outside the case is the only thing joining these parties. Brokers are worth a call.",
+   "operator": "network",
+   "measure": "bridge",
+   "min": 1,
+   "fixture": "patterns/net.bridge.json"
+  },
+  {
+   "id": "net.clique",
+   "why": "An inner circle: everyone here is tied to everyone else. Ask who joined last, and who is left out.",
+   "operator": "network",
+   "measure": "clique",
+   "size": 4,
+   "fixture": "patterns/net.clique.json"
+  },
+  {
+   "id": "net.star-of-shells",
+   "why": "Many thin organizations around one party can be a shell network; they can also be ordinary subsidiaries. Check the registers.",
+   "operator": "network",
+   "measure": "star-of-shells",
+   "min": 4,
+   "thin": 3,
+   "fixture": "patterns/net.star-of-shells.json"
+  },
+  {
+   "id": "net.hub-new",
+   "why": "A rising player: most of what is known about it is recent. Ask what changed.",
+   "operator": "network",
+   "measure": "hub-new",
+   "min": 5,
+   "ratio": 3,
+   "fixture": "patterns/net.hub-new.json"
+  },
+  {
+   "id": "net.mirror",
+   "why": "The same moves in the same order with different partners can be a repeated playbook, or a common process. Compare the two.",
+   "operator": "network",
+   "measure": "mirror",
+   "steps": 3,
+   "fixture": "patterns/net.mirror.json"
+  },
+  {
+   "id": "net.structural-hole",
+   "why": "Parties with this much in common usually deal with each other. The distance may be deliberate, or the record may be missing.",
+   "operator": "network",
+   "measure": "structural-hole",
+   "shared": 3,
+   "fixture": "patterns/net.structural-hole.json"
+  },
+  {
+   "id": "net.community",
+   "why": "A go-between: its ties reach into separate groups of the case.",
+   "operator": "network",
+   "measure": "community",
+   "min": 3,
+   "rounds": 20,
+   "fixture": "patterns/net.community.json"
+  },
+  {
+   "id": "net.homophily-break",
+   "why": "The one tie between groups that otherwise never mix is unusual. Find out how it began.",
+   "operator": "network",
+   "measure": "homophily-break",
+   "min": 3,
+   "rounds": 20,
+   "fixture": "patterns/net.homophily-break.json"
+  },
+  {
+   "id": "net.triangle-closure",
+   "why": "Two parties tied to a third, and only later to each other: possibly an introduction.",
+   "operator": "network",
+   "measure": "triangle-closure",
+   "fixture": "patterns/net.triangle-closure.json"
+  },
+  {
+   "id": "net.ego-change",
+   "why": "Most of this party's ties after the event are new. Ask what the event changed.",
+   "operator": "network",
+   "measure": "ego-change",
+   "min": 3,
+   "overlap": 0.2,
+   "fixture": "patterns/net.ego-change.json"
+  },
+  {
+   "id": "net.centrality-gap",
+   "why": "Central in the records but barely reported: the overlooked party.",
+   "operator": "network",
+   "measure": "centrality-gap",
+   "min": 4,
+   "share": 0.75,
+   "fixture": "patterns/net.centrality-gap.json"
+  },
+  {
+   "id": "net.coverage-gap",
+   "why": "Talked about everywhere, but the facts say little. Noise, or something kept out of the record?",
+   "operator": "network",
+   "measure": "coverage-gap",
+   "min": 5,
+   "facts": 2,
+   "fixture": "patterns/net.coverage-gap.json"
+  }
+ ]
+}

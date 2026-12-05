@@ -1,0 +1,84 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Bo Grant",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 2,
+      "objectName": "Xeno Corp",
+      "objectKind": "organization",
+      "date": "2015",
+      "source": 1,
+      "quote": "Bo Grant works or worked for Xeno Corp."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Bo Grant",
+      "subjectKind": "person",
+      "relation": "associate_of",
+      "object": 3,
+      "objectName": "Zinc Ltd",
+      "objectKind": "organization",
+      "date": "2016",
+      "source": 2,
+      "quote": "Bo Grant is an associate of Zinc Ltd."
+    },
+    {
+      "id": 3,
+      "subject": 2,
+      "subjectName": "Xeno Corp",
+      "subjectKind": "organization",
+      "relation": "contracted_with",
+      "object": 3,
+      "objectName": "Zinc Ltd",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 3,
+      "quote": "Xeno Corp had a contract with Zinc Ltd."
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "Bo Grant",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 4,
+      "objectName": "Vale Co",
+      "objectKind": "organization",
+      "date": "2015",
+      "source": 4,
+      "quote": "Bo Grant works or worked for Vale Co."
+    },
+    {
+      "id": 5,
+      "subject": 4,
+      "subjectName": "Vale Co",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Xeno Corp",
+      "objectKind": "organization",
+      "date": "2014",
+      "source": 5,
+      "quote": "Vale Co paid Xeno Corp."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:net.triangle-closure:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "chain:net.triangle-closure:1-2-3",
+      "title": "Xeno Corp and Zinc Ltd were both tied to Bo Grant before they were tied to each other (2019)",
+      "score": 0.861
+    }
+  ]
+}

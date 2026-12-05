@@ -1,0 +1,176 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Rex Mining",
+      "subjectKind": "organization",
+      "relation": "contracted_with",
+      "object": 3,
+      "objectName": "Partner 1",
+      "objectKind": "organization",
+      "date": "2015-03",
+      "source": 1,
+      "quote": "Rex Mining had a contract with Partner 1."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Rex Mining",
+      "subjectKind": "organization",
+      "relation": "contracted_with",
+      "object": 4,
+      "objectName": "Partner 2",
+      "objectKind": "organization",
+      "date": "2020-02",
+      "source": 2,
+      "quote": "Rex Mining had a contract with Partner 2."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Rex Mining",
+      "subjectKind": "organization",
+      "relation": "contracted_with",
+      "object": 5,
+      "objectName": "Partner 3",
+      "objectKind": "organization",
+      "date": "2020-08",
+      "source": 3,
+      "quote": "Rex Mining had a contract with Partner 3."
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "Rex Mining",
+      "subjectKind": "organization",
+      "relation": "contracted_with",
+      "object": 6,
+      "objectName": "Partner 4",
+      "objectKind": "organization",
+      "date": "2021-01",
+      "source": 4,
+      "quote": "Rex Mining had a contract with Partner 4."
+    },
+    {
+      "id": 5,
+      "subject": 1,
+      "subjectName": "Rex Mining",
+      "subjectKind": "organization",
+      "relation": "contracted_with",
+      "object": 7,
+      "objectName": "Partner 5",
+      "objectKind": "organization",
+      "date": "2021-05",
+      "source": 5,
+      "quote": "Rex Mining had a contract with Partner 5."
+    },
+    {
+      "id": 6,
+      "subject": 1,
+      "subjectName": "Rex Mining",
+      "subjectKind": "organization",
+      "relation": "contracted_with",
+      "object": 8,
+      "objectName": "Partner 6",
+      "objectKind": "organization",
+      "date": "2021-09",
+      "source": 6,
+      "quote": "Rex Mining had a contract with Partner 6."
+    },
+    {
+      "id": 7,
+      "subject": 2,
+      "subjectName": "Old Mills",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 3,
+      "objectName": "Partner 1",
+      "objectKind": "organization",
+      "date": "2015-01",
+      "source": 7,
+      "quote": "Old Mills paid Partner 1."
+    },
+    {
+      "id": 8,
+      "subject": 2,
+      "subjectName": "Old Mills",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 4,
+      "objectName": "Partner 2",
+      "objectKind": "organization",
+      "date": "2016-01",
+      "source": 8,
+      "quote": "Old Mills paid Partner 2."
+    },
+    {
+      "id": 9,
+      "subject": 2,
+      "subjectName": "Old Mills",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 5,
+      "objectName": "Partner 3",
+      "objectKind": "organization",
+      "date": "2020-01",
+      "source": 9,
+      "quote": "Old Mills paid Partner 3."
+    },
+    {
+      "id": 10,
+      "subject": 2,
+      "subjectName": "Old Mills",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 6,
+      "objectName": "Partner 4",
+      "objectKind": "organization",
+      "date": "2021-01",
+      "source": 10,
+      "quote": "Old Mills paid Partner 4."
+    },
+    {
+      "id": 11,
+      "subject": 2,
+      "subjectName": "Old Mills",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 7,
+      "objectName": "Partner 5",
+      "objectKind": "organization",
+      "date": "2021-03",
+      "source": 11,
+      "quote": "Old Mills paid Partner 5."
+    },
+    {
+      "id": 12,
+      "subject": 2,
+      "subjectName": "Old Mills",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 8,
+      "objectName": "Partner 6",
+      "objectKind": "organization",
+      "date": "2021-06",
+      "source": 12,
+      "quote": "Old Mills paid Partner 6."
+    }
+  ],
+  "case": [
+    1,
+    7
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:net.hub-new:1"
+  ],
+  "expect": [
+    {
+      "signature": "chain:net.hub-new:1",
+      "title": "Rex Mining has 5 facts in 2020–2021, after 1 before",
+      "score": 0.833
+    }
+  ]
+}
