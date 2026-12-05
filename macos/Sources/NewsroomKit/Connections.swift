@@ -62,8 +62,8 @@ public enum Connections {
         try desk.allFacts().filter { $0.modality != "not" }
     }
 
-    /// Everything worth showing for a case: every set of shared/patterns run through the pattern
-    /// engine (patterns.md 1), best first in each kind.
+    /// Everything worth showing for a case: the named patterns, the domain packs' sets, then every
+    /// set of shared/patterns, run through the pattern engine (patterns.md 1), best first in each kind.
     public static func find(_ desk: Desk, _ caseId: Int64) throws -> [Link] {
         let all = try usable(desk)
         var board: [Int64] = []
@@ -81,9 +81,11 @@ public enum Connections {
             return k
         }
         c.evidence = try evidence(desk, c.fine)
-        // The newsroom's named patterns run first (generate.md 3).
+        // The newsroom's named patterns run first (generate.md 3), then the domain packs' (packs.md 4).
         let named = try desk.namedPatterns()
-        let sets = (named.isEmpty ? [] : [try Patterns.named(named)]) + Patterns.sets
+        let packs = try desk.allPacks()
+        c.breakerSet = Breakers.all + packs.flatMap(\.breakers)
+        let sets = (named.isEmpty ? [] : [try Patterns.named(named)]) + packs.flatMap(\.sets) + Patterns.sets
         return capped(try runSets(sets, c)).map { l in
             var withCase = l
             withCase.caseId = caseId

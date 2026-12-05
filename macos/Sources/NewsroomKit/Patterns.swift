@@ -262,6 +262,8 @@ public enum Patterns {
         public var evidence: Breakers.Evidence?
         /// A party's finer kind (`actors.fine`); "" when unknown.
         public var fine: (Int64) -> String = { _ in "" }
+        /// The breakers links are weighed by: the library's, then the domain packs' (packs.md 4).
+        public var breakerSet: [Breakers.Breaker] = Breakers.all
         private var circles: [Int64: Set<Int64>] = [:]
         private var wide: [WideKey: Set<Int64>] = [:]
         private var kinds: [Int64: String]?
