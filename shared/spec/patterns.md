@@ -175,6 +175,9 @@ is "full" when it has 10 characters. Text tests lower-case the field and look fo
 | `fine(x) is k` | the party's finer kind (`actors.fine`) is `k` or starts with `k/` |
 | `name(x) fits name(y)` | both are parties above 0, they differ, and their names fit (§4.3) |
 | `s.source is k or k` | the kind of slot `s`'s source (`SourceKinds.Of`, `data.md` §11) is one of the words |
+| `unnamed(x)` | the party is above 0, and its name describes a person without naming them, or its finer kind is `person/unnamed` (§4.4) |
+| `role(a) fits role(b)` | the two slots' roles could be one post (§4.4) |
+| `a same-source b` | the two slots' facts come from the same source |
 | `x in case` | the party is one of the case's parties |
 | `x on board` | the party is on the case's board |
 | `degree(x) >= n`, `degree(x) <= n` | the number of usable facts touching the party |
@@ -228,6 +231,21 @@ Two given names agree when they are equal, when one is a single letter that begi
 when some group of `shared/ontology/nicknames.json` (`{"nicknames": [[names…], …]}`) holds both. A
 name may be in more than one group.
 
+### 4.4 Unnamed people and roles that fit
+
+`Ontology.Unnamed(name)`: after `Ontology.Norm`, the name's first word, or its second when the first
+is `a`, `an`, `one`, `the`, `two`, `three`, `several` or `some`, is `unnamed`, `anonymous` or
+`unidentified`. Extraction writes a person a source describes without naming that way ("an unnamed
+senior official at the Water Authority", `research.md` §7).
+
+`Ontology.RolesFit(a, b)`. Each role is split into words after `Ontology.Norm`, dropping the fillers
+`a an the of at for and in to on with from its his her their unnamed anonymous unidentified`. The
+roles do not fit when either has no word left. They fit when either has only *vague* words
+(`senior junior high ranking top official officials officer staff staffer employee member
+executive person source insider aide figure worker`): "a senior official" could be any post. Else
+they fit when they share a word that is not vague: "engineer" fits "senior engineer", "director"
+does not fit "compliance analyst".
+
 ## 5. Templates
 
 `{s.subject}`, `{s.object}`, `{s.target}` (the object's name, or its value when the object is not a
@@ -271,6 +289,8 @@ other fields are the operator's parameters. Operators keep their output order an
 | `routes` | `most` (3) | pairs of ends joined by two or more shortest routes (§7.1, `Reach.Routes`) |
 | `crosscase` | `most` (3) | for each end, the nearest parties only other cases' sources name (§7.1, `Reach.CrossCase`) |
 | `closure` | `most` (3) | for board parties no path joins, a source that names a party near each (§7.1, `Reach.Closure`) |
+| `samephoto` | | two parties shown with the same picture (§7.2, `Traces.SamePhoto`) |
+| `typo` | `rare` (4) | a case source and a source from another site that share rare known misspellings (§7.2, `Traces.Typo`) |
 
 ### 7.1 Paths
 
@@ -309,6 +329,42 @@ for a tie between {X} and {Y}; nothing on file joins them yet.` and the lines; s
 `0.6 / (1 + distance(a, x) + distance(y, b))`. It never adds the missing tie (`connections.md`
 §13); it says where to read for one.
 
+### 7.2 Traces
+
+Both read what a party or a source leaves besides facts. `lowest(p)` is the lowest id of a usable
+fact naming party `p` (as subject or object); `lowest(s)` the lowest id of a usable fact from source
+`s`. Detail lines for facts are as in §5.
+
+**`samephoto`.** The pictures are the board's: every figure with a picture file that exists, as the
+party its name resolves to (`Desk.Known`) and the file's SHA-256 in lower-case hex, with the page
+it came from (`""` when the editor added it), in figure id order (`Desk.Portraits`); a fixture's
+`pictures` (§8) instead. Only parties with a usable fact count. Pictures are grouped by checksum, in
+ordinal order; in a group, each party's first picture, parties in id order. Each pair `a < b` makes
+a link unless neither is a case party, or their names are equal after `Ontology.Norm` or fit
+(§4.3), since that is one name written two ways. Facts: `lowest(a)`, then `lowest(b)` when it
+differs. Signature `{kind}:same-photo:{a}-{b}`; title `{A} and {B} are shown with the same picture`;
+detail `One picture under two names: either it is pinned to the wrong subject, or one persona goes
+by both. Compare where each came from.`, then for each `{name}: picture {first 12 hex digits}`
+followed by `, from {page}` or `, added by the editor`, then the fact lines; score
+`1.2 × min(rarity(a), rarity(b))`.
+
+**`typo`.** `shared/ontology/misspellings.json` (`{"misspellings": {"recieve": "receive", …}}`)
+lists known misspellings, each a word of lower-case letters that is not itself a word.
+`Ontology.Misspelt(text)` is the listed words among the text's runs of ASCII letters, lower-cased,
+each once, in ordinal order. A source's misspellings are those of its title, a newline, and its
+body: the desk keeps them as it stores the source (`data.md`), a fixture reads them from its
+`sources`. `count(w)` is the number of sources containing `w`; a word *tells* when `2 ≤ count(w) ≤
+rare`. A source's site is its URL's host, lower-cased, without `www.`, or `your files` for a
+`file:` URL; a source with no host has none (`Traces.Site`). For each case source `s` in id order
+that has misspellings, a usable fact and a site, and each other source `o` in id order with a usable
+fact and a site other than `s`'s (a case source `o` only when `o > s`), the telling words of `s`
+that `o` also contains, in ordinal order, make a link when there is at least one. Facts:
+`lowest(s)`, `lowest(o)`. Signature `{kind}:typo:{s}-{o}`; title `{S} and {O} share the misspelling
+“w”` (`misspellings “w”, “x”` for more than one); detail `The same misspelling in documents from
+separate sites: one hand may have written both, or one copied the other.`, then per word `“w” for
+“{meant}”, in {count} sources on file`, then the fact lines; score `1.2 × min(1, Σ 1 / (count(w) −
+1))`. A common misspelling tells little; one that only these two share tells most.
+
 ## 8. Fixtures and checks
 
 A fixture is JSON:
@@ -327,9 +383,10 @@ A fixture is JSON:
 ```
 
 `case` is the case's source ids, `board` the party ids on its board, `fine` the finer kinds of
-parties by id. An optional `sources`, `[{"id", "title", "url", "date"}]`, gives the sources the
-`source` test reads, and an optional `cases`, `{"<source id>": "<case label>"}`, says which other
-case holds a source (`crosscase` reads it). Fields left out take `""`, `0` or `"stated"`; other fields (the seed library's
+parties by id. An optional `sources`, `[{"id", "title", "url", "date", "body"}]`, gives the sources
+the `source` test and `typo` read; an optional `cases`, `{"<source id>": "<case label>"}`, says which
+other case holds a source (`crosscase` reads it); and an optional `pictures`, `[{"party", "sha256",
+"page"}]`, gives the pictures `samephoto` reads. Fields left out take `""`, `0` or `"stated"`; other fields (the seed library's
 `intend`, the signatures its author meant) are ignored. The fixture holds facts that should match and facts that should not (the
 wrong order, too far apart, outside the circle).
 

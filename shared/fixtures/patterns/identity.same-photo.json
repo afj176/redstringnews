@@ -1,0 +1,153 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Elena Marsh",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 3,
+      "objectName": "Pelican Capital LLC",
+      "objectKind": "organization",
+      "source": 1,
+      "quote": "Elena Marsh is an analyst at Pelican Capital LLC."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Erin Vale",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 3,
+      "objectName": "Pelican Capital LLC",
+      "objectKind": "organization",
+      "source": 2,
+      "quote": "Erin Vale, of Pelican Capital LLC, praised the deal online."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Daniel Vance",
+      "subjectKind": "person",
+      "relation": "leads",
+      "object": 3,
+      "objectName": "Pelican Capital LLC",
+      "objectKind": "organization",
+      "source": 1,
+      "quote": "Daniel Vance is the principal of Pelican Capital LLC."
+    },
+    {
+      "id": 4,
+      "subject": 5,
+      "subjectName": "Dan Vance",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 3,
+      "objectName": "Pelican Capital LLC",
+      "objectKind": "organization",
+      "source": 3,
+      "quote": "Dan Vance runs Pelican Capital LLC."
+    },
+    {
+      "id": 5,
+      "subject": 6,
+      "subjectName": "Tom Reed",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 8,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "source": 4,
+      "quote": "Tom Reed works for Gull Dredging."
+    },
+    {
+      "id": 6,
+      "subject": 7,
+      "subjectName": "Sam Lord",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 8,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "source": 5,
+      "quote": "Sam Lord works for Gull Dredging."
+    },
+    {
+      "id": 7,
+      "subject": 10,
+      "subjectName": "Erin Vale.",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 3,
+      "objectName": "Pelican Capital LLC",
+      "objectKind": "organization",
+      "source": 2,
+      "quote": "Erin Vale. joined Pelican Capital LLC."
+    }
+  ],
+  "case": [
+    1,
+    2,
+    3
+  ],
+  "board": [],
+  "fine": {},
+  "pictures": [
+    {
+      "party": 1,
+      "sha256": "3f891ca1f8ea9318b6c06db5d8a6418a41db546ce453414ab6724624b446b9b0",
+      "page": "https://commons.example/wiki/File:Portrait_of_a_woman.jpg"
+    },
+    {
+      "party": 2,
+      "sha256": "3f891ca1f8ea9318b6c06db5d8a6418a41db546ce453414ab6724624b446b9b0",
+      "page": ""
+    },
+    {
+      "party": 10,
+      "sha256": "3f891ca1f8ea9318b6c06db5d8a6418a41db546ce453414ab6724624b446b9b0",
+      "page": ""
+    },
+    {
+      "party": 9,
+      "sha256": "3f891ca1f8ea9318b6c06db5d8a6418a41db546ce453414ab6724624b446b9b0",
+      "page": ""
+    },
+    {
+      "party": 4,
+      "sha256": "1fca0b1de5c412393cfb6e3578effe93032fdf560b49e39e518149ba8661c708",
+      "page": "https://commons.example/wiki/File:Daniel_Vance.jpg"
+    },
+    {
+      "party": 5,
+      "sha256": "1fca0b1de5c412393cfb6e3578effe93032fdf560b49e39e518149ba8661c708",
+      "page": ""
+    },
+    {
+      "party": 6,
+      "sha256": "db298e4111207a18c99451440287fb507dff68a0a447d847a9c4a365997b94ac",
+      "page": ""
+    },
+    {
+      "party": 7,
+      "sha256": "db298e4111207a18c99451440287fb507dff68a0a447d847a9c4a365997b94ac",
+      "page": ""
+    }
+  ],
+  "intend": [
+    "Elena Marsh's picture is also Erin Vale's (and Erin Vale.'s, one name written two ways, so not paired with each other)",
+    "Daniel Vance and Dan Vance are one name written two ways; Tom Reed and Sam Lord are outside the case; party 9 has no facts"
+  ],
+  "expect": [
+    {
+      "signature": "chain:same-photo:1-2",
+      "title": "Elena Marsh and Erin Vale are shown with the same picture",
+      "score": 0.757
+    },
+    {
+      "signature": "chain:same-photo:1-10",
+      "title": "Elena Marsh and Erin Vale. are shown with the same picture",
+      "score": 0.757
+    }
+  ]
+}

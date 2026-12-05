@@ -159,11 +159,11 @@ pub fn store(desk: &Desk, source: &Article, found: &[Found]) -> Result<usize> {
         let mut added = 0;
         for f in found {
             let person = f.subject_kind == "person";
-            if !named(&f.subject, &whole, person) || text::len16(&f.subject) < 2 {
+            if !present(&f.subject, &whole, person) || text::len16(&f.subject) < 2 {
                 continue;
             }
             let party = is_kind(&f.object_kind);
-            if party && !named(&f.object, &whole, f.object_kind == "person") {
+            if party && !present(&f.object, &whole, f.object_kind == "person") {
                 continue;
             }
             if !party && f.object.is_empty() {
@@ -173,7 +173,7 @@ pub fn store(desk: &Desk, source: &Article, found: &[Found]) -> Result<usize> {
             // The passage the quotation comes from must name both parties: a sentence about
             // something else, however many words it shares, does not support the fact.
             let near = near(&whole, &quote);
-            if !named(&f.subject, &near, person) || party && !named(&f.object, &near, f.object_kind == "person") {
+            if !present(&f.subject, &near, person) || party && !present(&f.object, &near, f.object_kind == "person") {
                 continue;
             }
             let subject = desk.resolve(&f.subject, if is_kind(&f.subject_kind) { &f.subject_kind } else { "thing" }, source.id)?;
@@ -194,9 +194,9 @@ pub fn store(desk: &Desk, source: &Article, found: &[Found]) -> Result<usize> {
             if desk.add_fact(subject, &relation, obj, if party { "" } else { &f.object }, &day(&f.date), source.id, &quote, "model", Some(&detail))? > 0 {
                 added += 1;
             }
-            desk.set_fine(subject, &crate::ontology::fine(&f.subject_type, if is_kind(&f.subject_kind) { &f.subject_kind } else { "thing" }))?;
+            desk.set_fine(subject, &crate::ontology::fine(if veiled(&f.subject, person) { "person/unnamed" } else { &f.subject_type }, if is_kind(&f.subject_kind) { &f.subject_kind } else { "thing" }))?;
             if party {
-                desk.set_fine(obj, &crate::ontology::fine(&f.object_type, &f.object_kind))?;
+                desk.set_fine(obj, &crate::ontology::fine(if veiled(&f.object, f.object_kind == "person") { "person/unnamed" } else { &f.object_type }, &f.object_kind))?;
             }
         }
         Ok(added)
@@ -245,6 +245,49 @@ fn near(whole: &str, quote: &str) -> String {
     let start = at.saturating_sub(240);
     let end = (at + text::len16(quote)).min(text::len16(whole));
     text::slice16(whole, start, end - start)
+}
+
+/// A person the source describes but does not name (`ontology::unnamed`).
+fn veiled(name: &str, person: bool) -> bool {
+    person && crate::ontology::unnamed(name)
+}
+
+/// Named, or, for an unnamed person, [`described`].
+fn present(name: &str, text_: &str, person: bool) -> bool {
+    if veiled(name, person) { described(name, text_) } else { named(name, text_, person) }
+}
+
+/// What says a source keeps someone's name back (research.md 6.3).
+const WITHHELD: [&str; 12] = [
+    "unnamed",
+    "anonymous",
+    "anonymity",
+    "not named",
+    "not be named",
+    "not to be named",
+    "not authorized",
+    "not authorised",
+    "declined to be identified",
+    "declined to be named",
+    "not identified",
+    "familiar with",
+];
+
+const DESCRIBING: [&str; 20] =
+    ["a", "an", "one", "the", "two", "three", "several", "some", "unnamed", "anonymous", "unidentified", "at", "of", "for", "and", "in", "on", "with", "from", "who"];
+
+/// True when the text describes an unnamed person (research.md 6.3): it says a name is kept back
+/// ([`WITHHELD`], lower case), and it holds, as a whole word, one word of the description longer
+/// than two letters that is not an article, count or filler.
+pub fn described(name: &str, text_: &str) -> bool {
+    let low = text::lower(text_);
+    if !WITHHELD.iter().any(|w| low.contains(w)) {
+        return false;
+    }
+    crate::ontology::norm(name)
+        .split(' ')
+        .filter(|w| text::len16(w) > 2 && !DESCRIBING.contains(w))
+        .any(|w| Regex::new(&format!(r"\b{}\b", regex::escape(w))).is_ok_and(|r| r.is_match(&low)))
 }
 
 /// True when the text names the party: in full, by its key, by its acronym or (for a person)

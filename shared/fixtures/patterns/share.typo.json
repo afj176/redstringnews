@@ -1,0 +1,149 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Northbrook Water Authority",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 2,
+      "objectName": "Pelican Capital LLC",
+      "objectKind": "organization",
+      "source": 1,
+      "quote": "The authority will recieve bids until March."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Northbrook Water Authority",
+      "subjectKind": "organization",
+      "relation": "works_for",
+      "object": 3,
+      "objectName": "Northbrook",
+      "objectKind": "place",
+      "source": 2,
+      "quote": "Staff will recieve training."
+    },
+    {
+      "id": 3,
+      "subject": 2,
+      "subjectName": "Pelican Capital LLC",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 4,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "source": 3,
+      "quote": "Pelican Capital will recieve the payment."
+    },
+    {
+      "id": 4,
+      "subject": 5,
+      "subjectName": "Northbrook Courier",
+      "subjectKind": "organization",
+      "relation": "works_for",
+      "object": 3,
+      "objectName": "Northbrook",
+      "objectKind": "place",
+      "source": 4,
+      "quote": "Readers say the city will recieve less water."
+    },
+    {
+      "id": 5,
+      "subject": 6,
+      "subjectName": "Marsh Blog",
+      "subjectKind": "organization",
+      "relation": "works_for",
+      "object": 3,
+      "objectName": "Northbrook",
+      "objectKind": "place",
+      "source": 5,
+      "quote": "We recieve mail."
+    },
+    {
+      "id": 6,
+      "subject": 4,
+      "subjectName": "Gull Dredging",
+      "subjectKind": "organization",
+      "relation": "works_for",
+      "object": 2,
+      "objectName": "Pelican Capital LLC",
+      "objectKind": "organization",
+      "source": 6,
+      "quote": "The two firms are seperate."
+    }
+  ],
+  "case": [
+    1,
+    2
+  ],
+  "board": [],
+  "fine": {},
+  "sources": [
+    {
+      "id": 1,
+      "title": "Bid notice",
+      "url": "https://www.nbwater.example/notice",
+      "date": "2026-02-01",
+      "body": "The authority will recieve bids until March. Maintainance of Intake 4 is seperate from the contract."
+    },
+    {
+      "id": 2,
+      "title": "Staff memo",
+      "url": "https://nbwater.example/memo",
+      "date": "2026-02-01",
+      "body": "Staff will recieve training."
+    },
+    {
+      "id": 3,
+      "title": "Pelican press release",
+      "url": "https://pelican.example/press",
+      "date": "2026-02-01",
+      "body": "Pelican Capital will recieve the payment; maintainance work is seperate."
+    },
+    {
+      "id": 4,
+      "title": "Courier story",
+      "url": "https://news.example/story",
+      "date": "2026-02-01",
+      "body": "Readers say the city will recieve less water."
+    },
+    {
+      "id": 5,
+      "title": "Marsh blog",
+      "url": "https://blog.example/a",
+      "date": "2026-02-01",
+      "body": "We recieve mail."
+    },
+    {
+      "id": 6,
+      "title": "Gull statement",
+      "url": "https://gull.example/x",
+      "date": "2026-02-01",
+      "body": "The two firms are seperate."
+    },
+    {
+      "id": 7,
+      "title": "Other page",
+      "url": "https://other.example/y",
+      "date": "2026-02-01",
+      "body": "Maintainance is due."
+    }
+  ],
+  "intend": [
+    "recieve is in 5 sources, too common to tell; maintainance (3) and seperate (3) are rare",
+    "source 1 and source 3 share both; source 1 and source 6 share seperate; source 2 is the same site; source 7 has no facts"
+  ],
+  "expect": [
+    {
+      "signature": "chain:typo:1-3",
+      "title": "source 1 and source 3 share the misspellings “maintainance”, “seperate”",
+      "score": 1.2
+    },
+    {
+      "signature": "chain:typo:1-6",
+      "title": "source 1 and source 6 share the misspelling “seperate”",
+      "score": 0.6
+    }
+  ]
+}

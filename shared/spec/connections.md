@@ -1017,11 +1017,17 @@ Phase 15 added three path operators (`patterns.md` §7.1):
 - `closure`: `chain.board-closure`, two board parties nothing joins, and one source that names a
   party near each. It never adds the missing tie (§13); it says which source to read for one.
 
-Still left:
-- Need inputs the app does not read at all:
-  - pictures tied to the party they show (`identity.same-photo`);
-  - unnamed parties kept by extraction (`identity.unnamed-official`);
-  - comparing source bodies against a spelling dictionary (`share.typo`).
+Phase 16 read what the earlier phases could not, and built the last three:
+- Extraction keeps people a source describes without naming ("an unnamed senior official at …"),
+  each one party within its source (`research.md` §7). Three tests (`patterns.md` §4.4):
+  `unnamed(x)`, `role(a) fits role(b)` and `a same-source b`. `identity.unnamed-official`: an
+  unnamed person at a body may be a named person in a post that fits at the same body, from another
+  source, not gone before. A fit is a question for a source, never a name to print (§6.12).
+- `samephoto`: `identity.same-photo`, two parties shown with the same picture, by the checksum of
+  the board's picture files (`patterns.md` §7.2).
+- `typo`: `share.typo`, rare known misspellings shared by a case source and a source from another
+  site. The desk keeps each source's misspellings, from a list in `shared/ontology/misspellings.json`
+  rather than a whole dictionary, so a word is only flagged when it is certainly wrong.
 
 §6.5–6.10 are built as breakers, most as rules in the pattern language (breakers.md §6).
 

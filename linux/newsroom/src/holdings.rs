@@ -279,6 +279,8 @@ impl Desk {
                 "facts_read WHERE source",
                 "mentions WHERE source",
                 "mentions_read WHERE source",
+                "misspellings WHERE source",
+                "misspellings_read WHERE source",
                 "case_sources WHERE source",
                 "source_info WHERE article",
                 "snapshots WHERE article",

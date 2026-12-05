@@ -1055,7 +1055,9 @@ static void Matched(Patterns.Set set, Patterns.Pattern pattern, System.Text.Json
             var fine = fixture["fine"]?.AsObject().ToDictionary(p => long.Parse(p.Key), p => p.Value!.ToString()) ?? [];
             context.Fine = id => fine.GetValueOrDefault(id, "");
             foreach (var s in fixture["sources"]?.AsArray() ?? [])
-                context.Sources[s!["id"]!.GetValue<long>()] = new Article(s["id"]!.GetValue<long>(), Str(s, "title"), Str(s, "url"), "", Str(s, "date"));
+                context.Sources[s!["id"]!.GetValue<long>()] = new Article(s["id"]!.GetValue<long>(), Str(s, "title"), Str(s, "url"), Str(s, "body"), Str(s, "date"));
+            context.Portraits = fixture["pictures"]?.AsArray()
+                .Select(p => new Traces.Portrait(p!["party"]!.GetValue<long>(), Str(p, "sha256"), Str(p, "page"))).ToList() ?? [];
             var got = Patterns.Run(set, pattern, context).ToList();
             var expect = fixture["expect"]!.AsArray();
             Check(
@@ -1066,6 +1068,61 @@ static void Matched(Patterns.Set set, Patterns.Pattern pattern, System.Text.Json
             );
         }
 }
+// Check 57a: unnamed people, misspellings and pictures, on a desk of their own (checks.md 57a).
+static void Traced()
+{
+    var root = Path.Combine(Path.GetTempPath(), $"rsn-traces-{Guid.NewGuid():N}");
+    bool ok;
+    using (var side = new Desk(root))
+    {
+        const string U = "an unnamed senior official at the Northbrook Water Authority";
+        const string Water = "Northbrook Water Authority";
+        var memo = side.Keep("Water memo", "https://nbwater.example/memo-1",
+            "A senior official at the Northbrook Water Authority, who asked not to be named, said the report was pulled. Marcus Hale leads the Northbrook Water Authority. Staff will recieve bids.", "2026-01-10");
+        var brief = side.Keep("Water brief", "https://courier.example/brief",
+            "A senior official at the Northbrook Water Authority said the vote was close.", "2026-01-12");
+        var note = side.Keep("Water note", "https://pelican.example/note",
+            "A senior official at the Northbrook Water Authority, speaking on condition of anonymity, confirmed the award. Maintainance is seperate.", "2026-01-15");
+        Facts.Found Official(string quote) =>
+            new(U, "person", "works for", Water, "organization", "2026-01", quote, Family: "employment", Role: "senior official");
+        var inMemo = Facts.Store(side, memo, [
+            Official("A senior official at the Northbrook Water Authority, who asked not to be named, said the report was pulled."),
+            new("Marcus Hale", "person", "leads", Water, "organization", "", "Marcus Hale leads the Northbrook Water Authority.", Family: "governance"),
+        ]);
+        var inBrief = Facts.Store(side, brief, [Official("A senior official at the Northbrook Water Authority said the vote was close.")]);
+        var inNote = Facts.Store(side, note, [Official("A senior official at the Northbrook Water Authority, speaking on condition of anonymity, confirmed the award.")]);
+        var m = side.FactsFrom([memo.Id]).FirstOrDefault(f => f.SubjectName == U);
+        var n = side.FactsFrom([note.Id]).FirstOrDefault(f => f.SubjectName == U);
+        var misspelt = side.Misspelt();
+        var seperate = side.SourcesMisspelling("seperate");
+        side.Forget(note.Id);
+
+        var caseId = side.SaveDraft(
+            new Draft("Water memo", "An official spoke.", [new("The report was pulled.", memo.Id, "said the report was pulled")], "Who pulled it?"),
+            "fixture", [memo]);
+        Directory.CreateDirectory(root);
+        var (one, two, other) = (Path.Combine(root, "one.jpg"), Path.Combine(root, "two.jpg"), Path.Combine(root, "other.jpg"));
+        File.WriteAllBytes(one, [1, 2, 3]);
+        File.WriteAllBytes(two, [1, 2, 3]);
+        File.WriteAllBytes(other, [1, 2, 3]);
+        foreach (var (name, kind, file) in new[] { ("Marcus Hale", "person", one), (Water, "organization", two), ("Nobody Known", "person", other) })
+        {
+            side.AddFigure(caseId, name, kind, "");
+            side.SetPicture(caseId, name, file, null, true);
+        }
+        var portraits = side.Portraits().Select(p => $"{side.ActorById(p.Party)?.Name} {p.Sha} {p.Page}").Order(StringComparer.Ordinal).ToArray();
+        const string sha = "039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81";
+        ok = inMemo == 2 && inBrief == 0 && inNote == 1 && m != null && n != null && m.Subject != n.Subject
+            && side.Fine(m.Subject) == "person/unnamed" && side.Resolve(U, "person", memo.Id) == m.Subject
+            && misspelt.GetValueOrDefault(memo.Id)?.SequenceEqual(["recieve"]) == true
+            && misspelt.GetValueOrDefault(note.Id)?.SequenceEqual(["maintainance", "seperate"]) == true
+            && seperate.SequenceEqual([note.Id]) && side.SourcesMisspelling("seperate").Count == 0
+            && portraits.SequenceEqual([$"Marcus Hale {sha} ", $"{Water} {sha} "]);
+    }
+    try { Directory.Delete(root, true); } catch (IOException) { }
+    Check(ok, "Unnamed people stay apart, and misspellings and pictures are read from what the desk keeps");
+}
+
 // Checks 52-57: the relation tree, wordings, fact details and identifiers (shared/spec/research.md 6).
 static void Threads(Desk db)
 {
@@ -1172,6 +1229,7 @@ static void Threads(Desk db)
             && mentioned.SequenceEqual(["company number 01234567", "email tips@kestrel-holdings.com", "web domain kestrel-holdings.com"])
             && sharing.SequenceEqual([filing.Id]) && db.SourcesMentioning("email", "tips@kestrel-holdings.com").Count == 0,
         "Sources are scanned for identifiers once");
+    Traced();
 }
 static async Task BroughtIn(Desk db)
 {

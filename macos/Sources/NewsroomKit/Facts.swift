@@ -140,15 +140,15 @@ public enum Facts {
         try desk.batch {
             for f in found {
                 let person = f.subjectKind == "person"
-                if !named(f.subject, whole, person) || DotnetText.length(f.subject) < 2 { continue }
+                if !present(f.subject, whole, person) || DotnetText.length(f.subject) < 2 { continue }
                 let party = kinds.contains(f.objectKind)
-                if party && !named(f.object, whole, f.objectKind == "person") { continue }
+                if party && !present(f.object, whole, f.objectKind == "person") { continue }
                 if !party && f.object.isEmpty { continue }
                 guard let quote = snap(f.quote, f.subject + " " + f.object, source) else { continue }
                 // The passage the quotation comes from must name both parties: a sentence about
                 // something else, however many words it shares, does not support the fact.
                 let around = near(whole, quote)
-                if !named(f.subject, around, person) || (party && !named(f.object, around, f.objectKind == "person")) { continue }
+                if !present(f.subject, around, person) || (party && !present(f.object, around, f.objectKind == "person")) { continue }
                 let subject = try desk.resolve(f.subject, kinds.contains(f.subjectKind) ? f.subjectKind : "thing", source.id)
                 let obj = party ? try desk.resolve(f.object, f.objectKind, source.id) : 0
                 // A party does not pay, fund or lead itself; that is a misreading.
@@ -164,9 +164,9 @@ public enum Facts {
                 if try desk.addFact(subject, relation, obj, party ? "" : f.object, day(f.date), source.id, quote, "model", detail) > 0 {
                     added += 1
                 }
-                try desk.setFine(subject, Ontology.fine(f.subjectType, kinds.contains(f.subjectKind) ? f.subjectKind : "thing"))
+                try desk.setFine(subject, Ontology.fine(veiled(f.subject, person) ? "person/unnamed" : f.subjectType, kinds.contains(f.subjectKind) ? f.subjectKind : "thing"))
                 if party {
-                    try desk.setFine(obj, Ontology.fine(f.objectType, f.objectKind))
+                    try desk.setFine(obj, Ontology.fine(veiled(f.object, f.objectKind == "person") ? "person/unnamed" : f.objectType, f.objectKind))
                 }
             }
         }
@@ -214,6 +214,36 @@ public enum Facts {
         let start = max(0, at - 240)
         let end = min(DotnetText.length(whole), at + DotnetText.length(quote))
         return DotnetText.substring(whole, start, end - start)
+    }
+
+    /// A person the source describes but does not name (`Ontology.unnamed`).
+    static func veiled(_ name: String, _ person: Bool) -> Bool { person && Ontology.unnamed(name) }
+
+    /// Named, or, for an unnamed person, `described`.
+    static func present(_ name: String, _ text: String, _ person: Bool) -> Bool {
+        veiled(name, person) ? described(name, text) : named(name, text, person)
+    }
+
+    /// What says a source keeps someone's name back (research.md 6.3).
+    static let withheld: [String] = [
+        "unnamed", "anonymous", "anonymity", "not named", "not be named", "not to be named", "not authorized",
+        "not authorised", "declined to be identified", "declined to be named", "not identified", "familiar with",
+    ]
+
+    static let describing: Set<String> = [
+        "a", "an", "one", "the", "two", "three", "several", "some", "unnamed", "anonymous", "unidentified",
+        "at", "of", "for", "and", "in", "on", "with", "from", "who",
+    ]
+
+    /// True when the text describes an unnamed person (research.md 6.3): it says a name is kept back
+    /// (`withheld`, lower case), and it holds, as a whole word, one word of the description longer
+    /// than two letters that is not an article, count or filler.
+    public static func described(_ name: String, _ text: String) -> Bool {
+        let low = DotnetText.lowerInvariant(text)
+        if !withheld.contains(where: { DotnetText.containsOrdinal(low, $0) }) { return false }
+        return Ontology.norm(name).split(separator: " ").map(String.init)
+            .filter { DotnetText.length($0) > 2 && !describing.contains($0) }
+            .contains { Rx(#"\b"# + Rx.escape($0) + #"\b"#).isMatch(low) }
     }
 
     static let parenRx = Rx(#"\(([^)]+)\)"#)

@@ -844,6 +844,7 @@ fn threads(db: &Desk) -> Run<()> {
             && sharing == [filing.id]
             && db.sources_mentioning("email", "tips@kestrel-holdings.com")?.is_empty(),
     )?;
+    traced()?;
     patterned()?;
     broken()?;
     let berth = weighed(db)?;
@@ -1906,6 +1907,87 @@ fn patterned() -> Run<()> {
     Ok(())
 }
 
+/// Check 57a: unnamed people, misspellings and pictures, on a desk of their own (checks.md 57a).
+fn traced() -> Run<()> {
+    let root = temp("rsn-traces-", "");
+    let ok = {
+        let side = Desk::open(&root.0)?;
+        const U: &str = "an unnamed senior official at the Northbrook Water Authority";
+        const WATER: &str = "Northbrook Water Authority";
+        let memo = side.keep(
+            "Water memo",
+            "https://nbwater.example/memo-1",
+            "A senior official at the Northbrook Water Authority, who asked not to be named, said the report was pulled. Marcus Hale leads the Northbrook Water Authority. Staff will recieve bids.",
+            "2026-01-10",
+        )?;
+        let brief = side.keep("Water brief", "https://courier.example/brief", "A senior official at the Northbrook Water Authority said the vote was close.", "2026-01-12")?;
+        let note = side.keep(
+            "Water note",
+            "https://pelican.example/note",
+            "A senior official at the Northbrook Water Authority, speaking on condition of anonymity, confirmed the award. Maintainance is seperate.",
+            "2026-01-15",
+        )?;
+        let official = |quote: &str| Found {
+            family: "employment".into(),
+            role: "senior official".into(),
+            ..Found::new(U, "person", "works for", WATER, "organization", "2026-01", quote)
+        };
+        let in_memo = facts::store(
+            &side,
+            &memo,
+            &[
+                official("A senior official at the Northbrook Water Authority, who asked not to be named, said the report was pulled."),
+                Found { family: "governance".into(), ..Found::new("Marcus Hale", "person", "leads", WATER, "organization", "", "Marcus Hale leads the Northbrook Water Authority.") },
+            ],
+        )?;
+        let in_brief = facts::store(&side, &brief, &[official("A senior official at the Northbrook Water Authority said the vote was close.")])?;
+        let in_note =
+            facts::store(&side, &note, &[official("A senior official at the Northbrook Water Authority, speaking on condition of anonymity, confirmed the award.")])?;
+        let m = side.facts_from(&[memo.id])?.into_iter().find(|f| f.subject_name == U);
+        let n = side.facts_from(&[note.id])?.into_iter().find(|f| f.subject_name == U);
+        let misspelt = side.misspelt()?;
+        let seperate = side.sources_misspelling("seperate")?;
+        side.forget(note.id)?;
+
+        let case_id = side.save_draft(
+            &Draft::new("Water memo", "An official spoke.", vec![Claim::new("The report was pulled.", memo.id, "said the report was pulled")], "Who pulled it?"),
+            "fixture",
+            std::slice::from_ref(&memo),
+        )?;
+        std::fs::create_dir_all(&root.0)?;
+        let (one, two, other) = (root.0.join("one.jpg"), root.0.join("two.jpg"), root.0.join("other.jpg"));
+        for file in [&one, &two, &other] {
+            std::fs::write(file, [1u8, 2, 3])?;
+        }
+        for (name, kind, file) in [("Marcus Hale", "person", &one), (WATER, "organization", &two), ("Nobody Known", "person", &other)] {
+            side.add_figure(case_id, name, kind, "")?;
+            side.set_picture(case_id, name, &file.to_string_lossy(), None, true)?;
+        }
+        let mut portraits = Vec::new();
+        for p in side.portraits()? {
+            let name = side.actor_by_id(p.party)?.map(|a| a.name).unwrap_or_default();
+            portraits.push(format!("{name} {} {}", p.sha, p.page));
+        }
+        portraits.sort();
+        const SHA: &str = "039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81";
+        let resolved = match &m {
+            Some(m) => side.resolve(U, "person", memo.id)? == m.subject && side.fine(m.subject)? == "person/unnamed",
+            None => false,
+        };
+        in_memo == 2
+            && in_brief == 0
+            && in_note == 1
+            && matches!((&m, &n), (Some(m), Some(n)) if m.subject != n.subject)
+            && resolved
+            && misspelt.get(&memo.id).is_some_and(|w| w == &["recieve"])
+            && misspelt.get(&note.id).is_some_and(|w| w == &["maintainance", "seperate"])
+            && seperate == [note.id]
+            && side.sources_misspelling("seperate")?.is_empty()
+            && portraits == [format!("Marcus Hale {SHA} "), format!("{WATER} {SHA} ")]
+    };
+    pass("Unnamed people stay apart, and misspellings and pictures are read from what the desk keeps", ok)
+}
+
 /// One pattern on its fixture (patterns.md 8).
 fn matched(set: &newsroom::patterns::Set, pattern: &newsroom::patterns::Pattern, fixture: &Value) -> Run<()> {
     use newsroom::memory::Fact;
@@ -1928,8 +2010,16 @@ fn matched(set: &newsroom::patterns::Set, pattern: &newsroom::patterns::Pattern,
     for s in fixture["sources"].as_array().into_iter().flatten() {
         let id = s["id"].as_i64().unwrap_or(0);
         let text = |k: &str| s[k].as_str().unwrap_or("").to_string();
-        context.sources.insert(id, newsroom::desk::Article { id, title: text("title"), url: text("url"), body: String::new(), date: text("date") });
+        context.sources.insert(id, newsroom::desk::Article { id, title: text("title"), url: text("url"), body: text("body"), date: text("date") });
     }
+    context.set_portraits(
+        fixture["pictures"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|p| newsroom::traces::Portrait::new(p["party"].as_i64().unwrap_or(0), s(p, "sha256"), s(p, "page")))
+            .collect(),
+    );
     let got = patterns::run(set, pattern, &context)?;
     let expect = fixture["expect"].as_array().map(Vec::as_slice).unwrap_or(&[]);
     pass(

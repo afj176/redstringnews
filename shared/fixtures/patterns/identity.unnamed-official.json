@@ -1,0 +1,181 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "an unnamed senior official at the Northbrook Water Authority",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 2,
+      "objectName": "Northbrook Water Authority",
+      "objectKind": "organization",
+      "role": "senior official",
+      "date": "2026-01",
+      "source": 1,
+      "quote": "A senior official at the Northbrook Water Authority, who asked not to be named, said the report was pulled on orders."
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Marcus Hale",
+      "subjectKind": "person",
+      "relation": "leads",
+      "object": 2,
+      "objectName": "Northbrook Water Authority",
+      "objectKind": "organization",
+      "role": "director",
+      "date": "2024",
+      "source": 2,
+      "quote": "Marcus Hale has been director of the Northbrook Water Authority since 2024."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Janet Pyle",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 2,
+      "objectName": "Northbrook Water Authority",
+      "objectKind": "organization",
+      "role": "compliance analyst",
+      "date": "2025",
+      "source": 3,
+      "quote": "Janet Pyle is a compliance analyst at the Northbrook Water Authority."
+    },
+    {
+      "id": 4,
+      "subject": 5,
+      "subjectName": "an unnamed engineer at the Northbrook Water Authority",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 2,
+      "objectName": "Northbrook Water Authority",
+      "objectKind": "organization",
+      "role": "engineer",
+      "date": "2025-06",
+      "source": 4,
+      "quote": "An engineer at the authority, speaking on condition of anonymity, said Intake 4 failed its tests."
+    },
+    {
+      "id": 5,
+      "subject": 6,
+      "subjectName": "Omar Reyes",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 2,
+      "objectName": "Northbrook Water Authority",
+      "objectKind": "organization",
+      "role": "senior engineer",
+      "date": "2025",
+      "source": 5,
+      "quote": "Omar Reyes, a senior engineer, joined the Northbrook Water Authority in 2025."
+    },
+    {
+      "id": 6,
+      "subject": 7,
+      "subjectName": "Lena Ward",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 2,
+      "objectName": "Northbrook Water Authority",
+      "objectKind": "organization",
+      "role": "engineer",
+      "date": "2019",
+      "until": "2023",
+      "source": 6,
+      "quote": "Lena Ward was an engineer at the Northbrook Water Authority from 2019 to 2023."
+    },
+    {
+      "id": 7,
+      "subject": 8,
+      "subjectName": "Paul Ames",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 2,
+      "objectName": "Northbrook Water Authority",
+      "objectKind": "organization",
+      "role": "spokesperson",
+      "date": "2026",
+      "source": 1,
+      "quote": "Paul Ames, a spokesperson for the authority, declined to comment."
+    },
+    {
+      "id": 8,
+      "subject": 11,
+      "subjectName": "a person close to the board",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 2,
+      "objectName": "Northbrook Water Authority",
+      "objectKind": "organization",
+      "role": "board adviser",
+      "source": 7,
+      "quote": "A person close to the board, who was not authorized to speak, described the vote."
+    },
+    {
+      "id": 9,
+      "subject": 12,
+      "subjectName": "Ruth Cole",
+      "subjectKind": "person",
+      "relation": "board_member_of",
+      "object": 2,
+      "objectName": "Northbrook Water Authority",
+      "objectKind": "organization",
+      "role": "adviser to the board",
+      "date": "2022",
+      "source": 8,
+      "quote": "Ruth Cole has served as an adviser to the board of the Northbrook Water Authority since 2022."
+    }
+  ],
+  "case": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "board": [],
+  "fine": {
+    "11": "person/unnamed"
+  },
+  "intend": [
+    "the vague senior official fits the director, the analyst, the senior engineer and the board adviser",
+    "not Lena Ward (gone by 2023), not Paul Ames (same source), not another unnamed person",
+    "the unnamed engineer fits only the senior engineer; the person close to the board only the board adviser"
+  ],
+  "expect": [
+    {
+      "signature": "chain:identity.unnamed-official:1-3",
+      "title": "an unnamed senior official at the Northbrook Water Authority may be Marcus Hale, director at Northbrook Water Authority",
+      "score": 0.82
+    },
+    {
+      "signature": "chain:identity.unnamed-official:1-4",
+      "title": "an unnamed senior official at the Northbrook Water Authority may be Janet Pyle, compliance analyst at Northbrook Water Authority",
+      "score": 0.82
+    },
+    {
+      "signature": "chain:identity.unnamed-official:1-6",
+      "title": "an unnamed senior official at the Northbrook Water Authority may be Omar Reyes, senior engineer at Northbrook Water Authority",
+      "score": 0.82
+    },
+    {
+      "signature": "chain:identity.unnamed-official:1-12",
+      "title": "an unnamed senior official at the Northbrook Water Authority may be Ruth Cole, adviser to the board at Northbrook Water Authority",
+      "score": 0.82
+    },
+    {
+      "signature": "chain:identity.unnamed-official:5-6",
+      "title": "an unnamed engineer at the Northbrook Water Authority may be Omar Reyes, senior engineer at Northbrook Water Authority",
+      "score": 0.82
+    },
+    {
+      "signature": "chain:identity.unnamed-official:11-12",
+      "title": "a person close to the board may be Ruth Cole, adviser to the board at Northbrook Water Authority",
+      "score": 0.82
+    }
+  ]
+}

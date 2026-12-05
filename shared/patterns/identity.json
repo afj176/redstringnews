@@ -426,6 +426,67 @@
     "fine(d2) is identifier/web domain"
    ],
    "fixture": "patterns/identity.domain-registrant.json"
+  },
+  {
+   "id": "identity.same-photo",
+   "operator": "samephoto",
+   "fixture": "patterns/identity.same-photo.json"
+  },
+  {
+   "id": "identity.unnamed-official",
+   "title": "{u} may be {p}, {n.role} at {org}",
+   "why": "Naming the anonymous: one source describes someone without a name, another names a person in the same post at the same body. A fit is a question for a source, never a name to print.",
+   "strength": 1.0,
+   "key": [
+    "u",
+    "p"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "under:employment",
+      "under:governance",
+      "under:office"
+     ],
+     "subject": "u",
+     "object": "org",
+     "party": true
+    },
+    {
+     "as": "n",
+     "relation": [
+      "under:employment",
+      "under:governance",
+      "under:office"
+     ],
+     "subject": "p",
+     "object": "org",
+     "party": true
+    }
+   ],
+   "where": [
+    "unnamed(u)",
+    "u is not p",
+    "kind(p) is person",
+    {
+     "not": [
+      "unnamed(p)"
+     ]
+    },
+    "role(a) fits role(n)",
+    {
+     "not": [
+      "a same-source n"
+     ]
+    },
+    {
+     "not": [
+      "n ended-before a"
+     ]
+    }
+   ],
+   "fixture": "patterns/identity.unnamed-official.json"
   }
  ]
 }
