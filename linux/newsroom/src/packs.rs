@@ -207,6 +207,26 @@ fn write_json(path: &Path, value: &Value) -> Result<()> {
     Ok(())
 }
 
+/// Writes a pack of one pattern file to a folder and reads it back (packs.md 7).
+pub(crate) fn write_pack(folder: &Path, id: &str, name: &str, author: &str, about: &str, sources: &[String], patterns: Vec<Value>, kind: &str) -> Result<Pack> {
+    let any = !patterns.is_empty();
+    let manifest = serde_json::json!({
+        "id": id,
+        "name": name,
+        "version": "1",
+        "author": author,
+        "about": about,
+        "sources": sources,
+        "patterns": if any { vec!["patterns.json"] } else { Vec::new() },
+    });
+    std::fs::create_dir_all(folder)?;
+    write_json(&folder.join("pack.json"), &manifest)?;
+    if any {
+        write_json(&folder.join("patterns.json"), &serde_json::json!({ "kind": kind, "limit": 10, "order": "score", "patterns": patterns }))?;
+    }
+    read_folder(folder)
+}
+
 impl Desk {
     fn packs_folder(&self) -> PathBuf {
         self.root().join("packs")
@@ -287,22 +307,7 @@ impl Desk {
             }
             patterns_.push(copy);
         }
-        let any = !patterns_.is_empty();
-        let manifest = serde_json::json!({
-            "id": id,
-            "name": name,
-            "version": "1",
-            "author": author,
-            "about": about,
-            "sources": [format!("Patterns named by the editors of {author}")],
-            "patterns": if any { vec!["patterns.json"] } else { Vec::new() },
-        });
-        std::fs::create_dir_all(folder)?;
-        write_json(&folder.join("pack.json"), &manifest)?;
-        if any {
-            write_json(&folder.join("patterns.json"), &serde_json::json!({ "kind": "chain", "limit": 10, "order": "score", "patterns": patterns_ }))?;
-        }
-        read_folder(folder)
+        write_pack(folder, id, name, author, about, &[format!("Patterns named by the editors of {author}")], patterns_, "chain")
     }
 
     /// Asks the lenses' questions about a case's parties (packs.md 5.3) and adds them as
