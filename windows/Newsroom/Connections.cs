@@ -59,8 +59,26 @@ public static class Connections
                 : new Breakers.Source(id, "source " + id, "", "", confidential.Contains(id))
         );
         var fine = new Dictionary<long, string>();
-        context.Evidence = new(stored, sources, id => fine.TryGetValue(id, out var k) ? k : fine[id] = desk.Fine(id), desk.Rulings());
-        return Patterns.Sets.SelectMany(set => Patterns.Run(set, context)).Select(l => l with { Case = caseId }).ToList();
+        context.Fine = id => fine.TryGetValue(id, out var k) ? k : fine[id] = desk.Fine(id);
+        context.Evidence = new(stored, sources, context.Fine, desk.Rulings());
+        return Capped(Patterns.Sets.Select(set => Patterns.Run(set, context)).ToList()).Select(l => l with { Case = caseId }).ToList();
+    }
+
+    /// <summary>At most this many links are shown for a case (patterns.md 1).</summary>
+    public const int Cap = 60;
+
+    /// <summary>
+    /// Keeps at most <see cref="Cap"/> links: each set's first, then each set's second, and so on,
+    /// sets in index order; the kept links stay in set order, each set in its own order.
+    /// </summary>
+    public static List<Link> Capped(List<List<Link>> sets)
+    {
+        var keep = new HashSet<(int, int)>();
+        for (var round = 0; keep.Count < Cap && sets.Any(s => round < s.Count); round++)
+            for (var i = 0; i < sets.Count && keep.Count < Cap; i++)
+                if (round < sets[i].Count)
+                    keep.Add((i, round));
+        return sets.SelectMany((s, i) => s.Where((_, j) => keep.Contains((i, j)))).ToList();
     }
 
     /// <summary>What the pattern engine works from: the usable facts, the case's sources, and its board.</summary>
@@ -77,7 +95,7 @@ public static class Connections
         var inCase = usable.Where(f => caseSources.Contains(f.Source)).ToList();
         var actors = inCase.SelectMany(f => f.Object > 0 ? new[] { f.Subject, f.Object } : [f.Subject]).ToHashSet();
         actors.UnionWith(board);
-        return new(graph, actors, Ends(graph, inCase, board), caseSources, titles, caseOf, inCase, desk);
+        return new(graph, actors, Ends(graph, inCase, board), caseSources, titles, caseOf, inCase, desk) { Board = board };
     }
 
     static Dictionary<long, string> SourceTitles(Desk desk, List<Fact> facts) =>
@@ -233,6 +251,39 @@ public static class Connections
         foreach (var person in near.Where(p => graph.Degree.GetValueOrDefault(p) <= 60))
             foreach (var f in graph.Around(person).Where(f => f.Relation is "works_for" or "leads" && f.Subject == person))
                 circle.Add(f.Object);
+        return circle;
+    }
+
+    /// <summary>Branches of the relation tree that put parties in one another's circle (patterns.md 4.2).</summary>
+    static readonly string[] circleBranches = ["identity", "kinship", "governance", "ownership", "employment", "membership"];
+
+    /// <summary>True when a tie held at the date: it did not certainly begin after it or end before it.</summary>
+    public static bool Held(Fact tie, string date) =>
+        date == "" || !(tie.Date != "" && Before(date, tie.Date)) && !(tie.Until != "" && Before(tie.Until, date));
+
+    /// <summary>
+    /// The time-aware circle: the party, every party tied to it at the date through identity,
+    /// kinship, governance, ownership, employment or membership (either direction), and from each
+    /// of those one step further through identity and ownership. Parties with more than 60 facts
+    /// are not followed.
+    /// </summary>
+    public static HashSet<long> WideCircle(Graph graph, long actor, string date)
+    {
+        var circle = new HashSet<long> { actor };
+        var further = new List<long>();
+        foreach (var f in graph.Around(actor))
+        {
+            var branch = circleBranches.FirstOrDefault(b => Ontology.Under(f.Relation, b));
+            if (branch == null || !Held(f, date))
+                continue;
+            var other = f.Subject == actor ? f.Object : f.Subject;
+            if (circle.Add(other))
+                further.Add(other);
+        }
+        foreach (var near in further.Where(p => graph.Degree.GetValueOrDefault(p) <= 60))
+            foreach (var f in graph.Around(near))
+                if ((Ontology.Under(f.Relation, "identity") || Ontology.Under(f.Relation, "ownership")) && Held(f, date))
+                    circle.Add(f.Subject == near ? f.Object : f.Subject);
         return circle;
     }
 

@@ -1,0 +1,53 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Harbor Authority",
+      "subjectKind": "organization",
+      "relation": "received_complaint_about",
+      "value": "the dredging contract",
+      "date": "2019-02",
+      "source": 1,
+      "quote": "Harbor Authority received a complaint about the dredging contract."
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Gas Board",
+      "subjectKind": "organization",
+      "relation": "received_complaint_about",
+      "value": "noise",
+      "date": "2019-02",
+      "source": 2,
+      "quote": "Gas Board received a complaint about noise."
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Gas Board",
+      "subjectKind": "organization",
+      "relation": "investigated",
+      "value": "noise",
+      "date": "2019-04",
+      "source": 3,
+      "quote": "Gas Board investigated noise."
+    }
+  ],
+  "case": [
+    1,
+    2
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:absent.follow-up:1"
+  ],
+  "expect": [
+    {
+      "signature": "timing:absent.follow-up:1",
+      "title": "Harbor Authority received a complaint about the dredging contract (2019-02) and nothing on record followed",
+      "score": 0.631
+    }
+  ]
+}

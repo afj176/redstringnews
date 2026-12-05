@@ -1,0 +1,85 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gov. Hale",
+      "subjectKind": "person",
+      "relation": "shareholder_of",
+      "object": 2,
+      "objectName": "Gull Energy",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Gov. Hale holds shares in Gull Energy."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Gov. Hale",
+      "subjectKind": "person",
+      "relation": "holds_office",
+      "object": 3,
+      "objectName": "Governor's office",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Gov. Hale holds the office of Governor's office."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Una Bell",
+      "subjectKind": "person",
+      "relation": "shareholder_of",
+      "object": 5,
+      "objectName": "Ridge Farms",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Una Bell holds shares in Ridge Farms."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Una Bell",
+      "subjectKind": "person",
+      "relation": "holds_office",
+      "object": 3,
+      "objectName": "Governor's office",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Una Bell holds the office of Governor's office."
+    },
+    {
+      "id": 5,
+      "subject": 4,
+      "subjectName": "Una Bell",
+      "subjectKind": "person",
+      "relation": "wrote_document",
+      "value": "a disclosure of her shares in Ridge Farms",
+      "date": "",
+      "source": 5,
+      "quote": "Una Bell wrote a disclosure of her shares in Ridge Farms."
+    }
+  ],
+  "case": [
+    1,
+    3
+  ],
+  "board": [],
+  "fine": {
+    "3": "office/elected office"
+  },
+  "intend": [
+    "timing:claim.missing-disclosure:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:claim.missing-disclosure:1-2",
+      "title": "Gov. Hale holds office and a stake in Gull Energy, and no disclosure is on record",
+      "score": 0.845
+    }
+  ]
+}

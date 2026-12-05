@@ -1,0 +1,910 @@
+{
+ "kind": "chain",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "share.address",
+   "title": "{x} and {y} share the address {z}",
+   "why": "Same roof, same desk.",
+   "strength": 1.0,
+   "key": [
+    "x",
+    "y",
+    "z"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "has_address",
+      "headquartered_at"
+     ],
+     "subject": "x",
+     "object": "z",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "has_address",
+      "headquartered_at"
+     ],
+     "subject": "y",
+     "object": "z",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not y",
+    {
+     "not": [
+      "a ended-before b"
+     ]
+    },
+    {
+     "not": [
+      "b ended-before a"
+     ]
+    }
+   ],
+   "fixture": "patterns/share.address.json"
+  },
+  {
+   "id": "share.agent",
+   "title": "{x} and {y} use the same registered agent, {g}",
+   "why": "Same factory.",
+   "strength": 1.0,
+   "key": [
+    "g",
+    "x",
+    "y"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "registered_agent_of",
+      "nominee_for"
+     ],
+     "subject": "g",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "registered_agent_of",
+      "nominee_for"
+     ],
+     "subject": "g",
+     "object": "y",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not y"
+   ],
+   "fixture": "patterns/share.agent.json"
+  },
+  {
+   "id": "share.auditor",
+   "title": "{x} and {y} have the same small auditor, {g}",
+   "why": "Same eyes signing off.",
+   "strength": 1.0,
+   "key": [
+    "g",
+    "x",
+    "y"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "audited"
+     ],
+     "subject": "g",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "audited"
+     ],
+     "subject": "g",
+     "object": "y",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not y",
+    "degree(g) <= 20"
+   ],
+   "fixture": "patterns/share.auditor.json"
+  },
+  {
+   "id": "share.lawyer",
+   "title": "{g} represents both {x} and {y}, who face each other",
+   "why": "A conflict of interest: one firm on both sides.",
+   "strength": 1.4,
+   "key": [
+    "g",
+    "x",
+    "y"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "represented"
+     ],
+     "subject": "g",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "represented"
+     ],
+     "subject": "g",
+     "object": "y",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not y",
+    "degree(g) <= 20",
+    {
+     "any": [
+      [
+       "either(under:scrutiny, x, y, facts) >= 1"
+      ],
+      [
+       "either(under:opposition, x, y, facts) >= 1"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/share.lawyer.json"
+  },
+  {
+   "id": "share.consultant",
+   "title": "{x} and {y} use the same consultant, {g}",
+   "why": "Coordinated messaging from one shop.",
+   "strength": 1.0,
+   "key": [
+    "g",
+    "x",
+    "y"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "consulted_for"
+     ],
+     "subject": "g",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "consulted_for"
+     ],
+     "subject": "g",
+     "object": "y",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not y",
+    "degree(g) <= 20"
+   ],
+   "fixture": "patterns/share.consultant.json"
+  },
+  {
+   "id": "share.lobbyist",
+   "title": "{g} lobbies both {x} and {y}",
+   "why": "Brokered outcomes: one go-between, two ears.",
+   "strength": 1.0,
+   "key": [
+    "g",
+    "x",
+    "y"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "lobbied"
+     ],
+     "subject": "g",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "lobbied"
+     ],
+     "subject": "g",
+     "object": "y",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not y",
+    "degree(g) <= 20"
+   ],
+   "fixture": "patterns/share.lobbyist.json"
+  },
+  {
+   "id": "share.bank",
+   "title": "{x} and {y} bank at the same small bank, {g}",
+   "why": "Where the money sits.",
+   "strength": 1.0,
+   "key": [
+    "g",
+    "x",
+    "y"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "banks_in"
+     ],
+     "subject": "g",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "banks_in"
+     ],
+     "subject": "g",
+     "object": "y",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not y",
+    "degree(g) <= 20"
+   ],
+   "fixture": "patterns/share.bank.json"
+  },
+  {
+   "id": "share.donor",
+   "title": "{o1} and {o2} share donors {d1} and {d2}",
+   "why": "Who funds whom: officials with the same backers.",
+   "strength": 1.0,
+   "key": [
+    "o1",
+    "o2",
+    "d1",
+    "d2"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "donated_to"
+     ],
+     "subject": "d1",
+     "object": "o1",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "donated_to"
+     ],
+     "subject": "d1",
+     "object": "o2",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "donated_to"
+     ],
+     "subject": "d2",
+     "object": "o1",
+     "party": true
+    },
+    {
+     "as": "d",
+     "relation": [
+      "donated_to"
+     ],
+     "subject": "d2",
+     "object": "o2",
+     "party": true
+    }
+   ],
+   "where": [
+    "o1 is not o2",
+    "d1 is not d2"
+   ],
+   "fixture": "patterns/share.donor.json"
+  },
+  {
+   "id": "share.board",
+   "title": "{p} and {q} both sit on the boards of {x} and {y}",
+   "why": "Interlocking directorates.",
+   "strength": 1.0,
+   "key": [
+    "p",
+    "q",
+    "x",
+    "y"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "officer_of",
+      "board_member_of",
+      "signatory_of",
+      "chairs",
+      "leads"
+     ],
+     "subject": "p",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "officer_of",
+      "board_member_of",
+      "signatory_of",
+      "chairs",
+      "leads"
+     ],
+     "subject": "p",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "officer_of",
+      "board_member_of",
+      "signatory_of",
+      "chairs",
+      "leads"
+     ],
+     "subject": "q",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "d",
+     "relation": [
+      "officer_of",
+      "board_member_of",
+      "signatory_of",
+      "chairs",
+      "leads"
+     ],
+     "subject": "q",
+     "object": "y",
+     "party": true
+    }
+   ],
+   "where": [
+    "p is not q",
+    "x is not y"
+   ],
+   "fixture": "patterns/share.board.json"
+  },
+  {
+   "id": "share.school-cohort",
+   "title": "{x} and {y} were at {z} at the same time ({a.date}, {b.date})",
+   "why": "Old networks.",
+   "strength": 0.6,
+   "key": [
+    "x",
+    "y",
+    "z"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "studied_at"
+     ],
+     "subject": "x",
+     "object": "z",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "studied_at"
+     ],
+     "subject": "y",
+     "object": "z",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not y",
+    "within(a, b, 2)"
+   ],
+   "fixture": "patterns/share.school-cohort.json"
+  },
+  {
+   "id": "share.military-unit",
+   "title": "{x} and {y} served in {z} together",
+   "why": "Old loyalties.",
+   "strength": 0.7,
+   "key": [
+    "x",
+    "y",
+    "z"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "member_of"
+     ],
+     "subject": "x",
+     "object": "z",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "member_of"
+     ],
+     "subject": "y",
+     "object": "z",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not y",
+    "fine(z) is organization/military unit",
+    "within(a, b, 2)"
+   ],
+   "fixture": "patterns/share.military-unit.json"
+  },
+  {
+   "id": "share.employer-history",
+   "title": "{x} and {y} worked at {z} at the same time",
+   "why": "Former colleagues.",
+   "strength": 0.7,
+   "key": [
+    "x",
+    "y",
+    "z"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "works_for"
+     ],
+     "subject": "x",
+     "object": "z",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "works_for"
+     ],
+     "subject": "y",
+     "object": "z",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not y",
+    {
+     "any": [
+      [
+       "a during b"
+      ],
+      [
+       "b during a"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/share.employer-history.json"
+  },
+  {
+   "id": "share.event",
+   "title": "{x} and {y} were both at {z}",
+   "why": "Who was in the room at a small event.",
+   "strength": 0.8,
+   "key": [
+    "x",
+    "y",
+    "z"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "was_at",
+      "attended_event_with"
+     ],
+     "subject": "x",
+     "object": "z",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "was_at",
+      "attended_event_with"
+     ],
+     "subject": "y",
+     "object": "z",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not y",
+    "kind(z) is event",
+    "degree(z) <= 15"
+   ],
+   "fixture": "patterns/share.event.json"
+  },
+  {
+   "id": "share.trip",
+   "title": "{x} and {y} travelled to {z} within days of each other ({a.date}, {b.date})",
+   "why": "Meetings no one announced.",
+   "strength": 1.0,
+   "key": [
+    "x",
+    "y",
+    "z"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "travelled_to",
+      "was_at"
+     ],
+     "subject": "x",
+     "object": "z",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "travelled_to",
+      "was_at"
+     ],
+     "subject": "y",
+     "object": "z",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not y",
+    "within-days(a, b, 3)"
+   ],
+   "fixture": "patterns/share.trip.json"
+  },
+  {
+   "id": "share.aircraft",
+   "title": "{x} and {y} flew on {z}'s aircraft the same day ({a.date})",
+   "why": "Private access.",
+   "strength": 1.2,
+   "key": [
+    "x",
+    "y",
+    "z"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "flew_on_aircraft_of"
+     ],
+     "subject": "x",
+     "object": "z",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "flew_on_aircraft_of"
+     ],
+     "subject": "y",
+     "object": "z",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not y",
+    "a same-day b"
+   ],
+   "fixture": "patterns/share.aircraft.json"
+  },
+  {
+   "id": "share.property",
+   "title": "{x} and {y} both stayed at property of {z}",
+   "why": "Hospitality as currency.",
+   "strength": 1.1,
+   "key": [
+    "x",
+    "y",
+    "z"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "stayed_at_property_of"
+     ],
+     "subject": "x",
+     "object": "z",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "stayed_at_property_of"
+     ],
+     "subject": "y",
+     "object": "z",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not y"
+   ],
+   "fixture": "patterns/share.property.json"
+  },
+  {
+   "id": "share.club",
+   "title": "{x} and {y} are members of the small club {z}",
+   "why": "Private networks.",
+   "strength": 0.6,
+   "key": [
+    "x",
+    "y",
+    "z"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "member_of"
+     ],
+     "subject": "x",
+     "object": "z",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "member_of"
+     ],
+     "subject": "y",
+     "object": "z",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not y",
+    "kind(z) is organization",
+    "degree(z) <= 30",
+    {
+     "not": [
+      "fine(z) is organization/church"
+     ]
+    }
+   ],
+   "fixture": "patterns/share.club.json"
+  },
+  {
+   "id": "share.religious-body",
+   "title": "{x} and {y} share a congregation, {z}, and {c.subject} {c.phrase} {c.object}",
+   "why": "A trust network, but only with another tie: shared faith alone joins nothing.",
+   "strength": 0.6,
+   "key": [
+    "x",
+    "y",
+    "z"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "member_of"
+     ],
+     "subject": "x",
+     "object": "z",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "member_of"
+     ],
+     "subject": "y",
+     "object": "z",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "family:money",
+      "family:favor",
+      "under:employment",
+      "under:ownership"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true,
+     "either": true
+    }
+   ],
+   "where": [
+    "x is not y",
+    "fine(z) is organization/church"
+   ],
+   "fixture": "patterns/share.religious-body.json"
+  },
+  {
+   "id": "share.wording",
+   "title": "{a.subject} {a.phrase} {a.object}",
+   "why": "Talking points from one source.",
+   "strength": 1.0,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "shared_talking_points_with",
+      "co_signed",
+      "filed_jointly_with",
+      "acted_with",
+      "ghost_wrote_for"
+     ],
+     "party": true
+    }
+   ],
+   "fixture": "patterns/share.wording.json"
+  },
+  {
+   "id": "share.bill-text",
+   "title": "{x} drafted {b}, which {o} sponsored",
+   "why": "Who wrote the law.",
+   "strength": 1.4,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "drafted_for",
+      "ghost_wrote_for"
+     ],
+     "subject": "x",
+     "object": "b",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "sponsored_bill",
+      "amended",
+      "pushed_for"
+     ],
+     "subject": "o",
+     "object": "b",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not o"
+   ],
+   "fixture": "patterns/share.bill-text.json"
+  },
+  {
+   "id": "share.phone-email",
+   "title": "{x} and {y} share contact details: {t}",
+   "why": "Same switchboard.",
+   "strength": 1.0,
+   "key": [
+    "x",
+    "y",
+    "t"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "any"
+     ],
+     "subject": "x",
+     "object": "t",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "any"
+     ],
+     "subject": "y",
+     "object": "t",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not y",
+    {
+     "any": [
+      [
+       "fine(t) is identifier/phone"
+      ],
+      [
+       "fine(t) is identifier/email"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/share.phone-email.json"
+  },
+  {
+   "id": "share.website-infrastructure",
+   "title": "The websites of {x} and {y} share hosting or tracking ({s.subject}, {s.object})",
+   "why": "Linked campaigns.",
+   "strength": 1.0,
+   "key": [
+    "x",
+    "y"
+   ],
+   "match": [
+    {
+     "as": "s",
+     "relation": [
+      "shares_identifier_with"
+     ],
+     "subject": "d1",
+     "object": "d2",
+     "party": true,
+     "either": true
+    },
+    {
+     "as": "a",
+     "relation": [
+      "owns",
+      "controls",
+      "leads"
+     ],
+     "subject": "x",
+     "object": "d1",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "owns",
+      "controls",
+      "leads"
+     ],
+     "subject": "y",
+     "object": "d2",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not y"
+   ],
+   "fixture": "patterns/share.website-infrastructure.json"
+  }
+ ]
+}

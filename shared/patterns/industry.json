@@ -1,0 +1,505 @@
+{
+ "kind": "timing",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "industry.cartel-signals",
+   "title": "{x} and {y} bid together and take turns winning from {o}",
+   "why": "Bid rotation: rivals that share the work.",
+   "strength": 1.5,
+   "key": [
+    "o",
+    "x",
+    "y"
+   ],
+   "match": [
+    {
+     "as": "e",
+     "relation": [
+      "bid_alongside"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true,
+     "either": true
+    },
+    {
+     "as": "a",
+     "relation": [
+      "awarded_contract_to",
+      "contracted_with",
+      "granted_subsidy_to",
+      "granted_licence_to",
+      "granted_permit_to"
+     ],
+     "subject": "o",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "awarded_contract_to",
+      "contracted_with",
+      "granted_subsidy_to",
+      "granted_licence_to",
+      "granted_permit_to"
+     ],
+     "subject": "o",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "awarded_contract_to",
+      "contracted_with",
+      "granted_subsidy_to",
+      "granted_licence_to",
+      "granted_permit_to"
+     ],
+     "subject": "o",
+     "object": "x",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "c after b"
+   ],
+   "fixture": "patterns/industry.cartel-signals.json"
+  },
+  {
+   "id": "industry.competitors-meet",
+   "title": "Rivals {x} and {y} met ({a.date})",
+   "why": "Competitors in contact: check for price fixing or market sharing.",
+   "strength": 1.1,
+   "key": [
+    "x",
+    "y"
+   ],
+   "match": [
+    {
+     "as": "c",
+     "relation": [
+      "competes_with"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true,
+     "either": true
+    },
+    {
+     "as": "a",
+     "relation": [
+      "met_with",
+      "communicated_with",
+      "shared_talking_points_with",
+      "co_signed",
+      "acted_with",
+      "dined_with"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true,
+     "either": true
+    }
+   ],
+   "fixture": "patterns/industry.competitors-meet.json"
+  },
+  {
+   "id": "industry.captive-supplier",
+   "title": "{x} is the sole supplier to {o}, and they share a circle",
+   "why": "A captive buyer: a sole supplier tied to the buyer.",
+   "strength": 1.3,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "sole_supplier_to",
+      "main_customer_of",
+      "depends_on"
+     ],
+     "subject": "x",
+     "object": "o",
+     "party": true,
+     "either": true
+    }
+   ],
+   "where": [
+    "circle(o at a) has x"
+   ],
+   "fixture": "patterns/industry.captive-supplier.json"
+  },
+  {
+   "id": "industry.shared-adviser",
+   "title": "Rivals {x} and {y} use the same adviser",
+   "why": "A shared adviser between rivals: a channel for coordination.",
+   "strength": 1.0,
+   "key": [
+    "x",
+    "y"
+   ],
+   "match": [
+    {
+     "as": "c",
+     "relation": [
+      "competes_with",
+      "bid_alongside"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true,
+     "either": true
+    },
+    {
+     "as": "a",
+     "relation": [
+      "used_same_consultant_as",
+      "used_same_lawyer_as"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true,
+     "either": true
+    }
+   ],
+   "fixture": "patterns/industry.shared-adviser.json"
+  },
+  {
+   "id": "industry.industry-push",
+   "title": "{x} and {y}, both in {s}, lobbied for {b}",
+   "why": "An industry acting together on one bill.",
+   "strength": 0.9,
+   "key": [
+    "b",
+    "s"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "lobbied",
+      "pushed_for",
+      "drafted_for",
+      "funded"
+     ],
+     "subject": "x",
+     "object": "b",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "lobbied",
+      "pushed_for",
+      "drafted_for",
+      "funded"
+     ],
+     "subject": "y",
+     "object": "b",
+     "party": true
+    },
+    {
+     "as": "i",
+     "relation": [
+      "in_industry",
+      "operates_in"
+     ],
+     "subject": "x",
+     "object": "s",
+     "party": true
+    },
+    {
+     "as": "j",
+     "relation": [
+      "in_industry",
+      "operates_in"
+     ],
+     "subject": "y",
+     "object": "s",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not y"
+   ],
+   "fixture": "patterns/industry.industry-push.json"
+  },
+  {
+   "id": "industry.cross-sector-actor",
+   "title": "{x} is active in three or more sectors",
+   "why": "A connector between worlds.",
+   "strength": 0.7,
+   "key": [
+    "x"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "in_industry",
+      "operates_in"
+     ],
+     "subject": "x",
+     "party": true
+    }
+   ],
+   "where": [
+    "count(in_industry, x, any, objects) >= 3"
+   ],
+   "fixture": "patterns/industry.cross-sector-actor.json"
+  },
+  {
+   "id": "industry.supply-chain",
+   "title": "{x} supplies {y}, which supplies {z}",
+   "why": "Upstream and downstream.",
+   "strength": 0.8,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "supplies",
+      "sole_supplier_to",
+      "subcontracts_to",
+      "distributes"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "supplies",
+      "sole_supplier_to",
+      "subcontracts_to",
+      "distributes"
+     ],
+     "subject": "y",
+     "object": "z",
+     "party": true
+    }
+   ],
+   "where": [
+    "x on board",
+    "z on board",
+    "x is not z"
+   ],
+   "fixture": "patterns/industry.supply-chain.json"
+  },
+  {
+   "id": "industry.concentration",
+   "title": "{x} won most of what {o} awarded",
+   "why": "Who gained most.",
+   "strength": 1.1,
+   "key": [
+    "o",
+    "x"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "awarded_contract_to",
+      "contracted_with",
+      "granted_licence_to"
+     ],
+     "subject": "o",
+     "object": "x",
+     "party": true
+    }
+   ],
+   "where": [
+    "count(=a, o, x, facts) >= 3",
+    "count(=a, o, any, objects) <= 2"
+   ],
+   "fixture": "patterns/industry.concentration.json"
+  },
+  {
+   "id": "industry.trade-association-voice",
+   "title": "{x} and {y} act through {t}, which {c.phrase} {c.target}",
+   "why": "Collective influence.",
+   "strength": 0.8,
+   "key": [
+    "x",
+    "y",
+    "t"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "member_of",
+      "funded",
+      "board_member_of"
+     ],
+     "subject": "x",
+     "object": "t",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "member_of",
+      "funded",
+      "board_member_of"
+     ],
+     "subject": "y",
+     "object": "t",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "lobbied",
+      "testified_before",
+      "pushed_for",
+      "drafted_for",
+      "funded",
+      "donated_to"
+     ],
+     "subject": "t"
+    }
+   ],
+   "where": [
+    "x is not y",
+    "fine(t) is organization/trade association"
+   ],
+   "fixture": "patterns/industry.trade-association-voice.json"
+  },
+  {
+   "id": "topic.same-topic-other-industry",
+   "title": "{t} matters to {x} ({i1}) and to {y} ({i2})",
+   "why": "The same problem elsewhere.",
+   "strength": 0.6,
+   "key": [
+    "t",
+    "i1",
+    "i2"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "works_on_topic",
+      "is_about"
+     ],
+     "subject": "x",
+     "object": "t",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "works_on_topic",
+      "is_about"
+     ],
+     "subject": "y",
+     "object": "t",
+     "party": true
+    },
+    {
+     "as": "i",
+     "relation": [
+      "in_industry"
+     ],
+     "subject": "x",
+     "object": "i1",
+     "party": true
+    },
+    {
+     "as": "j",
+     "relation": [
+      "in_industry"
+     ],
+     "subject": "y",
+     "object": "i2",
+     "party": true
+    }
+   ],
+   "where": [
+    "i1 is not i2"
+   ],
+   "fixture": "patterns/topic.same-topic-other-industry.json"
+  },
+  {
+   "id": "topic.issue-network",
+   "title": "{a.subject} is one of {t}'s field of five or more",
+   "why": "The whole field at once.",
+   "strength": 0.5,
+   "key": [
+    "t"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "works_on_topic",
+      "is_about"
+     ],
+     "object": "t",
+     "party": true
+    }
+   ],
+   "where": [
+    "count(works_on_topic, any, t, subjects) >= 5"
+   ],
+   "fixture": "patterns/topic.issue-network.json"
+  },
+  {
+   "id": "topic.converging-topics",
+   "title": "{t1} and {t2} now share parties: {x} and {y}",
+   "why": "A new story forming.",
+   "strength": 0.6,
+   "key": [
+    "t1",
+    "t2"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "works_on_topic"
+     ],
+     "subject": "x",
+     "object": "t1",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "works_on_topic"
+     ],
+     "subject": "x",
+     "object": "t2",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "works_on_topic"
+     ],
+     "subject": "y",
+     "object": "t1",
+     "party": true
+    },
+    {
+     "as": "d",
+     "relation": [
+      "works_on_topic"
+     ],
+     "subject": "y",
+     "object": "t2",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not y",
+    "t1 is not t2"
+   ],
+   "fixture": "patterns/topic.converging-topics.json"
+  }
+ ]
+}

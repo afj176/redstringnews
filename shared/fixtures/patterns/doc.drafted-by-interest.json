@@ -1,0 +1,61 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gull Energy",
+      "subjectKind": "organization",
+      "relation": "drafted_for",
+      "object": 2,
+      "objectName": "Gas Act",
+      "objectKind": "thing",
+      "date": "",
+      "source": 1,
+      "quote": "Gull Energy drafted legislation for Gas Act."
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Rep. Vance",
+      "subjectKind": "person",
+      "relation": "sponsored_bill",
+      "object": 2,
+      "objectName": "Gas Act",
+      "objectKind": "thing",
+      "date": "",
+      "source": 2,
+      "quote": "Rep. Vance sponsored Gas Act."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Ridge Farms",
+      "subjectKind": "organization",
+      "relation": "drafted_for",
+      "object": 5,
+      "objectName": "Farm Act",
+      "objectKind": "thing",
+      "date": "",
+      "source": 3,
+      "quote": "Ridge Farms drafted legislation for Farm Act."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "2": "law/bill",
+    "5": "law/bill"
+  },
+  "intend": [
+    "timing:doc.drafted-by-interest:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:doc.drafted-by-interest:1-2",
+      "title": "Gull Energy drafted Gas Act, which Rep. Vance sponsored",
+      "score": 1.23
+    }
+  ]
+}

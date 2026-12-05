@@ -1,0 +1,60 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Lena Ortiz",
+      "subjectKind": "person",
+      "relation": "warned",
+      "object": 2,
+      "objectName": "Water Department",
+      "objectKind": "organization",
+      "date": "2014-10",
+      "source": 1,
+      "quote": "Lena Ortiz warned Water Department."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Water Department",
+      "subjectKind": "organization",
+      "relation": "exposed_to_risk",
+      "object": 3,
+      "objectName": "Flint residents",
+      "objectKind": "organization",
+      "date": "2015-06",
+      "source": 2,
+      "quote": "Water Department exposed Flint residents."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Gas Board",
+      "subjectKind": "organization",
+      "relation": "exposed_to_risk",
+      "object": 3,
+      "objectName": "Flint residents",
+      "objectKind": "organization",
+      "date": "2015-06",
+      "source": 3,
+      "quote": "Gas Board exposed Flint residents."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "3": "group/class of victims"
+  },
+  "intend": [
+    "timing:knew.warning-then-harm:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:knew.warning-then-harm:1-2",
+      "title": "Water Department was warned (2014-10), then Water Department exposed Flint residents (2015-06)",
+      "score": 0.738
+    }
+  ]
+}

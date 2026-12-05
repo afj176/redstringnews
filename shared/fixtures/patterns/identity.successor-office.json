@@ -1,0 +1,58 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Ana Cruz",
+      "subjectKind": "person",
+      "relation": "succeeded_in_office",
+      "object": 2,
+      "objectName": "Rob Pell",
+      "objectKind": "person",
+      "date": "2021",
+      "source": 1,
+      "quote": "Ana Cruz succeeded Rob Pell."
+    },
+    {
+      "id": 2,
+      "subject": 4,
+      "subjectName": "Lena Ortiz",
+      "subjectKind": "person",
+      "relation": "warned",
+      "object": 2,
+      "objectName": "Rob Pell",
+      "objectKind": "person",
+      "date": "2020",
+      "source": 2,
+      "quote": "Lena Ortiz warned Rob Pell."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Lena Ortiz",
+      "subjectKind": "person",
+      "relation": "warned",
+      "object": 3,
+      "objectName": "Water Department",
+      "objectKind": "organization",
+      "date": "2020",
+      "source": 3,
+      "quote": "Lena Ortiz warned Water Department."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:identity.successor-office:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "chain:identity.successor-office:1-2",
+      "title": "Ana Cruz succeeded Rob Pell, who had been warned by Lena Ortiz (2020)",
+      "score": 0.82
+    }
+  ]
+}

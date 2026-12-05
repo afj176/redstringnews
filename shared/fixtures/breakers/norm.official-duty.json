@@ -1,0 +1,97 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Energy Board",
+      "subjectKind": "organization",
+      "relation": "met_with",
+      "object": 2,
+      "objectName": "Coastline Energy",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 1,
+      "quote": "Energy Board met with Coastline Energy."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Energy Board",
+      "subjectKind": "organization",
+      "relation": "regulates",
+      "object": 2,
+      "objectName": "Coastline Energy",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Energy Board regulates or oversees Coastline Energy."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Energy Board",
+      "subjectKind": "organization",
+      "relation": "met_with",
+      "object": 3,
+      "objectName": "Ridge Farms",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 3,
+      "quote": "Energy Board met with Ridge Farms."
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 3,
+      "title": "Report 3",
+      "url": "https://outlet3.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {},
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "timing",
+      "pattern": "timing.money-then-favor",
+      "facts": [
+        1
+      ]
+    },
+    {
+      "kind": "timing",
+      "pattern": "timing.money-then-favor",
+      "facts": [
+        3
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0
+  ],
+  "expect": [
+    [
+      "Energy Board regulates or oversees Coastline Energy: meeting is part of the job."
+    ],
+    []
+  ]
+}

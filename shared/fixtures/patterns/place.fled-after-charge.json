@@ -1,0 +1,60 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "State Prosecutor",
+      "subjectKind": "organization",
+      "relation": "charged",
+      "object": 2,
+      "objectName": "Ray Dunn",
+      "objectKind": "person",
+      "date": "2019-02",
+      "source": 1,
+      "quote": "State Prosecutor charged Ray Dunn."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Ray Dunn",
+      "subjectKind": "person",
+      "relation": "fled_to",
+      "object": 3,
+      "objectName": "Elsewhere",
+      "objectKind": "place",
+      "date": "2019-04",
+      "source": 2,
+      "quote": "Ray Dunn fled to Elsewhere."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Una Bell",
+      "subjectKind": "person",
+      "relation": "travelled_to",
+      "object": 3,
+      "objectName": "Elsewhere",
+      "objectKind": "place",
+      "date": "2019-04",
+      "source": 3,
+      "quote": "Una Bell travelled to Elsewhere."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "3": "place/country"
+  },
+  "intend": [
+    "timing:place.fled-after-charge:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:place.fled-after-charge:1-2",
+      "title": "State Prosecutor charged Ray Dunn (2019-02); Ray Dunn fled to Elsewhere (2019-04)",
+      "score": 0.984
+    }
+  ]
+}

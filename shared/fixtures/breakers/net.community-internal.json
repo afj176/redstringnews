@@ -1,0 +1,239 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Ann Lee",
+      "subjectKind": "person",
+      "relation": "friend_of",
+      "object": 2,
+      "objectName": "Bo Park",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Ann Lee is a friend of Bo Park."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Bo Park",
+      "subjectKind": "person",
+      "relation": "friend_of",
+      "object": 3,
+      "objectName": "Cy Wu",
+      "objectKind": "person",
+      "date": "",
+      "source": 2,
+      "quote": "Bo Park is a friend of Cy Wu."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Ann Lee",
+      "subjectKind": "person",
+      "relation": "member_of",
+      "object": 5,
+      "objectName": "Pine Club",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Ann Lee is or was a member of Pine Club."
+    },
+    {
+      "id": 4,
+      "subject": 3,
+      "subjectName": "Cy Wu",
+      "subjectKind": "person",
+      "relation": "member_of",
+      "object": 5,
+      "objectName": "Pine Club",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Cy Wu is or was a member of Pine Club."
+    },
+    {
+      "id": 5,
+      "subject": 1,
+      "subjectName": "Ann Lee",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 6,
+      "objectName": "Harbor Firm",
+      "objectKind": "organization",
+      "date": "",
+      "source": 5,
+      "quote": "Ann Lee works or worked for Harbor Firm."
+    },
+    {
+      "id": 6,
+      "subject": 3,
+      "subjectName": "Cy Wu",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 6,
+      "objectName": "Harbor Firm",
+      "objectKind": "organization",
+      "date": "",
+      "source": 6,
+      "quote": "Cy Wu works or worked for Harbor Firm."
+    },
+    {
+      "id": 7,
+      "subject": 1,
+      "subjectName": "Ann Lee",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 4,
+      "objectName": "Lee Family Office",
+      "objectKind": "organization",
+      "date": "",
+      "source": 7,
+      "quote": "Ann Lee owns or owned Lee Family Office."
+    },
+    {
+      "id": 8,
+      "subject": 3,
+      "subjectName": "Cy Wu",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 4,
+      "objectName": "Lee Family Office",
+      "objectKind": "organization",
+      "date": "",
+      "source": 8,
+      "quote": "Cy Wu owns or owned Lee Family Office."
+    },
+    {
+      "id": 9,
+      "subject": 7,
+      "subjectName": "Dee Ross",
+      "subjectKind": "person",
+      "relation": "friend_of",
+      "object": 2,
+      "objectName": "Bo Park",
+      "objectKind": "person",
+      "date": "",
+      "source": 9,
+      "quote": "Dee Ross is a friend of Bo Park."
+    },
+    {
+      "id": 10,
+      "subject": 2,
+      "subjectName": "Bo Park",
+      "subjectKind": "person",
+      "relation": "friend_of",
+      "object": 8,
+      "objectName": "Una Bell",
+      "objectKind": "person",
+      "date": "",
+      "source": 10,
+      "quote": "Bo Park is a friend of Una Bell."
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 3,
+      "title": "Report 3",
+      "url": "https://outlet3.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 4,
+      "title": "Report 4",
+      "url": "https://outlet4.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 5,
+      "title": "Report 5",
+      "url": "https://outlet5.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 6,
+      "title": "Report 6",
+      "url": "https://outlet6.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 7,
+      "title": "Report 7",
+      "url": "https://outlet7.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 8,
+      "title": "Report 8",
+      "url": "https://outlet8.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 9,
+      "title": "Report 9",
+      "url": "https://outlet9.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 10,
+      "title": "Report 10",
+      "url": "https://outlet10.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {},
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "chain",
+      "pattern": "path.chain",
+      "facts": [
+        1,
+        2
+      ]
+    },
+    {
+      "kind": "chain",
+      "pattern": "path.chain",
+      "facts": [
+        9,
+        10
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0
+  ],
+  "expect": [
+    [
+      "Ann Lee and Cy Wu already share 3 close ties; the link adds little."
+    ],
+    []
+  ]
+}

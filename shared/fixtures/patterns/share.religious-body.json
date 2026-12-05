@@ -1,0 +1,73 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Ann Lee",
+      "subjectKind": "person",
+      "relation": "member_of",
+      "object": 3,
+      "objectName": "St Mark's Church",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Ann Lee is or was a member of St Mark's Church."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Bo Park",
+      "subjectKind": "person",
+      "relation": "member_of",
+      "object": 3,
+      "objectName": "St Mark's Church",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Bo Park is or was a member of St Mark's Church."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Ann Lee",
+      "subjectKind": "person",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Bo Park",
+      "objectKind": "person",
+      "date": "",
+      "source": 3,
+      "quote": "Ann Lee paid Bo Park."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Cy Wu",
+      "subjectKind": "person",
+      "relation": "member_of",
+      "object": 3,
+      "objectName": "St Mark's Church",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Cy Wu is or was a member of St Mark's Church."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "3": "organization/church"
+  },
+  "intend": [
+    "chain:share.religious-body:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "chain:share.religious-body:1-2-3",
+      "title": "Ann Lee and Bo Park share a congregation, St Mark's Church, and Ann Lee paid Bo Park",
+      "score": 0.39
+    }
+  ]
+}

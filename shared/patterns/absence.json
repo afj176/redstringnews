@@ -1,0 +1,279 @@
+{
+ "kind": "timing",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "absent.no-inspection",
+   "title": "{reg} regulates {x}, which {h.phrase} {h.target} ({h.date}), with no inspection on record in the years before",
+   "why": "A regulator that never looked.",
+   "strength": 1.3,
+   "match": [
+    {
+     "as": "r",
+     "relation": [
+      "regulates"
+     ],
+     "subject": "reg",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "h",
+     "relation": [
+      "family:harm"
+     ],
+     "subject": "x"
+    },
+    {
+     "as": "i",
+     "relation": [
+      "inspected",
+      "audited",
+      "investigated",
+      "fined",
+      "certified"
+     ],
+     "subject": "reg",
+     "object": "x",
+     "absent": true
+    }
+   ],
+   "where": [
+    "i before h",
+    "within(i, h, 3)"
+   ],
+   "fixture": "patterns/absent.no-inspection.json"
+  },
+  {
+   "id": "absent.no-penalty",
+   "title": "{x} {h.phrase} {h.target} ({h.date}) and {reg}, its regulator, took no action on record",
+   "why": "Harm without consequence.",
+   "strength": 1.3,
+   "match": [
+    {
+     "as": "r",
+     "relation": [
+      "regulates"
+     ],
+     "subject": "reg",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "h",
+     "relation": [
+      "family:harm"
+     ],
+     "subject": "x"
+    },
+    {
+     "as": "i",
+     "relation": [
+      "fined",
+      "sanctioned",
+      "suspended",
+      "banned",
+      "charged",
+      "sued",
+      "recalled",
+      "investigated"
+     ],
+     "subject": "reg",
+     "object": "x",
+     "absent": true
+    }
+   ],
+   "where": [
+    "i after h"
+   ],
+   "fixture": "patterns/absent.no-penalty.json"
+  },
+  {
+   "id": "absent.follow-up",
+   "title": "{o} received a complaint about {a.value} ({a.date}) and nothing on record followed",
+   "why": "A complaint dropped.",
+   "strength": 1.0,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "received_complaint_about",
+      "was_told",
+      "copied_on"
+     ],
+     "subject": "o"
+    },
+    {
+     "as": "e",
+     "relation": [
+      "investigated",
+      "audited",
+      "inspected",
+      "suspended",
+      "fined",
+      "said",
+      "decided",
+      "commissioned_report_on",
+      "corrected"
+     ],
+     "subject": "o",
+     "absent": true
+    }
+   ],
+   "where": [
+    "e after a",
+    "within(a, e, 1)"
+   ],
+   "fixture": "patterns/absent.follow-up.json"
+  },
+  {
+   "id": "absent.bid-record",
+   "title": "{o} awarded {x} {a.amount} and no rival bid is on record",
+   "why": "No competition.",
+   "strength": 1.0,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "awarded_contract_to",
+      "contracted_with"
+     ],
+     "subject": "o",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "e",
+     "relation": [
+      "bid_alongside",
+      "outbid"
+     ],
+     "subject": "x",
+     "absent": true,
+     "either": true
+    }
+   ],
+   "where": [
+    "amount(a) >= 1000000"
+   ],
+   "fixture": "patterns/absent.bid-record.json"
+  },
+  {
+   "id": "absent.minutes",
+   "title": "{x} met {o} ({a.date}) and no minutes are on record",
+   "why": "Off the record.",
+   "strength": 0.9,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "met_with",
+      "communicated_with",
+      "called"
+     ],
+     "subject": "x",
+     "object": "o",
+     "party": true
+    },
+    {
+     "as": "e",
+     "relation": [
+      "wrote_document",
+      "said"
+     ],
+     "subject": "o",
+     "absent": true
+    }
+   ],
+   "where": [
+    "e same-day a",
+    "e.value has minutes or record of"
+   ],
+   "fixture": "patterns/absent.minutes.json"
+  },
+  {
+   "id": "absent.expected-tie",
+   "title": "{x} and {y} both sit at {o}, yet no contact between them is on record",
+   "why": "Too careful?",
+   "strength": 0.6,
+   "key": [
+    "x",
+    "y"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "board_member_of",
+      "works_for",
+      "officer_of",
+      "chairs"
+     ],
+     "subject": "x",
+     "object": "o",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "board_member_of",
+      "works_for",
+      "officer_of",
+      "chairs"
+     ],
+     "subject": "y",
+     "object": "o",
+     "party": true
+    },
+    {
+     "as": "e",
+     "relation": [
+      "family:contact"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true,
+     "absent": true,
+     "either": true
+    }
+   ],
+   "where": [
+    "x is not y"
+   ],
+   "fixture": "patterns/absent.expected-tie.json"
+  },
+  {
+   "id": "absent.party",
+   "title": "{x} paid {a.amount}, and where that money came from is not on record",
+   "why": "The missing party: money arrives from somewhere.",
+   "strength": 0.9,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "family:money"
+     ],
+     "subject": "x",
+     "party": true
+    },
+    {
+     "as": "e",
+     "relation": [
+      "family:money"
+     ],
+     "object": "x",
+     "party": true,
+     "absent": true
+    }
+   ],
+   "where": [
+    "amount(a) >= 1000000",
+    "kind(x) is person"
+   ],
+   "fixture": "patterns/absent.party.json"
+  }
+ ]
+}

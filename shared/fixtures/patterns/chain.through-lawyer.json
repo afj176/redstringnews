@@ -1,0 +1,65 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 3,
+      "subjectName": "Fenwick & Reed",
+      "subjectKind": "organization",
+      "relation": "represented",
+      "object": 1,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Fenwick & Reed represented Acme Builders."
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Fenwick & Reed",
+      "subjectKind": "organization",
+      "relation": "represented",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 2,
+      "quote": "Fenwick & Reed represented Jane Roe."
+    },
+    {
+      "id": 3,
+      "subject": 5,
+      "subjectName": "Gale LLP",
+      "subjectKind": "organization",
+      "relation": "represented",
+      "object": 4,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Gale LLP represented Gull Dredging."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [
+    1,
+    2,
+    4
+  ],
+  "fine": {
+    "3": "organization/law firm",
+    "5": "organization/law firm"
+  },
+  "intend": [
+    "chain:chain.through-lawyer:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "chain:chain.through-lawyer:1-2-3",
+      "title": "Acme Builders and Jane Roe use the same gatekeeper: Fenwick & Reed",
+      "score": 0.65
+    }
+  ]
+}

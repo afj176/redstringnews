@@ -1,0 +1,58 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "has_address",
+      "object": 3,
+      "objectName": "4 Pier Road",
+      "objectKind": "place",
+      "date": "2018",
+      "source": 1,
+      "quote": "Acme Builders has the address 4 Pier Road."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Harbor Authority",
+      "subjectKind": "organization",
+      "relation": "has_address",
+      "object": 3,
+      "objectName": "4 Pier Road",
+      "objectKind": "place",
+      "date": "2019",
+      "source": 2,
+      "quote": "Harbor Authority has the address 4 Pier Road."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Gull Dredging",
+      "subjectKind": "organization",
+      "relation": "has_address",
+      "object": 5,
+      "objectName": "9 Bay St",
+      "objectKind": "place",
+      "date": "",
+      "source": 3,
+      "quote": "Gull Dredging has the address 9 Bay St."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:share.address:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "chain:share.address:1-2-3",
+      "title": "Acme Builders and Harbor Authority share the address 4 Pier Road",
+      "score": 0.82
+    }
+  ]
+}

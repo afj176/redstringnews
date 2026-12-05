@@ -1,0 +1,74 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "has_address",
+      "object": 3,
+      "objectName": "+1 555 0100",
+      "objectKind": "thing",
+      "date": "",
+      "source": 1,
+      "quote": "Acme Builders has the address +1 555 0100."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Bay Paving",
+      "subjectKind": "organization",
+      "relation": "has_address",
+      "object": 3,
+      "objectName": "+1 555 0100",
+      "objectKind": "thing",
+      "date": "",
+      "source": 2,
+      "quote": "Bay Paving has the address +1 555 0100."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "has_address",
+      "object": 5,
+      "objectName": "Harbor Hall",
+      "objectKind": "place",
+      "date": "",
+      "source": 3,
+      "quote": "Acme Builders has the address Harbor Hall."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Gull Dredging",
+      "subjectKind": "organization",
+      "relation": "has_address",
+      "object": 5,
+      "objectName": "Harbor Hall",
+      "objectKind": "place",
+      "date": "",
+      "source": 4,
+      "quote": "Gull Dredging has the address Harbor Hall."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "3": "identifier/phone",
+    "5": "place/building"
+  },
+  "intend": [
+    "chain:share.phone-email:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "chain:share.phone-email:1-2-3",
+      "title": "Acme Builders and Bay Paving share contact details: +1 555 0100",
+      "score": 0.65
+    }
+  ]
+}

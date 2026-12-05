@@ -1,0 +1,75 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Citizens for Ports",
+      "subjectKind": "organization",
+      "relation": "owns",
+      "object": 3,
+      "objectName": "citizensforports.example",
+      "objectKind": "thing",
+      "date": "",
+      "source": 1,
+      "quote": "Citizens for Ports owns or owned citizensforports.example."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Harbor Voices",
+      "subjectKind": "organization",
+      "relation": "owns",
+      "object": 4,
+      "objectName": "harborvoices.example",
+      "objectKind": "thing",
+      "date": "",
+      "source": 2,
+      "quote": "Harbor Voices owns or owned harborvoices.example."
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "citizensforports.example",
+      "subjectKind": "thing",
+      "relation": "shares_identifier_with",
+      "object": 4,
+      "objectName": "harborvoices.example",
+      "objectKind": "thing",
+      "date": "",
+      "source": 3,
+      "quote": "citizensforports.example shares an identifier with harborvoices.example."
+    },
+    {
+      "id": 4,
+      "subject": 5,
+      "subjectName": "Gull Bakery",
+      "subjectKind": "organization",
+      "relation": "owns",
+      "object": 6,
+      "objectName": "gullbakery.example",
+      "objectKind": "thing",
+      "date": "",
+      "source": 4,
+      "quote": "Gull Bakery owns or owned gullbakery.example."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "3": "identifier/web domain",
+    "4": "identifier/web domain",
+    "6": "identifier/web domain"
+  },
+  "intend": [
+    "chain:share.website-infrastructure:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "chain:share.website-infrastructure:1-2",
+      "title": "The websites of Citizens for Ports and Harbor Voices share hosting or tracking (citizensforports.example, harborvoices.example)",
+      "score": 0.65
+    }
+  ]
+}

@@ -1,0 +1,430 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 4,
+      "subjectName": "Donor 0",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Donor 0 donated to Jane Roe."
+    },
+    {
+      "id": 2,
+      "subject": 5,
+      "subjectName": "Donor 1",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Donor 1 donated to Jane Roe."
+    },
+    {
+      "id": 3,
+      "subject": 6,
+      "subjectName": "Donor 2",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Donor 2 donated to Jane Roe."
+    },
+    {
+      "id": 4,
+      "subject": 7,
+      "subjectName": "Donor 3",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Donor 3 donated to Jane Roe."
+    },
+    {
+      "id": 5,
+      "subject": 8,
+      "subjectName": "Donor 4",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Donor 4 donated to Jane Roe."
+    },
+    {
+      "id": 6,
+      "subject": 9,
+      "subjectName": "Donor 5",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Donor 5 donated to Jane Roe."
+    },
+    {
+      "id": 7,
+      "subject": 10,
+      "subjectName": "Donor 6",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Donor 6 donated to Jane Roe."
+    },
+    {
+      "id": 8,
+      "subject": 11,
+      "subjectName": "Donor 7",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Donor 7 donated to Jane Roe."
+    },
+    {
+      "id": 9,
+      "subject": 12,
+      "subjectName": "Donor 8",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Donor 8 donated to Jane Roe."
+    },
+    {
+      "id": 10,
+      "subject": 13,
+      "subjectName": "Donor 9",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Donor 9 donated to Jane Roe."
+    },
+    {
+      "id": 11,
+      "subject": 14,
+      "subjectName": "Donor 10",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Donor 10 donated to Jane Roe."
+    },
+    {
+      "id": 12,
+      "subject": 15,
+      "subjectName": "Donor 11",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Donor 11 donated to Jane Roe."
+    },
+    {
+      "id": 13,
+      "subject": 16,
+      "subjectName": "Donor 12",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Donor 12 donated to Jane Roe."
+    },
+    {
+      "id": 14,
+      "subject": 17,
+      "subjectName": "Donor 13",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Donor 13 donated to Jane Roe."
+    },
+    {
+      "id": 15,
+      "subject": 18,
+      "subjectName": "Donor 14",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Donor 14 donated to Jane Roe."
+    },
+    {
+      "id": 16,
+      "subject": 19,
+      "subjectName": "Donor 15",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Donor 15 donated to Jane Roe."
+    },
+    {
+      "id": 17,
+      "subject": 20,
+      "subjectName": "Donor 16",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Donor 16 donated to Jane Roe."
+    },
+    {
+      "id": 18,
+      "subject": 21,
+      "subjectName": "Donor 17",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Donor 17 donated to Jane Roe."
+    },
+    {
+      "id": 19,
+      "subject": 22,
+      "subjectName": "Donor 18",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Donor 18 donated to Jane Roe."
+    },
+    {
+      "id": 20,
+      "subject": 23,
+      "subjectName": "Donor 19",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Donor 19 donated to Jane Roe."
+    },
+    {
+      "id": 21,
+      "subject": 24,
+      "subjectName": "Donor 20",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Donor 20 donated to Jane Roe."
+    },
+    {
+      "id": 22,
+      "subject": 25,
+      "subjectName": "Donor 21",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Donor 21 donated to Jane Roe."
+    },
+    {
+      "id": 23,
+      "subject": 26,
+      "subjectName": "Donor 22",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Donor 22 donated to Jane Roe."
+    },
+    {
+      "id": 24,
+      "subject": 27,
+      "subjectName": "Donor 23",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Donor 23 donated to Jane Roe."
+    },
+    {
+      "id": 25,
+      "subject": 28,
+      "subjectName": "Donor 24",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Donor 24 donated to Jane Roe."
+    },
+    {
+      "id": 26,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Acme Builders donated to Jane Roe."
+    },
+    {
+      "id": 27,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Acme Builders paid Jane Roe."
+    },
+    {
+      "id": 28,
+      "subject": 3,
+      "subjectName": "Gull Dredging",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 40,
+      "quote": "Gull Dredging paid Jane Roe."
+    },
+    {
+      "id": 29,
+      "subject": 3,
+      "subjectName": "Gull Dredging",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 40,
+      "quote": "Gull Dredging donated to Jane Roe."
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Big list of donors",
+      "url": "https://outlet1.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 40,
+      "title": "Report 40",
+      "url": "https://outlet40.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {},
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "timing",
+      "pattern": "timing.money-then-favor",
+      "facts": [
+        26,
+        27
+      ]
+    },
+    {
+      "kind": "timing",
+      "pattern": "timing.money-then-favor",
+      "facts": [
+        28,
+        29
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0
+  ],
+  "expect": [
+    [
+      "Everything here comes from Big list of donors, which lists 27 facts; a shape from one long list may mean nothing."
+    ],
+    []
+  ]
+}

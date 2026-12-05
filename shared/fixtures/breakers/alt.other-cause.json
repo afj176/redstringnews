@@ -1,0 +1,97 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gull Chemicals",
+      "subjectKind": "organization",
+      "relation": "polluted",
+      "object": 3,
+      "objectName": "Riverside",
+      "objectKind": "place",
+      "date": "2019",
+      "source": 1,
+      "quote": "Gull Chemicals polluted Riverside."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Ridge Farms",
+      "subjectKind": "organization",
+      "relation": "polluted",
+      "object": 3,
+      "objectName": "Riverside",
+      "objectKind": "place",
+      "date": "2019",
+      "source": 2,
+      "quote": "Ridge Farms polluted Riverside."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Gull Chemicals",
+      "subjectKind": "organization",
+      "relation": "polluted",
+      "object": 4,
+      "objectName": "Hill town",
+      "objectKind": "place",
+      "date": "2019",
+      "source": 3,
+      "quote": "Gull Chemicals polluted Hill town."
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 3,
+      "title": "Report 3",
+      "url": "https://outlet3.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {},
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "timing",
+      "pattern": "harm.cause-then-effect",
+      "facts": [
+        1
+      ]
+    },
+    {
+      "kind": "timing",
+      "pattern": "harm.cause-then-effect",
+      "facts": [
+        3
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0
+  ],
+  "expect": [
+    [
+      "Ridge Farms also polluted Riverside: there may be another cause."
+    ],
+    []
+  ]
+}

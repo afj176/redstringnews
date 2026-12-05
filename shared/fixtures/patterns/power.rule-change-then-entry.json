@@ -1,0 +1,71 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Rep. Vance",
+      "subjectKind": "person",
+      "relation": "sponsored_bill",
+      "object": 3,
+      "objectName": "Cannabis retail",
+      "objectKind": "thing",
+      "date": "2019-02",
+      "source": 1,
+      "quote": "Rep. Vance sponsored Cannabis retail."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Rep. Vance",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 2,
+      "objectName": "Vance Brothers",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Rep. Vance owns or owned Vance Brothers."
+    },
+    {
+      "id": 3,
+      "subject": 2,
+      "subjectName": "Vance Brothers",
+      "subjectKind": "organization",
+      "relation": "operates_in",
+      "object": 3,
+      "objectName": "Cannabis retail",
+      "objectKind": "thing",
+      "date": "2020-01",
+      "source": 3,
+      "quote": "Vance Brothers operates in Cannabis retail."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Gull Dredging",
+      "subjectKind": "organization",
+      "relation": "operates_in",
+      "object": 3,
+      "objectName": "Cannabis retail",
+      "objectKind": "thing",
+      "date": "2020-01",
+      "source": 4,
+      "quote": "Gull Dredging operates in Cannabis retail."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:power.rule-change-then-entry:1-3"
+  ],
+  "expect": [
+    {
+      "signature": "timing:power.rule-change-then-entry:1-3",
+      "title": "Rep. Vance sponsored Cannabis retail (2019-02), then Vance Brothers entered it (2020-01)",
+      "score": 0.509
+    }
+  ]
+}

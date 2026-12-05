@@ -1,0 +1,77 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "MV Silver Gull",
+      "subjectKind": "thing",
+      "relation": "registered_in",
+      "object": 2,
+      "objectName": "Togo",
+      "objectKind": "place",
+      "date": "2019",
+      "source": 1,
+      "quote": "MV Silver Gull was sold and its new owner registered it in Togo."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "MV Silver Gull",
+      "subjectKind": "thing",
+      "relation": "registered_in",
+      "object": 2,
+      "objectName": "Togo",
+      "objectKind": "place",
+      "date": "2020",
+      "source": 2,
+      "quote": "MV Silver Gull is registered in Togo."
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {},
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "chain",
+      "pattern": "identity.vessel-reflag",
+      "facts": [
+        1
+      ]
+    },
+    {
+      "kind": "chain",
+      "pattern": "identity.vessel-reflag",
+      "facts": [
+        2
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0
+  ],
+  "expect": [
+    [
+      "The flag changed with a sale to a new owner."
+    ],
+    []
+  ]
+}

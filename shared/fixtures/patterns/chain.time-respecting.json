@@ -1,0 +1,61 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Sam Roe",
+      "objectKind": "person",
+      "date": "2019-01",
+      "source": 1,
+      "quote": "Acme Builders paid Sam Roe."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Sam Roe",
+      "subjectKind": "person",
+      "relation": "met_with",
+      "object": 3,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "2019-06",
+      "source": 2,
+      "quote": "Sam Roe met with Jane Roe."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Gull Dredging",
+      "subjectKind": "organization",
+      "relation": "met_with",
+      "object": 2,
+      "objectName": "Sam Roe",
+      "objectKind": "person",
+      "date": "2018-01",
+      "source": 3,
+      "quote": "Gull Dredging met with Sam Roe."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [
+    1,
+    3
+  ],
+  "fine": {},
+  "intend": [
+    "chain:chain.time-respecting:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "chain:chain.time-respecting:1-2",
+      "title": "Acme Builders → Sam Roe → Jane Roe, each step after the last (2019-01, 2019-06)",
+      "score": 0.579
+    }
+  ]
+}

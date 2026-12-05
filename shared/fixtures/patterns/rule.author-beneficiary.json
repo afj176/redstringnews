@@ -1,0 +1,61 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gull Energy",
+      "subjectKind": "organization",
+      "relation": "drafted_for",
+      "object": 2,
+      "objectName": "Gas Act",
+      "objectKind": "thing",
+      "date": "2018",
+      "source": 1,
+      "quote": "Gull Energy drafted legislation for Gas Act."
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Energy Board",
+      "subjectKind": "organization",
+      "relation": "granted_subsidy_to",
+      "object": 1,
+      "objectName": "Gull Energy",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 2,
+      "quote": "Energy Board granted a subsidy to Gull Energy."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Ridge Farms",
+      "subjectKind": "organization",
+      "relation": "drafted_for",
+      "object": 5,
+      "objectName": "Farm Act",
+      "objectKind": "thing",
+      "date": "2018",
+      "source": 3,
+      "quote": "Ridge Farms drafted legislation for Farm Act."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "2": "law/bill",
+    "5": "law/bill"
+  },
+  "intend": [
+    "timing:rule.author-beneficiary:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:rule.author-beneficiary:1-2",
+      "title": "Gull Energy drafted Gas Act (2018) and then gained: Energy Board granted a subsidy to Gull Energy (2019)",
+      "score": 0.91
+    }
+  ]
+}

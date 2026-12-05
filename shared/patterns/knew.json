@@ -1,0 +1,307 @@
+{
+ "kind": "timing",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "knew.warning-then-silence",
+   "title": "{o} was warned ({a.date}) and nothing on record followed within a year",
+   "why": "Inaction after a warning.",
+   "strength": 1.1,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "warned",
+      "was_told",
+      "briefed",
+      "received_complaint_about"
+     ],
+     "object": "o",
+     "party": true
+    },
+    {
+     "as": "e",
+     "relation": [
+      "family:favor",
+      "under:regulation",
+      "under:response",
+      "decided",
+      "said",
+      "recalled",
+      "suspended"
+     ],
+     "absent": true
+    }
+   ],
+   "where": [
+    "circle(o at e) has e.subject",
+    "e after a",
+    "within(a, e, 1)"
+   ],
+   "fixture": "patterns/knew.warning-then-silence.json"
+  },
+  {
+   "id": "knew.warning-then-harm",
+   "title": "{o} was warned ({a.date}), then {b.subject} {b.phrase} {b.target} ({b.date})",
+   "why": "Foreseeable: the harm warned about came.",
+   "strength": 1.5,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "warned",
+      "was_told",
+      "briefed",
+      "received_complaint_about",
+      "knew_of"
+     ],
+     "object": "o",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "family:harm"
+     ]
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 5)",
+    "circle(o at b) has b.subject"
+   ],
+   "fixture": "patterns/knew.warning-then-harm.json"
+  },
+  {
+   "id": "knew.complaint-then-retaliation",
+   "title": "{x} {a.phrase} {o} ({a.date}), then {b.subject} {b.phrase} {x} ({b.date})",
+   "why": "Retaliation against a complainant.",
+   "strength": 1.5,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "whistleblew_on",
+      "complained_about",
+      "exposed",
+      "testified_before",
+      "accused",
+      "criticised"
+     ],
+     "subject": "x",
+     "object": "o",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "fired",
+      "retaliated_against",
+      "sued",
+      "charged",
+      "blacklisted_party",
+      "investigated",
+      "threatened",
+      "evicted",
+      "audited"
+     ],
+     "object": "x",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 2)",
+    "circle(o at b) has b.subject"
+   ],
+   "fixture": "patterns/knew.complaint-then-retaliation.json"
+  },
+  {
+   "id": "knew.report-then-removal",
+   "title": "{a.subject} {a.phrase} {o} ({a.date}), then {b.subject} {b.phrase} {b.target} ({b.date})",
+   "why": "Concealment after exposure: taken down, sealed or edited.",
+   "strength": 1.3,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "exposed",
+      "criticised",
+      "complained_about",
+      "commissioned_report_on",
+      "wrote_document"
+     ],
+     "object": "o",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "under:concealment"
+     ]
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 2)",
+    "circle(o at b) has b.subject"
+   ],
+   "fixture": "patterns/knew.report-then-removal.json"
+  },
+  {
+   "id": "knew.inspection-then-pass",
+   "title": "{a.subject} {a.phrase} {x} ({a.date}), then {b.subject} {b.phrase} it ({b.date})",
+   "why": "Paper compliance: a failure, then a pass with no fix on record.",
+   "strength": 1.2,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "fined",
+      "suspended",
+      "banned",
+      "recalled",
+      "sanctioned"
+     ],
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "certified",
+      "cleared",
+      "licensed_by",
+      "approved",
+      "granted_licence_to",
+      "granted_permit_to"
+     ],
+     "object": "x",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 1)"
+   ],
+   "fixture": "patterns/knew.inspection-then-pass.json"
+  },
+  {
+   "id": "knew.sell-before-news",
+   "title": "{p}, an insider at {x}, {a.phrase} {a.target} ({a.date}) weeks before {b.subject} {b.phrase} {x} ({b.date})",
+   "why": "Insider trading: selling or buying just before the news.",
+   "strength": 1.6,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "sold",
+      "acquired"
+     ],
+     "subject": "p",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "recalled",
+      "fined",
+      "charged",
+      "exposed",
+      "investigated",
+      "sanctioned",
+      "sued"
+     ],
+     "object": "x",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "within-days(a, b, 60)",
+    "circle(x at a) has p",
+    "x is not p"
+   ],
+   "fixture": "patterns/knew.sell-before-news.json"
+  },
+  {
+   "id": "knew.prepared-before-event",
+   "title": "{x} {a.phrase} {a.target} ({a.date}) before saying {b.value} ({b.date})",
+   "why": "Foreknowledge: preparing for what was later called a surprise.",
+   "strength": 1.2,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "acquired",
+      "hired",
+      "registered_in",
+      "leases",
+      "invested_in",
+      "sold"
+     ],
+     "subject": "x"
+    },
+    {
+     "as": "b",
+     "relation": [
+      "said",
+      "claimed",
+      "denied"
+     ],
+     "subject": "x"
+    }
+   ],
+   "where": [
+    "a before b",
+    "within(a, b, 1)",
+    "b.value has surprise or unexpected or no one could have known or unforeseen"
+   ],
+   "fixture": "patterns/knew.prepared-before-event.json"
+  },
+  {
+   "id": "knew.warning-then-denial",
+   "title": "{o} was {a.phrase} {d} ({a.date}) and later denied knowing ({b.date})",
+   "why": "Knowledge on paper, denied in public.",
+   "strength": 1.6,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "copied_on",
+      "read_document",
+      "briefed",
+      "was_told",
+      "warned",
+      "knew_of"
+     ],
+     "subject": "o",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "denied",
+      "said",
+      "claimed"
+     ],
+     "subject": "o"
+    }
+   ],
+   "where": [
+    "b after a",
+    "b.value has not aware or unaware or did not know or didn't know or no knowledge or never told or never saw"
+   ],
+   "fixture": "patterns/knew.warning-then-denial.json"
+  }
+ ]
+}

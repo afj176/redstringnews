@@ -1,0 +1,73 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gull Systems",
+      "subjectKind": "organization",
+      "relation": "sole_supplier_to",
+      "object": 2,
+      "objectName": "Defense Ministry",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Gull Systems is the sole supplier to Defense Ministry."
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Pat Doe",
+      "subjectKind": "person",
+      "relation": "leads",
+      "object": 2,
+      "objectName": "Defense Ministry",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Pat Doe leads or led Defense Ministry."
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Pat Doe",
+      "subjectKind": "person",
+      "relation": "shareholder_of",
+      "object": 1,
+      "objectName": "Gull Systems",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Pat Doe holds shares in Gull Systems."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Ridge Foods",
+      "subjectKind": "organization",
+      "relation": "sole_supplier_to",
+      "object": 5,
+      "objectName": "Corner Shop",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Ridge Foods is the sole supplier to Corner Shop."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "2": "organization/ministry"
+  },
+  "intend": [
+    "timing:industry.captive-supplier:1"
+  ],
+  "expect": [
+    {
+      "signature": "timing:industry.captive-supplier:1",
+      "title": "Gull Systems is the sole supplier to Defense Ministry, and they share a circle",
+      "score": 0.65
+    }
+  ]
+}

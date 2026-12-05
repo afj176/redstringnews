@@ -1,0 +1,85 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Acme Builders donated to Jane Roe."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Jane Roe",
+      "subjectKind": "person",
+      "relation": "awarded_contract_to",
+      "object": 1,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Jane Roe awarded a contract to Acme Builders."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "works_for",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 3,
+      "quote": "Acme Builders works or worked for Jane Roe."
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 3,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Acme Builders paid Gull Dredging."
+    },
+    {
+      "id": 5,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "met_with",
+      "object": 3,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "",
+      "source": 5,
+      "quote": "Acme Builders met with Gull Dredging."
+    }
+  ],
+  "case": [
+    1,
+    4
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:tie.multiplex:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "chain:tie.multiplex:1-2",
+      "title": "Acme Builders and Jane Roe are tied in three or more ways",
+      "score": 0.356
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "City Council",
+      "subjectKind": "organization",
+      "relation": "decided",
+      "value": "to declare a flood emergency",
+      "date": "2019-02-01",
+      "source": 1,
+      "quote": "City Council decided on to declare a flood emergency."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "City Council",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 2,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "2019-02-20",
+      "source": 2,
+      "quote": "City Council awarded a contract to Acme Builders."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "City Council",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 3,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "2019-11-20",
+      "source": 3,
+      "quote": "City Council awarded a contract to Gull Dredging."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:power.emergency-then-award:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:power.emergency-then-award:1-2",
+      "title": "City Council declared an emergency (2019-02-01), then awarded a contract to Acme Builders (2019-02-20)",
+      "score": 0.728
+    }
+  ]
+}

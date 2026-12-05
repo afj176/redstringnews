@@ -10,7 +10,7 @@ namespace Newsroom;
 /// </summary>
 public static class Breakers
 {
-    public sealed record Breaker(string Id, string Group, double Weight, bool Veto, string Text, JsonObject Params);
+    public sealed record Breaker(string Id, string Group, double Weight, bool Veto, string Text, JsonObject Params, Patterns.Rule? Rule = null);
 
     /// <summary>An editor's ruling on a link, as later links are weighed by it.</summary>
     public sealed record Ruling(string Pattern, string Status, string Reason, long[] Facts, string[] Against);
@@ -43,6 +43,7 @@ public static class Breakers
         "fact.alleged", "fact.contradicted", "fact.planned-not-done", "fact.hedged", "fact.rumoured", "fact.amount-mismatch",
         "ruling.dismissed-similar", "ruling.reason",
         "safe.private-individual", "safe.victim", "safe.confidential-source", "safe.protected-traits", "safe.guilt-by-association",
+        "norm.base-rate", "net.hub-only", "net.community-internal", "net.size-artifact", "net.random-baseline",
     ];
 
     static Breakers()
@@ -60,9 +61,12 @@ public static class Breakers
                     if (k is not ("id" or "weight" or "veto" or "text"))
                         extra[k] = v?.DeepClone();
                 var id = o["id"]!.ToString();
-                if (!known.Contains(id))
+                var rule = o["each"] != null ? Patterns.ReadRule(o) : null;
+                if (rule == null && !known.Contains(id))
                     throw new InvalidDataException("Unknown breaker " + id);
-                all.Add(new(id, group["group"]!.ToString(), o["weight"]?.GetValue<double>() ?? 0, o["veto"]?.GetValue<bool>() ?? false, o["text"]!.ToString(), extra));
+                if (all.Any(x => x.Id == id))
+                    throw new InvalidDataException("Breaker listed twice: " + id);
+                all.Add(new(id, group["group"]!.ToString(), o["weight"]?.GetValue<double>() ?? 0, o["veto"]?.GetValue<bool>() ?? false, o["text"]!.ToString(), extra, rule));
             }
             foreach (var r in group["reasons"]?.AsArray() ?? [])
                 reasons[r!["key"]!.ToString()] = r["text"]!.ToString();
@@ -150,11 +154,57 @@ public static class Breakers
     /// <summary>The lines one breaker writes for a link; none when it does not fire.</summary>
     public static List<string> Lines(Breaker b, Link link, List<Fact> facts, Patterns.Context c, Evidence e)
     {
-        var lines = new List<string>();
         var parties = Parties(facts);
+        if (b.Rule != null)
+            return Patterns.RuleLines(b.Rule, b.Text, link, facts, parties.Select(p => p.Id).ToList(), c);
+        var lines = new List<string>();
         var sourceIds = facts.Select(f => f.Source).Distinct().ToList();
+        double Num(string key, double fallback) => b.Params[key]?.GetValue<double>() ?? fallback;
         switch (b.Id)
         {
+            case "norm.base-rate":
+            {
+                var first = facts[0];
+                var kind = first.SubjectKind;
+                var total = c.Graph.Facts.Where(f => f.SubjectKind == kind).Select(f => f.Subject).Distinct().Count();
+                var users = c.Graph.Facts.Where(f => f.SubjectKind == kind && f.Relation == first.Relation).Select(f => f.Subject).Distinct().Count();
+                if (users >= Num("min", 5) && users >= Num("share", 0.3) * total)
+                    lines.Add(Fill(b.Text, ("count", users.ToString()), ("total", total.ToString()), ("party", first.SubjectName), ("phrase", Facts.Phrase(first.Relation))));
+                break;
+            }
+            case "net.hub-only":
+                if (link.Kind == "chain" && parties.Count >= 3 && parties.Skip(1).SkipLast(1).All(p => c.Graph.Degree.GetValueOrDefault(p.Id) >= Num("degree", 25)))
+                    lines.Add(Fill(b.Text, ("parties", string.Join(" and ", parties.Skip(1).SkipLast(1).Select(p => p.Name)))));
+                break;
+            case "net.community-internal":
+                if (link.Kind == "chain" && parties.Count >= 3)
+                {
+                    var inLink = parties.Select(p => p.Id).ToHashSet();
+                    var shared = c.Circle(parties[0].Id).Intersect(c.Circle(parties[^1].Id)).Count(id => !inLink.Contains(id));
+                    if (shared >= Num("shared", 3))
+                        lines.Add(Fill(b.Text, ("parties", parties[0].Name + " and " + parties[^1].Name), ("count", shared.ToString())));
+                }
+                break;
+            case "net.size-artifact":
+                if (sourceIds.Count == 1)
+                {
+                    var count = e.All.Count(f => f.Source == sourceIds[0]);
+                    if (count >= Num("facts", 25))
+                        lines.Add(Fill(b.Text, ("source", e.SourceOf(sourceIds[0]).Title), ("count", count.ToString())));
+                }
+                break;
+            case "net.random-baseline":
+                if (link.Kind == "chain" && parties.Count >= 2)
+                {
+                    var start = parties[0].Id;
+                    var near = c.Graph.Around(start).Select(f => f.Subject == start ? f.Object : f.Subject).Where(id => id > 0).ToHashSet();
+                    var reach = near.SelectMany(n => c.Graph.Around(n).Select(f => f.Subject == n ? f.Object : f.Subject)).Where(id => id > 0).Concat(near).ToHashSet();
+                    reach.Remove(start);
+                    var total = c.Graph.Names.Count - 1;
+                    if (total >= Num("min", 20) && reach.Count >= Num("share", 0.5) * total)
+                        lines.Add(Fill(b.Text, ("party", parties[0].Name), ("count", reach.Count.ToString()), ("total", total.ToString())));
+                }
+                break;
             case "id.single-word-name":
                 foreach (var p in parties.Where(p => p.Kind == "person" && Ontology.Norm(p.Name).Split(' ').Length == 1))
                     lines.Add(Fill(b.Text, ("party", p.Name)));

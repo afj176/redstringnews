@@ -1,0 +1,87 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Dee Grant",
+      "subjectKind": "person",
+      "relation": "officer_of",
+      "object": 2,
+      "objectName": "Gull Pharma",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Dee Grant is an officer of Gull Pharma."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Dee Grant",
+      "subjectKind": "person",
+      "relation": "sold",
+      "object": 3,
+      "objectName": "Gull Pharma shares",
+      "objectKind": "thing",
+      "date": "2020-03-01",
+      "source": 2,
+      "quote": "Dee Grant sold Gull Pharma shares."
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Gull Pharma shares",
+      "subjectKind": "thing",
+      "relation": "part_of",
+      "object": 2,
+      "objectName": "Gull Pharma",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Gull Pharma shares is part of Gull Pharma."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Drug Agency",
+      "subjectKind": "organization",
+      "relation": "recalled",
+      "object": 2,
+      "objectName": "Gull Pharma",
+      "objectKind": "organization",
+      "date": "2020-03-20",
+      "source": 4,
+      "quote": "Drug Agency recalled Gull Pharma."
+    },
+    {
+      "id": 5,
+      "subject": 5,
+      "subjectName": "Lee Ward",
+      "subjectKind": "person",
+      "relation": "sold",
+      "object": 3,
+      "objectName": "Gull Pharma shares",
+      "objectKind": "thing",
+      "date": "2019-01-01",
+      "source": 5,
+      "quote": "Lee Ward sold Gull Pharma shares."
+    }
+  ],
+  "case": [
+    2,
+    5
+  ],
+  "board": [],
+  "fine": {
+    "3": "asset/shareholding"
+  },
+  "intend": [
+    "timing:knew.sell-before-news:2-4"
+  ],
+  "expect": [
+    {
+      "signature": "timing:knew.sell-before-news:2-4",
+      "title": "Dee Grant, an insider at Gull Pharma, sold Gull Pharma shares (2020-03-01) weeks before Drug Agency recalled Gull Pharma (2020-03-20)",
+      "score": 1.04
+    }
+  ]
+}

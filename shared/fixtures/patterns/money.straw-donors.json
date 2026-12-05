@@ -1,0 +1,102 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 2,
+      "subjectName": "Al Moss",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 1,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Al Moss works or worked for Acme Builders."
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Bea Moss",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 1,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Bea Moss works or worked for Acme Builders."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Cy Lund",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 6,
+      "objectName": "Ridge Supply",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Cy Lund works or worked for Ridge Supply."
+    },
+    {
+      "id": 4,
+      "subject": 2,
+      "subjectName": "Al Moss",
+      "subjectKind": "person",
+      "relation": "donated_to",
+      "object": 5,
+      "objectName": "Hale Campaign",
+      "objectKind": "organization",
+      "date": "2019-04-02",
+      "source": 4,
+      "quote": "Al Moss donated to Hale Campaign.",
+      "amount": "$2,800"
+    },
+    {
+      "id": 5,
+      "subject": 3,
+      "subjectName": "Bea Moss",
+      "subjectKind": "person",
+      "relation": "donated_to",
+      "object": 5,
+      "objectName": "Hale Campaign",
+      "objectKind": "organization",
+      "date": "2019-04-02",
+      "source": 5,
+      "quote": "Bea Moss donated to Hale Campaign.",
+      "amount": "$2,800"
+    },
+    {
+      "id": 6,
+      "subject": 4,
+      "subjectName": "Cy Lund",
+      "subjectKind": "person",
+      "relation": "donated_to",
+      "object": 5,
+      "objectName": "Hale Campaign",
+      "objectKind": "organization",
+      "date": "2019-04-02",
+      "source": 6,
+      "quote": "Cy Lund donated to Hale Campaign.",
+      "amount": "$2,800"
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "5": "organization/campaign"
+  },
+  "intend": [
+    "timing:money.straw-donors:1-5"
+  ],
+  "expect": [
+    {
+      "signature": "timing:money.straw-donors:1-5",
+      "title": "Al Moss and Bea Moss, both of Acme Builders, gave Hale Campaign the same sum on the same day",
+      "score": 0.91
+    }
+  ]
+}

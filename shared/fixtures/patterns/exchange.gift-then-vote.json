@@ -1,0 +1,73 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid_travel_for",
+      "object": 2,
+      "objectName": "Rep. Vance",
+      "objectKind": "person",
+      "date": "2019-02",
+      "source": 1,
+      "quote": "Acme Builders paid for travel by Rep. Vance."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Rep. Vance",
+      "subjectKind": "person",
+      "relation": "voted_for",
+      "object": 3,
+      "objectName": "Harbor Act",
+      "objectKind": "thing",
+      "date": "2019-06",
+      "source": 2,
+      "quote": "Rep. Vance voted for Harbor Act."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "lobbied",
+      "object": 3,
+      "objectName": "Harbor Act",
+      "objectKind": "thing",
+      "date": "2019-01",
+      "source": 3,
+      "quote": "Acme Builders lobbied Harbor Act."
+    },
+    {
+      "id": 4,
+      "subject": 2,
+      "subjectName": "Rep. Vance",
+      "subjectKind": "person",
+      "relation": "voted_for",
+      "object": 3,
+      "objectName": "Harbor Act",
+      "objectKind": "thing",
+      "date": "2018-01",
+      "source": 4,
+      "quote": "Rep. Vance voted for Harbor Act."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "3": "law/bill"
+  },
+  "intend": [
+    "timing:exchange.gift-then-vote:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:exchange.gift-then-vote:1-2",
+      "title": "Acme Builders paid for travel by Rep. Vance (2019-02), then Rep. Vance voted for Harbor Act (2019-06)",
+      "score": 0.585
+    }
+  ]
+}

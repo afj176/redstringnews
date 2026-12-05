@@ -1,0 +1,41 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "backdated",
+      "value": "the permit application",
+      "date": "",
+      "source": 1,
+      "quote": "Acme Builders backdated the permit application."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Gull Dredging",
+      "subjectKind": "organization",
+      "relation": "corrected",
+      "value": "the invoice",
+      "date": "",
+      "source": 2,
+      "quote": "Gull Dredging corrected the invoice."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:conceal.backdating:1"
+  ],
+  "expect": [
+    {
+      "signature": "timing:conceal.backdating:1",
+      "title": "Acme Builders backdated the permit application",
+      "score": 0.946
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Rep. Vance",
+      "subjectKind": "person",
+      "relation": "voted_for",
+      "object": 2,
+      "objectName": "Gas Act",
+      "objectKind": "thing",
+      "date": "2019",
+      "source": 1,
+      "quote": "Rep. Vance voted for Gas Act."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Rep. Vance",
+      "subjectKind": "person",
+      "relation": "shareholder_of",
+      "object": 3,
+      "objectName": "Gull Energy",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Rep. Vance holds shares in Gull Energy."
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Gull Energy",
+      "subjectKind": "organization",
+      "relation": "lobbied",
+      "object": 2,
+      "objectName": "Gas Act",
+      "objectKind": "thing",
+      "date": "2019",
+      "source": 3,
+      "quote": "Gull Energy lobbied Gas Act."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Ridge Farms",
+      "subjectKind": "organization",
+      "relation": "lobbied",
+      "object": 2,
+      "objectName": "Gas Act",
+      "objectKind": "thing",
+      "date": "2019",
+      "source": 4,
+      "quote": "Ridge Farms lobbied Gas Act."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "2": "law/bill"
+  },
+  "intend": [
+    "timing:office.vote-own-interest:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "timing:office.vote-own-interest:1-2-3",
+      "title": "Rep. Vance voted for Gas Act, which Gull Energy (where Rep. Vance holds a stake) lobbied for",
+      "score": 1.04
+    }
+  ]
+}

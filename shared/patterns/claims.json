@@ -1,0 +1,387 @@
+{
+ "kind": "timing",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "claim.denial-before-proof",
+   "title": "{o} denied contact ({a.date}) but met {b.object} earlier ({b.date})",
+   "why": "A denial the record contradicts.",
+   "strength": 1.5,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "denied",
+      "said",
+      "claimed"
+     ],
+     "subject": "o"
+    },
+    {
+     "as": "b",
+     "relation": [
+      "family:contact"
+     ],
+     "subject": "o",
+     "party": true
+    }
+   ],
+   "where": [
+    "b before a",
+    "a.value has never met or did not meet or never spoke or no contact or don't know or do not know"
+   ],
+   "fixture": "patterns/claim.denial-before-proof.json"
+  },
+  {
+   "id": "claim.contradicted-by-fact",
+   "title": "{o} denied an interest ({a.date}), yet {b.phrase} {b.object}",
+   "why": "A denied stake that is on record.",
+   "strength": 1.5,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "denied",
+      "said",
+      "claimed"
+     ],
+     "subject": "o"
+    },
+    {
+     "as": "b",
+     "relation": [
+      "owns",
+      "beneficial_owner_of",
+      "shareholder_of",
+      "invested_in",
+      "leads",
+      "officer_of",
+      "board_member_of"
+     ],
+     "subject": "o",
+     "party": true
+    }
+   ],
+   "where": [
+    "a.value has no financial interest or no stake or no interest or not an owner or never owned"
+   ],
+   "fixture": "patterns/claim.contradicted-by-fact.json"
+  },
+  {
+   "id": "claim.retracted-under-pressure",
+   "title": "{p.subject} {p.phrase} {x} ({p.date}), then {x} {a.phrase} {a.target} ({a.date})",
+   "why": "A changed story after pressure.",
+   "strength": 1.4,
+   "dated": true,
+   "match": [
+    {
+     "as": "p",
+     "relation": [
+      "pressured",
+      "threatened",
+      "gagged",
+      "sued",
+      "settled_confidentially",
+      "paid"
+     ],
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "a",
+     "relation": [
+      "retracted",
+      "corrected",
+      "denied",
+      "contradicted"
+     ],
+     "subject": "x"
+    }
+   ],
+   "where": [
+    "a after p",
+    "within(p, a, 1)"
+   ],
+   "fixture": "patterns/claim.retracted-under-pressure.json"
+  },
+  {
+   "id": "claim.paid-witness",
+   "title": "{x} paid {y} ({a.date}) before {y} testified to {o} ({b.date})",
+   "why": "An expert witness paid by an interested party.",
+   "strength": 1.2,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "family:money"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "testified_before",
+      "placed_op_ed_in",
+      "said",
+      "claimed",
+      "praised"
+     ],
+     "subject": "y"
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 3)"
+   ],
+   "fixture": "patterns/claim.paid-witness.json"
+  },
+  {
+   "id": "claim.ghost-written",
+   "title": "{x} ghost-wrote for {y}, who placed an op-ed in {m}",
+   "why": "Words under a borrowed name.",
+   "strength": 1.2,
+   "match": [
+    {
+     "as": "g",
+     "relation": [
+      "ghost_wrote_for"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "p",
+     "relation": [
+      "placed_op_ed_in",
+      "testified_before",
+      "said"
+     ],
+     "subject": "y"
+    }
+   ],
+   "fixture": "patterns/claim.ghost-written.json"
+  },
+  {
+   "id": "claim.numbers-dont-add",
+   "title": "{a.subject} {a.phrase} {a.target}",
+   "why": "A false figure in an official filing or report.",
+   "strength": 1.2,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "misreported",
+      "contradicted"
+     ]
+    }
+   ],
+   "fixture": "patterns/claim.numbers-dont-add.json"
+  },
+  {
+   "id": "claim.promise-unkept",
+   "title": "{o} promised {a.value} ({a.date}); nothing on record follows it",
+   "why": "A promise that left no trace.",
+   "strength": 0.9,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "promised"
+     ],
+     "subject": "o"
+    },
+    {
+     "as": "e",
+     "relation": [
+      "family:favor",
+      "decided",
+      "commissioned_report_on",
+      "reformed",
+      "compensated",
+      "cleaned_up"
+     ],
+     "subject": "o",
+     "absent": true
+    }
+   ],
+   "where": [
+    "e after a",
+    "within(a, e, 2)",
+    "a.value has inquiry or review or investigation or compensat or clean"
+   ],
+   "fixture": "patterns/claim.promise-unkept.json"
+  },
+  {
+   "id": "claim.changing-story",
+   "title": "{o} said {a.value} ({a.date}), then {b.phrase} it: {b.value} ({b.date})",
+   "why": "Which version is true?",
+   "strength": 1.1,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "said",
+      "claimed",
+      "denied",
+      "testified_before"
+     ],
+     "subject": "o"
+    },
+    {
+     "as": "b",
+     "relation": [
+      "corrected",
+      "retracted",
+      "contradicted",
+      "denied"
+     ],
+     "subject": "o"
+    }
+   ],
+   "where": [
+    "b after a"
+   ],
+   "fixture": "patterns/claim.changing-story.json"
+  },
+  {
+   "id": "claim.echo",
+   "title": "{y} and {z} said the same on {a.date}, and share talking points",
+   "why": "Manufactured consensus.",
+   "strength": 1.1,
+   "key": [
+    "y",
+    "z"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "said",
+      "claimed",
+      "placed_op_ed_in"
+     ],
+     "subject": "y"
+    },
+    {
+     "as": "b",
+     "relation": [
+      "said",
+      "claimed",
+      "placed_op_ed_in"
+     ],
+     "subject": "z"
+    },
+    {
+     "as": "s",
+     "relation": [
+      "shared_talking_points_with",
+      "ghost_wrote_for",
+      "acted_with"
+     ],
+     "subject": "y",
+     "object": "z",
+     "party": true,
+     "either": true
+    }
+   ],
+   "where": [
+    "a same-day b",
+    "y is not z"
+   ],
+   "fixture": "patterns/claim.echo.json"
+  },
+  {
+   "id": "claim.timeline-impossible",
+   "title": "{o} is placed in {a.object} and {b.object} on the same day ({a.date})",
+   "why": "An account that cannot all be true.",
+   "strength": 0.9,
+   "key": [
+    "o"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "was_at",
+      "travelled_to",
+      "entered"
+     ],
+     "subject": "o",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "was_at",
+      "travelled_to",
+      "entered"
+     ],
+     "subject": "o",
+     "party": true
+    }
+   ],
+   "where": [
+    "a same-day b",
+    "a.object is not b.object",
+    "fine(a.object) is place/city",
+    "fine(b.object) is place/city"
+   ],
+   "fixture": "patterns/claim.timeline-impossible.json"
+  },
+  {
+   "id": "claim.missing-disclosure",
+   "title": "{o} holds office and a stake in {x}, and no disclosure is on record",
+   "why": "Hidden by omission.",
+   "strength": 1.3,
+   "match": [
+    {
+     "as": "s",
+     "relation": [
+      "owns",
+      "beneficial_owner_of",
+      "shareholder_of",
+      "invested_in",
+      "leads",
+      "officer_of",
+      "board_member_of"
+     ],
+     "subject": "o",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "h",
+     "relation": [
+      "holds_office",
+      "elected",
+      "appointed"
+     ],
+     "subject": "o",
+     "party": true
+    },
+    {
+     "as": "d",
+     "relation": [
+      "wrote_document",
+      "said",
+      "claimed"
+     ],
+     "subject": "o",
+     "absent": true
+    }
+   ],
+   "where": [
+    "d.value has disclos or declar"
+   ],
+   "fixture": "patterns/claim.missing-disclosure.json"
+  }
+ ]
+}

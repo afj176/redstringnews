@@ -1,0 +1,8 @@
+{
+  "group": "analogy",
+  "breakers": [
+    {"id": "analogy.surface-only", "weight": 0.6, "text": "Both {f.phrase} someone, but {f.subject} and {f2.subject} are different kinds of party.", "each": "pair", "where": ["f.relation is f2.relation", {"not": ["kind(f.subject) is kind(f2.subject)"]}], "kinds": ["similar"]},
+    {"id": "analogy.different-scale", "weight": 0.6, "text": "{f.amount} and {f2.amount} are orders of magnitude apart.", "each": "pair", "where": [{"any": [["amount(f) >= 100 x amount(f2)"], ["amount(f2) >= 100 x amount(f)"]]}], "kinds": ["similar"]},
+    {"id": "analogy.different-law", "weight": 0.5, "text": "{s} and {s2} sit under different laws ({c1}, {c2}).", "each": "pair", "match": [{"as": "g", "relation": ["registered_in", "located_in", "headquartered_at"], "subject": "s", "object": "c1", "party": true}, {"as": "h", "relation": ["registered_in", "located_in", "headquartered_at"], "subject": "s2", "object": "c2", "party": true}], "where": ["c1 is not c2", "fine(c1) is place/country", "fine(c2) is place/country"], "kinds": ["similar"]}
+  ]
+}

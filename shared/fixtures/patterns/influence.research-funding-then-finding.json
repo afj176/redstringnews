@@ -1,0 +1,58 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gull Sugar",
+      "subjectKind": "organization",
+      "relation": "funded",
+      "object": 2,
+      "objectName": "Coast Institute",
+      "objectKind": "organization",
+      "date": "2017",
+      "source": 1,
+      "quote": "Gull Sugar funded Coast Institute."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Coast Institute",
+      "subjectKind": "organization",
+      "relation": "cleared",
+      "object": 1,
+      "objectName": "Gull Sugar",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 2,
+      "quote": "Coast Institute cleared Gull Sugar."
+    },
+    {
+      "id": 3,
+      "subject": 2,
+      "subjectName": "Coast Institute",
+      "subjectKind": "organization",
+      "relation": "cleared",
+      "object": 3,
+      "objectName": "Ridge Farms",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 3,
+      "quote": "Coast Institute cleared Ridge Farms."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:influence.research-funding-then-finding:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:influence.research-funding-then-finding:1-2",
+      "title": "Gull Sugar funded Coast Institute (2017), then Coast Institute cleared Gull Sugar (2019)",
+      "score": 0.26
+    }
+  ]
+}

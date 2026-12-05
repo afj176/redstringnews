@@ -1,0 +1,60 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Water Department",
+      "subjectKind": "organization",
+      "relation": "decided",
+      "object": 2,
+      "objectName": "Flint",
+      "objectKind": "place",
+      "date": "2014-04",
+      "source": 1,
+      "quote": "Water Department decided on Flint."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Water Department",
+      "subjectKind": "organization",
+      "relation": "exposed_to_risk",
+      "object": 3,
+      "objectName": "Flint residents",
+      "objectKind": "organization",
+      "date": "2015-01",
+      "source": 2,
+      "quote": "Water Department exposed Flint residents."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Gas Board",
+      "subjectKind": "organization",
+      "relation": "exposed_to_risk",
+      "object": 3,
+      "objectName": "Flint residents",
+      "objectKind": "organization",
+      "date": "2015-01",
+      "source": 3,
+      "quote": "Gas Board exposed Flint residents."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "3": "group/class of victims"
+  },
+  "intend": [
+    "timing:harm.cause-then-effect:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:harm.cause-then-effect:1-2",
+      "title": "Water Department decided on Flint (2014-04), then Water Department exposed Flint residents (2015-01)",
+      "score": 0.446
+    }
+  ]
+}

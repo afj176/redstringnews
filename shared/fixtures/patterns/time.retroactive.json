@@ -1,0 +1,46 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "City Council",
+      "subjectKind": "organization",
+      "relation": "approved",
+      "object": 2,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 1,
+      "quote": "City Council approved Acme Builders.",
+      "role": "retroactive approval"
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "City Council",
+      "subjectKind": "organization",
+      "relation": "approved",
+      "object": 3,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 2,
+      "quote": "City Council approved Gull Dredging."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:time.retroactive:1"
+  ],
+  "expect": [
+    {
+      "signature": "timing:time.retroactive:1",
+      "title": "City Council approved Acme Builders retroactively (2019)",
+      "score": 0.6
+    }
+  ]
+}

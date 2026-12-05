@@ -1,0 +1,58 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Ann Lee",
+      "subjectKind": "person",
+      "relation": "stayed_at_property_of",
+      "object": 3,
+      "objectName": "Crane Capital",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Ann Lee stayed at the property of Crane Capital."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Bo Park",
+      "subjectKind": "person",
+      "relation": "stayed_at_property_of",
+      "object": 3,
+      "objectName": "Crane Capital",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Bo Park stayed at the property of Crane Capital."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Cy Wu",
+      "subjectKind": "person",
+      "relation": "visited",
+      "object": 3,
+      "objectName": "Crane Capital",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Cy Wu visited Crane Capital."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:share.property:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "chain:share.property:1-2-3",
+      "title": "Ann Lee and Bo Park both stayed at property of Crane Capital",
+      "score": 0.902
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Ray Fox",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 2,
+      "objectName": "District Attorney",
+      "objectKind": "organization",
+      "date": "2015",
+      "source": 1,
+      "quote": "Ray Fox works or worked for District Attorney.",
+      "until": "2019"
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "District Attorney",
+      "subjectKind": "organization",
+      "relation": "charged",
+      "object": 3,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "2018",
+      "source": 2,
+      "quote": "District Attorney charged Acme Builders."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Ray Fox",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 4,
+      "objectName": "Fenwick & Reed",
+      "objectKind": "organization",
+      "date": "2020",
+      "source": 3,
+      "quote": "Ray Fox works or worked for Fenwick & Reed."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Fenwick & Reed",
+      "subjectKind": "organization",
+      "relation": "represented",
+      "object": 3,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "2020",
+      "source": 4,
+      "quote": "Fenwick & Reed represented Acme Builders."
+    },
+    {
+      "id": 5,
+      "subject": 4,
+      "subjectName": "Fenwick & Reed",
+      "subjectKind": "organization",
+      "relation": "represented",
+      "object": 5,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "2020",
+      "source": 5,
+      "quote": "Fenwick & Reed represented Gull Dredging."
+    }
+  ],
+  "case": [
+    2
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:revolving.prosecutor-to-defence:1-2-3-4"
+  ],
+  "expect": [
+    {
+      "signature": "timing:revolving.prosecutor-to-defence:1-2-3-4",
+      "title": "Ray Fox worked for District Attorney, which charged Acme Builders; then joined Fenwick & Reed, which represents Acme Builders",
+      "score": 0.91
+    }
+  ]
+}

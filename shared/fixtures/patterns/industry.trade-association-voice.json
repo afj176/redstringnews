@@ -1,0 +1,74 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gull Cement",
+      "subjectKind": "organization",
+      "relation": "member_of",
+      "object": 3,
+      "objectName": "Cement Council",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Gull Cement is or was a member of Cement Council."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Ridge Cement",
+      "subjectKind": "organization",
+      "relation": "member_of",
+      "object": 3,
+      "objectName": "Cement Council",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Ridge Cement is or was a member of Cement Council."
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Cement Council",
+      "subjectKind": "organization",
+      "relation": "lobbied",
+      "object": 4,
+      "objectName": "Rep. Vance",
+      "objectKind": "person",
+      "date": "",
+      "source": 3,
+      "quote": "Cement Council lobbied Rep. Vance."
+    },
+    {
+      "id": 4,
+      "subject": 5,
+      "subjectName": "Bay Bakery",
+      "subjectKind": "organization",
+      "relation": "member_of",
+      "object": 6,
+      "objectName": "Bakers Guild",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Bay Bakery is or was a member of Bakers Guild."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "3": "organization/trade association",
+    "6": "organization/trade association"
+  },
+  "intend": [
+    "timing:industry.trade-association-voice:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "timing:industry.trade-association-voice:1-2-3",
+      "title": "Gull Cement and Ridge Cement act through Cement Council, which lobbied Rep. Vance",
+      "score": 0.656
+    }
+  ]
+}

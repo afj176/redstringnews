@@ -1,0 +1,58 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Ann Lee",
+      "subjectKind": "person",
+      "relation": "travelled_to",
+      "object": 3,
+      "objectName": "Geneva",
+      "objectKind": "place",
+      "date": "2019-05-02",
+      "source": 1,
+      "quote": "Ann Lee travelled to Geneva."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Bo Park",
+      "subjectKind": "person",
+      "relation": "travelled_to",
+      "object": 3,
+      "objectName": "Geneva",
+      "objectKind": "place",
+      "date": "2019-05-03",
+      "source": 2,
+      "quote": "Bo Park travelled to Geneva."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Cy Wu",
+      "subjectKind": "person",
+      "relation": "travelled_to",
+      "object": 3,
+      "objectName": "Geneva",
+      "objectKind": "place",
+      "date": "2019-08-03",
+      "source": 3,
+      "quote": "Cy Wu travelled to Geneva."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:share.trip:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "chain:share.trip:1-2-3",
+      "title": "Ann Lee and Bo Park travelled to Geneva within days of each other (2019-05-02, 2019-05-03)",
+      "score": 0.82
+    }
+  ]
+}

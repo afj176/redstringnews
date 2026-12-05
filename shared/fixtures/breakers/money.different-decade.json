@@ -1,0 +1,102 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "1995",
+      "source": 1,
+      "quote": "Acme Builders paid Jane Roe.",
+      "amount": "$5,000"
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "2019",
+      "source": 2,
+      "quote": "Acme Builders paid Jane Roe.",
+      "amount": "$5,000"
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "2015",
+      "source": 3,
+      "quote": "Acme Builders paid Jane Roe.",
+      "amount": "$4,000"
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 3,
+      "title": "Report 3",
+      "url": "https://outlet3.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {},
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "timing",
+      "pattern": "timing.money-then-favor",
+      "facts": [
+        1,
+        2
+      ]
+    },
+    {
+      "kind": "timing",
+      "pattern": "timing.money-then-favor",
+      "facts": [
+        3,
+        2
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0
+  ],
+  "expect": [
+    [
+      "$5,000 (1995) and $5,000 (2019) are more than ten years apart; compare after inflation."
+    ],
+    []
+  ]
+}

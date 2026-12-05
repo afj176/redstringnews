@@ -1,0 +1,56 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gov. Hale",
+      "subjectKind": "person",
+      "relation": "denied",
+      "value": "I never met Ray Dunn",
+      "date": "2019-06",
+      "source": 1,
+      "quote": "Gov. Hale denied I never met Ray Dunn."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Gov. Hale",
+      "subjectKind": "person",
+      "relation": "met_with",
+      "object": 2,
+      "objectName": "Ray Dunn",
+      "objectKind": "person",
+      "date": "2018-11",
+      "source": 2,
+      "quote": "Gov. Hale met with Ray Dunn."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Gov. Hale",
+      "subjectKind": "person",
+      "relation": "met_with",
+      "object": 3,
+      "objectName": "Una Bell",
+      "objectKind": "person",
+      "date": "2019-11",
+      "source": 3,
+      "quote": "Gov. Hale met with Una Bell."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:claim.denial-before-proof:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:claim.denial-before-proof:1-2",
+      "title": "Gov. Hale denied contact (2019-06) but met Ray Dunn earlier (2018-11)",
+      "score": 0.53
+    }
+  ]
+}

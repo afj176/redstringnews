@@ -1,0 +1,77 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gull Chemicals",
+      "subjectKind": "organization",
+      "relation": "polluted",
+      "object": 2,
+      "objectName": "Riverside",
+      "objectKind": "place",
+      "date": "2019",
+      "source": 1,
+      "quote": "Gull Chemicals released waste into Riverside within permitted limits."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Gull Chemicals",
+      "subjectKind": "organization",
+      "relation": "polluted",
+      "object": 2,
+      "objectName": "Riverside",
+      "objectKind": "place",
+      "date": "2020",
+      "source": 2,
+      "quote": "Gull Chemicals polluted Riverside."
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {},
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "timing",
+      "pattern": "harm.cause-then-effect",
+      "facts": [
+        1
+      ]
+    },
+    {
+      "kind": "timing",
+      "pattern": "harm.cause-then-effect",
+      "facts": [
+        2
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0
+  ],
+  "expect": [
+    [
+      "The release was within permitted limits."
+    ],
+    []
+  ]
+}

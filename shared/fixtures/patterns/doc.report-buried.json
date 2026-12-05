@@ -1,0 +1,60 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Water Department",
+      "subjectKind": "organization",
+      "relation": "commissioned_report_on",
+      "object": 2,
+      "objectName": "Lead report",
+      "objectKind": "thing",
+      "date": "2015",
+      "source": 1,
+      "quote": "Water Department commissioned a report on Lead report."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Water Department",
+      "subjectKind": "organization",
+      "relation": "sealed",
+      "object": 2,
+      "objectName": "Lead report",
+      "objectKind": "thing",
+      "date": "2016",
+      "source": 2,
+      "quote": "Water Department sealed Lead report."
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Gas Board",
+      "subjectKind": "organization",
+      "relation": "sealed",
+      "object": 4,
+      "objectName": "Gas report",
+      "objectKind": "thing",
+      "date": "2016",
+      "source": 3,
+      "quote": "Gas Board sealed Gas report."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "2": "document/report"
+  },
+  "intend": [
+    "timing:doc.report-buried:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:doc.report-buried:1-2",
+      "title": "Water Department commissioned Lead report (2015) and then sealed it (2016)",
+      "score": 0.488
+    }
+  ]
+}

@@ -1,0 +1,84 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 2,
+      "subjectName": "Acme Taxi",
+      "subjectKind": "organization",
+      "relation": "competes_with",
+      "object": 3,
+      "objectName": "Bay Cabs",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Acme Taxi competes with Bay Cabs."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "City Council",
+      "subjectKind": "organization",
+      "relation": "blacklisted_party",
+      "object": 3,
+      "objectName": "Bay Cabs",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 2,
+      "quote": "City Council blacklisted Bay Cabs."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Pat Doe",
+      "subjectKind": "person",
+      "relation": "chairs",
+      "object": 1,
+      "objectName": "City Council",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Pat Doe chairs City Council."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Pat Doe",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 2,
+      "objectName": "Acme Taxi",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Pat Doe owns or owned Acme Taxi."
+    },
+    {
+      "id": 5,
+      "subject": 1,
+      "subjectName": "City Council",
+      "subjectKind": "organization",
+      "relation": "blacklisted_party",
+      "object": 5,
+      "objectName": "Una Bell",
+      "objectKind": "person",
+      "date": "2019",
+      "source": 5,
+      "quote": "City Council blacklisted Una Bell."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:rule.selective-enforcement:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:rule.selective-enforcement:1-2",
+      "title": "City Council blacklisted Bay Cabs, a rival of Acme Taxi, which is in its circle",
+      "score": 0.84
+    }
+  ]
+}

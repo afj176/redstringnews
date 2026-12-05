@@ -1,0 +1,75 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid_salary_to",
+      "object": 2,
+      "objectName": "Ray Dunn",
+      "objectKind": "person",
+      "date": "2018",
+      "source": 1,
+      "quote": "Acme Builders paid a salary to Ray Dunn.",
+      "amount": "$60,000"
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid_salary_to",
+      "object": 2,
+      "objectName": "Ray Dunn",
+      "objectKind": "person",
+      "date": "2019",
+      "source": 2,
+      "quote": "Acme Builders paid a salary to Ray Dunn.",
+      "amount": "$240,000"
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid_salary_to",
+      "object": 3,
+      "objectName": "Una Bell",
+      "objectKind": "person",
+      "date": "2018",
+      "source": 3,
+      "quote": "Acme Builders paid a salary to Una Bell.",
+      "amount": "$60,000"
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid_salary_to",
+      "object": 3,
+      "objectName": "Una Bell",
+      "objectKind": "person",
+      "date": "2019",
+      "source": 4,
+      "quote": "Acme Builders paid a salary to Una Bell.",
+      "amount": "$66,000"
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:money.pay-jump:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:money.pay-jump:1-2",
+      "title": "Acme Builders raised Ray Dunn's pay from $60,000 (2018) to $240,000 (2019)",
+      "score": 0.251
+    }
+  ]
+}

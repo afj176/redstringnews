@@ -1,0 +1,73 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 2,
+      "subjectName": "Gazette",
+      "subjectKind": "organization",
+      "relation": "criticised",
+      "object": 1,
+      "objectName": "Crane Capital",
+      "objectKind": "organization",
+      "date": "2017",
+      "source": 1,
+      "quote": "Gazette criticised Crane Capital."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Crane Capital",
+      "subjectKind": "organization",
+      "relation": "acquired",
+      "object": 2,
+      "objectName": "Gazette",
+      "objectKind": "organization",
+      "date": "2018",
+      "source": 2,
+      "quote": "Crane Capital acquired Gazette."
+    },
+    {
+      "id": 3,
+      "subject": 2,
+      "subjectName": "Gazette",
+      "subjectKind": "organization",
+      "relation": "praised",
+      "object": 1,
+      "objectName": "Crane Capital",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 3,
+      "quote": "Gazette praised Crane Capital."
+    },
+    {
+      "id": 4,
+      "subject": 2,
+      "subjectName": "Gazette",
+      "subjectKind": "organization",
+      "relation": "praised",
+      "object": 3,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 4,
+      "quote": "Gazette praised Gull Dredging."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "2": "organization/media outlet"
+  },
+  "intend": [
+    "timing:media.acquisition-then-tone:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "timing:media.acquisition-then-tone:1-2-3",
+      "title": "Gazette criticised Crane Capital (2017); Crane Capital bought it (2018); then it praised Crane Capital (2019)",
+      "score": 0.364
+    }
+  ]
+}

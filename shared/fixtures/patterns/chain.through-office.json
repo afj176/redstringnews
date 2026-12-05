@@ -1,0 +1,76 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "lobbied",
+      "object": 2,
+      "objectName": "Port Commissioner",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Acme Builders lobbied Port Commissioner."
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Jane Roe",
+      "subjectKind": "person",
+      "relation": "holds_office",
+      "object": 2,
+      "objectName": "Port Commissioner",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Jane Roe holds the office of Port Commissioner."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "member_of",
+      "object": 4,
+      "objectName": "Bay Club",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Acme Builders is or was a member of Bay Club."
+    },
+    {
+      "id": 4,
+      "subject": 3,
+      "subjectName": "Jane Roe",
+      "subjectKind": "person",
+      "relation": "member_of",
+      "object": 4,
+      "objectName": "Bay Club",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Jane Roe is or was a member of Bay Club."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [
+    1,
+    3
+  ],
+  "fine": {
+    "2": "office/appointed office"
+  },
+  "intend": [
+    "chain:chain.through-office:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "chain:chain.through-office:1-2-3",
+      "title": "Acme Builders ↔ Jane Roe through the office of Port Commissioner",
+      "score": 0.65
+    }
+  ]
+}

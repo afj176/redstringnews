@@ -1,0 +1,60 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gull Chemicals",
+      "subjectKind": "organization",
+      "relation": "polluted",
+      "object": 2,
+      "objectName": "Riverside",
+      "objectKind": "place",
+      "date": "2017",
+      "source": 1,
+      "quote": "Gull Chemicals polluted Riverside."
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Coast Agency",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 1,
+      "objectName": "Gull Chemicals",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 2,
+      "quote": "Coast Agency awarded a contract to Gull Chemicals.",
+      "role": "cleanup"
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Coast Agency",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 4,
+      "objectName": "Ridge Farms",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 3,
+      "quote": "Coast Agency awarded a contract to Ridge Farms.",
+      "role": "cleanup"
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:harm.cleanup-by-cause:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:harm.cleanup-by-cause:1-2",
+      "title": "Gull Chemicals polluted Riverside (2017), then won the cleanup (2019)",
+      "score": 0.325
+    }
+  ]
+}

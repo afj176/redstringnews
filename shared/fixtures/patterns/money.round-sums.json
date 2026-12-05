@@ -1,0 +1,47 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Crane Capital",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Rep. Vance",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Crane Capital paid Rep. Vance.",
+      "amount": "$250,000"
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Una Bell",
+      "subjectKind": "person",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Rep. Vance",
+      "objectKind": "person",
+      "date": "",
+      "source": 2,
+      "quote": "Una Bell paid Rep. Vance.",
+      "amount": "$243,117"
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:money.round-sums:1"
+  ],
+  "expect": [
+    {
+      "signature": "timing:money.round-sums:1",
+      "title": "Crane Capital paid Rep. Vance a round $250,000",
+      "score": 0.505
+    }
+  ]
+}

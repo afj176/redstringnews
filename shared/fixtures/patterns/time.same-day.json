@@ -1,0 +1,71 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 4,
+      "subjectName": "Pat Doe",
+      "subjectKind": "person",
+      "relation": "board_member_of",
+      "object": 2,
+      "objectName": "City Council",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Pat Doe sits on the board of City Council."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 4,
+      "objectName": "Pat Doe",
+      "objectKind": "person",
+      "date": "2019-03-04",
+      "source": 2,
+      "quote": "Acme Builders paid Pat Doe."
+    },
+    {
+      "id": 3,
+      "subject": 2,
+      "subjectName": "City Council",
+      "subjectKind": "organization",
+      "relation": "approved",
+      "object": 1,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "2019-03-04",
+      "source": 3,
+      "quote": "City Council approved Acme Builders."
+    },
+    {
+      "id": 4,
+      "subject": 3,
+      "subjectName": "Gull Dredging",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 4,
+      "objectName": "Pat Doe",
+      "objectKind": "person",
+      "date": "2018-01-04",
+      "source": 4,
+      "quote": "Gull Dredging paid Pat Doe."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:time.same-day:2-3"
+  ],
+  "expect": [
+    {
+      "signature": "timing:time.same-day:2-3",
+      "title": "Acme Builders paid Pat Doe and City Council approved Acme Builders the same day (2019-03-04)",
+      "score": 1.04
+    }
+  ]
+}

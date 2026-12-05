@@ -1,0 +1,75 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 2,
+      "subjectName": "Sky Lease",
+      "subjectKind": "organization",
+      "relation": "owns",
+      "object": 1,
+      "objectName": "N512XR",
+      "objectKind": "thing",
+      "date": "2017",
+      "source": 1,
+      "quote": "Sky Lease owns or owned N512XR."
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Crane Capital",
+      "subjectKind": "organization",
+      "relation": "owns",
+      "object": 1,
+      "objectName": "N512XR",
+      "objectKind": "thing",
+      "date": "2020",
+      "source": 2,
+      "quote": "Crane Capital owns or owned N512XR."
+    },
+    {
+      "id": 3,
+      "subject": 2,
+      "subjectName": "Sky Lease",
+      "subjectKind": "organization",
+      "relation": "owns",
+      "object": 4,
+      "objectName": "Hangar 4",
+      "objectKind": "thing",
+      "date": "2017",
+      "source": 3,
+      "quote": "Sky Lease owns or owned Hangar 4."
+    },
+    {
+      "id": 4,
+      "subject": 3,
+      "subjectName": "Crane Capital",
+      "subjectKind": "organization",
+      "relation": "owns",
+      "object": 4,
+      "objectName": "Hangar 4",
+      "objectKind": "thing",
+      "date": "2020",
+      "source": 4,
+      "quote": "Crane Capital owns or owned Hangar 4."
+    }
+  ],
+  "case": [
+    1,
+    3
+  ],
+  "board": [],
+  "fine": {
+    "1": "asset/aircraft",
+    "4": "asset/property"
+  },
+  "intend": [
+    "chain:identity.aircraft-reregistration:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "chain:identity.aircraft-reregistration:1-2",
+      "title": "N512XR passed from Sky Lease (2017) to Crane Capital (2020)",
+      "score": 0.65
+    }
+  ]
+}

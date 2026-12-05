@@ -1,0 +1,269 @@
+{
+ "kind": "timing",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "power.vote-then-reward",
+   "title": "{o} {a.phrase} {b.subject} ({a.date}), then {b.subject} {b.phrase} {b.object} ({b.date})",
+   "why": "A vote, then a reward to the voter's circle from the one it helped.",
+   "strength": 1.4,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "voted_for",
+      "sponsored_bill",
+      "pushed_for",
+      "approved",
+      "endorsed"
+     ],
+     "subject": "o",
+     "object": "ben",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "family:money",
+      "hired"
+     ],
+     "subject": "ben",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 3)",
+    "circle(o at b) has b.object"
+   ],
+   "fixture": "patterns/power.vote-then-reward.json"
+  },
+  {
+   "id": "power.appointment-then-ruling",
+   "title": "{x} {a.phrase} {j} ({a.date}), then {j} {b.phrase} {b.target} ({b.date})",
+   "why": "Loyalty: rulings for the appointer's circle.",
+   "strength": 1.4,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "appointed",
+      "nominated",
+      "confirmed"
+     ],
+     "subject": "x",
+     "object": "j",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "decided",
+      "dropped_case_against",
+      "acquitted",
+      "approved",
+      "cleared",
+      "pardoned"
+     ],
+     "subject": "j",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 6)",
+    "circle(x at b) has b.object"
+   ],
+   "fixture": "patterns/power.appointment-then-ruling.json"
+  },
+  {
+   "id": "power.pardon-then-gain",
+   "title": "{x} {a.phrase} {y} ({a.date}), then {y} {b.phrase} {b.object} ({b.date})",
+   "why": "Clemency for sale.",
+   "strength": 1.7,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "pardoned",
+      "dropped_case_against",
+      "cleared"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "family:money",
+      "hired"
+     ],
+     "subject": "y",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 3)",
+    "circle(x at b) has b.object"
+   ],
+   "fixture": "patterns/power.pardon-then-gain.json"
+  },
+  {
+   "id": "power.rezoning-then-sale",
+   "title": "{o} {a.phrase} {l} ({a.date}); {b.subject}, in its circle, {b.phrase} it ({b.date})",
+   "why": "Land profits: insiders trade land around a rezoning.",
+   "strength": 1.6,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "rezoned_for"
+     ],
+     "subject": "o",
+     "object": "l",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "acquired",
+      "sold",
+      "owns",
+      "leases"
+     ],
+     "object": "l",
+     "party": true
+    }
+   ],
+   "where": [
+    "within(a, b, 2)",
+    "circle(o at b) has b.subject"
+   ],
+   "fixture": "patterns/power.rezoning-then-sale.json"
+  },
+  {
+   "id": "power.emergency-then-award",
+   "title": "{o} declared an emergency ({a.date}), then {b.phrase} {b.object} ({b.date})",
+   "why": "Crisis as cover for awards without competition.",
+   "strength": 1.3,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "decided",
+      "said",
+      "approved"
+     ],
+     "subject": "o"
+    },
+    {
+     "as": "b",
+     "relation": [
+      "awarded_contract_to",
+      "contracted_with"
+     ],
+     "subject": "o",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "a.value has emergency",
+    "within-days(a, b, 90)"
+   ],
+   "fixture": "patterns/power.emergency-then-award.json"
+  },
+  {
+   "id": "power.rule-change-then-entry",
+   "title": "{o} {a.phrase} {m} ({a.date}), then {b.subject} entered it ({b.date})",
+   "why": "A rule built for one: a connected party enters the market the change opens.",
+   "strength": 1.5,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "sponsored_bill",
+      "amended",
+      "decided",
+      "waived_rule_for",
+      "pushed_for"
+     ],
+     "subject": "o",
+     "object": "m",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "operates_in",
+      "holds_licence",
+      "registered_in",
+      "in_industry"
+     ],
+     "object": "m",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 3)",
+    "circle(o at b) has b.subject"
+   ],
+   "fixture": "patterns/power.rule-change-then-entry.json"
+  },
+  {
+   "id": "power.retaliation",
+   "title": "{x} {a.phrase} {o} ({a.date}), then {b.subject} {b.phrase} {x} ({b.date})",
+   "why": "Punishing critics with audits, raids or lost contracts.",
+   "strength": 1.5,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "criticised",
+      "exposed",
+      "complained_about",
+      "opposes",
+      "sued",
+      "whistleblew_on"
+     ],
+     "subject": "x",
+     "object": "o",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "audited",
+      "raided",
+      "investigated",
+      "fined",
+      "sued",
+      "blacklisted_party",
+      "retaliated_against",
+      "suspended",
+      "charged"
+     ],
+     "object": "x",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 2)",
+    "circle(o at b) has b.subject"
+   ],
+   "fixture": "patterns/power.retaliation.json"
+  }
+ ]
+}

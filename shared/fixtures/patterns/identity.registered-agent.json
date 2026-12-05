@@ -1,0 +1,72 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Quayside Formations",
+      "subjectKind": "organization",
+      "relation": "registered_agent_of",
+      "object": 2,
+      "objectName": "Kestrel Holdings",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Quayside Formations is the registered agent of Kestrel Holdings."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Quayside Formations",
+      "subjectKind": "organization",
+      "relation": "registered_agent_of",
+      "object": 3,
+      "objectName": "Osprey Ventures",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Quayside Formations is the registered agent of Osprey Ventures."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Quayside Formations",
+      "subjectKind": "organization",
+      "relation": "registered_agent_of",
+      "object": 4,
+      "objectName": "Ridge Supply",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Quayside Formations is the registered agent of Ridge Supply."
+    },
+    {
+      "id": 4,
+      "subject": 5,
+      "subjectName": "Lone Agent Ltd",
+      "subjectKind": "organization",
+      "relation": "registered_agent_of",
+      "object": 6,
+      "objectName": "Delta Co",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Lone Agent Ltd is the registered agent of Delta Co."
+    }
+  ],
+  "case": [
+    1,
+    4
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:identity.registered-agent:1"
+  ],
+  "expect": [
+    {
+      "signature": "chain:identity.registered-agent:1",
+      "title": "Quayside Formations is registered agent for Kestrel Holdings and at least 2 other companies",
+      "score": 0.431
+    }
+  ]
+}

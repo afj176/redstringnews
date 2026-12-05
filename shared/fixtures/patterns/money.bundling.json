@@ -1,0 +1,49 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Ivy Cole",
+      "subjectKind": "person",
+      "relation": "raised_money_for",
+      "object": 2,
+      "objectName": "Hale Campaign",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Ivy Cole raised money for Hale Campaign.",
+      "amount": "$400,000"
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Una Bell",
+      "subjectKind": "person",
+      "relation": "raised_money_for",
+      "object": 2,
+      "objectName": "Hale Campaign",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Una Bell raised money for Hale Campaign.",
+      "amount": "$3,000"
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "2": "organization/campaign"
+  },
+  "intend": [
+    "timing:money.bundling:1"
+  ],
+  "expect": [
+    {
+      "signature": "timing:money.bundling:1",
+      "title": "Ivy Cole raised $400,000 for Hale Campaign",
+      "score": 0.631
+    }
+  ]
+}

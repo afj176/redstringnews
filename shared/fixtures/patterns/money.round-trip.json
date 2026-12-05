@@ -1,0 +1,61 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Crane Capital",
+      "subjectKind": "organization",
+      "relation": "lent_to",
+      "object": 2,
+      "objectName": "Bay Holdings",
+      "objectKind": "organization",
+      "date": "2019-01-10",
+      "source": 1,
+      "quote": "Crane Capital lent to Bay Holdings.",
+      "amount": "$1 million"
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Bay Holdings",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 1,
+      "objectName": "Crane Capital",
+      "objectKind": "organization",
+      "date": "2019-02-01",
+      "source": 2,
+      "quote": "Bay Holdings paid Crane Capital.",
+      "amount": "$1.05 million"
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Ridge Supply",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 1,
+      "objectName": "Crane Capital",
+      "objectKind": "organization",
+      "date": "2019-02-01",
+      "source": 3,
+      "quote": "Ridge Supply paid Crane Capital.",
+      "amount": "$1 million"
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:money.round-trip:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:money.round-trip:1-2",
+      "title": "$1 million went from Crane Capital to Bay Holdings (2019-01-10) and $1.05 million came back (2019-02-01)",
+      "score": 0.62
+    }
+  ]
+}

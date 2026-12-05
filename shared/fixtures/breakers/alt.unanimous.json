@@ -1,0 +1,77 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Rep. Vance",
+      "subjectKind": "person",
+      "relation": "voted_for",
+      "object": 2,
+      "objectName": "Gas Act",
+      "objectKind": "thing",
+      "date": "2019",
+      "source": 1,
+      "quote": "The Gas Act passed unanimously, with Rep. Vance voting for it."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Rep. Vance",
+      "subjectKind": "person",
+      "relation": "voted_for",
+      "object": 2,
+      "objectName": "Gas Act",
+      "objectKind": "thing",
+      "date": "2020",
+      "source": 2,
+      "quote": "Rep. Vance voted for Gas Act."
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {},
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "timing",
+      "pattern": "timing.money-then-favor",
+      "facts": [
+        1
+      ]
+    },
+    {
+      "kind": "timing",
+      "pattern": "timing.money-then-favor",
+      "facts": [
+        2
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0
+  ],
+  "expect": [
+    [
+      "The decision was unanimous; one vote changed nothing."
+    ],
+    []
+  ]
+}

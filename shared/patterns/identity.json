@@ -1,0 +1,390 @@
+{
+ "kind": "chain",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "identity.shared-identifier",
+   "title": "{a.subject} and {a.object} share an identifier",
+   "why": "Different names, one hand: a shared phone, email, company number or wallet.",
+   "strength": 1.2,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "shares_identifier_with"
+     ],
+     "party": true
+    }
+   ],
+   "fixture": "patterns/identity.shared-identifier.json"
+  },
+  {
+   "id": "identity.shared-address",
+   "title": "{x} and {y} are registered at {addr}",
+   "why": "Shells and fronts cluster at one address.",
+   "strength": 1.0,
+   "key": [
+    "x",
+    "y",
+    "addr"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "has_address",
+      "headquartered_at",
+      "registered_in"
+     ],
+     "subject": "x",
+     "object": "addr",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "has_address",
+      "headquartered_at",
+      "registered_in"
+     ],
+     "subject": "y",
+     "object": "addr",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not y",
+    "kind(x) is organization",
+    "kind(y) is organization"
+   ],
+   "fixture": "patterns/identity.shared-address.json"
+  },
+  {
+   "id": "identity.registered-agent",
+   "title": "{agent} is registered agent for {a.object} and at least 2 other companies",
+   "why": "A formation factory: many companies, one agent.",
+   "strength": 1.0,
+   "key": [
+    "agent"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "registered_agent_of"
+     ],
+     "subject": "agent",
+     "party": true
+    }
+   ],
+   "where": [
+    "count(registered_agent_of, agent, any, objects) >= 3"
+   ],
+   "fixture": "patterns/identity.registered-agent.json"
+  },
+  {
+   "id": "identity.shared-officer",
+   "title": "{p} sits at both {x} and {y}",
+   "why": "Common control: one officer, two companies.",
+   "strength": 1.0,
+   "key": [
+    "p",
+    "x",
+    "y"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "officer_of",
+      "board_member_of",
+      "signatory_of",
+      "chairs",
+      "leads"
+     ],
+     "subject": "p",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "officer_of",
+      "board_member_of",
+      "signatory_of",
+      "chairs",
+      "leads"
+     ],
+     "subject": "p",
+     "object": "y",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not y",
+    "kind(p) is person"
+   ],
+   "fixture": "patterns/identity.shared-officer.json"
+  },
+  {
+   "id": "identity.nominee-officer",
+   "title": "{p} is an officer of {a.object} and at least 4 other companies",
+   "why": "A professional nominee hides the real owner.",
+   "strength": 1.0,
+   "key": [
+    "p"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "officer_of",
+      "board_member_of",
+      "signatory_of"
+     ],
+     "subject": "p",
+     "party": true
+    }
+   ],
+   "where": [
+    "kind(p) is person",
+    "count(under:governance, p, any, objects) >= 5"
+   ],
+   "fixture": "patterns/identity.nominee-officer.json"
+  },
+  {
+   "id": "identity.rename-chain",
+   "title": "{a.subject} {a.phrase} {a.object}",
+   "why": "Old reputation, new name.",
+   "strength": 1.0,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "renamed_to",
+      "formerly_named",
+      "reincorporated_as",
+      "successor_of"
+     ],
+     "party": true
+    }
+   ],
+   "fixture": "patterns/identity.rename-chain.json"
+  },
+  {
+   "id": "identity.alias-match",
+   "title": "{a.subject} {a.phrase} {a.object}",
+   "why": "The same person under another spelling or name.",
+   "strength": 1.0,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "also_known_as",
+      "uses_alias",
+      "same_as"
+     ],
+     "party": true
+    }
+   ],
+   "fixture": "patterns/identity.alias-match.json"
+  },
+  {
+   "id": "identity.front",
+   "title": "{a.subject} {a.phrase} {a.object}",
+   "why": "A nominee or front holds what another controls.",
+   "strength": 1.3,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "front_for",
+      "nominee_for"
+     ],
+     "party": true
+    }
+   ],
+   "fixture": "patterns/identity.front.json"
+  },
+  {
+   "id": "identity.successor-office",
+   "title": "{new} succeeded {old}, who had been warned by {w.subject} ({w.date})",
+   "why": "Responsibility outlives the person: the successor inherits what was known.",
+   "strength": 1.0,
+   "match": [
+    {
+     "as": "s",
+     "relation": [
+      "succeeded_in_office"
+     ],
+     "subject": "new",
+     "object": "old",
+     "party": true
+    },
+    {
+     "as": "w",
+     "relation": [
+      "warned",
+      "was_told",
+      "briefed",
+      "received_complaint_about"
+     ],
+     "object": "old",
+     "party": true
+    }
+   ],
+   "where": [
+    "w before s"
+   ],
+   "fixture": "patterns/identity.successor-office.json"
+  },
+  {
+   "id": "identity.phoenix-company",
+   "title": "{p} left {old} ({a.until}), then led {new} ({b.date})",
+   "why": "A company folds and a near-identical one rises with the same people; debts stay behind.",
+   "strength": 1.0,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "officer_of",
+      "board_member_of",
+      "signatory_of",
+      "chairs",
+      "leads"
+     ],
+     "subject": "p",
+     "object": "old",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "officer_of",
+      "board_member_of",
+      "signatory_of",
+      "chairs",
+      "leads"
+     ],
+     "subject": "p",
+     "object": "new",
+     "party": true
+    }
+   ],
+   "where": [
+    "old is not new",
+    "a ended-before b"
+   ],
+   "fixture": "patterns/identity.phoenix-company.json"
+  },
+  {
+   "id": "identity.vessel-reflag",
+   "title": "{v} was flagged in {f1} ({a.date}), then {f2} ({b.date})",
+   "why": "A vessel changes flag: a classic sanctions evasion step.",
+   "strength": 1.0,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "registered_in"
+     ],
+     "subject": "v",
+     "object": "f1",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "registered_in"
+     ],
+     "subject": "v",
+     "object": "f2",
+     "party": true
+    }
+   ],
+   "where": [
+    "fine(v) is asset/vessel",
+    "f1 is not f2",
+    "a before b"
+   ],
+   "fixture": "patterns/identity.vessel-reflag.json"
+  },
+  {
+   "id": "identity.aircraft-reregistration",
+   "title": "{v} passed from {o1} ({a.date}) to {o2} ({b.date})",
+   "why": "An aircraft changes hands or tail number: hidden travel follows the plane.",
+   "strength": 1.0,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "owns",
+      "beneficial_owner_of",
+      "leases"
+     ],
+     "subject": "o1",
+     "object": "v",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "owns",
+      "beneficial_owner_of",
+      "leases"
+     ],
+     "subject": "o2",
+     "object": "v",
+     "party": true
+    }
+   ],
+   "where": [
+    "fine(v) is asset/aircraft",
+    "o1 is not o2",
+    "a before b"
+   ],
+   "fixture": "patterns/identity.aircraft-reregistration.json"
+  },
+  {
+   "id": "identity.domain-registrant",
+   "title": "{d1} and {d2} have the same registrant, {r}",
+   "why": "Linked websites under one hand.",
+   "strength": 1.0,
+   "key": [
+    "d1",
+    "d2"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "owns",
+      "registered_agent_of",
+      "controls"
+     ],
+     "subject": "r",
+     "object": "d1",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "owns",
+      "registered_agent_of",
+      "controls"
+     ],
+     "subject": "r",
+     "object": "d2",
+     "party": true
+    }
+   ],
+   "where": [
+    "d1 is not d2",
+    "fine(d1) is identifier/web domain",
+    "fine(d2) is identifier/web domain"
+   ],
+   "fixture": "patterns/identity.domain-registrant.json"
+  }
+ ]
+}

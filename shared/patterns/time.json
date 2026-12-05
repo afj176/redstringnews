@@ -1,0 +1,539 @@
+{
+ "kind": "timing",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "time.award-before-founding",
+   "title": "{o} {a.phrase} {x} ({a.date}) before {x} existed ({b.date})",
+   "why": "A date that cannot be right: backdating, or a front.",
+   "strength": 1.5,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "awarded_contract_to",
+      "contracted_with",
+      "granted_subsidy_to",
+      "granted_licence_to",
+      "granted_permit_to",
+      "paid",
+      "contracted_with"
+     ],
+     "subject": "o",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "founded"
+     ],
+     "subject": "x"
+    }
+   ],
+   "where": [
+    "a before b"
+   ],
+   "fixture": "patterns/time.award-before-founding.json"
+  },
+  {
+   "id": "time.new-firm-wins",
+   "title": "{x} was founded ({f.date}) and won from {a.subject} within months ({a.date})",
+   "why": "A firm made for the deal: founded just before it wins.",
+   "strength": 1.4,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "awarded_contract_to",
+      "contracted_with",
+      "granted_subsidy_to",
+      "granted_licence_to",
+      "granted_permit_to"
+     ],
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "f",
+     "relation": [
+      "founded"
+     ],
+     "object": "x",
+     "party": true
+    }
+   ],
+   "where": [
+    "a after f",
+    "within-days(f, a, 180)"
+   ],
+   "fixture": "patterns/time.new-firm-wins.json"
+  },
+  {
+   "id": "time.meeting-then-decision",
+   "title": "{m.subject} met {m.object} ({m.date}); {d.subject} {d.phrase} {d.target} days later ({d.date})",
+   "why": "A meeting, then a decision for the one who asked.",
+   "strength": 1.3,
+   "dated": true,
+   "match": [
+    {
+     "as": "m",
+     "relation": [
+      "family:contact"
+     ],
+     "subject": "x",
+     "object": "o",
+     "party": true,
+     "either": true
+    },
+    {
+     "as": "d",
+     "relation": [
+      "family:favor"
+     ],
+     "object": "x",
+     "party": true
+    }
+   ],
+   "where": [
+    "d after m",
+    "within-days(m, d, 30)",
+    "circle(o at d) has d.subject"
+   ],
+   "fixture": "patterns/time.meeting-then-decision.json"
+  },
+  {
+   "id": "time.overlap-terms",
+   "title": "{a.subject} {a.phrase} {o} ({a.date}) while {o} held office ({h.date} to {h.until})",
+   "why": "Money to an office-holder while they hold the office.",
+   "strength": 1.2,
+   "dated": true,
+   "match": [
+    {
+     "as": "h",
+     "relation": [
+      "holds_office",
+      "leads",
+      "chairs"
+     ],
+     "subject": "o",
+     "party": true
+    },
+    {
+     "as": "a",
+     "relation": [
+      "family:money"
+     ],
+     "object": "o",
+     "party": true
+    }
+   ],
+   "where": [
+    "a during h",
+    "a.subject is not h.object"
+   ],
+   "fixture": "patterns/time.overlap-terms.json"
+  },
+  {
+   "id": "time.after-departure",
+   "title": "{o} left office ({h.until}) and was hired by {a.subject} ({a.date}), which {c.subject} had favoured",
+   "why": "A job after office from someone the office favoured.",
+   "strength": 1.4,
+   "dated": true,
+   "match": [
+    {
+     "as": "h",
+     "relation": [
+      "holds_office"
+     ],
+     "subject": "o",
+     "party": true
+    },
+    {
+     "as": "a",
+     "relation": [
+      "hired",
+      "paid",
+      "paid_salary_to"
+     ],
+     "object": "o",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "family:favor"
+     ],
+     "party": true
+    }
+   ],
+   "where": [
+    "h ended-before a",
+    "c during h",
+    "c.object is a.subject",
+    "circle(o at c) has c.subject"
+   ],
+   "fixture": "patterns/time.after-departure.json"
+  },
+  {
+   "id": "time.weekend-holiday",
+   "title": "{o} {a.phrase} {a.target} late in the week or on a holiday ({a.date})",
+   "why": "Quiet-day decisions.",
+   "strength": 0.5,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "family:favor"
+     ],
+     "subject": "o",
+     "party": true
+    }
+   ],
+   "where": [
+    {
+     "any": [
+      [
+       "weekend(a)"
+      ],
+      [
+       "friday(a)"
+      ],
+      [
+       "a.quote has christmas eve or new year's eve or holiday"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/time.weekend-holiday.json"
+  },
+  {
+   "id": "time.same-day",
+   "title": "{a.subject} {a.phrase} {a.object} and {b.subject} {b.phrase} {b.target} the same day ({a.date})",
+   "why": "Money and a favor on the same day.",
+   "strength": 1.6,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "family:money"
+     ],
+     "subject": "x",
+     "object": "p",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "family:favor"
+     ],
+     "subject": "body",
+     "object": "x",
+     "party": true
+    }
+   ],
+   "where": [
+    "a same-day b",
+    "circle(body at b) has p"
+   ],
+   "fixture": "patterns/time.same-day.json"
+  },
+  {
+   "id": "time.lame-duck",
+   "title": "{o} lost ({l.date}) and then {a.phrase} {a.target} ({a.date})",
+   "why": "Decisions by someone with nothing left to lose.",
+   "strength": 1.0,
+   "dated": true,
+   "match": [
+    {
+     "as": "l",
+     "relation": [
+      "ran_against",
+      "resigned_from",
+      "impeached"
+     ],
+     "subject": "o"
+    },
+    {
+     "as": "a",
+     "relation": [
+      "voted_for",
+      "pardoned",
+      "approved",
+      "awarded_contract_to",
+      "decided"
+     ],
+     "subject": "o"
+    }
+   ],
+   "where": [
+    "a after l",
+    "within(l, a, 1)",
+    {
+     "any": [
+      [
+       "l.value has lost or defeat"
+      ],
+      [
+       "l.relation is resigned_from"
+      ],
+      [
+       "l.relation is impeached"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/time.lame-duck.json"
+  },
+  {
+   "id": "time.burst",
+   "title": "Four facts about {x} within two weeks ({a.date} to {d.date})",
+   "why": "Something happened then.",
+   "strength": 0.8,
+   "dated": true,
+   "key": [
+    "x"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "any"
+     ],
+     "subject": "x"
+    },
+    {
+     "as": "b",
+     "relation": [
+      "any"
+     ],
+     "subject": "x"
+    },
+    {
+     "as": "c",
+     "relation": [
+      "any"
+     ],
+     "subject": "x"
+    },
+    {
+     "as": "d",
+     "relation": [
+      "any"
+     ],
+     "subject": "x"
+    }
+   ],
+   "where": [
+    "b after a",
+    "c after b",
+    "d after c",
+    "within-days(a, d, 14)"
+   ],
+   "fixture": "patterns/time.burst.json"
+  },
+  {
+   "id": "time.lead-lag",
+   "title": "{y} followed {x} twice: {b.phrase} {b.target} after it ({b.date}), then {d.target} ({d.date})",
+   "why": "Who leads whom.",
+   "strength": 1.0,
+   "dated": true,
+   "key": [
+    "x",
+    "y"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "any"
+     ],
+     "subject": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "any"
+     ],
+     "subject": "y",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "any"
+     ],
+     "subject": "x",
+     "party": true
+    },
+    {
+     "as": "d",
+     "relation": [
+      "any"
+     ],
+     "subject": "y",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not y",
+    "b.relation is a.relation",
+    "b.object is a.object",
+    "d.relation is c.relation",
+    "d.object is c.object",
+    "a.object is not c.object",
+    "b after a",
+    "within-days(a, b, 30)",
+    "c after b",
+    "d after c",
+    "within-days(c, d, 30)"
+   ],
+   "fixture": "patterns/time.lead-lag.json"
+  },
+  {
+   "id": "time.anniversary",
+   "title": "{x} {a.phrase} {y} about once a year ({a.date}, {b.date}, {c.date})",
+   "why": "A standing arrangement.",
+   "strength": 1.0,
+   "dated": true,
+   "key": [
+    "x",
+    "y"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "any"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "any"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "any"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true
+    }
+   ],
+   "where": [
+    "b.relation is a.relation",
+    "c.relation is a.relation",
+    "b after a",
+    "c after b",
+    "within-days(a, b, 380)",
+    {
+     "not": [
+      "within-days(a, b, 350)"
+     ]
+    },
+    "within-days(b, c, 380)",
+    {
+     "not": [
+      "within-days(b, c, 350)"
+     ]
+    }
+   ],
+   "fixture": "patterns/time.anniversary.json"
+  },
+  {
+   "id": "time.dormant-revival",
+   "title": "{x}, founded {f.date}, left no record until {a.subject} {a.phrase} it ({a.date})",
+   "why": "Shelf companies revived for use.",
+   "strength": 1.1,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "awarded_contract_to",
+      "contracted_with",
+      "granted_subsidy_to",
+      "granted_licence_to",
+      "granted_permit_to",
+      "paid",
+      "transferred_to",
+      "acquired"
+     ],
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "f",
+     "relation": [
+      "founded"
+     ],
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "e",
+     "relation": [
+      "any"
+     ],
+     "subject": "x",
+     "absent": true,
+     "either": true
+    }
+   ],
+   "where": [
+    "a after f",
+    {
+     "not": [
+      "within(f, a, 5)"
+     ]
+    },
+    "e after f",
+    "e before a"
+   ],
+   "fixture": "patterns/time.dormant-revival.json"
+  },
+  {
+   "id": "time.retroactive",
+   "title": "{o} {a.phrase} {a.target} retroactively ({a.date})",
+   "why": "Covering what already happened.",
+   "strength": 1.2,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "family:favor"
+     ],
+     "subject": "o",
+     "party": true
+    }
+   ],
+   "where": [
+    {
+     "any": [
+      [
+       "a.role has retroactiv or backdated to"
+      ],
+      [
+       "a.quote has retroactiv or backdated to"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/time.retroactive.json"
+  }
+ ]
+}

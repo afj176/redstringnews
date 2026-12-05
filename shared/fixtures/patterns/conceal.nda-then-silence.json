@@ -1,0 +1,54 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gull Pharma",
+      "subjectKind": "organization",
+      "relation": "gagged",
+      "object": 2,
+      "objectName": "Ana Gil",
+      "objectKind": "person",
+      "date": "2019-02",
+      "source": 1,
+      "quote": "Gull Pharma gagged Ana Gil."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Ana Gil",
+      "subjectKind": "person",
+      "relation": "retracted",
+      "value": "her complaint",
+      "date": "2019-04",
+      "source": 2,
+      "quote": "Ana Gil retracted her complaint."
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Bo Park",
+      "subjectKind": "person",
+      "relation": "retracted",
+      "value": "a review",
+      "date": "2019-04",
+      "source": 3,
+      "quote": "Bo Park retracted a review."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:conceal.nda-then-silence:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:conceal.nda-then-silence:1-2",
+      "title": "Gull Pharma gagged Ana Gil (2019-02), then Ana Gil retracted her complaint (2019-04)",
+      "score": 0.914
+    }
+  ]
+}

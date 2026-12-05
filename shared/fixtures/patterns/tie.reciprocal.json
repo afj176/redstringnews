@@ -1,0 +1,71 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Harbor Authority",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 1,
+      "quote": "Acme Builders paid Harbor Authority."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Harbor Authority",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 1,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "2020",
+      "source": 2,
+      "quote": "Harbor Authority awarded a contract to Acme Builders."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 3,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 3,
+      "quote": "Acme Builders paid Gull Dredging."
+    },
+    {
+      "id": 4,
+      "subject": 3,
+      "subjectName": "Gull Dredging",
+      "subjectKind": "organization",
+      "relation": "sued",
+      "object": 1,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "2020",
+      "source": 4,
+      "quote": "Gull Dredging sued Acme Builders."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:tie.reciprocal:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "chain:tie.reciprocal:1-2",
+      "title": "Acme Builders paid Harbor Authority, and Harbor Authority awarded a contract to Acme Builders",
+      "score": 0.503
+    }
+  ]
+}

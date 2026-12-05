@@ -1,0 +1,72 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Ana Gil",
+      "subjectKind": "person",
+      "relation": "sued",
+      "object": 2,
+      "objectName": "Gull Pharma",
+      "objectKind": "organization",
+      "date": "2019-02",
+      "source": 1,
+      "quote": "Ana Gil sued Gull Pharma."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Gull Pharma",
+      "subjectKind": "organization",
+      "relation": "settled_confidentially",
+      "object": 1,
+      "objectName": "Ana Gil",
+      "objectKind": "person",
+      "date": "2020-01",
+      "source": 2,
+      "quote": "Gull Pharma settled confidentially with Ana Gil."
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Bo Park",
+      "subjectKind": "person",
+      "relation": "sued",
+      "object": 2,
+      "objectName": "Gull Pharma",
+      "objectKind": "organization",
+      "date": "2012-02",
+      "source": 3,
+      "quote": "Bo Park sued Gull Pharma."
+    },
+    {
+      "id": 4,
+      "subject": 2,
+      "subjectName": "Gull Pharma",
+      "subjectKind": "organization",
+      "relation": "settled_confidentially",
+      "object": 3,
+      "objectName": "Bo Park",
+      "objectKind": "person",
+      "date": "2019-01",
+      "source": 4,
+      "quote": "Gull Pharma settled confidentially with Bo Park."
+    }
+  ],
+  "case": [
+    1,
+    3
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:conceal.settle-before-trial:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:conceal.settle-before-trial:1-2",
+      "title": "Ana Gil sued Gull Pharma (2019-02); they settled confidentially (2020-01)",
+      "score": 0.441
+    }
+  ]
+}

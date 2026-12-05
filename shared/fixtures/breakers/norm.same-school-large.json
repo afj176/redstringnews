@@ -1,0 +1,80 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Ann Lee",
+      "subjectKind": "person",
+      "relation": "studied_at",
+      "object": 2,
+      "objectName": "State University",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Ann Lee studied at State University."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Ann Lee",
+      "subjectKind": "person",
+      "relation": "studied_at",
+      "object": 3,
+      "objectName": "Pine Seminary",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Ann Lee studied at Pine Seminary."
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {
+    "2": "organization/university",
+    "3": "organization/school"
+  },
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "chain",
+      "pattern": "share.school",
+      "facts": [
+        1
+      ]
+    },
+    {
+      "kind": "chain",
+      "pattern": "share.school",
+      "facts": [
+        2
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0
+  ],
+  "expect": [
+    [
+      "State University is large; many people share it."
+    ],
+    []
+  ]
+}

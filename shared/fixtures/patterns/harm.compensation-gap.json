@@ -1,0 +1,60 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gull Chemicals",
+      "subjectKind": "organization",
+      "relation": "polluted",
+      "object": 2,
+      "objectName": "Riverside residents",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Gull Chemicals polluted Riverside residents."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Gull Chemicals",
+      "subjectKind": "organization",
+      "relation": "polluted",
+      "object": 3,
+      "objectName": "Hill town",
+      "objectKind": "place",
+      "date": "",
+      "source": 2,
+      "quote": "Gull Chemicals polluted Hill town."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Gull Chemicals",
+      "subjectKind": "organization",
+      "relation": "compensated",
+      "object": 3,
+      "objectName": "Hill town",
+      "objectKind": "place",
+      "date": "",
+      "source": 3,
+      "quote": "Gull Chemicals compensated Hill town."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "2": "group/class of victims"
+  },
+  "intend": [
+    "timing:harm.compensation-gap:1"
+  ],
+  "expect": [
+    {
+      "signature": "timing:harm.compensation-gap:1",
+      "title": "Gull Chemicals polluted Riverside residents, and no compensation is on record",
+      "score": 0.431
+    }
+  ]
+}

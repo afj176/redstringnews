@@ -1,0 +1,12 @@
+{
+  "group": "net",
+  "breakers": [
+    {"id": "net.hub-only", "weight": 0.7, "degree": 25, "text": "The path runs only through hubs tied to almost everything: {parties}."},
+    {"id": "net.long-path", "weight": 0.5, "text": "The chain is long; long chains join almost anyone.", "each": "link", "where": ["l4.relation in any"], "kinds": ["chain"]},
+    {"id": "net.weak-links", "weight": 0.4, "text": "One step rests on a claim not stated as fact: {f.subject} {f.phrase} {f.target}.", "each": "fact", "where": [{"any": [["f.modality is alleged"], ["f.modality is reported"], ["f.modality is planned"]]}], "kinds": ["chain"]},
+    {"id": "net.time-violating-path", "weight": 1.0, "text": "Money cannot pass along: the second step ({l2.date}) came before the first ({l1.date}).", "each": "link", "where": ["l2 before l1"], "patterns": ["chain.money-only", "chain.layered-money", "chain.circular-money"]},
+    {"id": "net.random-baseline", "weight": 0.5, "min": 20, "share": 0.5, "text": "{party} reaches {count} of {total} parties in two steps; a path between such parties proves little."},
+    {"id": "net.community-internal", "weight": 0.5, "shared": 3, "text": "{parties} already share {count} close ties; the link adds little."},
+    {"id": "net.size-artifact", "weight": 0.5, "facts": 25, "text": "Everything here comes from {source}, which lists {count} facts; a shape from one long list may mean nothing."}
+  ]
+}

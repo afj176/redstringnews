@@ -1,0 +1,97 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Jane Roe",
+      "subjectKind": "person",
+      "relation": "sibling_of",
+      "object": 2,
+      "objectName": "Sam Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Jane Roe is a sibling of Sam Roe."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Sam Roe",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 3,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 2,
+      "quote": "Sam Roe works or worked for Acme Builders."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Jane Roe",
+      "subjectKind": "person",
+      "relation": "leads",
+      "object": 4,
+      "objectName": "Harbor Authority",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Jane Roe leads or led Harbor Authority."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Harbor Authority",
+      "subjectKind": "organization",
+      "relation": "regulates",
+      "object": 3,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Harbor Authority regulates or oversees Acme Builders."
+    },
+    {
+      "id": 5,
+      "subject": 6,
+      "subjectName": "Una Bell",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 5,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 5,
+      "quote": "Una Bell works or worked for Gull Dredging."
+    },
+    {
+      "id": 6,
+      "subject": 4,
+      "subjectName": "Harbor Authority",
+      "subjectKind": "organization",
+      "relation": "regulates",
+      "object": 5,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "",
+      "source": 6,
+      "quote": "Harbor Authority regulates or oversees Gull Dredging."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:exchange.relative-hired:1-2-4"
+  ],
+  "expect": [
+    {
+      "signature": "timing:exchange.relative-hired:1-2-4",
+      "title": "Sam Roe, family of Jane Roe, works for Acme Builders, which Harbor Authority regulates or oversees",
+      "score": 0.845
+    }
+  ]
+}

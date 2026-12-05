@@ -1,0 +1,13 @@
+{
+  "group": "money",
+  "breakers": [
+    {"id": "money.refund", "weight": 1.0, "text": "This may be a refund or repayment: {f.subject} {f.phrase} {f.target}.", "each": "fact", "where": ["f.relation in family:money", {"any": [["f.relation is refunded"], ["f.role has refund or repay or reimburs"], ["f.quote has refund or repaid or repayment or reimburs"]]}]},
+    {"id": "money.salary", "weight": 0.8, "text": "This looks like ordinary pay: {f.subject} {f.phrase} {f.target}.", "each": "fact", "where": ["f.relation in family:money", {"any": [["f.relation is paid_salary_to"], ["f.role has salary or wage or payroll"], ["f.quote has salary or wages"]]}]},
+    {"id": "money.public-rate", "weight": 0.8, "text": "{f.subject} paid at a published rate.", "each": "fact", "where": ["f.relation in family:money", {"any": [["f.quote has published rate or standard fee or list price or statutory fee or tariff or set fee"], ["f.role has published rate or standard fee or list price or statutory fee or tariff or set fee"]]}]},
+    {"id": "money.different-currency", "weight": 0.5, "text": "{f.amount} and {f2.amount} are in different currencies.", "each": "pair", "where": ["currency(f) is not currency(f2)"]},
+    {"id": "money.different-decade", "weight": 0.4, "text": "{f.amount} ({f.date}) and {f2.amount} ({f2.date}) are more than ten years apart; compare after inflation.", "each": "pair", "where": ["amount(f) >= 1", "amount(f2) >= 1", "f before f2", {"not": ["within(f, f2, 10)"]}]},
+    {"id": "money.aggregated", "weight": 0.6, "text": "{f.amount} is a total of many payments, not one.", "each": "fact", "where": ["f.relation in family:money", {"any": [["f.quote has in total or total of or combined or over the years or cumulative or aggregate or altogether"], ["f.role has in total or total of or combined or over the years or cumulative or aggregate or altogether"]]}]},
+    {"id": "money.declared", "weight": 0.7, "text": "The payment was declared.", "each": "fact", "where": ["f.relation in family:money", {"any": [["f.quote has declared or disclosed or reported to the"], ["f.role has declared or disclosed or reported to the"]]}]},
+    {"id": "money.market-loan", "weight": 0.8, "text": "The loan was on market terms.", "each": "fact", "where": ["f.relation in lent_to or borrowed_from or mortgaged", {"any": [["f.quote has market rate or commercial terms or standard terms or prime rate"], ["f.role has market rate or commercial terms or standard terms or prime rate"]]}]}
+  ]
+}

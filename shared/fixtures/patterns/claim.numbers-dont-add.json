@@ -1,0 +1,41 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gull Pharma",
+      "subjectKind": "organization",
+      "relation": "misreported",
+      "value": "trial results",
+      "date": "",
+      "source": 1,
+      "quote": "Gull Pharma misreported trial results."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Ridge Farms",
+      "subjectKind": "organization",
+      "relation": "corrected",
+      "value": "a typo",
+      "date": "",
+      "source": 2,
+      "quote": "Ridge Farms corrected a typo."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:claim.numbers-dont-add:1"
+  ],
+  "expect": [
+    {
+      "signature": "timing:claim.numbers-dont-add:1",
+      "title": "Gull Pharma misreported trial results",
+      "score": 0.757
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Ann Lee",
+      "subjectKind": "person",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Gov. Hale",
+      "objectKind": "person",
+      "date": "2018-05",
+      "source": 1,
+      "quote": "Ann Lee donated to Gov. Hale."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Gov. Hale",
+      "subjectKind": "person",
+      "relation": "appointed",
+      "object": 1,
+      "objectName": "Ann Lee",
+      "objectKind": "person",
+      "date": "2019-01",
+      "source": 2,
+      "quote": "Gov. Hale appointed Ann Lee."
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Bo Park",
+      "subjectKind": "person",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Gov. Hale",
+      "objectKind": "person",
+      "date": "2018-05",
+      "source": 3,
+      "quote": "Bo Park donated to Gov. Hale."
+    },
+    {
+      "id": 4,
+      "subject": 2,
+      "subjectName": "Gov. Hale",
+      "subjectKind": "person",
+      "relation": "appointed",
+      "object": 3,
+      "objectName": "Bo Park",
+      "objectKind": "person",
+      "date": "2016-01",
+      "source": 4,
+      "quote": "Gov. Hale appointed Bo Park."
+    }
+  ],
+  "case": [
+    1,
+    3
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:exchange.donation-then-appointment:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:exchange.donation-then-appointment:1-2",
+      "title": "Ann Lee donated to Gov. Hale (2018-05), then Gov. Hale appointed Ann Lee (2019-01)",
+      "score": 0.546
+    }
+  ]
+}

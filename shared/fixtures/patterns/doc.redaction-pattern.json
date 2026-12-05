@@ -1,0 +1,49 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Harbor Authority",
+      "subjectKind": "organization",
+      "relation": "redacted",
+      "object": 2,
+      "objectName": "Audit",
+      "objectKind": "thing",
+      "value": "names of contractors",
+      "date": "",
+      "source": 1,
+      "quote": "Harbor Authority redacted Audit."
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Gas Board",
+      "subjectKind": "organization",
+      "relation": "redacted",
+      "object": 4,
+      "objectName": "Minutes",
+      "objectKind": "thing",
+      "value": "phone numbers",
+      "date": "",
+      "source": 2,
+      "quote": "Gas Board redacted Minutes."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "2": "document/audit report"
+  },
+  "intend": [
+    "timing:doc.redaction-pattern:1"
+  ],
+  "expect": [
+    {
+      "signature": "timing:doc.redaction-pattern:1",
+      "title": "Harbor Authority redacted names of contractors from Audit",
+      "score": 0.631
+    }
+  ]
+}

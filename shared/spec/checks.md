@@ -31,7 +31,7 @@ Contents
    plain ASCII; the apostrophe in check 29 is U+0027). In offline mode nothing else is printed to
    standard output. Output is UTF-8.
 4. **Order.** Checks run and print in the order of section 3. Checks 1-57 always run first; then the
-   pattern checks of section 3a, the breaker checks of 3b and the two checks of 3c; then any
+   pattern checks of section 3a, the breaker checks of 3b and the three checks of 3c; then any
    live modes requested on the command line (section 4), in the fixed order given there; then
    check 58 (`Persistent archive`) last. `--trial`, `--advisor`, and `--pictures … --rest-wikidata`
    end the run early, so check 58 is not run in those modes.
@@ -407,8 +407,8 @@ Operations:
 
 ### 29. `Editors' rulings on links survive a new search`
 
-Operations: `saved = db.SaveLinks(caseId, links)`; `db.JudgeLink(<id of the first link in saved with
-Kind "chain">, "dismissed")`; `again = db.SaveLinks(caseId, Connections.Find(db, caseId))`.
+Operations: `saved = db.SaveLinks(caseId, links)`; `db.JudgeLink(<id>, "dismissed")` for every link
+in `saved` with Kind `chain`, in order; `again = db.SaveLinks(caseId, Connections.Find(db, caseId))`.
 
 - `again.Count == 0` (nothing new) and no link in `db.Links(caseId)` has Kind `chain` (dismissed
   links are not listed and keep their ruling).
@@ -712,7 +712,7 @@ After check 57, one check per pattern that names a fixture, in the order of
 `shared/patterns/index.json` and then file order (`shared/spec/patterns.md` §8). Each runs the
 pattern alone on its fixture in `shared/fixtures/patterns/` and passes when the links match the
 fixture's `expect` exactly (count, and in order signature, title and score). Its name is
-`Pattern <id>`. Today, in order:
+`Pattern <id>`. They start, in order:
 
 - `Pattern path.chain`
 - `Pattern timing.money-then-favor`
@@ -720,6 +720,9 @@ fixture's `expect` exactly (count, and in order signature, title and score). Its
 - `Pattern timing.knew-then-acted`
 - `Pattern timing.revolving-door`
 - `Pattern elsewhere.other-sources`
+
+and go on with every pattern of the seed library (phase 4), file by file in index order, about 200
+lines in all. The list is the pattern files themselves; no port lists them in code.
 
 Checks 26-29 run through the same engine: `Connections.Find` is every set of
 `shared/patterns/index.json` run on the case (`patterns.md` §1).
@@ -729,7 +732,8 @@ Checks 26-29 run through the same engine: `Connections.Find` is every set of
 After the pattern checks, one check per breaker in the order of `shared/breakers/index.json` and
 then file order, named `Breaker <id>`: it runs the breaker alone on each link of
 `shared/fixtures/breakers/<id>.json` and passes when the lines it writes equal the fixture's
-`expect` for every link (`breakers.md` §5). A breaker without a fixture stops the run.
+`expect` for every link (`breakers.md` §7). A breaker without a fixture stops the run. About 100
+lines, from `Breaker id.single-word-name` to `Breaker industry.trade-association`.
 
 ### 3c. Weighing on a desk
 
@@ -764,6 +768,15 @@ and read its reason; then `db.JudgeLink(stored.Id, "new")`.
 - the dismissed link's Reason is `identity`; the unknown reason was stored as `''`; after the last step the reason is `''`;
 - `again.Confidence < plain.Confidence`;
 - `again.Against` has the lines `ruling.reason<TAB>An editor dismissed a link between Tern Logistics and Friends of Orrin Marsh and Port Council: Same name, different party.` and `ruling.record<TAB>Editors dismissed 1 of 1 links like this`.
+
+#### `No more than 60 links show, shared out across the sets`
+
+No desk. `sets` = 24 lists of links, list `i` holding links with signatures `s{i}:0` … `s{i}:4`
+(kind `timing`, no facts, score 1), except list 1, which holds only `s1:0`.
+`kept = Connections.Capped(sets)`.
+
+- `kept` has 60 links; their signatures in order are, for each list `i` from 0 to 23, `s{i}:0` …
+  up to `s{i}:{n-1}`, with `n` = 1 for list 1, 3 for lists 0 and 2 to 13, and 2 for lists 14 to 23.
 
 ### 58. `Persistent archive`
 

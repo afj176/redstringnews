@@ -1,0 +1,45 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Tom Reed",
+      "subjectKind": "person",
+      "relation": "front_for",
+      "object": 2,
+      "objectName": "Crane Capital",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Tom Reed is a front for Crane Capital."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Tom Reed",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 3,
+      "objectName": "Ridge Supply",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Tom Reed owns or owned Ridge Supply."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:identity.front:1"
+  ],
+  "expect": [
+    {
+      "signature": "chain:identity.front:1",
+      "title": "Tom Reed is a front for Crane Capital",
+      "score": 0.65
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 2,
+      "subjectName": "Gov. Hale",
+      "subjectKind": "person",
+      "relation": "holds_office",
+      "object": 4,
+      "objectName": "State House",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Gov. Hale holds the office of State House."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "gave_gift_to",
+      "object": 2,
+      "objectName": "Gov. Hale",
+      "objectKind": "person",
+      "value": "a watch",
+      "date": "",
+      "source": 2,
+      "quote": "Acme Builders gave a gift to Gov. Hale.",
+      "amount": "$12,000"
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Ridge Supply",
+      "subjectKind": "organization",
+      "relation": "gave_gift_to",
+      "object": 2,
+      "objectName": "Gov. Hale",
+      "objectKind": "person",
+      "date": "",
+      "source": 3,
+      "quote": "Ridge Supply gave a gift to Gov. Hale.",
+      "amount": "$40"
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "4": "office/elected office"
+  },
+  "intend": [
+    "timing:money.large-gift:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:money.large-gift:1-2",
+      "title": "Acme Builders gave Gov. Hale, who holds office, a gift worth $12,000",
+      "score": 0.984
+    }
+  ]
+}

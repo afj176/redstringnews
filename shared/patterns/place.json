@@ -1,0 +1,370 @@
+{
+ "kind": "timing",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "place.secrecy-jurisdiction",
+   "title": "{x} is registered in {p}, a secrecy jurisdiction",
+   "why": "Ownership hidden where records are closed.",
+   "strength": 0.9,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "registered_in",
+      "banks_in",
+      "headquartered_at",
+      "has_address"
+     ],
+     "subject": "x",
+     "object": "p",
+     "party": true
+    }
+   ],
+   "where": [
+    "fine(p) is place/secrecy jurisdiction"
+   ],
+   "fixture": "patterns/place.secrecy-jurisdiction.json"
+  },
+  {
+   "id": "place.co-location",
+   "title": "{x} and {o} were both at {l} on {a.date}",
+   "why": "Two parties in the same place on the same day.",
+   "strength": 1.1,
+   "dated": true,
+   "key": [
+    "x",
+    "o",
+    "l"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "was_at",
+      "travelled_to",
+      "visited",
+      "entered"
+     ],
+     "subject": "x",
+     "object": "l",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "was_at",
+      "travelled_to",
+      "visited",
+      "entered"
+     ],
+     "subject": "o",
+     "object": "l",
+     "party": true
+    }
+   ],
+   "where": [
+    "a same-day b",
+    "x is not o"
+   ],
+   "fixture": "patterns/place.co-location.json"
+  },
+  {
+   "id": "place.hospitality-from-interested",
+   "title": "{o} {a.phrase} {x} ({a.date}), and {x} has business before {o}",
+   "why": "Free flights and stays from those with business pending.",
+   "strength": 1.2,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "flew_on_aircraft_of",
+      "stayed_at_property_of",
+      "travelled_with",
+      "dined_with"
+     ],
+     "subject": "o",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "i",
+     "relation": [
+      "lobbied",
+      "pushed_for",
+      "family:favor"
+     ],
+     "party": true
+    }
+   ],
+   "where": [
+    {
+     "any": [
+      [
+       "i.subject is x"
+      ],
+      [
+       "i.object is x"
+      ]
+     ]
+    },
+    {
+     "any": [
+      [
+       "i.object is o"
+      ],
+      [
+       "i.subject is o"
+      ],
+      [
+       "circle(o at i) has i.subject"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/place.hospitality-from-interested.json"
+  },
+  {
+   "id": "place.mass-address",
+   "title": "{a.object} is the address of {a.subject} and many others",
+   "why": "An address shared by many firms: a mail drop for shells.",
+   "strength": 0.9,
+   "key": [
+    "addr"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "has_address",
+      "registered_in",
+      "headquartered_at"
+     ],
+     "object": "addr",
+     "party": true
+    }
+   ],
+   "where": [
+    "count(has_address, any, addr, subjects) >= 5"
+   ],
+   "fixture": "patterns/place.mass-address.json"
+  },
+  {
+   "id": "place.fled-after-charge",
+   "title": "{a.subject} {a.phrase} {x} ({a.date}); {x} fled to {b.object} ({b.date})",
+   "why": "Flight from justice.",
+   "strength": 1.4,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "charged",
+      "investigated",
+      "subpoenaed",
+      "sued",
+      "raided",
+      "arrested"
+     ],
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "fled_to",
+      "relocated_to",
+      "departed_from"
+     ],
+     "subject": "x"
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 2)"
+   ],
+   "fixture": "patterns/place.fled-after-charge.json"
+  },
+  {
+   "id": "place.route",
+   "title": "{x} ships through {p}, which {s.subject} has sanctioned",
+   "why": "Trade through a sanctioned place.",
+   "strength": 1.4,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "ships_through",
+      "operates_in",
+      "banks_in",
+      "exports_to",
+      "imports_from"
+     ],
+     "subject": "x",
+     "object": "p",
+     "party": true
+    },
+    {
+     "as": "s",
+     "relation": [
+      "sanctioned",
+      "banned"
+     ],
+     "object": "p",
+     "party": true
+    }
+   ],
+   "fixture": "patterns/place.route.json"
+  },
+  {
+   "id": "place.near-harm",
+   "title": "{x} operates in {p}, where harms cluster",
+   "why": "Proximity.",
+   "strength": 0.9,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "operates_in",
+      "located_in",
+      "headquartered_at",
+      "has_address"
+     ],
+     "subject": "x",
+     "object": "p",
+     "party": true
+    }
+   ],
+   "where": [
+    "count(family:harm, any, p, facts) >= 2"
+   ],
+   "fixture": "patterns/place.near-harm.json"
+  },
+  {
+   "id": "place.jurisdiction-shopping",
+   "title": "{x} is registered in {j} but operates in {b.object}",
+   "why": "Regulatory arbitrage.",
+   "strength": 0.9,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "registered_in",
+      "headquartered_at"
+     ],
+     "subject": "x",
+     "object": "j",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "operates_in"
+     ],
+     "subject": "x",
+     "object": "u",
+     "party": true
+    }
+   ],
+   "where": [
+    "j is not u",
+    "count(operates_in, x, j, facts) <= 0"
+   ],
+   "fixture": "patterns/place.jurisdiction-shopping.json"
+  },
+  {
+   "id": "place.property-cluster",
+   "title": "{c.subject} approved {j} in {z}, where {a.subject} owns {l}",
+   "why": "Insider land near public projects.",
+   "strength": 0.9,
+   "match": [
+    {
+     "as": "d",
+     "relation": [
+      "approved",
+      "decided",
+      "awarded_contract_to",
+      "funded"
+     ],
+     "object": "j",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "located_in"
+     ],
+     "subject": "j",
+     "object": "z",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "located_in"
+     ],
+     "subject": "l",
+     "object": "z",
+     "party": true
+    },
+    {
+     "as": "a",
+     "relation": [
+      "owns",
+      "acquired",
+      "beneficial_owner_of"
+     ],
+     "object": "l",
+     "party": true
+    }
+   ],
+   "where": [
+    "j is not l"
+   ],
+   "fixture": "patterns/place.property-cluster.json"
+  },
+  {
+   "id": "place.same-venue",
+   "title": "{x} and {o} met at {v} more than once",
+   "why": "A meeting place.",
+   "strength": 1.2,
+   "key": [
+    "x",
+    "o",
+    "v"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "was_at",
+      "visited",
+      "stayed_at_property_of"
+     ],
+     "subject": "x",
+     "object": "v",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "was_at",
+      "visited",
+      "stayed_at_property_of"
+     ],
+     "subject": "o",
+     "object": "v",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not o",
+    "a same-day b",
+    "count(was_at, x, v, dates) >= 2",
+    "count(was_at, o, v, dates) >= 2"
+   ],
+   "fixture": "patterns/place.same-venue.json"
+  }
+ ]
+}

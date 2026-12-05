@@ -1,0 +1,45 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "shared_talking_points_with",
+      "object": 2,
+      "objectName": "Harbor Lobby",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Acme Builders shared talking points with Harbor Lobby."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "competes_with",
+      "object": 3,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Acme Builders competes with Gull Dredging."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:share.wording:1"
+  ],
+  "expect": [
+    {
+      "signature": "chain:share.wording:1",
+      "title": "Acme Builders shared talking points with Harbor Lobby",
+      "score": 0.5
+    }
+  ]
+}

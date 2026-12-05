@@ -1,0 +1,71 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 3,
+      "subjectName": "Pat Doe",
+      "subjectKind": "person",
+      "relation": "chairs",
+      "object": 1,
+      "objectName": "City Council",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Pat Doe chairs City Council."
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Pat Doe",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 2,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Pat Doe owns or owned Acme Builders."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "City Council",
+      "subjectKind": "organization",
+      "relation": "waived_rule_for",
+      "object": 2,
+      "objectName": "Acme Builders",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "City Council waived the rules for Acme Builders."
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "City Council",
+      "subjectKind": "organization",
+      "relation": "waived_rule_for",
+      "object": 4,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "City Council waived the rules for Gull Dredging."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:office.waiver-for-circle:3"
+  ],
+  "expect": [
+    {
+      "signature": "timing:office.waiver-for-circle:3",
+      "title": "City Council waived the rules for Acme Builders, in its own circle",
+      "score": 0.603
+    }
+  ]
+}

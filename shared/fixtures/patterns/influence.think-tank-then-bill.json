@@ -1,0 +1,60 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gull Energy",
+      "subjectKind": "organization",
+      "relation": "funded_think_tank",
+      "object": 2,
+      "objectName": "Liberty Policy Center",
+      "objectKind": "organization",
+      "date": "2017",
+      "source": 1,
+      "quote": "Gull Energy funded the think tank Liberty Policy Center."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Liberty Policy Center",
+      "subjectKind": "organization",
+      "relation": "testified_before",
+      "object": 3,
+      "objectName": "Rep. Vance",
+      "objectKind": "person",
+      "date": "2018",
+      "source": 2,
+      "quote": "Liberty Policy Center testified before Rep. Vance."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Ridge Farms",
+      "subjectKind": "organization",
+      "relation": "funded",
+      "object": 3,
+      "objectName": "Rep. Vance",
+      "objectKind": "person",
+      "date": "2018",
+      "source": 3,
+      "quote": "Ridge Farms funded Rep. Vance."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "2": "organization/think tank"
+  },
+  "intend": [
+    "timing:influence.think-tank-then-bill:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:influence.think-tank-then-bill:1-2",
+      "title": "Gull Energy funded Liberty Policy Center (2017), then Liberty Policy Center testified before Rep. Vance (2018)",
+      "score": 0.492
+    }
+  ]
+}

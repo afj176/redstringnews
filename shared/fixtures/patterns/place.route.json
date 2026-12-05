@@ -1,0 +1,61 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gull Freight",
+      "subjectKind": "organization",
+      "relation": "ships_through",
+      "object": 2,
+      "objectName": "Northport",
+      "objectKind": "place",
+      "date": "",
+      "source": 1,
+      "quote": "Gull Freight ships through Northport."
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Sanctions office",
+      "subjectKind": "organization",
+      "relation": "sanctioned",
+      "object": 2,
+      "objectName": "Northport",
+      "objectKind": "place",
+      "date": "",
+      "source": 2,
+      "quote": "Sanctions office sanctioned Northport."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Ridge Freight",
+      "subjectKind": "organization",
+      "relation": "ships_through",
+      "object": 5,
+      "objectName": "Southport",
+      "objectKind": "place",
+      "date": "",
+      "source": 3,
+      "quote": "Ridge Freight ships through Southport."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "2": "place/port",
+    "5": "place/port"
+  },
+  "intend": [
+    "timing:place.route:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:place.route:1-2",
+      "title": "Gull Freight ships through Northport, which Sanctions office has sanctioned",
+      "score": 1.148
+    }
+  ]
+}

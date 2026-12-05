@@ -1,0 +1,75 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "MV Silver Gull",
+      "subjectKind": "thing",
+      "relation": "registered_in",
+      "object": 2,
+      "objectName": "Panama",
+      "objectKind": "place",
+      "date": "2018",
+      "source": 1,
+      "quote": "MV Silver Gull is registered in Panama."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "MV Silver Gull",
+      "subjectKind": "thing",
+      "relation": "registered_in",
+      "object": 3,
+      "objectName": "Togo",
+      "objectKind": "place",
+      "date": "2021",
+      "source": 2,
+      "quote": "MV Silver Gull is registered in Togo."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Truck 7",
+      "subjectKind": "thing",
+      "relation": "registered_in",
+      "object": 2,
+      "objectName": "Panama",
+      "objectKind": "place",
+      "date": "2018",
+      "source": 3,
+      "quote": "Truck 7 is registered in Panama."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Truck 7",
+      "subjectKind": "thing",
+      "relation": "registered_in",
+      "object": 3,
+      "objectName": "Togo",
+      "objectKind": "place",
+      "date": "2021",
+      "source": 4,
+      "quote": "Truck 7 is registered in Togo."
+    }
+  ],
+  "case": [
+    1,
+    3
+  ],
+  "board": [],
+  "fine": {
+    "1": "asset/vessel",
+    "4": "asset/vehicle"
+  },
+  "intend": [
+    "chain:identity.vessel-reflag:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "chain:identity.vessel-reflag:1-2",
+      "title": "MV Silver Gull was flagged in Panama (2018), then Togo (2021)",
+      "score": 0.65
+    }
+  ]
+}

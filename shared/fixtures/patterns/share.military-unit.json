@@ -1,0 +1,73 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Ann Lee",
+      "subjectKind": "person",
+      "relation": "member_of",
+      "object": 3,
+      "objectName": "3rd Rifles",
+      "objectKind": "organization",
+      "date": "2004",
+      "source": 1,
+      "quote": "Ann Lee is or was a member of 3rd Rifles."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Bo Park",
+      "subjectKind": "person",
+      "relation": "member_of",
+      "object": 3,
+      "objectName": "3rd Rifles",
+      "objectKind": "organization",
+      "date": "2005",
+      "source": 2,
+      "quote": "Bo Park is or was a member of 3rd Rifles."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Ann Lee",
+      "subjectKind": "person",
+      "relation": "member_of",
+      "object": 5,
+      "objectName": "Kite Club",
+      "objectKind": "organization",
+      "date": "2004",
+      "source": 3,
+      "quote": "Ann Lee is or was a member of Kite Club."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Cy Wu",
+      "subjectKind": "person",
+      "relation": "member_of",
+      "object": 5,
+      "objectName": "Kite Club",
+      "objectKind": "organization",
+      "date": "2005",
+      "source": 4,
+      "quote": "Cy Wu is or was a member of Kite Club."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "3": "organization/military unit"
+  },
+  "intend": [
+    "chain:share.military-unit:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "chain:share.military-unit:1-2-3",
+      "title": "Ann Lee and Bo Park served in 3rd Rifles together",
+      "score": 0.455
+    }
+  ]
+}

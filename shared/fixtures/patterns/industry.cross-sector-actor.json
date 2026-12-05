@@ -1,0 +1,71 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gull Group",
+      "subjectKind": "organization",
+      "relation": "in_industry",
+      "object": 2,
+      "objectName": "Mining",
+      "objectKind": "thing",
+      "date": "",
+      "source": 1,
+      "quote": "Gull Group is in the industry of Mining."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Gull Group",
+      "subjectKind": "organization",
+      "relation": "in_industry",
+      "object": 3,
+      "objectName": "Media",
+      "objectKind": "thing",
+      "date": "",
+      "source": 2,
+      "quote": "Gull Group is in the industry of Media."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Gull Group",
+      "subjectKind": "organization",
+      "relation": "in_industry",
+      "object": 4,
+      "objectName": "Banking",
+      "objectKind": "thing",
+      "date": "",
+      "source": 3,
+      "quote": "Gull Group is in the industry of Banking."
+    },
+    {
+      "id": 4,
+      "subject": 5,
+      "subjectName": "Ridge Farms",
+      "subjectKind": "organization",
+      "relation": "in_industry",
+      "object": 6,
+      "objectName": "Farming",
+      "objectKind": "thing",
+      "date": "",
+      "source": 4,
+      "quote": "Ridge Farms is in the industry of Farming."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:industry.cross-sector-actor:1"
+  ],
+  "expect": [
+    {
+      "signature": "timing:industry.cross-sector-actor:1",
+      "title": "Gull Group is active in three or more sectors",
+      "score": 0.301
+    }
+  ]
+}

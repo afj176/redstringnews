@@ -1,0 +1,133 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Bay Paving",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Acme Builders paid Bay Paving."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Bay Paving",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 3,
+      "objectName": "Cove Ltd",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Bay Paving paid Cove Ltd."
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Cove Ltd",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 4,
+      "objectName": "Dune Ltd",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Cove Ltd paid Dune Ltd."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Dune Ltd",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 5,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 4,
+      "quote": "Dune Ltd paid Jane Roe."
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 3,
+      "title": "Report 3",
+      "url": "https://outlet3.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 4,
+      "title": "Report 4",
+      "url": "https://outlet4.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {},
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "chain",
+      "pattern": "path.chain",
+      "facts": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "kind": "chain",
+      "pattern": "path.chain",
+      "facts": [
+        1,
+        2
+      ]
+    },
+    {
+      "kind": "timing",
+      "pattern": "timing.other",
+      "facts": [
+        1,
+        2,
+        3,
+        4
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0,
+    0
+  ],
+  "expect": [
+    [
+      "The chain is long; long chains join almost anyone."
+    ],
+    [],
+    []
+  ]
+}

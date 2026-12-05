@@ -1,0 +1,264 @@
+{
+ "kind": "timing",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "revolving.regulator-to-regulated",
+   "title": "{p} left {reg}, which regulates {x}, and joined {x} ({b.date})",
+   "why": "Exit reward: from the regulator to the regulated.",
+   "strength": 1.4,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "works_for",
+      "hired",
+      "consulted_for",
+      "board_member_of",
+      "contracted_staff_to",
+      "advised",
+      "leads"
+     ],
+     "subject": "p",
+     "object": "reg",
+     "party": true
+    },
+    {
+     "as": "r",
+     "relation": [
+      "regulates",
+      "inspected",
+      "audited",
+      "licensed_by"
+     ],
+     "subject": "reg",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "works_for",
+      "hired",
+      "consulted_for",
+      "board_member_of",
+      "contracted_staff_to",
+      "advised",
+      "leads"
+     ],
+     "subject": "p",
+     "object": "x",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 8)",
+    {
+     "not": [
+      "b during a"
+     ]
+    }
+   ],
+   "fixture": "patterns/revolving.regulator-to-regulated.json"
+  },
+  {
+   "id": "revolving.regulated-to-regulator",
+   "title": "{p} left {x} and joined {reg}, which regulates it ({b.date})",
+   "why": "Regulatory capture: from the regulated to the regulator.",
+   "strength": 1.4,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "works_for",
+      "hired",
+      "consulted_for",
+      "board_member_of",
+      "contracted_staff_to",
+      "advised",
+      "leads"
+     ],
+     "subject": "p",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "r",
+     "relation": [
+      "regulates",
+      "inspected",
+      "audited"
+     ],
+     "subject": "reg",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "works_for",
+      "hired",
+      "consulted_for",
+      "board_member_of",
+      "contracted_staff_to",
+      "advised",
+      "leads",
+      "holds_office"
+     ],
+     "subject": "p",
+     "object": "reg",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 8)"
+   ],
+   "fixture": "patterns/revolving.regulated-to-regulator.json"
+  },
+  {
+   "id": "revolving.staffer-to-lobbyist",
+   "title": "{p} worked for {o} until {a.until}, then lobbied it ({b.date})",
+   "why": "Selling access: a staffer becomes a lobbyist before their old committee.",
+   "strength": 1.3,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "works_for",
+      "hired",
+      "consulted_for",
+      "board_member_of",
+      "contracted_staff_to",
+      "advised"
+     ],
+     "subject": "p",
+     "object": "o",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "lobbied"
+     ],
+     "subject": "p",
+     "object": "o",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a"
+   ],
+   "fixture": "patterns/revolving.staffer-to-lobbyist.json"
+  },
+  {
+   "id": "revolving.prosecutor-to-defence",
+   "title": "{p} worked for {g}, which {c.phrase} {x}; then joined {firm}, which represents {x}",
+   "why": "Switching sides.",
+   "strength": 1.4,
+   "match": [
+    {
+     "as": "c",
+     "relation": [
+      "charged",
+      "investigated",
+      "sued",
+      "subpoenaed"
+     ],
+     "subject": "g",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "j",
+     "relation": [
+      "works_for",
+      "leads"
+     ],
+     "subject": "p",
+     "object": "g",
+     "party": true
+    },
+    {
+     "as": "k",
+     "relation": [
+      "works_for",
+      "leads"
+     ],
+     "subject": "p",
+     "object": "firm",
+     "party": true
+    },
+    {
+     "as": "r",
+     "relation": [
+      "represented"
+     ],
+     "subject": "firm",
+     "object": "x",
+     "party": true
+    }
+   ],
+   "where": [
+    "k after j",
+    "g is not firm"
+   ],
+   "fixture": "patterns/revolving.prosecutor-to-defence.json"
+  },
+  {
+   "id": "revolving.cooling-off-breach",
+   "title": "{p} joined {x} ({b.date}) within a year of leaving {reg} ({a.until}), its regulator",
+   "why": "A move inside a typical one-year cooling-off period.",
+   "strength": 1.6,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "works_for",
+      "hired",
+      "consulted_for",
+      "board_member_of",
+      "leads",
+      "holds_office",
+      "advised"
+     ],
+     "subject": "p",
+     "object": "reg",
+     "party": true
+    },
+    {
+     "as": "r",
+     "relation": [
+      "regulates",
+      "inspected",
+      "audited"
+     ],
+     "subject": "reg",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "works_for",
+      "hired",
+      "consulted_for",
+      "board_member_of",
+      "leads",
+      "holds_office",
+      "advised"
+     ],
+     "subject": "p",
+     "object": "x",
+     "party": true
+    }
+   ],
+   "where": [
+    "since-end(a, b) <= 1"
+   ],
+   "fixture": "patterns/revolving.cooling-off-breach.json"
+  }
+ ]
+}

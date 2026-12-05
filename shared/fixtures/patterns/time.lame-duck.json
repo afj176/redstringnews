@@ -1,0 +1,56 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Rep. Vance",
+      "subjectKind": "person",
+      "relation": "ran_against",
+      "value": "lost the primary",
+      "date": "2019-06",
+      "source": 1,
+      "quote": "Rep. Vance ran against lost the primary."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Rep. Vance",
+      "subjectKind": "person",
+      "relation": "voted_for",
+      "object": 3,
+      "objectName": "Gull Energy",
+      "objectKind": "organization",
+      "date": "2019-09",
+      "source": 2,
+      "quote": "Rep. Vance voted for Gull Energy."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Rep. Vance",
+      "subjectKind": "person",
+      "relation": "voted_for",
+      "object": 4,
+      "objectName": "Ridge Farms",
+      "objectKind": "organization",
+      "date": "2018-09",
+      "source": 3,
+      "quote": "Rep. Vance voted for Ridge Farms."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:time.lame-duck:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:time.lame-duck:1-2",
+      "title": "Rep. Vance lost (2019-06) and then voted for Gull Energy (2019-09)",
+      "score": 0.448
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "said",
+      "value": "the price was set at fair market value",
+      "date": "",
+      "source": 1,
+      "quote": "Acme Builders said the price was set at fair market value."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Bay Paving",
+      "subjectKind": "organization",
+      "relation": "said",
+      "value": "the port must be dredged by June",
+      "date": "",
+      "source": 2,
+      "quote": "Bay Paving said the port must be dredged by June."
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {},
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "chain",
+      "pattern": "share.wording",
+      "facts": [
+        1
+      ]
+    },
+    {
+      "kind": "chain",
+      "pattern": "share.wording",
+      "facts": [
+        2
+      ]
+    },
+    {
+      "kind": "chain",
+      "pattern": "share.other",
+      "facts": [
+        1
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0,
+    0
+  ],
+  "expect": [
+    [
+      "The shared wording is standard language."
+    ],
+    [],
+    []
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Judge Pratt",
+      "subjectKind": "person",
+      "relation": "dropped_case_against",
+      "object": 2,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 1,
+      "quote": "Judge Pratt dropped the case against Gull Dredging."
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Pat Pratt",
+      "subjectKind": "person",
+      "relation": "child_of",
+      "object": 1,
+      "objectName": "Judge Pratt",
+      "objectKind": "person",
+      "date": "",
+      "source": 2,
+      "quote": "Pat Pratt is a child of Judge Pratt."
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Pat Pratt",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 2,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "2017",
+      "source": 3,
+      "quote": "Pat Pratt owns or owned Gull Dredging."
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "Judge Pratt",
+      "subjectKind": "person",
+      "relation": "dropped_case_against",
+      "object": 4,
+      "objectName": "Ridge Farms",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 4,
+      "quote": "Judge Pratt dropped the case against Ridge Farms."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:office.judge-tied-to-party:1"
+  ],
+  "expect": [
+    {
+      "signature": "timing:office.judge-tied-to-party:1",
+      "title": "Judge Pratt dropped the case against Gull Dredging, which is in Judge Pratt's circle",
+      "score": 0.646
+    }
+  ]
+}

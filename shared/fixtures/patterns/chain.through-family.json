@@ -1,0 +1,74 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Sam Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Acme Builders paid Sam Roe."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Sam Roe",
+      "subjectKind": "person",
+      "relation": "sibling_of",
+      "object": 3,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 2,
+      "quote": "Sam Roe is a sibling of Jane Roe."
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Jane Roe",
+      "subjectKind": "person",
+      "relation": "leads",
+      "object": 4,
+      "objectName": "Harbor Authority",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Jane Roe leads or led Harbor Authority."
+    },
+    {
+      "id": 4,
+      "subject": 5,
+      "subjectName": "Gull Dredging",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Sam Roe",
+      "objectKind": "person",
+      "date": "",
+      "source": 4,
+      "quote": "Gull Dredging paid Sam Roe."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [
+    1,
+    4
+  ],
+  "fine": {},
+  "intend": [
+    "chain:chain.through-family:1-4"
+  ],
+  "expect": [
+    {
+      "signature": "chain:chain.through-family:1-4",
+      "title": "Acme Builders ↔ Harbor Authority through Sam Roe and Jane Roe, who are family",
+      "score": 0.82
+    }
+  ]
+}

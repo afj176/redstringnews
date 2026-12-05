@@ -1,0 +1,61 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 2,
+      "subjectName": "Sam Hale",
+      "subjectKind": "person",
+      "relation": "child_of",
+      "object": 1,
+      "objectName": "Gov. Hale",
+      "objectKind": "person",
+      "date": "",
+      "source": 1,
+      "quote": "Sam Hale is a child of Gov. Hale."
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Sam Hale",
+      "objectKind": "person",
+      "date": "",
+      "source": 2,
+      "quote": "Acme Builders paid Sam Hale.",
+      "amount": "$300,000",
+      "role": "consulting"
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 4,
+      "objectName": "Una Bell",
+      "objectKind": "person",
+      "date": "",
+      "source": 3,
+      "quote": "Acme Builders paid Una Bell.",
+      "role": "consulting"
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:money.paid-relative:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:money.paid-relative:1-2",
+      "title": "Acme Builders paid Sam Hale, family of Gov. Hale",
+      "score": 0.715
+    }
+  ]
+}

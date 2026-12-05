@@ -1,0 +1,189 @@
+{
+ "kind": "chain",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "tie.direct",
+   "title": "{a.subject} {a.phrase} {a.object}",
+   "why": "The plain thread between two parties on the board, shown first.",
+   "strength": 0.6,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "any"
+     ],
+     "party": true
+    }
+   ],
+   "where": [
+    "a.subject on board",
+    "a.object on board"
+   ],
+   "fixture": "patterns/tie.direct.json"
+  },
+  {
+   "id": "tie.multiplex",
+   "title": "{x} and {y} are tied in three or more ways",
+   "why": "Business, family and politics at once.",
+   "strength": 1.0,
+   "key": [
+    "x",
+    "y"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "any"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true,
+     "either": true
+    }
+   ],
+   "where": [
+    "either(any, x, y, families) >= 3"
+   ],
+   "fixture": "patterns/tie.multiplex.json"
+  },
+  {
+   "id": "tie.reciprocal",
+   "title": "{x} {a.phrase} {y}, and {y} {b.phrase} {x}",
+   "why": "Mutual benefit runs both ways.",
+   "strength": 1.0,
+   "key": [
+    "x",
+    "y"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "family:money",
+      "family:favor"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "family:money",
+      "family:favor"
+     ],
+     "subject": "y",
+     "object": "x",
+     "party": true
+    }
+   ],
+   "fixture": "patterns/tie.reciprocal.json"
+  },
+  {
+   "id": "tie.repeated",
+   "title": "{x} {a.phrase} {y} on three or more dates",
+   "why": "A standing relationship, not one event.",
+   "strength": 1.0,
+   "key": [
+    "x",
+    "y"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "any"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true
+    }
+   ],
+   "where": [
+    "count(=a, x, y, dates) >= 3"
+   ],
+   "fixture": "patterns/tie.repeated.json"
+  },
+  {
+   "id": "tie.first-contact",
+   "title": "The earliest recorded tie between {x} and {y}: {a.subject} {a.phrase} {a.object} ({a.date})",
+   "why": "Where the relationship began.",
+   "strength": 0.5,
+   "dated": true,
+   "key": [
+    "x",
+    "y"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "any"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true,
+     "either": true
+    },
+    {
+     "as": "e",
+     "relation": [
+      "any"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true,
+     "absent": true,
+     "either": true
+    }
+   ],
+   "where": [
+    "e before a",
+    "either(any, x, y, dates) >= 3"
+   ],
+   "fixture": "patterns/tie.first-contact.json"
+  },
+  {
+   "id": "tie.last-contact",
+   "title": "The latest recorded tie between {x} and {y}: {a.subject} {a.phrase} {a.object} ({a.date})",
+   "why": "Did they part before it went wrong?",
+   "strength": 0.5,
+   "dated": true,
+   "key": [
+    "x",
+    "y"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "any"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true,
+     "either": true
+    },
+    {
+     "as": "e",
+     "relation": [
+      "any"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true,
+     "absent": true,
+     "either": true
+    }
+   ],
+   "where": [
+    "e after a",
+    "either(any, x, y, dates) >= 3"
+   ],
+   "fixture": "patterns/tie.last-contact.json"
+  }
+ ]
+}

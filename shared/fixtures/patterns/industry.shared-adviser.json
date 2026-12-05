@@ -1,0 +1,58 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gull Pharma",
+      "subjectKind": "organization",
+      "relation": "competes_with",
+      "object": 2,
+      "objectName": "Ridge Pharma",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Gull Pharma competes with Ridge Pharma."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Gull Pharma",
+      "subjectKind": "organization",
+      "relation": "used_same_consultant_as",
+      "object": 2,
+      "objectName": "Ridge Pharma",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Gull Pharma used the same consultant as Ridge Pharma."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Bay Bakery",
+      "subjectKind": "organization",
+      "relation": "used_same_consultant_as",
+      "object": 2,
+      "objectName": "Ridge Pharma",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Bay Bakery used the same consultant as Ridge Pharma."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:industry.shared-adviser:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:industry.shared-adviser:1-2",
+      "title": "Rivals Gull Pharma and Ridge Pharma use the same adviser",
+      "score": 0.65
+    }
+  ]
+}

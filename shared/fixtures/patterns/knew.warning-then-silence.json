@@ -1,0 +1,70 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Lena Ortiz",
+      "subjectKind": "person",
+      "relation": "warned",
+      "object": 2,
+      "objectName": "Water Department",
+      "objectKind": "organization",
+      "date": "2014-10",
+      "source": 1,
+      "quote": "Lena Ortiz warned Water Department."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Lena Ortiz",
+      "subjectKind": "person",
+      "relation": "warned",
+      "object": 3,
+      "objectName": "Gas Board",
+      "objectKind": "organization",
+      "date": "2014-10",
+      "source": 2,
+      "quote": "Lena Ortiz warned Gas Board."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Tom Hale",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 3,
+      "objectName": "Gas Board",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Tom Hale works or worked for Gas Board."
+    },
+    {
+      "id": 4,
+      "subject": 3,
+      "subjectName": "Gas Board",
+      "subjectKind": "organization",
+      "relation": "recalled",
+      "value": "the pipes",
+      "date": "2015-01",
+      "source": 4,
+      "quote": "Gas Board recalled the pipes."
+    }
+  ],
+  "case": [
+    1,
+    2
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:knew.warning-then-silence:1"
+  ],
+  "expect": [
+    {
+      "signature": "timing:knew.warning-then-silence:1",
+      "title": "Water Department was warned (2014-10) and nothing on record followed within a year",
+      "score": 0.55
+    }
+  ]
+}

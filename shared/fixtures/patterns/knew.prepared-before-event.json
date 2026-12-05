@@ -1,0 +1,68 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gull Logistics",
+      "subjectKind": "organization",
+      "relation": "acquired",
+      "object": 4,
+      "objectName": "Spare berths",
+      "objectKind": "thing",
+      "date": "2019-03-01",
+      "source": 1,
+      "quote": "Gull Logistics acquired Spare berths."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Gull Logistics",
+      "subjectKind": "organization",
+      "relation": "said",
+      "value": "the strike was a surprise",
+      "date": "2019-04-01",
+      "source": 2,
+      "quote": "Gull Logistics said the strike was a surprise."
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Ridge Freight",
+      "subjectKind": "organization",
+      "relation": "acquired",
+      "object": 4,
+      "objectName": "Spare berths",
+      "objectKind": "thing",
+      "date": "2019-05-01",
+      "source": 3,
+      "quote": "Ridge Freight acquired Spare berths."
+    },
+    {
+      "id": 4,
+      "subject": 3,
+      "subjectName": "Ridge Freight",
+      "subjectKind": "organization",
+      "relation": "said",
+      "value": "the strike was a surprise",
+      "date": "2019-04-01",
+      "source": 4,
+      "quote": "Ridge Freight said the strike was a surprise."
+    }
+  ],
+  "case": [
+    1,
+    3
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "timing:knew.prepared-before-event:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "timing:knew.prepared-before-event:1-2",
+      "title": "Gull Logistics acquired Spare berths (2019-03-01) before saying the strike was a surprise (2019-04-01)",
+      "score": 0.72
+    }
+  ]
+}
