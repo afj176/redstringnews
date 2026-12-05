@@ -41,11 +41,14 @@ public static class Connections
         public IEnumerable<Fact> Around(long actor) => Edges.GetValueOrDefault(actor) ?? [];
     }
 
+    /// <summary>The facts connections are made from: all but rejected ones, and those the source says did not happen.</summary>
+    public static List<Fact> Usable(Desk desk) => desk.AllFacts().Where(f => f.Modality != "not").ToList();
+
     /// <summary>Everything worth showing for a case, best first in each kind.</summary>
     public static List<Link> Find(Desk desk, long caseId)
     {
         var sources = desk.CaseSources(caseId).ToHashSet();
-        var all = desk.AllFacts();
+        var all = Usable(desk);
         var graph = Graph.Of(all);
         var inCase = all.Where(f => sources.Contains(f.Source)).ToList();
         var actors = inCase.SelectMany(f => f.Object > 0 ? new[] { f.Subject, f.Object } : [f.Subject]).ToHashSet();
@@ -315,7 +318,7 @@ public static class Connections
             if (vector == null)
                 continue;
             var near = desk.Nearest(true, vector, 10).Where(n => n.Distance < .2 && n.Id != f.Id).ToList();
-            var others = desk.FactsByIds(near.Select(n => n.Id)).Where(o => !caseSources.Contains(o.Source) && seen.Add(o.Id)).ToList();
+            var others = desk.FactsByIds(near.Select(n => n.Id)).Where(o => o.Modality != "not" && !caseSources.Contains(o.Source) && seen.Add(o.Id)).ToList();
             if (others.Count == 0)
                 continue;
             var where = others.Select(o => caseOf.GetValueOrDefault(o.Source)).OfType<string>().Distinct().ToList();

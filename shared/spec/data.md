@@ -271,9 +271,11 @@ Every reader must treat a missing file as "not set", as Windows does.
 | `exhibits` | Media attached to a source: absolute `file`, model `description`, model file name. |
 | `figures` | Subjects pinned to a case board, with picture `file` (absolute path or `""`), attribution and `confirmed` 0/1. `kind` ∈ `person`, `organization`, `place`, `thing`, `event`. |
 | `passages` | Chunks of a source (section 8). `n` = 0-based piece number. `embedded` 0/1. |
-| `actors` | Parties. `key` = `NameKey(name)`, unique (or `{alias}#{6 hex}` after a split). `wikidata` = `Q\d+` or `''`. |
+| `actors` | Parties. `key` = `NameKey(name)`, unique (or `{alias}#{6 hex}` after a split). `wikidata` = `Q\d+` or `''`. `fine` = the finer kind, `kind` or `kind/sub-kind` from `shared/ontology/kinds.json` (`Ontology.Fine`), or `''`. |
 | `aliases` | `alias` (a NameKey, an acronym key, or `~`+initials / `~`+key for acronym candidates) → actor. |
-| `facts` | `relation` = a key from the relations table (Facts.cs). `object` = actor id or 0. `value` = text when there is no object party. `status` ∈ `found`, `record`, `accepted`, `rejected`. `origin` ∈ `model`, `record`, `editor`. |
+| `facts` | `relation` = a key of `shared/ontology/relations.json`. `object` = actor id or 0. `value` = text when there is no object party. `status` ∈ `found`, `record`, `accepted`, `rejected`. `origin` ∈ `model`, `record`, `editor`. `phrase` = the source's own wording of the relation (model facts), `modality` ∈ `stated`, `alleged`, `disputed`, `planned`, `reported`, `not`; `amount`, `role`, `place` as the source writes them; `ends` = when it ended (as `Day`). |
+| `mentions` | Identifiers a source contains (`Identifiers.Read`): `kind` ∈ `company number`, `crypto wallet`, `email`, `iban`, `lei`, `phone`, `tax number`, `vessel imo`, `web domain`. |
+| `mentions_read` | Sources whose identifiers have been read. |
 | `facts_read` | Source already read for facts: `digest` = first 24 chars of UPPERCASE hex SHA-256 of UTF-8 `title + "\n" + body`, plus the model file name. |
 | `case_sources` | Sources a case drew on. |
 | `links` | Connection-finder findings per case. `facts` = JSON array of fact ids (`[1,2,3]`). `status` ∈ `new`, `accepted`, `dismissed`. |
@@ -510,13 +512,15 @@ One transaction, in this order:
 1. `DELETE FROM passages WHERE article=?`
 2. `DELETE FROM facts WHERE source=?`
 3. `DELETE FROM facts_read WHERE source=?`
-4. `DELETE FROM case_sources WHERE source=?`
-5. `DELETE FROM source_info WHERE article=?`
-6. `DELETE FROM snapshots WHERE article=?`
-7. `DELETE FROM exhibits WHERE source=?`
-8. `DELETE FROM vectors WHERE source=?`
-9. `DELETE FROM collection_items WHERE kind='source' AND ref=?`
-10. `DELETE FROM articles WHERE id=?`
+4. `DELETE FROM mentions WHERE source=?`
+5. `DELETE FROM mentions_read WHERE source=?`
+6. `DELETE FROM case_sources WHERE source=?`
+7. `DELETE FROM source_info WHERE article=?`
+8. `DELETE FROM snapshots WHERE article=?`
+9. `DELETE FROM exhibits WHERE source=?`
+10. `DELETE FROM vectors WHERE source=?`
+11. `DELETE FROM collection_items WHERE kind='source' AND ref=?`
+12. `DELETE FROM articles WHERE id=?`
 
 Notes:
 
@@ -573,7 +577,8 @@ first 320 units and append `…`.
 
 ### 6.4 `FindFacts(query, vector?, limit)`
 
-`FactColumns` = `SELECT f.id,f.subject,s.name,s.kind,f.relation,f.object,ifnull(o.name,''),ifnull(o.kind,''),f.value,f.date,f.source,f.quote,f.status,f.origin FROM facts f JOIN actors s ON s.id=f.subject LEFT JOIN actors o ON o.id=f.object`
+`FactColumns` = `SELECT f.id,f.subject,s.name,s.kind,f.relation,f.object,ifnull(o.name,''),ifnull(o.kind,''),f.value,f.date,f.source,f.quote,f.status,f.origin,f.modality,f.phrase,f.amount,f.role,f.place,f.ends FROM facts f JOIN actors s ON s.id=f.subject LEFT JOIN actors o ON o.id=f.object`
+(the last six fill Fact's Modality, Phrase, Amount, Role, Place, Until)
 
 * Empty query: `FactColumns + " WHERE f.status<>'rejected' ORDER BY f.id DESC LIMIT ?"`.
 * Otherwise `terms = Index.Terms(query)`, first 6. If there are any, build one clause per term:
@@ -602,8 +607,9 @@ Other fact queries:
 Fact `Target` = ObjectName when Object > 0, else Value.
 
 Fact `Sentence` = `$"{SubjectName} {Phrase(Relation)} {Target}".Trim()`, plus ` ({Date})` when
-the date is non-empty. `Phrase` = the relation's phrase from the relations table, else the key
-with `_` → space.
+the date is non-empty, plus ` [did not happen]` when Modality is `not`, or ` [{Modality}]` when it
+is anything else but `stated` or `""`. `Phrase` = the relation's phrase from
+`shared/ontology/relations.json`, else the key with `_` → space.
 
 ### 6.5 Parties
 
@@ -643,11 +649,12 @@ Other party operations:
 
 `Merge(keep, other)`: no-op if they are equal. Otherwise one transaction:
 
-1. `UPDATE OR IGNORE facts SET subject=keep WHERE subject=other`
-2. `UPDATE OR IGNORE facts SET object=keep WHERE object=other`
-3. `DELETE FROM facts WHERE subject=other OR object=other` (removes duplicates the IGNOREs left)
-4. `UPDATE aliases SET actor=keep WHERE actor=other`
-5. `DELETE FROM actors WHERE id=other`
+1. `UPDATE actors SET fine=(SELECT fine FROM actors WHERE id=other) WHERE id=keep AND fine=''`
+2. `UPDATE OR IGNORE facts SET subject=keep WHERE subject=other`
+3. `UPDATE OR IGNORE facts SET object=keep WHERE object=other`
+4. `DELETE FROM facts WHERE subject=other OR object=other` (removes duplicates the IGNOREs left)
+5. `UPDATE aliases SET actor=keep WHERE actor=other`
+6. `DELETE FROM actors WHERE id=other`
 
 ### 6.6 Editing facts
 
@@ -749,7 +756,10 @@ runs.
 | `Holdings()` | `SELECT (SELECT count(*) FROM articles),(SELECT count(*) FROM passages),(SELECT count(*) FROM passages WHERE embedded=1),(SELECT count(*) FROM facts WHERE status<>'rejected'),(SELECT count(*) FROM actors)` → (Sources, Passages, Embedded, Facts, Actors). |
 | `PassagesOf(ids)` | Distinct ids. Empty → `[]`. Otherwise `SELECT id,article,n,text FROM passages WHERE id IN (…)`. |
 | `PassagesOfArticle(a)` | `… WHERE article=? ORDER BY n`. |
-| `Chunk(article, title, body)` | One transaction. If `passage_vectors` exists, delete each old passage's vector row (`DELETE FROM passage_vectors WHERE rowid=?`). Then `DELETE FROM passages WHERE article=?` (the trigger updates FTS). Then for each piece *i*: `INSERT INTO passages(article,n,text) VALUES(?,i,?)`. |
+| `Chunk(article, title, body)` | One transaction. If `passage_vectors` exists, delete each old passage's vector row (`DELETE FROM passage_vectors WHERE rowid=?`). Then `DELETE FROM passages WHERE article=?` (the trigger updates FTS). Then for each piece *i*: `INSERT INTO passages(article,n,text) VALUES(?,i,?)`. Then `Mention(article, title, body)`. |
+| `Mention(article, title, body)` | `DELETE FROM mentions WHERE source=?`; for each of `Identifiers.Read(title + "\n" + body)` (research.md 6.6): `INSERT OR IGNORE INTO mentions(source,kind,value) VALUES(?,?,?)`; then `INSERT OR IGNORE INTO mentions_read(source) VALUES(?)`. |
+| `Mentions(source)` | `SELECT kind,value FROM mentions WHERE source=? ORDER BY kind,value`. |
+| `SourcesMentioning(kind, value)` | `SELECT source FROM mentions WHERE kind=? AND value=? ORDER BY source`. |
 
 ### 7.2 Actors: `Resolve(name, kind, source = 0) → id`
 
@@ -788,7 +798,7 @@ runs.
 `Identify(actor, wikidata)`: ignored when `actor == 0` or `wikidata` does not match `^Q\d+$`.
 Otherwise one transaction:
 
-* for every other actor with the same `wikidata`, merge it into this one with the same 5
+* for every other actor with the same `wikidata`, merge it into this one with the same 6
   statements as `Merge`;
 * then `UPDATE actors SET wikidata=? WHERE id=?`.
 
@@ -796,7 +806,9 @@ Otherwise one transaction:
 
 | Operation | Behaviour |
 |---|---|
-| `AddFact(subject, relation, obj, value, date, source, quote, origin) → id` | Returns 0 if `subject == 0` or `subject == obj`. Otherwise `INSERT OR IGNORE INTO facts(subject,relation,object,value,date,source,quote,status,origin) VALUES(…)`, with value = `""` when obj > 0 else `value.Trim()`, and status = `record` when origin is `record`, else `found`. Returns `last_insert_rowid()` when inserted, else 0 (duplicate of `UNIQUE(subject,relation,object,value,source)`). |
+| `AddFact(subject, relation, obj, value, date, source, quote, origin, detail = none) → id` | Returns 0 if `subject == 0` or `subject == obj`. `detail` (Phrase, Modality, Amount, Role, Place, Until) defaults to (`""`, `stated`, `""`, `""`, `""`, `""`). Otherwise `INSERT OR IGNORE INTO facts(subject,relation,object,value,date,source,quote,status,origin,phrase,modality,amount,role,place,ends) VALUES(…)`, with value = `""` when obj > 0 else `value.Trim()`, status = `record` when origin is `record`, else `found`, then the detail in that order. Returns `last_insert_rowid()` when inserted, else 0 (duplicate of `UNIQUE(subject,relation,object,value,source)`). |
+| `SetFine(actor, fine)` | Nothing when actor is 0 or fine is `""`. Else `UPDATE actors SET fine=? WHERE id=? AND fine=''` (a finer kind, once set, stays). |
+| `Fine(actor)` | `SELECT fine FROM actors WHERE id=?`, or `""`. |
 | `JudgeFact(id, accepted)` | `UPDATE facts SET status=? WHERE id=?` (`accepted` / `rejected`). |
 | `FactsRead(source, digest)` | `SELECT 1 FROM facts_read WHERE source=? AND digest=?`. |
 | `MarkFactsRead(source, digest, model)` | `INSERT … ON CONFLICT(source) DO UPDATE SET digest=excluded.digest,model=excluded.model`. |

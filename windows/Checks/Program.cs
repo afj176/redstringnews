@@ -718,6 +718,114 @@ static void Holdings(Desk db, long caseId, Article tip, Article other)
     Check(Advisor.Caution("Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf", null).Contains("code") && Advisor.Caution("Qwen3-14B-Q4_K_M.gguf", null) == "",
         "A model tuned for code is pointed out");
     BroughtIn(db).GetAwaiter().GetResult();
+    Threads(db);
+}
+// Checks 52-57: the relation tree, wordings, fact details and identifiers (shared/spec/research.md 6).
+static void Threads(Desk db)
+{
+    var keys = Ontology.Relations.Select(r => r.Key).ToHashSet();
+    Check(Facts.Common.All(k => Ontology.Get(k) != null)
+            && Facts.Phrase("paid") == "paid" && Facts.Phrase("works_for") == "works or worked for"
+            && Facts.Family("lobbied") == "money" && Facts.Family("regulates") == "power" && Facts.Family("knew_of") == "warning"
+            && Ontology.Relations.Count >= 250 && Ontology.Families.Count() == 29
+            && Ontology.Relations.All(r => r.Parent == "" || keys.Contains(r.Parent))
+            && Ontology.Top("awarded_contract_to") == "favor" && Ontology.Top("paid") == "money" && Ontology.Top("nonsense") == "other"
+            && Ontology.Under("bribed", "money") && !Ontology.Under("paid", "favor")
+            && Ontology.Fine("Organization/Shell Company", "organization") == "organization/shell company"
+            && Ontology.Fine("asset/vessel", "thing") == "asset/vessel" && Ontology.Fine("asset/spaceship", "thing") == "asset"
+            && Ontology.Fine("person/lobbyist", "organization") == "" && Ontology.Fine("", "person") == "",
+        "The relation tree keeps every old relation and places the new ones");
+
+    (string Wording, string Family, string Key)[] wordings =
+    [
+        ("steered the deal to", "favor", "awarded_contract_to"),
+        ("Was told about", "knowledge", "knew_of"),
+        ("went to", "movement", "travelled_to"),
+        ("went to", "education", "studied_at"),
+        ("went to", "", "studied_at"),
+        ("has allegedly wired money to", "money", "transferred_to"),
+        ("is the brother-in-law of", "kinship", "in_law_of"),
+        ("Sits on the board of", "", "board_member_of"),
+        ("did something unusual with", "money", "money"),
+        ("", "harm", "harm"),
+        ("paid", "", "paid"),
+        ("awarded_contract_to", "", "awarded_contract_to"),
+        ("zzz", "nonsense", "other"),
+    ];
+    Check(wordings.All(w => Ontology.Map(w.Wording, w.Family) == w.Key), "Relations in a source's own words find their place");
+
+    var deal = db.Keep(
+        "Harbor deal",
+        "https://records.example/harbor-deal",
+        "Kestrel Holdings, a shell company, wired $2 million to Marlow Dredging in May 2021, prosecutors allege. Ann Pike served as chair of the Harbor Authority from 2016 to 2022 in Port Ellis.",
+        "2021-06-01"
+    );
+    var stored = Facts.Store(db, deal, new Facts.Found[]
+    {
+        new("Kestrel Holdings", "organization", "wired money to", "Marlow Dredging", "organization", "2021-05",
+            "Kestrel Holdings, a shell company, wired $2 million to Marlow Dredging in May 2021, prosecutors allege.",
+            SubjectType: "organization/shell company", Family: "money", ObjectType: "organization/company", Amount: "$2 million", Modality: "alleged"),
+        new("Ann Pike", "person", "served as chair of", "Harbor Authority", "organization", "2016",
+            "Ann Pike served as chair of the Harbor Authority from 2016 to 2022 in Port Ellis.",
+            SubjectType: "person/official", Family: "governance", Until: "2022", Role: "chair", Place: "Port Ellis"),
+    });
+    var dealFacts = db.FactsFrom([deal.Id]);
+    var wire = dealFacts.FirstOrDefault(f => f.SubjectName == "Kestrel Holdings");
+    var chair = dealFacts.FirstOrDefault(f => f.SubjectName == "Ann Pike");
+    Check(stored == 2 && wire != null && chair != null
+            && wire.Relation == "transferred_to" && wire.Modality == "alleged" && wire.Amount == "$2 million" && wire.Phrase == "wired money to"
+            && wire.Sentence == "Kestrel Holdings transferred money to Marlow Dredging (2021-05) [alleged]"
+            && chair.Relation == "chairs" && chair.Role == "chair" && chair.Place == "Port Ellis" && chair.Until == "2022" && chair.Date == "2016"
+            && chair.Modality == "stated" && chair.Sentence == "Ann Pike chairs Harbor Authority (2016)"
+            && db.Fine(wire.Subject) == "organization/shell company" && db.Fine(wire.Object) == "organization/company" && db.Fine(chair.Subject) == "person/official",
+        "Facts keep how sure the source is, sums, roles, places and end dates");
+
+    var minutes = db.Keep("Meeting minutes", "https://records.example/no-meeting", "Ann Pike did not meet Kestrel Holdings in 2021, the minutes show.", "2021-07-01");
+    Facts.Store(db, minutes, new Facts.Found[]
+    {
+        new("Ann Pike", "person", "met", "Kestrel Holdings", "organization", "2021", "Ann Pike did not meet Kestrel Holdings in 2021, the minutes show.",
+            Family: "contact", Modality: "not"),
+    });
+    var never = db.FactsFrom([minutes.Id]).FirstOrDefault();
+    var usable = Connections.Usable(db);
+    Check(never != null && never.Modality == "not" && never.Relation == "met_with"
+            && never.Sentence == "Ann Pike met with Kestrel Holdings (2021) [did not happen]"
+            && !usable.Any(f => f.Id == never.Id) && usable.Any(f => f.Id == wire!.Id),
+        "Facts that did not happen join nothing");
+
+    const string text =
+        "Write to Tips@Kestrel-Holdings.com or call +44 20 7946 0958. The US desk is on (212) 555-0187. "
+        + "See https://www.kestrel-holdings.com/about and marlowdredging.co.uk. LEI 5493001KJTIIGC8Y1R12; "
+        + "IBAN GB82 WEST 1234 5698 7654 32, not GB00 WEST 1234 5698 7654 32. The tanker IMO 9074729, not IMO 1234568. "
+        + "EIN 12-3456789, company number 01234567. Payments went to 0x52908400098527886E0F7030069857D2E4169EE7 "
+        + "and bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq in 2019.";
+    string[] expected =
+    [
+        "company number 01234567",
+        "crypto wallet 0x52908400098527886e0f7030069857d2e4169ee7",
+        "crypto wallet bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq",
+        "email tips@kestrel-holdings.com",
+        "iban GB82WEST12345698765432",
+        "lei 5493001KJTIIGC8Y1R12",
+        "phone +12125550187",
+        "phone +442079460958",
+        "tax number 12-3456789",
+        "vessel imo 9074729",
+        "web domain kestrel-holdings.com",
+        "web domain marlowdredging.co.uk",
+    ];
+    var read = Identifiers.Read(text).Select(m => m.Kind + " " + m.Value).ToArray();
+    Check(read.SequenceEqual(expected), "Identifiers are read exactly from text");
+
+    var filing = db.Keep("Kestrel filing", "https://records.example/kestrel-filing", "Kestrel Holdings (company number 01234567) lists tips@kestrel-holdings.com.", "2021-08-01");
+    var again = db.Keep("Kestrel filing", "https://records.example/kestrel-filing", "Kestrel Holdings (company number 01234567) lists tips@kestrel-holdings.com.", "2021-08-01");
+    var mentioned = db.Mentions(filing.Id).Select(m => m.Kind + " " + m.Value).ToArray();
+    var sharing = db.SourcesMentioning("email", "tips@kestrel-holdings.com");
+    db.Forget(filing.Id);
+    Check(again.Id == filing.Id
+            && mentioned.SequenceEqual(["company number 01234567", "email tips@kestrel-holdings.com", "web domain kestrel-holdings.com"])
+            && sharing.SequenceEqual([filing.Id]) && db.SourcesMentioning("email", "tips@kestrel-holdings.com").Count == 0,
+        "Sources are scanned for identifiers once");
 }
 static async Task BroughtIn(Desk db)
 {

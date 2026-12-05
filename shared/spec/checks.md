@@ -9,7 +9,7 @@ Contents
 
 1. Runner contract
 2. Shared state between checks
-3. The 52 offline checks, in order
+3. The 58 offline checks, in order
 4. Optional live modes (command-line flags)
 5. Ambiguities and notes for porters
 
@@ -27,13 +27,13 @@ Contents
    `rsn-restore-<32 hex>/`, `rsn-backup-<32 hex>.zip` (checks 48-51). `Backup.Create` itself also
    uses and deletes `rsn-backup-<32 hex>.sqlite3` and `<backup>.partial`.
 3. **Output.** For every check that passes, print exactly `PASS <name>` followed by a newline to
-   standard output, where `<name>` is the check name below, byte for byte (all 52 offline names are
+   standard output, where `<name>` is the check name below, byte for byte (all 58 offline names are
    plain ASCII; the apostrophe in check 29 is U+0027). In offline mode nothing else is printed to
    standard output. Output is UTF-8.
-4. **Order.** Checks run and print in the order of section 3. Checks 1-51 always run first; then any
+4. **Order.** Checks run and print in the order of section 3. Checks 1-57 always run first; then any
    live modes requested on the command line (section 4), in the fixed order given there; then
-   check 52 (`Persistent archive`) last. `--trial`, `--advisor`, and `--pictures … --rest-wikidata`
-   end the run early, so check 52 is not run in those modes.
+   check 58 (`Persistent archive`) last. `--trial`, `--advisor`, and `--pictures … --rest-wikidata`
+   end the run early, so check 58 is not run in those modes.
 5. **First failure stops the run.** When an assertion is false the runner stops at once (no later
    check runs), writes the failing check's name to standard error, cleans up (rule 1) and exits
    with a non-zero status. Ports print `FAIL <name>` on standard error and exit with status 1.
@@ -50,7 +50,7 @@ Contents
    non-zero exit and its message on standard error.
 8. **Timeout.** The whole run has a 15-minute cancellation budget, passed to every live-mode network
    and model call. Offline checks use no network.
-9. **No network in offline mode.** Checks 1-52 must pass with networking disabled.
+9. **No network in offline mode.** Checks 1-58 must pass with networking disabled.
 10. **Native component.** Check 22 requires the sqlite-vec extension (Windows bundles sqlite-vec
     0.1.9 as `native/vec0.dll`, entry point `sqlite3_vec_init`). Ports bundle the same version.
 
@@ -99,7 +99,7 @@ Records referred to (field names are the JSON names used in storage and fixtures
 
 ---
 
-## 3. The 52 offline checks
+## 3. The 58 offline checks
 
 Fixtures: `wire.json`, `case.json`, `research.json`, `memory.json`, `holdings.json`,
 `imports.json`, `import/*` (all under `shared/fixtures/checks/`). The trial story is `shared/fixtures/test-story.json` (keys there use lower-case field names).
@@ -606,7 +606,106 @@ Close the restored desk, then delete the files folder, the backup zip and the re
 
 ### Live modes run here (section 4), then:
 
-### 52. `Persistent archive`
+### 52. `The relation tree keeps every old relation and places the new ones`
+
+No setup. True when all of:
+- every key of `Facts.Common` is a relation (`Ontology.Get`);
+- `Phrase("paid") == "paid"`, `Phrase("works_for") == "works or worked for"`;
+- `Family("lobbied") == "money"`, `Family("regulates") == "power"`, `Family("knew_of") == "warning"`;
+- at least 250 relations, exactly 29 families, and every non-empty parent is a relation key;
+- `Top("awarded_contract_to") == "favor"`, `Top("paid") == "money"`, `Top("nonsense") == "other"`;
+- `Under("bribed", "money")` and not `Under("paid", "favor")`;
+- `Fine("Organization/Shell Company", "organization") == "organization/shell company"`,
+  `Fine("asset/vessel", "thing") == "asset/vessel"`, `Fine("asset/spaceship", "thing") == "asset"`,
+  `Fine("person/lobbyist", "organization") == ""`, `Fine("", "person") == ""`.
+
+### 53. `Relations in a source's own words find their place`
+
+`Map(wording, family)` gives the key for every row:
+
+| Wording | Family | Key |
+|---|---|---|
+| `steered the deal to` | `favor` | `awarded_contract_to` |
+| `Was told about` | `knowledge` | `knew_of` |
+| `went to` | `movement` | `travelled_to` |
+| `went to` | `education` | `studied_at` |
+| `went to` | (empty) | `studied_at` |
+| `has allegedly wired money to` | `money` | `transferred_to` |
+| `is the brother-in-law of` | `kinship` | `in_law_of` |
+| `Sits on the board of` | (empty) | `board_member_of` |
+| `did something unusual with` | `money` | `money` |
+| (empty) | `harm` | `harm` |
+| `paid` | (empty) | `paid` |
+| `awarded_contract_to` | (empty) | `awarded_contract_to` |
+| `zzz` | `nonsense` | `other` |
+
+### 54. `Facts keep how sure the source is, sums, roles, places and end dates`
+
+1. `deal = db.Keep("Harbor deal", "https://records.example/harbor-deal", "Kestrel Holdings, a shell company, wired $2 million to Marlow Dredging in May 2021, prosecutors allege. Ann Pike served as chair of the Harbor Authority from 2016 to 2022 in Port Ellis.", "2021-06-01")`
+2. `stored = Facts.Store(db, deal, [A, B])` with (fields not listed are `""`, Modality `stated`):
+   - A: Subject `Kestrel Holdings` (organization), Relation `wired money to`, Object `Marlow Dredging` (organization), Date `2021-05`, Quote `Kestrel Holdings, a shell company, wired $2 million to Marlow Dredging in May 2021, prosecutors allege.`, SubjectType `organization/shell company`, Family `money`, ObjectType `organization/company`, Amount `$2 million`, Modality `alleged`;
+   - B: Subject `Ann Pike` (person), Relation `served as chair of`, Object `Harbor Authority` (organization), Date `2016`, Quote `Ann Pike served as chair of the Harbor Authority from 2016 to 2022 in Port Ellis.`, SubjectType `person/official`, Family `governance`, Until `2022`, Role `chair`, Place `Port Ellis`.
+3. `wire` / `chair` = the fact of `db.FactsFrom([deal.Id])` whose SubjectName is `Kestrel Holdings` / `Ann Pike`.
+
+- `stored == 2`, both found;
+- wire: Relation `transferred_to`, Modality `alleged`, Amount `$2 million`, Phrase `wired money to`,
+  Sentence `Kestrel Holdings transferred money to Marlow Dredging (2021-05) [alleged]`;
+- chair: Relation `chairs`, Role `chair`, Place `Port Ellis`, Until `2022`, Date `2016`, Modality
+  `stated`, Sentence `Ann Pike chairs Harbor Authority (2016)`;
+- `db.Fine(wire.Subject) == "organization/shell company"`, `db.Fine(wire.Object) == "organization/company"`,
+  `db.Fine(chair.Subject) == "person/official"`.
+
+### 55. `Facts that did not happen join nothing`
+
+1. `minutes = db.Keep("Meeting minutes", "https://records.example/no-meeting", "Ann Pike did not meet Kestrel Holdings in 2021, the minutes show.", "2021-07-01")`
+2. `Facts.Store(db, minutes, [C])`, C: Subject `Ann Pike` (person), Relation `met`, Object `Kestrel Holdings` (organization), Date `2021`, Quote `Ann Pike did not meet Kestrel Holdings in 2021, the minutes show.`, Family `contact`, Modality `not`.
+3. `never` = the first of `db.FactsFrom([minutes.Id])`; `usable = Connections.Usable(db)`.
+
+- `never` exists, Modality `not`, Relation `met_with`, Sentence `Ann Pike met with Kestrel Holdings (2021) [did not happen]`;
+- `usable` holds no fact with never's id, and holds check 54's `wire`.
+
+### 56. `Identifiers are read exactly from text`
+
+`Identifiers.Read(text)` with text = the concatenation of:
+
+```
+Write to Tips@Kestrel-Holdings.com or call +44 20 7946 0958. The US desk is on (212) 555-0187. 
+See https://www.kestrel-holdings.com/about and marlowdredging.co.uk. LEI 5493001KJTIIGC8Y1R12; 
+IBAN GB82 WEST 1234 5698 7654 32, not GB00 WEST 1234 5698 7654 32. The tanker IMO 9074729, not IMO 1234568. 
+EIN 12-3456789, company number 01234567. Payments went to 0x52908400098527886E0F7030069857D2E4169EE7 
+and bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq in 2019.
+```
+
+(every line but the last ends with one space, and the lines are joined with nothing between them), as
+`{Kind} {Value}` lines, is exactly:
+
+```
+company number 01234567
+crypto wallet 0x52908400098527886e0f7030069857d2e4169ee7
+crypto wallet bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq
+email tips@kestrel-holdings.com
+iban GB82WEST12345698765432
+lei 5493001KJTIIGC8Y1R12
+phone +12125550187
+phone +442079460958
+tax number 12-3456789
+vessel imo 9074729
+web domain kestrel-holdings.com
+web domain marlowdredging.co.uk
+```
+
+### 57. `Sources are scanned for identifiers once`
+
+1. `filing = db.Keep("Kestrel filing", "https://records.example/kestrel-filing", "Kestrel Holdings (company number 01234567) lists tips@kestrel-holdings.com.", "2021-08-01")`
+2. `again` = the same `Keep` call again.
+3. `mentioned = db.Mentions(filing.Id)` as `{Kind} {Value}`; `sharing = db.SourcesMentioning("email", "tips@kestrel-holdings.com")`.
+4. `db.Forget(filing.Id)`.
+
+- `again.Id == filing.Id`;
+- `mentioned` is exactly `company number 01234567`, `email tips@kestrel-holdings.com`, `web domain kestrel-holdings.com`;
+- `sharing` is exactly `[filing.Id]`, and after step 4 `db.SourcesMentioning("email", "tips@kestrel-holdings.com")` is empty.
+
+### 58. `Persistent archive`
 
 Operations: close the check desk; open a new desk at the same data root.
 
@@ -616,7 +715,7 @@ Operations: close the check desk; open a new desk at the same data root.
 
 ## 4. Optional live modes
 
-Flags may be combined. After check 51, the runner handles them in this fixed order, each only if its
+Flags may be combined. After check 57, the runner handles them in this fixed order, each only if its
 flag is present: `--pictures`, `--records`, `--open`, `--research`, `--online`, `--machine`,
 `--embedding`, `--model`, `--trial`, `--advisor`, `--followup-case`, `--media`. Unless noted, they
 use the check desk (`db`) and data root. A flag's value is the next argument. Ports accept the same
@@ -631,7 +730,7 @@ rule (failure stops the run) unless stated.
 2. `Research.Pictures(who, kind, context, problems)`; for each picture:
    `{Origin} | {Title} | {License} | ranked {True|False}` (ranked = `Research.Ranked([p], kind, who, context)` is non-empty)
 3. `problems: {problems joined with " / "}`
-4. If `--rest-wikidata`: stop here (no check 52).
+4. If `--rest-wikidata`: stop here (no check 58).
 5. `e = Research.Profile(who)`: `entity {Id} {Label} | {Description} | image {Image}`
 6. `Research.Pictures(who, kind, context)` again; per picture `{Origin} | {Title} | {License} | {Credit} | {Thumb}`,
    then `  saved {path}` after downloading it into the data root, or `  download failed: {message}`.
@@ -752,7 +851,7 @@ follow-up [{Status}] {Tool}({Argument}) — {Question}          (per follow-up)
 Context 8192; prepares the model (progress lines printed as they come), runs the test story
 (`../fixtures/test-story.json`) and prints
 `TRIAL {model file name}: {Found}/{Total} found, {Invented} invented of {Facts}, {ExactPercent}% exact, {Seconds:0.0}s`.
-Ends the run (no check 52).
+Ends the run (no check 58).
 
 ### `--advisor [--install <quick|balanced|best> --runtime-root <dir>]`
 
@@ -761,7 +860,7 @@ all-integrated)`; for each tier in the order `best`, `balanced`, `quick`, resolv
 prints `{tier}: {family Name} -> {repo} / {weight name} {size MiB} MB`, or `{tier}: {family Name} -> none`.
 With `--install <tier>` for that tier (when resolved): installs it (context 8192), printing
 `  {done MiB} / {total MiB} MB` at most once every 15 seconds, then `installed {path}`, prepares it
-(progress printed) and prints the `TRIAL` line as in `--trial`. Ends the run (no check 52).
+(progress printed) and prints the `TRIAL` line as in `--trial`. Ends the run (no check 58).
 
 ### `--followup-case <case id> --runtime-root <dir> --desk <dir> --followup-model <model.gguf>`
 
@@ -805,6 +904,6 @@ Loads the model with that projector (library at the data root). For each file (m
    is required even though the second loop tolerates its absence.
 9. **`--trial` seconds formatting** uses the current culture on Windows (`{Seconds:0.0}`); ports
    print with a `.` decimal separator. `Trial.Result.Save` always uses the invariant culture.
-10. **Live check order.** Live `PASS` lines appear between check 51 and check 52 in flag order;
+10. **Live check order.** Live `PASS` lines appear between check 57 and check 58 in flag order;
     `--research` failures continue, all other live failures stop the run.
 11. **Trial story:** resolved. The single copy is `shared/fixtures/test-story.json`.
