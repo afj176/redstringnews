@@ -784,6 +784,7 @@ enum Schema {
         CREATE INDEX IF NOT EXISTS mentions_value ON mentions(kind,value);
         CREATE TABLE IF NOT EXISTS mentions_read(source INTEGER PRIMARY KEY);
         CREATE TABLE IF NOT EXISTS followups(id INTEGER PRIMARY KEY,case_id INTEGER NOT NULL,link INTEGER NOT NULL DEFAULT 0,question TEXT NOT NULL,tool TEXT NOT NULL,argument TEXT NOT NULL,status TEXT DEFAULT 'open',result TEXT DEFAULT '',UNIQUE(case_id,question));
+        CREATE TABLE IF NOT EXISTS named_patterns(id INTEGER PRIMARY KEY,name TEXT UNIQUE NOT NULL,pattern TEXT NOT NULL,link INTEGER NOT NULL DEFAULT 0,created TEXT DEFAULT CURRENT_TIMESTAMP);
         """
 
     /// Columns added after the first release, in this order, each only when missing

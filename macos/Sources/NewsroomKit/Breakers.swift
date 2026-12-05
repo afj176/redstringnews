@@ -54,15 +54,28 @@ public enum Breakers {
     /// Facts with the same subject, relation, object and value (ordinal).
     struct SameKey: Hashable {
         let subject: Int64
-        let relation: Units
+        let relation: String
         let object: Int64
-        let value: Units
+        let value: String
 
         init(_ f: Fact) {
             subject = f.subject
-            relation = Units(f.relation)
+            relation = f.relation
             object = f.object
-            value = Units(f.value)
+            value = f.value
+        }
+
+        // Ordinal, as the C# tuple compares strings; texts equal unit by unit hash alike.
+        static func == (a: SameKey, b: SameKey) -> Bool {
+            a.subject == b.subject && a.object == b.object
+                && DotnetText.ordinalEquals(a.relation, b.relation) && DotnetText.ordinalEquals(a.value, b.value)
+        }
+
+        func hash(into h: inout Hasher) {
+            h.combine(subject)
+            h.combine(object)
+            h.combine(relation)
+            h.combine(value)
         }
     }
 
@@ -82,6 +95,8 @@ public enum Breakers {
             self.rulings = rulings
             var byId: [Int64: Fact] = [:]
             var same: [SameKey: [Fact]] = [:]
+            byId.reserveCapacity(all.count)
+            same.reserveCapacity(all.count)
             for f in all {
                 if byId[f.id] == nil { byId[f.id] = f }
                 same[SameKey(f), default: []].append(f)
@@ -95,6 +110,32 @@ public enum Breakers {
         }
 
         func sameAs(_ f: Fact) -> [Fact] { same[SameKey(f)] ?? [] }
+
+        private var touchingMap: [Int64: [Fact]]?
+        private var perSource: [Int64: Int]?
+
+        /// The facts naming the party as subject or object, in the order of `all`.
+        public func touching(_ party: Int64) -> [Fact] {
+            if touchingMap == nil {
+                var t: [Int64: [Fact]] = [:]
+                for f in all {
+                    t[f.subject, default: []].append(f)
+                    if f.object > 0 && f.object != f.subject { t[f.object, default: []].append(f) }
+                }
+                touchingMap = t
+            }
+            return touchingMap![party] ?? []
+        }
+
+        /// How many facts come from the source.
+        public func factsFrom(_ source: Int64) -> Int {
+            if perSource == nil {
+                var n: [Int64: Int] = [:]
+                for f in all { n[f.source, default: 0] += 1 }
+                perSource = n
+            }
+            return perSource![source] ?? 0
+        }
     }
 
     static let known: [String] = [
@@ -241,8 +282,8 @@ public enum Breakers {
         case "norm.base-rate":
             let first = facts[0]
             let kind = first.subjectKind
-            let total = Set(c.graph.facts.filter { $0.subjectKind == kind }.map(\.subject)).count
-            let users = Set(c.graph.facts.filter { $0.subjectKind == kind && $0.relation == first.relation }.map(\.subject)).count
+            let total = c.subjects(kind, "")
+            let users = c.subjects(kind, first.relation)
             if Double(users) >= num("min", 5) && Double(users) >= num("share", 0.3) * Double(total) {
                 lines.append(fill(b.text, [("count", String(users)), ("total", String(total)), ("party", first.subjectName),
                                            ("phrase", Facts.phrase(first.relation))]))
@@ -262,7 +303,7 @@ public enum Breakers {
             }
         case "net.size-artifact":
             if sourceIds.count == 1 {
-                let count = e.all.filter { $0.source == sourceIds[0] }.count
+                let count = e.factsFrom(sourceIds[0])
                 if Double(count) >= num("facts", 25) {
                     lines.append(fill(b.text, [("source", e.sourceOf(sourceIds[0]).title), ("count", String(count))]))
                 }
@@ -313,7 +354,7 @@ public enum Breakers {
             for i in 0..<parties.count {
                 for j in (i + 1)..<max(i + 1, parties.count) {
                     let a = parties[i].id, z = parties[j].id
-                    let ties = e.all.filter { f in
+                    let ties = e.touching(a).filter { f in
                         !own.contains(f.id) && f.modality != "not" && circleTies.contains(f.relation)
                             && ((f.subject == a && f.object == z) || (f.subject == z && f.object == a))
                     }

@@ -689,6 +689,28 @@ extension Desk {
                  s == "dismissed" && Breakers.reasons[Units(reason)] != nil ? reason : "")
     }
 
+    /// An editor names a link's shape: its facts become a pattern of the newsroom's own library,
+    /// which every later search runs first (generate.md 3). Returns the pattern's id, or "" when
+    /// there is no such link, the name has no letters or digits, or the name is taken.
+    public func namePattern(_ linkId: Int64, _ name: String) throws -> String {
+        guard let link = try linkById(linkId) else { return "" }
+        var byId: [Int64: Fact] = [:]
+        for f in try factsByIds(link.facts) { byId[f.id] = f }
+        let facts = link.facts.compactMap { byId[$0] }
+        let inCase = Set(try caseSources(link.caseId))
+        let ordered = facts.filter { inCase.contains($0.source) } + facts.filter { !inCase.contains($0.source) }
+        guard let pattern = Patterns.generalise(name, ordered) else { return "" }
+        let slug = pattern["name"]?.text ?? ""
+        if try !read("SELECT id FROM named_patterns WHERE name=$p0", slug, map: { $0.int64(0) }).isEmpty { return "" }
+        _ = try exec("INSERT INTO named_patterns(name,pattern,link) VALUES($p0,$p1,$p2)", slug, DotnetJSON.encode(pattern), linkId)
+        return pattern["id"]?.text ?? ""
+    }
+
+    /// The patterns editors have named, oldest first.
+    public func namedPatterns() throws -> [JSONValue] {
+        try read("SELECT pattern FROM named_patterns ORDER BY id") { try DotnetJSON.parse($0.string(0)) }
+    }
+
     /// Every link an editor accepted or dismissed, in any case, oldest first.
     public func rulings() throws -> [Breakers.Ruling] {
         try read("SELECT pattern,status,reason,facts,against FROM links WHERE status IN ('accepted','dismissed') ORDER BY id") { r in

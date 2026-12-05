@@ -81,11 +81,26 @@ public enum Connections {
             return k
         }
         c.evidence = try evidence(desk, c.fine)
-        return capped(try Patterns.sets.map { try Patterns.run($0, c) }).map { l in
+        // The newsroom's named patterns run first (generate.md 3).
+        let named = try desk.namedPatterns()
+        let sets = (named.isEmpty ? [] : [try Patterns.named(named)]) + Patterns.sets
+        return capped(try runSets(sets, c)).map { l in
             var withCase = l
             withCase.caseId = caseId
             return withCase
         }
+    }
+
+    /// Every set's links, set by set; each set's links are known to the sets after it, so a shape a
+    /// pattern already showed is not shown again (generate.md 1).
+    public static func runSets(_ sets: [Patterns.PatternSet], _ context: Patterns.Context) throws -> [[Link]] {
+        var all: [[Link]] = []
+        for set in sets {
+            let links = try Patterns.run(set, context)
+            context.taken.append(contentsOf: links.map { Set($0.facts) })
+            all.append(links)
+        }
+        return all
     }
 
     /// At most this many links are shown for a case (patterns.md 1).
@@ -267,6 +282,35 @@ public enum Connections {
 
     /// A date as comparable parts; nil when there is none.
     public static func when(_ date: String) -> (year: Int, month: Int, day: Int)? {
+        // Text of digits and dashes only (every stored date) is read in one pass, exactly as the
+        // split below reads it: an empty or too large part is missing (-1 here).
+        var fy = -1, fm = -1, fd = -1
+        var at = 0, digits = 0, value = 0
+        var plain = true
+        func close() {
+            let part = digits == 0 ? -1 : value
+            if at == 0 { fy = part } else if at == 1 { fm = part } else if at == 2 { fd = part }
+        }
+        for b in date.utf8 {
+            if b == 0x2D {
+                close()
+                at += 1
+                digits = 0
+                value = 0
+            } else if b >= 0x30 && b <= 0x39 {
+                digits += 1
+                if value >= 0 { value = value * 10 + Int(b - 0x30) }
+                if value > Int(Int32.max) { value = -1 }
+            } else {
+                plain = false
+                break
+            }
+        }
+        if plain {
+            close()
+            guard fy >= 1700 else { return nil }
+            return (fy, max(fm, 0), max(fd, 0))
+        }
         let p = DotnetText.split(date, "-")
         guard let y = netInt(p[0]), y >= 1700 else { return nil }
         let m = p.count > 1 ? netInt(p[1]) ?? 0 : 0

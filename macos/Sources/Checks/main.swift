@@ -507,8 +507,11 @@ var status: Int32 = 0
               "Sources are scanned for identifiers once")
     try patterned()
     try broken()
-    try weighed(desk)
+    let berth = try weighed(desk)
     try cappedCheck()
+    try shaped()
+    try namedCheck(desk, berth)
+    try quick()
 
     // ---- Live modes ------------------------------------------------------------------------
     if CommandLine.arguments.contains("--pictures") {
@@ -637,7 +640,8 @@ func broken() throws {
 }
 
 /// Section 3c: links on a desk carry strength, confidence, for and against; dismissal reasons are learned.
-func weighed(_ db: Desk) throws {
+@discardableResult
+func weighed(_ db: Desk) throws -> Int64 {
     let grant = try db.keep("Port grant record", "https://records.example/port-grant", "Tern Logistics donated $40,000 to Friends of Orrin Marsh in April 2021.", "2021-05-01")
     let minutes = try db.keep("Port council minutes", "https://council.example/minutes-2022", "Orrin Marsh chairs the Port Council. The Port Council awarded Tern Logistics a berth contract in January 2022. Orrin Marsh leads Friends of Orrin Marsh.", "2022-02-01")
     let column = try db.keep("Dock talk", "https://news.example/opinion/dock-talk", "Tern Logistics donated to Friends of Orrin Marsh in April 2021, and look what happened.", "2022-03-01")
@@ -695,6 +699,81 @@ func weighed(_ db: Desk) throws {
             && lines(again.against).contains("ruling.record\tEditors dismissed 1 of 1 links like this")
     }
     try check(learned, "Editors' reasons for dismissing teach the finder")
+    return id
+}
+
+/// Section 3c: a shape nobody wrote a pattern for is found among ordinary facts (generate.md 1).
+func shaped() throws {
+    let fixture = try Shared.json("fixtures/patterns/shape.unusual.json")
+    let facts = fixtureFacts(fixture)
+    let caseSources = (fixture["case"]?.array ?? []).compactMap(\.int)
+    var titles: [Int64: String] = [:]
+    for f in facts { titles[f.source] = "source \(f.source)" }
+    let sets = try Connections.runSets(Patterns.sets, Connections.context(facts, caseSources, [], titles, [:], nil))
+    let shapes = sets[sets.count - 1]
+    let planted: [Int64] = [1, 2, 3]
+    let last = Patterns.sets[Patterns.sets.count - 1].patterns
+    try check(last.count == 1 && last[0].operator == "shape"
+              && !shapes.isEmpty && shapes[0].facts.sorted() == planted
+              && sets.dropLast().allSatisfy { s in s.allSatisfy { l in !planted.allSatisfy(l.facts.contains) } },
+              "An unusual shape is found without a pattern for it")
+}
+
+/// Section 3c: an editor names a link's shape, and the library runs it first (generate.md 3).
+func namedCheck(_ db: Desk, _ berth: Int64) throws {
+    guard let link = try db.links(berth).first(where: { $0.pattern == "timing.money-then-favor" }) else {
+        throw NewsroomError.invalidOperation("Sequence contains no matching element")
+    }
+    let id = try db.namePattern(link.id, "Berth for {donations}!")
+    let taken = try db.namePattern(link.id, "berth for donations")
+    let empty = try db.namePattern(link.id, " !! ")
+    let found = try Connections.find(db, berth)
+    let stored = try db.namedPatterns().count
+    var ok = id == "named.berth-for-donations" && taken == "" && empty == "" && stored == 1
+    if let first = found.first {
+        ok = ok && first.pattern == id && first.kind == "chain" && first.facts.sorted() == link.facts.sorted()
+            && DotnetText.startsWithOrdinal(first.title, "Berth for donations!: Tern Logistics donated to Friends of Orrin Marsh; Port Council had a contract with Tern Logistics")
+            && found.filter { $0.pattern == id }.count == 2
+    } else {
+        ok = false
+    }
+    try check(ok, "An editor names a shape, and the library runs it first")
+}
+
+/// Section 3c: connections for a case among 100,000 facts are found within the budget (connections.md 11).
+func quick() throws {
+    var x: UInt64 = 1
+    func r(_ m: Int) -> Int {
+        x = x &* 6364136223846793005 &+ 1442695040888963407
+        return Int((x >> 33) % UInt64(m))
+    }
+    let parties = 20000
+    let kinds = ["person", "organization", "person", "organization", "organization", "place", "thing"]
+    var facts: [Fact] = []
+    facts.reserveCapacity(100000)
+    for i in 1...100000 {
+        let s = Int64(1 + r(r(parties) + 1))
+        var o = Int64(1 + r(parties))
+        if o == s { o = s % Int64(parties) + 1 }
+        let relation = Facts.common[r(Facts.common.count - 1)]
+        let year = 2005 + r(18)
+        let month = 1 + r(12)
+        facts.append(Fact(id: Int64(i), subject: s, subjectName: "Party \(s)", subjectKind: kinds[Int(s % 7)], relation: relation,
+                          object: o, objectName: "Party \(o)", objectKind: kinds[Int(o % 7)], value: "",
+                          date: "\(year)-\(DotnetText.pad(month, 2))", source: Int64(1 + (i - 1) / 4), quote: "q",
+                          status: i % 3 == 0 ? "record" : "found", origin: "model"))
+    }
+    let clock = Date()
+    var titles: [Int64: String] = [:]
+    for f in facts where titles[f.source] == nil { titles[f.source] = "source \(f.source)" }
+    let context = Connections.context(facts, (1...10).map { Int64($0) }, [], titles, [:], nil)
+    var sources: [Int64: Breakers.Source] = [:]
+    for id in titles.keys { sources[id] = Breakers.Source(id: id, title: "source \(id)", url: "", date: "", confidential: false) }
+    context.evidence = Breakers.Evidence(all: facts, sources: sources, fine: { _ in "" }, rulings: [])
+    let kept = Connections.capped(try Connections.runSets(Patterns.sets, context))
+    let seconds = Date().timeIntervalSince(clock)
+    FileHandle.standardError.write(Data("100,000 facts: \(String(format: "%.2f", seconds)) s, \(kept.count) links\n".utf8))
+    try check(!kept.isEmpty && seconds < 5, "Connections among 100,000 facts are found in under 5 seconds")
 }
 
 /// Section 3a: every pattern with a fixture finds exactly what the fixture expects (shared/spec/patterns.md 8).
