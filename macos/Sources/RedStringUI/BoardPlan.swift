@@ -26,6 +26,10 @@ public struct BoardNode: Hashable, Sendable {
 
 public struct BoardString: Hashable, Sendable {
     public let from: Int, to: Int, lead: Bool
+    /// For a lead (board.md §1): its layer's colour, its width by confidence, and solid once accepted.
+    public var color: RGBA? = nil
+    public var width: Double = 2
+    public var accepted = false
 }
 
 public struct BoardPlan: Sendable {
@@ -51,7 +55,7 @@ public struct BoardPlan: Sendable {
 
     /// Builds the nodes in creation order, ties them, adds lead strings, then lays them out.
     public init(file: CaseFile, article: (Int64) -> Article, exhibits: [Exhibit], figures: [Figure],
-                leads: [(String, String)], nameKey: (String) -> String) {
+                leads: [BoardLead], nameKey: (String) -> String) {
         let claims = file.draft.claims
         var cited: [Int64] = []
         for c in claims where !cited.contains(c.source) { cited.append(c.source) }
@@ -109,10 +113,10 @@ public struct BoardPlan: Sendable {
             let key = nameKey(name)
             return snapshot.firstIndex { ($0.kind == "person" || $0.kind == "subject") && nameKey(String($0.id.dropFirst())) == key }
         }
-        for (a, b) in leads {
-            guard let from = subject(a), let to = subject(b), from != to else { continue }
+        for lead in leads {
+            guard let from = subject(lead.a), let to = subject(lead.b), from != to else { continue }
             if strings.contains(where: { $0.lead && (($0.from == from && $0.to == to) || ($0.from == to && $0.to == from)) }) { continue }
-            strings.append(BoardString(from: from, to: to, lead: true))
+            strings.append(BoardString(from: from, to: to, lead: true, color: lead.color, width: lead.width, accepted: lead.accepted))
         }
         arrange(file.meta.layout)
     }

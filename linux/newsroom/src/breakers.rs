@@ -600,16 +600,29 @@ pub fn lines(b: &Breaker, link: &Link, facts: &[&Fact], c: &Context, e: &Evidenc
 /// Weighs links (breakers.md 4): strength, confidence, lines for and against. Links a breaker
 /// vetoes, or with confidence under 0.25, are left out.
 pub fn judge(links: Vec<Link>, c: &Context, e: &Evidence) -> Result<Vec<Link>> {
+    let mut kept = Vec::new();
+    for link in links {
+        if let Some((w, false)) = weigh(link, c, e)?
+            && w.confidence >= 0.25
+        {
+            kept.push(w);
+        }
+    }
+    Ok(kept)
+}
+
+/// One link weighed (breakers.md 4): the link with its strength, confidence and lines for and
+/// against, and whether a breaker vetoed it; `None` when none of its facts is known.
+pub fn weigh(link: Link, c: &Context, e: &Evidence) -> Result<Option<(Link, bool)>> {
     // The library's breakers, then the domain packs' (packs.md 4).
     let all: &[Breaker] = match &c.breaker_set {
         Some(set) => set,
         None => all()?,
     };
-    let mut kept = Vec::new();
-    for link in links {
+    {
         let facts: Vec<&Fact> = link.facts.iter().filter_map(|id| e.by_id.get(id)).collect();
         if facts.is_empty() {
-            continue;
+            return Ok(None);
         }
         let mut support: Vec<String> = Vec::new();
         let mut against: Vec<String> = Vec::new();
@@ -687,20 +700,19 @@ pub fn judge(links: Vec<Link>, c: &Context, e: &Evidence) -> Result<Vec<Link>> {
             against.push(r);
         }
         let confidence = connections::round3(1.0 / (1.0 + (-x).exp()));
-        if veto || confidence < 0.25 {
-            continue;
-        }
         let score = link.score;
-        kept.push(Link {
-            strength: connections::round3(f64::min(1.0, score)),
-            confidence,
-            score: connections::round3(score * confidence),
-            support: support.join("\n"),
-            against: against.join("\n"),
-            ..link
-        });
+        Ok(Some((
+            Link {
+                strength: connections::round3(f64::min(1.0, score)),
+                confidence,
+                score: connections::round3(score * confidence),
+                support: support.join("\n"),
+                against: against.join("\n"),
+                ..link
+            },
+            veto,
+        )))
     }
-    Ok(kept)
 }
 
 #[cfg(test)]

@@ -6,7 +6,7 @@ import SwiftUI
 /// Page state kept while the app runs.
 @MainActor
 final class MemoryState: ObservableObject {
-    var tab = 0 // 0 search, 1 collections, 2 safekeeping
+    var tab = 0 // 0 search, 1 collections, 2 safekeeping, 3 packs
     var query = ""
     var draftQuery = ""
     var mode = "everything"
@@ -133,11 +133,13 @@ struct MemoryPage: View {
                 PageTitle(str("memory.title"), str("memory.subtitle")) {
                     Act(str("memory.bringIn"), icon: .importIcon, primary: true) { app.bringIn() }
                 }
-                SelectorBar(items: [(str("memory.tab.search"), nil), (str("memory.tab.collections"), nil), (str("memory.tab.safekeeping"), nil)],
+                SelectorBar(items: [(str("memory.tab.search"), nil), (str("memory.tab.collections"), nil), (str("memory.tab.safekeeping"), nil),
+                                    (str("memory.tab.packs"), nil)],
                             selected: m.tab) { i in m.tab = i; app.draw() }
                 switch m.tab {
                 case 1: CollectionsTab()
                 case 2: SafekeepingTab()
+                case 3: PacksTab()
                 default: SearchTab(state: m)
                 }
             }

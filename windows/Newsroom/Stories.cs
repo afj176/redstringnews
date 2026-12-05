@@ -325,6 +325,10 @@ public sealed partial class Desk
     public bool Doubted(long caseId, string key) =>
         Read("SELECT 1 FROM hypotheses WHERE case_id=$p0 AND key=$p1 AND doubted=1", r => 1, caseId, key).Count > 0;
 
+    /// <summary>Whether an editor watches a hypothesis.</summary>
+    public bool Watched(long caseId, string key) =>
+        Read("SELECT 1 FROM hypotheses WHERE case_id=$p0 AND key=$p1 AND watched=1", r => 1, caseId, key).Count > 0;
+
     /// <summary>Asks the sceptic about the case's hypotheses not yet doubted, at most 3 (stories.md 4). Returns follow-ups added.</summary>
     public async Task<int> Doubt(long caseId, Models models, CancellationToken ct)
     {

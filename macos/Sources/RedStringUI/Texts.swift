@@ -289,7 +289,63 @@ public enum Texts {
 
     // MARK: connections
 
-    public static let linkKinds: [(key: String, tone: Tone)] = [("chain", .red), ("timing", .amber), ("elsewhere", .blue), ("similar", .green)]
+    /// The link kinds in the order the Connections tab groups them; `other` takes every kind not listed.
+    public static let linkKinds: [(key: String, tone: Tone)] = [("chain", .red), ("timing", .amber), ("elsewhere", .blue), ("similar", .green),
+                                                                ("brainstorm", .green), ("other", .soft)]
+
+    /// The group a link kind is shown in.
+    public static func linkGroup(_ kind: String) -> String {
+        linkKinds.contains { $0.key == kind && $0.key != "other" } ? kind : "other"
+    }
+
+    /// `Math.Round(x × 100)` as .NET rounds it (half to even): a confidence as a whole percentage.
+    public static func percent(_ x: Double) -> Int { Int((x * 100).rounded(.toNearestOrEven)) }
+
+    /// The lines for or against a link: the text after each line's tab.
+    public static func reasonLines(_ lines: String) -> [String] {
+        lines.split(separator: "\n", omittingEmptySubsequences: true).map { line in
+            if let tab = line.firstIndex(of: "\t") { return String(line[line.index(after: tab)...]) }
+            return String(line)
+        }
+    }
+
+    /// The parties of some facts (subjects and non-zero objects), each id once, by name ordinal.
+    public static func parties(_ facts: [Fact]) -> [(name: String, id: Int64)] {
+        var seen = Set<Int64>()
+        var out: [(name: String, id: Int64)] = []
+        for f in facts {
+            for (name, id) in f.object == 0 ? [(f.subjectName, f.subject)] : [(f.subjectName, f.subject), (f.objectName, f.object)]
+            where !seen.contains(id) {
+                seen.insert(id)
+                out.append((name, id))
+            }
+        }
+        // A stable ordinal sort, as LINQ's OrderBy with StringComparer.Ordinal is.
+        return out.enumerated().sorted { x, y in
+            let a = Array(x.element.name.utf16), b = Array(y.element.name.utf16)
+            return a.lexicographicallyPrecedes(b) || (a == b && x.offset < y.offset)
+        }.map(\.element)
+    }
+
+    /// The distinct non-empty patterns of some links, in ordinal order.
+    public static func patterns(_ links: [Link]) -> [String] {
+        Array(Set(links.map(\.pattern).filter { !$0.isEmpty })).sorted { Array($0.utf16).lexicographicallyPrecedes(Array($1.utf16)) }
+    }
+
+    /// A year typed in the filter bar: a whole number 1700–2100, else 0 (no bound).
+    public static func filterYear(_ text: String) -> Int {
+        guard let y = Int(text.trimmingCharacters(in: .whitespaces)), y >= 1700, y <= 2100 else { return 0 }
+        return y
+    }
+
+    /// A follow-up or settle step by tool and question, to tell whether a step is already a follow-up.
+    public static func stepKey(_ tool: String, _ question: String) -> String { tool + "\u{1F}" + question }
+
+    /// The confidence steps of the filter bar, with `connections.filter.confidence.{i}` labels.
+    public static let confidenceSteps: [Double] = [0, 0.5, 0.65, 0.8]
+
+    /// The colour of a matrix cell's word (stories.md): for green, against red, else muted.
+    public static func cellTone(_ value: String) -> Tone { value == "for" ? .green : value == "against" ? .red : .muted }
 
     public static func strength(_ score: Double) -> String {
         str(score >= 1 ? "connections.strength.strong" : score >= 0.5 ? "connections.strength.moderate" : "connections.strength.weak")

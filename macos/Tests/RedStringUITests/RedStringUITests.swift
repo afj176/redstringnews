@@ -6,7 +6,7 @@ final class RedStringUITests: XCTestCase {
         XCTAssertNotNil(SharedFiles.root, "shared/ not found")
         XCTAssertEqual(str("shell.section.wire"), "Source wire")
         XCTAssertEqual(str("tray.settings.minimize"), "Minimizing hides the newsroom in the menu bar")
-        XCTAssertEqual(str("research.body"), Strings.shared.table["research.body.mac"])
+        XCTAssertEqual(str("research.body"), Strings.shared.table["research.body.macos"])
         XCTAssertEqual(Palette().bg, RGBA(hex: "#14110D"))
         XCTAssertEqual(PaperPalette().yarnMain, RGBA(hex: "#C8302AD7"))
         XCTAssertEqual(Tokens.shared.number("components.toggle.trackSize.0", -1), -1)

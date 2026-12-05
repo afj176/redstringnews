@@ -17,7 +17,26 @@ public sealed partial class DeskWindow
         ("timing", "Order of events", "Money then a favor, a warning then a denial, a job then oversight.", Amber),
         ("elsewhere", "Also on file", "Subjects of this case that turn up in other cases and other reporting.", Blue),
         ("similar", "Similar findings", "Facts elsewhere in the newsroom that say nearly the same thing.", Green),
+        ("brainstorm", "Ideas the facts bear out", "Imagined by the model, then found on the record. Check them like any other lead.", Green),
+        ("", "Other leads", "Found by patterns from packs and from what the newsroom learned.", Soft),
     ];
+
+    static readonly (string Label, double Value)[] confidenceSteps =
+    [
+        ("Any confidence", 0),
+        ("At least 50%", .5),
+        ("At least 65%", .65),
+        ("At least 80%", .8),
+    ];
+
+    LinkFilter linkFilter = new();
+    long linkFilterCase;
+    long whyCase, whyA, whyB;
+    List<WhyNot.Path>? whyPaths;
+
+    /// <summary>A layer's string colour as a brush.</summary>
+    internal static SolidColorBrush LayerBrush(Layers.Layer layer, byte alpha = 255) =>
+        Hex(Convert.ToUInt32(layer.String[1..], 16), alpha);
 
     /// <summary>
     /// What the connection finder proposes for a case, the follow-ups that would settle it,
@@ -25,21 +44,28 @@ public sealed partial class DeskWindow
     /// </summary>
     UIElement ConnectionsTab(CaseFile c, Func<long, Article> article)
     {
-        var links = desk.Links(c.Id);
+        if (linkFilterCase != c.Id)
+        {
+            (linkFilter, linkFilterCase) = (new(), c.Id);
+            (whyCase, whyA, whyB, whyPaths) = (c.Id, 0, 0, null);
+        }
+        var all = desk.AllLinks(c.Id);
+        var linkFacts = desk.FactsByIds(all.SelectMany(l => l.Facts).Distinct().ToList()).ToDictionary(f => f.Id);
+        var links = linkFilter.Apply(all, linkFacts);
         var followUps = desk.FollowUps(c.Id);
         var facts = desk.FactsFrom(desk.CaseSources(c.Id));
         var open = followUps.Count(f => f.Status == "open");
         string Model() =>
             File.Exists(desk.Setting("model")) ? desk.Setting("model") : throw new InvalidOperationException("Choose a model on the Models page first.");
         var find = Job(
-            links.Count == 0 ? "Find connections" : "Look again",
+            all.Count == 0 ? "Find connections" : "Look again",
             async ct =>
             {
                 var found = await new Investigator(desk, models).Connect(c.Id, Model(), Report, ct);
                 Report(found == 0 ? "No new connections." : $"{found} new possible connections.");
                 Draw();
             },
-            links.Count == 0,
+            all.Count == 0,
             ""
         );
         var run = Job(
@@ -50,7 +76,7 @@ public sealed partial class DeskWindow
                 Report(found == 0 ? "Follow-ups done. No new connections." : $"Follow-ups done. {found} new possible connections.");
                 Draw();
             },
-            links.Count > 0,
+            all.Count > 0,
             ""
         );
         run.IsEnabled = open > 0;
@@ -69,7 +95,7 @@ public sealed partial class DeskWindow
                 Row(find, run)
             )
         );
-        if (links.Count == 0 && facts.Count == 0)
+        if (all.Count == 0 && facts.Count == 0)
             page.Children.Add(
                 Empty(
                     "",
@@ -78,33 +104,114 @@ public sealed partial class DeskWindow
                     find
                 )
             );
+        if (all.Count > 0)
+            page.Children.Add(FilterBar(all, linkFacts, links.Count));
+        var known = linkKinds.Select(k => k.Kind).Where(k => k != "").ToHashSet();
         foreach (var (kind, title, explain, color) in linkKinds)
         {
-            var group = links.Where(l => l.Kind == kind).ToList();
+            var group = links.Where(l => kind == "" ? !known.Contains(l.Kind) : l.Kind == kind).ToList();
             if (group.Count == 0)
                 continue;
             var section = Column(10, SectionTitle(title, Count(group.Count)), Text(explain, 13, Muted));
             foreach (var link in group)
-                section.Children.Add(LinkCard(link, color, article));
+                section.Children.Add(LinkCard(c, link, linkFacts, article));
             page.Children.Add(section);
         }
+        if (all.Count > 0)
+            page.Children.Add(WhyNotPanel(c, linkFacts.Values.Concat(facts)));
         page.Children.Add(FollowUpPanel(c, followUps));
         if (facts.Count > 0)
             page.Children.Add(FactPanel(facts, article));
         return page;
     }
 
-    UIElement LinkCard(Link link, SolidColorBrush color, Func<long, Article> article)
+    /// <summary>What the editor asks the list to show (board.md 2). Each change redraws.</summary>
+    UIElement FilterBar(List<Link> all, Dictionary<long, Fact> facts, int shown)
     {
-        var facts = desk.FactsByIds(link.Facts).ToDictionary(f => f.Id);
+        void Set(LinkFilter f)
+        {
+            if (f == linkFilter)
+                return;
+            linkFilter = f;
+            Draw();
+        }
+        ComboBox Pick<T>(string name, (string Label, T Value)[] items, T current, Func<T, LinkFilter> with, double width)
+        {
+            var box = new ComboBox
+            {
+                ItemsSource = items.Select(i => i.Label).ToArray(),
+                SelectedIndex = Math.Max(0, Array.FindIndex(items, i => Equals(i.Value, current))),
+                MinWidth = width,
+            };
+            AutomationProperties.SetName(box, name);
+            box.SelectionChanged += (_, _) =>
+            {
+                if (box.SelectedIndex >= 0)
+                    Set(with(items[box.SelectedIndex].Value));
+            };
+            return box;
+        }
+        (string, string)[] layers = [("All layers", ""), .. Layers.All.Select(l => (l.Name, l.Id))];
+        (string, string)[] patterns = [("All patterns", ""), .. all.Select(l => l.Pattern).Where(p => p != "").Distinct().Order(StringComparer.Ordinal).Select(p => (p, p))];
+        (string, long)[] parties =
+        [
+            ("Anyone", 0L),
+            .. facts.Values.SelectMany(f => f.Object == 0 ? [(f.SubjectName, f.Subject)] : new[] { (f.SubjectName, f.Subject), (f.ObjectName, f.Object) })
+                .DistinctBy(p => p.Item2).OrderBy(p => p.Item1, StringComparer.Ordinal),
+        ];
+        TextBox Year(string name, int value, Func<int, LinkFilter> with)
+        {
+            var box = new TextBox { PlaceholderText = name, Text = value == 0 ? "" : value.ToString(), Width = 92 };
+            AutomationProperties.SetName(box, name);
+            void Apply() => Set(with(int.TryParse(box.Text.Trim(), out var y) && y is >= 1700 and <= 2100 ? y : 0));
+            box.LostFocus += (_, _) => Apply();
+            box.KeyDown += (_, e) =>
+            {
+                if (e.Key == Windows.System.VirtualKey.Enter)
+                    Apply();
+            };
+            return box;
+        }
+        CheckBox Tick(string label, bool value, Func<bool, LinkFilter> with)
+        {
+            var box = new CheckBox { Content = label, IsChecked = value, MinWidth = 0 };
+            box.Click += (_, _) => Set(with(box.IsChecked == true));
+            return box;
+        }
+        var hidden = all.Count - shown;
+        return Column(
+            8,
+            Flow(
+                8,
+                Pick("Layer", layers, linkFilter.Layer, v => linkFilter with { Layer = v }, 150),
+                Pick("Pattern", patterns, linkFilter.Pattern, v => linkFilter with { Pattern = v }, 150),
+                Pick("Party", parties, linkFilter.Party, v => linkFilter with { Party = v }, 150),
+                Year("From year", linkFilter.From, v => linkFilter with { From = v }),
+                Year("To year", linkFilter.To, v => linkFilter with { To = v }),
+                Pick("Confidence", confidenceSteps, linkFilter.Confidence, v => linkFilter with { Confidence = v }, 140),
+                Tick("Show weak leads", linkFilter.Weak, v => linkFilter with { Weak = v }),
+                Tick("Show dismissed", linkFilter.Dismissed, v => linkFilter with { Dismissed = v })
+            ),
+            Label(
+                hidden == 0 ? $"Showing all {all.Count} connections" : $"Showing {shown} of {all.Count} connections · {hidden} hidden by the filters",
+                Muted,
+                11.5
+            )
+        );
+    }
+
+    UIElement LinkCard(CaseFile c, Link link, Dictionary<long, Fact> known, Func<long, Article> article)
+    {
+        var facts = link.Facts.Where(known.ContainsKey).Select(id => known[id]).ToList();
+        var layer = Layers.Of(facts);
+        var tone = LayerBrush(layer);
+        var dismissed = link.Status == "dismissed";
         var body = Column(6);
         var lines = link.Detail.Split('\n');
-        if (lines.Length > 0 && !lines[0].Contains("[fact "))
+        if (lines.Length > 0 && lines[0].Length > 0 && !lines[0].Contains("[fact "))
             body.Children.Add(Text(lines[0], 13, Muted));
-        foreach (var id in link.Facts)
+        foreach (var f in facts)
         {
-            if (!facts.TryGetValue(id, out var f))
-                continue;
             var source = article(f.Source);
             var line = Column(
                 2,
@@ -115,42 +222,182 @@ public sealed partial class DeskWindow
             var openSource = IconButton("", "Open source", () => Open(source.Url));
             body.Children.Add(Split(line, openSource));
         }
-        var actions = Row(
-            6,
-            Act(
-                link.Status == "accepted" ? "Worth pursuing ✓" : "Worth pursuing",
+        static IEnumerable<string> Reasons(string lines) =>
+            lines.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l[(l.IndexOf('\t') + 1)..]);
+        FrameworkElement Side(string title, IEnumerable<string> reasons, SolidColorBrush color, string none)
+        {
+            var col = Column(4, Label(title, color, 11.5));
+            var any = false;
+            foreach (var r in reasons)
+            {
+                col.Children.Add(Text("· " + r, 13, Soft));
+                any = true;
+            }
+            if (!any)
+                col.Children.Add(Text(none, 13, Muted));
+            return col;
+        }
+        var sides = new Grid { ColumnSpacing = 16 };
+        sides.ColumnDefinitions.Add(new() { Width = new GridLength(1, GridUnitType.Star) });
+        sides.ColumnDefinitions.Add(new() { Width = new GridLength(1, GridUnitType.Star) });
+        var forSide = Side("FOR", Reasons(link.Support), Green, "Nothing on record speaks for it beyond the facts.");
+        var againstSide = Side("AGAINST", Reasons(link.Against), Red, "Nothing on record argues against it yet.");
+        Grid.SetColumn(againstSide, 1);
+        sides.Children.Add(forSide);
+        sides.Children.Add(againstSide);
+        var settle = Column(6, Label("WHAT WOULD SETTLE IT", Amber, 11.5));
+        var steps = Stories.Settle(link, facts);
+        var asked = desk.FollowUps(c.Id).Select(f => (f.Tool, f.Question)).ToHashSet();
+        foreach (var step in steps)
+        {
+            var added = asked.Contains((step.Tool, step.Question));
+            var add = Act(
+                added ? "Added" : "Add as follow-up",
                 () =>
                 {
-                    desk.JudgeLink(link.Id, link.Status == "accepted" ? "new" : "accepted");
+                    desk.AddFollowUp(c.Id, link.Id, step.Question, step.Tool, step.Argument);
                     Draw();
                 },
-                link.Status == "accepted",
-                ""
-            ),
-            Act(
-                "Dismiss",
-                () =>
+                icon: added ? "" : ""
+            );
+            add.IsEnabled = !added;
+            settle.Children.Add(Split(Column(2, Text(step.Question, 13.5, Ink), Label($"{step.Tool} · {step.Argument}", Muted, 11)), add));
+        }
+        if (steps.Count == 0)
+            settle.Children.Add(Text("No step is known for this kind of connection yet.", 13, Muted));
+        var actions = Row(6);
+        if (dismissed)
+            actions.Children.Add(
+                Act(
+                    "Restore",
+                    () =>
+                    {
+                        desk.JudgeLink(link.Id, "new");
+                        Draw();
+                    },
+                    icon: ""
+                )
+            );
+        else
+        {
+            actions.Children.Add(
+                Act(
+                    link.Status == "accepted" ? "Worth pursuing ✓" : "Worth pursuing",
+                    () =>
+                    {
+                        desk.JudgeLink(link.Id, link.Status == "accepted" ? "new" : "accepted");
+                        Draw();
+                    },
+                    link.Status == "accepted",
+                    ""
+                )
+            );
+            var menu = new MenuFlyout { Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedLeft };
+            foreach (var (key, text) in Breakers.Reasons)
+            {
+                var item = new MenuFlyoutItem { Text = text };
+                item.Click += (_, _) =>
                 {
-                    desk.JudgeLink(link.Id, "dismissed");
+                    desk.JudgeLink(link.Id, "dismissed", key);
                     Draw();
-                },
-                icon: ""
-            )
-        );
+                };
+                menu.Items.Add(item);
+            }
+            var dismiss = new DropDownButton
+            {
+                Content = Row(8, new FontIcon { Glyph = "", FontSize = 13 }, new TextBlock { Text = "Dismiss" }),
+                Flyout = menu,
+                Padding = new Thickness(12, 6, 12, 7),
+            };
+            AutomationProperties.SetName(dismiss, "Dismiss, with a reason");
+            actions.Children.Add(dismiss);
+        }
+        var status = dismissed
+            ? "Dismissed" + (Breakers.Reasons.TryGetValue(link.Reason, out var why) ? ": " + why.ToLowerInvariant() : "")
+            : $"strength {Strength(link.Score)} · {Math.Round(link.Confidence * 100):0}% confidence";
         var expander = new Expander
         {
-            Header = Column(4, Text(link.Title, 15, Ink).Clamp(2), Label($"{link.Facts.Length} sourced facts · strength {Strength(link.Score)}", color, 11.5)),
-            Content = Column(10, body, actions),
+            Header = Column(
+                4,
+                Text(link.Title, 15, dismissed ? Muted : Ink).Clamp(2),
+                Flow(6, Chip(layer.Name, tone), Label($"{facts.Count} sourced fact{(facts.Count == 1 ? "" : "s")} · {status}", dismissed ? Muted : tone, 11.5))
+            ),
+            Content = Column(14, body, sides, settle, actions),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             IsExpanded = link.Status == "accepted",
         };
         AutomationProperties.SetName(expander, link.Title);
-        return Spine(expander, color);
+        return Spine(expander, dismissed ? Edge : tone);
     }
 
-    /// <summary>Chains the editor has not dismissed whose two ends are both on the board, by card name.</summary>
-    List<(string A, string B, string Title)> Leads(long caseId)
+    /// <summary>Why are two parties not connected? (board.md 3): the nearest paths and what stopped each.</summary>
+    UIElement WhyNotPanel(CaseFile c, IEnumerable<Fact> facts)
+    {
+        var parties = facts
+            .SelectMany(f => f.Object == 0 ? [(f.SubjectName, f.Subject)] : new[] { (f.SubjectName, f.Subject), (f.ObjectName, f.Object) })
+            .DistinctBy(p => p.Item2)
+            .OrderBy(p => p.Item1, StringComparer.Ordinal)
+            .ToArray();
+        var panel = Column(
+            10,
+            SectionTitle("Why not?"),
+            Text("Pick two parties to see the nearest chains of facts between them, and what kept each one off the list.", 13, Muted)
+        );
+        ComboBox Party(string name, long current)
+        {
+            var box = new ComboBox
+            {
+                ItemsSource = parties.Select(p => p.Item1).ToArray(),
+                SelectedIndex = Array.FindIndex(parties, p => p.Item2 == current),
+                PlaceholderText = name,
+                MinWidth = 220,
+            };
+            AutomationProperties.SetName(box, name);
+            return box;
+        }
+        var a = Party("First party", whyA);
+        var b = Party("Second party", whyB);
+        var ask = Act(
+            "Ask",
+            () =>
+            {
+                if (a.SelectedIndex < 0 || b.SelectedIndex < 0)
+                    return;
+                (whyA, whyB) = (parties[a.SelectedIndex].Item2, parties[b.SelectedIndex].Item2);
+                Try(() =>
+                {
+                    whyPaths = desk.WhyNotConnected(c.Id, whyA, whyB);
+                    Draw();
+                });
+            },
+            icon: ""
+        );
+        panel.Children.Add(Flow(8, a, b, ask));
+        if (whyPaths is { } paths && whyCase == c.Id)
+        {
+            var known = desk.FactsByIds(paths.SelectMany(p => p.Facts).Distinct().ToList()).ToDictionary(f => f.Id);
+            if (paths.Count == 0)
+                panel.Children.Add(Text("No chain of four facts or fewer joins them on file.", 13.5, Soft));
+            foreach (var path in paths)
+            {
+                var col = Column(6, Label($"{path.Facts.Length} fact{(path.Facts.Length == 1 ? "" : "s")} · {Math.Round(path.Confidence * 100):0}% confidence", Amber, 11.5));
+                foreach (var id in path.Facts)
+                    if (known.TryGetValue(id, out var f))
+                        col.Children.Add(Text(f.Sentence, 14, Ink));
+                foreach (var line in path.Lines)
+                    col.Children.Add(Text("· " + line, 13, line == path.Lines[^1] ? Soft : Muted));
+                panel.Children.Add(Card(col, 12));
+            }
+        }
+        return panel;
+    }
+
+    /// <summary>
+    /// Links the editor has not dismissed whose ends are both on the board, by card name, with
+    /// the colour of their layer and the weight of their confidence (board.md 1).
+    /// </summary>
+    List<Board.Lead> Leads(long caseId)
     {
         var onBoard = new Dictionary<long, string>();
         var names = desk.Figures(caseId).Select(f => f.Name)
@@ -158,13 +405,17 @@ public sealed partial class DeskWindow
         foreach (var name in names)
             if (desk.Known(name) is { } actor)
                 onBoard.TryAdd(actor.Id, name);
-        var leads = new List<(string, string, string)>();
-        foreach (var link in desk.Links(caseId).Where(l => l.Kind == "chain"))
+        var links = desk.Links(caseId);
+        var facts = desk.FactsByIds(links.SelectMany(l => l.Facts).Distinct().ToList()).ToDictionary(f => f.Id);
+        var leads = new List<Board.Lead>();
+        foreach (var link in links)
         {
-            var ends = link.Signature.Split(':')[1].Split('-');
-            if (ends.Length == 2 && long.TryParse(ends[0], out var a) && long.TryParse(ends[1], out var b)
-                && onBoard.TryGetValue(a, out var x) && onBoard.TryGetValue(b, out var y))
-                leads.Add((x, y, link.Title));
+            var mine = link.Facts.Where(facts.ContainsKey).Select(id => facts[id]).ToList();
+            var ends = mine.SelectMany(f => new[] { f.Subject, f.Object }).Where(onBoard.ContainsKey).Distinct().ToList();
+            if (ends.Count < 2)
+                continue;
+            var layer = Layers.Of(mine);
+            leads.Add(new(onBoard[ends[0]], onBoard[ends[^1]], link.Title, Convert.ToUInt32(layer.String[1..], 16), Layers.Width(link.Confidence), link.Status == "accepted"));
         }
         return leads;
     }
@@ -292,7 +543,7 @@ public sealed partial class DeskWindow
         }
         return new Expander
         {
-            Header = Column(2, Text("Facts on file for this case", 15, Ink), Label($"{facts.Count} sourced facts · rejecting one removes it from every connection", Muted, 11.5)),
+            Header = Column(2, Text("Facts on file for this case", 15, Ink), Label($"{facts.Count} sourced fact{(facts.Count == 1 ? "" : "s")} · rejecting one removes it from every connection", Muted, 11.5)),
             Content = list,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,

@@ -203,10 +203,126 @@ public struct Fact: Hashable, Sendable, Identifiable {
 public struct Link: Hashable, Sendable, Identifiable {
     public var id: Int64, caseId: Int64, kind: String, signature: String, title: String, detail: String
     public var facts: [Int64], score: Double, status: String, created: String
+    /// The pattern that made it, how much it would matter (0–1) and how well the evidence holds it up (0–1).
+    public var pattern: String, strength: Double, confidence: Double
+    /// The lines for and against it (`{breaker id}<TAB>{text}`), joined by newlines; an editor's dismissal reason key.
+    public var support: String, against: String, reason: String
     public init(id: Int64, caseId: Int64, kind: String, signature: String, title: String, detail: String,
-                facts: [Int64], score: Double, status: String, created: String) {
+                facts: [Int64], score: Double, status: String, created: String, pattern: String = "", strength: Double = 0,
+                confidence: Double = 0, support: String = "", against: String = "", reason: String = "") {
         self.id = id; self.caseId = caseId; self.kind = kind; self.signature = signature; self.title = title
         self.detail = detail; self.facts = facts; self.score = score; self.status = status; self.created = created
+        self.pattern = pattern; self.strength = strength; self.confidence = confidence
+        self.support = support; self.against = against; self.reason = reason
+    }
+}
+
+/// What an editor asks the connections list to show (board.md §2; NewsroomKit's LinkFilter).
+public struct LinkFilter: Hashable, Sendable {
+    public var layer = "", pattern = "", party: Int64 = 0, from = 0, to = 0, confidence = 0.0, weak = false, dismissed = false
+    public init() {}
+}
+
+/// A layer strings are drawn in (design/layers.json): its string colour as '#RRGGBB' and its label palette token.
+public struct LinkLayer: Hashable, Sendable {
+    public var id: String, name: String, string: String, text: String
+    public init(id: String, name: String, string: String, text: String) { self.id = id; self.name = name; self.string = string; self.text = text }
+    /// The string colour at an alpha (0–255).
+    public func color(_ alpha: Double = 255) -> RGBA { (RGBA(hex: string) ?? RGBA(r: 1, g: 0, b: 1)).opacity(alpha / 255) }
+}
+
+/// A step that would settle a link (stories.md §5).
+public struct SettleStep: Hashable, Sendable {
+    public var link: Int64, question: String, tool: String, argument: String
+    public init(link: Int64, question: String, tool: String, argument: String) {
+        self.link = link; self.question = question; self.tool = tool; self.argument = argument
+    }
+}
+
+/// A case's links as the Connections tab shows them: all of them, those the filter keeps, their
+/// facts by id, and per link its layer and the steps that would settle it.
+public struct LinkBoard: Sendable {
+    public var all: [Link], shown: [Link], facts: [Int64: Fact], layers: [Int64: LinkLayer], settle: [Int64: [SettleStep]]
+    public init(all: [Link] = [], shown: [Link] = [], facts: [Int64: Fact] = [:], layers: [Int64: LinkLayer] = [:],
+                settle: [Int64: [SettleStep]] = [:]) {
+        self.all = all; self.shown = shown; self.facts = facts; self.layers = layers; self.settle = settle
+    }
+    /// A link's facts that were found, in its order.
+    public func facts(of link: Link) -> [Fact] { link.facts.compactMap { facts[$0] } }
+}
+
+/// One of the nearest chains of facts between two parties, and what kept it off the list (board.md §3).
+public struct WhyPath: Hashable, Sendable {
+    public var facts: [Int64], confidence: Double, lines: [String]
+    public init(facts: [Int64], confidence: Double, lines: [String]) { self.facts = facts; self.confidence = confidence; self.lines = lines }
+}
+
+/// A connection drawn on the board between two subjects (board.md §1): its layer's colour, its
+/// width by confidence, and whether an editor accepted it (solid) or not (dashed).
+public struct BoardLead: Hashable, Sendable {
+    public var a: String, b: String, title: String, color: RGBA, width: Double, accepted: Bool
+    public init(a: String, b: String, title: String, color: RGBA, width: Double, accepted: Bool) {
+        self.a = a; self.b = b; self.title = title; self.color = color; self.width = width; self.accepted = accepted
+    }
+}
+
+/// A hypothesis (stories.md): connections that share parties, told as one account and argued both ways.
+public struct Hypothesis: Sendable, Identifiable {
+    public struct Member: Hashable, Sendable {
+        public var party: Int64, name: String, kind: String, links: Int
+        public init(party: Int64, name: String, kind: String, links: Int) { self.party = party; self.name = name; self.kind = kind; self.links = links }
+    }
+    public struct Row: Hashable, Sendable {
+        public var fact: Int64, guilty: String, innocent: String, rival: String
+        public init(fact: Int64, guilty: String, innocent: String, rival: String) {
+            self.fact = fact; self.guilty = guilty; self.innocent = innocent; self.rival = rival
+        }
+    }
+    public var key: String, account: String, score: Double
+    /// The score as `0.000` in the invariant culture.
+    public var scoreText: String
+    public var cast: [Member], links: Int, timeline: [Fact]
+    public var money: [Int64], motive: [Int64], means: [Int64], opportunity: [Int64]
+    public var innocent: [String], rival: [String], matrix: [Row], settle: [SettleStep]
+    /// Stories.Brief with the titles of its sources.
+    public var brief: String
+    public var watched: Bool, doubted: Bool
+    public var id: String { key }
+    public init(key: String, account: String, score: Double, scoreText: String, cast: [Member], links: Int, timeline: [Fact],
+                money: [Int64], motive: [Int64], means: [Int64], opportunity: [Int64], innocent: [String], rival: [String],
+                matrix: [Row], settle: [SettleStep], brief: String, watched: Bool, doubted: Bool) {
+        self.key = key; self.account = account; self.score = score; self.scoreText = scoreText; self.cast = cast; self.links = links
+        self.timeline = timeline; self.money = money; self.motive = motive; self.means = means; self.opportunity = opportunity
+        self.innocent = innocent; self.rival = rival; self.matrix = matrix; self.settle = settle; self.brief = brief
+        self.watched = watched; self.doubted = doubted
+    }
+}
+
+/// A domain pack as the Packs tab lists it (packs.md).
+public struct PackInfo: Hashable, Sendable, Identifiable {
+    public var id: String, name: String, version: String, author: String, about: String
+    public var patterns: Int, breakers: Int, lenses: Int, domains: Int
+    /// Comes with the app (cannot be removed).
+    public var builtin: Bool
+    public init(id: String, name: String, version: String, author: String, about: String, patterns: Int, breakers: Int, lenses: Int,
+                domains: Int, builtin: Bool) {
+        self.id = id; self.name = name; self.version = version; self.author = author; self.about = about
+        self.patterns = patterns; self.breakers = breakers; self.lenses = lenses; self.domains = domains; self.builtin = builtin
+    }
+}
+
+/// A pattern the newsroom named or learned: its id and why it matters.
+public struct LearnedShape: Hashable, Sendable {
+    public var id: String, why: String
+    public init(id: String, why: String) { self.id = id; self.why = why }
+}
+
+/// A scheme harvested from the record of enforcement (harvest.md): its first template's name and
+/// summary, how many cases have it and its red flags.
+public struct SchemeInfo: Hashable, Sendable, Identifiable {
+    public var id: String, name: String, summary: String, count: Int, flags: [String]
+    public init(id: String, name: String, summary: String, count: Int, flags: [String]) {
+        self.id = id; self.name = name; self.summary = summary; self.count = count; self.flags = flags
     }
 }
 

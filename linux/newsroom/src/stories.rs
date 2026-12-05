@@ -471,6 +471,11 @@ impl Desk {
         Ok(!self.read("SELECT 1 FROM hypotheses WHERE case_id=$p0 AND key=$p1 AND doubted=1", &[&case_id, &key], |_| Ok(1))?.is_empty())
     }
 
+    /// Whether an editor watches a hypothesis.
+    pub fn watched(&self, case_id: i64, key: &str) -> Result<bool> {
+        Ok(!self.read("SELECT 1 FROM hypotheses WHERE case_id=$p0 AND key=$p1 AND watched=1", &[&case_id, &key], |_| Ok(1))?.is_empty())
+    }
+
     /// Asks the sceptic about the case's hypotheses not yet doubted, at most 3 (stories.md 4).
     /// Returns the follow-ups added.
     pub fn doubt(&self, case_id: i64, models: &dyn crate::llm::Chat, cancel: &Cancel) -> Result<usize> {

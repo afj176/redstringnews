@@ -13,6 +13,7 @@ Each app is written in its own language and shares no code with the others. What
 | Path | What it is | How the apps use it |
 |---|---|---|
 | `design/tokens.json` | Colours, fonts, sizes, spacing, radii, control states | Generated into each app's theme. Never hard-code a colour. |
+| `design/layers.json` | The layers strings are drawn in on the board: each layer's colour and the relation families in it (spec/board.md 1) | Loaded as-is (Windows embeds it). |
 | `strings/en.json` | Every visible word in the interface | Loaded by macOS and Linux. Windows is the reference the file was taken from. |
 | `prompts/*.txt` | Every prompt, system message and tool description sent to a model | Embedded byte-for-byte. A model must see the same words on every OS. |
 | `ontology/*.json` | The relation tree, the wordings that name relations, kinds of party and industries | Loaded as-is (Windows embeds them). Facts are stated in these terms. |
@@ -26,6 +27,7 @@ Each app is written in its own language and shares no code with the others. What
 | `fixtures/predict/*.json`, `fixtures/brainstorm/*.json` | Small graphs with the ties expected to be predicted, and a model's brainstorm with what the facts bear out (spec/learn.md 5) | Read by the check runners. |
 | `stories/settle.json` | The steps that would settle a connection, by pattern and by relation family (spec/stories.md 5) | Loaded as-is. |
 | `fixtures/stories/*.json` | Links of a case with the hypotheses, competing accounts, settle steps and sceptic's doubts expected (spec/stories.md 8) | Read by the check runners. |
+| `fixtures/whynot/*.json` | Facts and sources with the paths between two parties and what stopped each one (spec/board.md 5) | Read by the check runners. |
 | `harvest/sources.json` | The hosts of the public record of enforcement whose sources the scheme harvester reads (spec/harvest.md 2) | Loaded as-is. |
 | `fixtures/harvest/*.json` | Fictional enforcement records with the model's answer and the scheme template expected (spec/harvest.md 9) | Read by the check runners. |
 | `schema/desk.sql` | The SQLite database | Created identically, so a backup made on one OS restores on another. |

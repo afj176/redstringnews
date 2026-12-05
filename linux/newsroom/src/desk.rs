@@ -747,7 +747,10 @@ impl Desk {
 
     /// Removes the sample case and its sources (not their passages or facts; `data.md` 5.4).
     pub fn remove_sample(&self, model: &str, urls: &str) -> Result<()> {
-        self.exec("DELETE FROM figures WHERE case_id IN (SELECT id FROM cases WHERE model=$p0)", &[&model])?;
+        for table in ["figures", "links", "followups", "case_sources", "hypotheses", "ideas"] {
+            self.exec(&format!("DELETE FROM {table} WHERE case_id IN (SELECT id FROM cases WHERE model=$p0)"), &[&model])?;
+        }
+        self.exec("DELETE FROM facts WHERE source IN (SELECT id FROM articles WHERE url LIKE $p0)", &[&urls])?;
         self.exec("DELETE FROM cases WHERE model=$p0", &[&model])?;
         self.exec("DELETE FROM exhibits WHERE source IN (SELECT id FROM articles WHERE url LIKE $p0)", &[&urls])?;
         self.exec("DELETE FROM articles WHERE url LIKE $p0", &[&urls])?;

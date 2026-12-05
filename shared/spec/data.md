@@ -845,6 +845,7 @@ Otherwise one transaction:
 | `PredictTies(case) → count` | `learn.md` §3: predicted ties added as follow-ups with no link. |
 | `AddIdeas(case, ideas) → count`, `Ideas(case)`, `BrainstormCase(case, models) → count` | `learn.md` §4.3. |
 | `Hypotheses(case)`, `AddSettle(case, key) → count`, `AddDoubts(case, key, doubts) → count`, `Doubted(case, key)`, `Doubt(case, models) → count`, `WatchHypothesis(case, key)`, `UnwatchHypothesis(case, key)`, `Rewatch(case) → changes` | `stories.md`. |
+| `AllLinks(case)`, `WhyNotConnected(case, a, b) → paths` | `board.md` §2 and §3: every link of a case, dismissed ones too; why two parties are not connected. |
 | `AskLenses(case) → count` | `packs.md` §5.3: the lenses' questions about the case's parties, added as follow-ups with no link. |
 
 `SaveLinks(case, found)`:

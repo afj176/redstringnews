@@ -733,6 +733,7 @@ static void Holdings(Desk db, long caseId, Article tip, Article other)
     Harvested(db);
     var dock = Learnt(db, berth);
     Told(db, dock);
+    Viewed(db, dock);
     Quick();
 }
 static System.Text.Json.Nodes.JsonNode Fixture(string path)
@@ -1497,6 +1498,81 @@ static void Told(Desk db, long dock)
     Check(settled == 6 && steps.Count == 6 && steps[5].Tool == "companies" && steps[5].Argument == "Friends of Ivo Lund"
             && steps[0].Question == "Ask Dock Board whether the money from Gannet Shipping was known when the decision on Gannet Shipping was taken." && steps.All(f => first.Links.Any(l => l.Id == f.Link)) && db.AddSettle(dock, key) == 0 && db.AddSettle(dock, "h:0") == 0,
         "Every hypothesis says what would settle it");
+}
+
+// Section 3c: layers, filters and why not (shared/spec/board.md 5).
+static void Viewed(Desk db, long dock)
+{
+    var results = new List<(string Name, bool Ok)>();
+    foreach (var name in FixtureNames("whynot"))
+    {
+        var fixture = Fixture("whynot/" + name + ".json");
+        var c = FixtureContext(fixture);
+        var all = FixtureFacts(fixture);
+        var sources = fixture["sources"]!.AsArray().ToDictionary(
+            n => n!["id"]!.GetValue<long>(),
+            n => new Breakers.Source(n!["id"]!.GetValue<long>(), n["title"]!.ToString(), n["url"]!.ToString(), n["date"]!.ToString(), n["confidential"]!.GetValue<bool>()));
+        c.Evidence = new(all, sources, c.Fine, []);
+        long Id(string party) => c.Graph.Names.FirstOrDefault(p => p.Value == party).Key;
+        var got = new System.Text.Json.Nodes.JsonArray();
+        foreach (var ask in fixture["ask"]!.AsArray())
+        {
+            var paths = WhyNot.Ask(c, Id(ask![0]!.ToString()), Id(ask[1]!.ToString()));
+            got.Add(new System.Text.Json.Nodes.JsonArray(paths.Select(p => (System.Text.Json.Nodes.JsonNode)
+                $"{string.Join("-", p.Facts)}|{p.Confidence.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)}|{string.Join(" / ", p.Lines)}").ToArray()));
+        }
+        var ok = System.Text.Json.Nodes.JsonNode.DeepEquals(got, fixture["expect"]);
+        if (!ok)
+            Console.Error.WriteLine($"whynot {name}: got {got.ToJsonString()}");
+        results.Add(("Why not " + name, ok));
+    }
+    foreach (var (name, ok) in results)
+        Check(ok, name);
+
+    Fact F(string relation, string date) => new(0, 1, "A", "organization", relation, 2, "B", "organization", "", date, 1, "q", "found", "model");
+    Check(
+        Layers.All.Count == 6 && Ontology.Families.All(f => Layers.All.Count(l => l.Families.Contains(f)) == 1)
+            && Layers.Of("paid").Id == "money" && Layers.Of("awarded_contract_to").Id == "power" && Layers.Of("related_to").Id == "people"
+            && Layers.Of("knew_of").Id == "knowledge" && Layers.Of("located_in").Id == "place" && Layers.Of("works_for").Id == "work"
+            && Layers.Of("nonsense").Id == "work"
+            && Layers.Of([F("works_for", ""), F("paid", ""), F("paid", "")]).Id == "money" && Layers.Of([F("works_for", ""), F("paid", "")]).Id == "work"
+            && Layers.Width(0) == 1.2 && Layers.Width(0.5) == 2.4 && Layers.Width(1) == 3.6 && Layers.Width(2) == 3.6,
+        "Strings take the colour of their layer and the weight of their confidence"
+    );
+
+    var links = db.AllLinks(dock);
+    var facts = db.FactsByIds(links.SelectMany(l => l.Facts).Distinct().ToList()).ToDictionary(f => f.Id);
+    var ivo = db.Known("Ivo Lund")!.Id;
+    var shown = new LinkFilter().Apply(links, facts);
+    var weak = new LinkFilter(Weak: true).Apply(links, facts);
+    var money = new LinkFilter(Weak: true, Layer: "money").Apply(links, facts);
+    var party = new LinkFilter(Weak: true, Party: ivo).Apply(links, facts);
+    var years = new LinkFilter(Weak: true, From: 2021, To: 2021).Apply(links, facts);
+    var sure = new LinkFilter(Weak: true, Confidence: 0.8).Apply(links, facts);
+    var pattern = new LinkFilter(Weak: true, Pattern: "brainstorm").Apply(links, facts);
+    db.JudgeLink(shown[0].Id, "dismissed");
+    var after = new LinkFilter().Apply(db.AllLinks(dock), facts);
+    var dismissed = new LinkFilter(Dismissed: true).Apply(db.AllLinks(dock), facts);
+    db.JudgeLink(shown[0].Id, "new");
+    Check(
+        links.Count == 6 && shown.Count == 1 && weak.Count == 6 && money.Count == 3 && party.Count == 2 && years.Count == 4
+            && sure.Count == 5 && pattern.Count == 1 && after.Count == 0 && dismissed.Count == 1 && dismissed[0].Id == shown[0].Id,
+        "Filters show only the links an editor asks for"
+    );
+
+    var before = db.AllFacts().Count;
+    var sample = Sample.Load(db);
+    var sampleLinks = db.AllLinks(sample);
+    var sampleStories = db.Hypotheses(sample);
+    var sampleFacts = db.AllFacts().Count - before;
+    Sample.Remove(db);
+    var gone = !db.Cases().Any(x => x.Model == Sample.Model) && db.AllLinks(sample).Count == 0 && db.AllFacts().Count == before;
+    Check(
+        sampleFacts == 8 && sampleLinks.Count == 13
+            && sampleLinks[0].Title == "Northbrook Water Authority is in 6 record lines but barely in the reporting"
+            && sampleStories.Count == 1 && sampleStories[0].Links.Count == 13 && gone,
+        "The sample case shows its connections, and leaves nothing behind"
+    );
 }
 
 sealed class CheckFailed(string name) : Exception(name);

@@ -425,6 +425,8 @@ struct Combo: View {
     var fill = false
     var accessibleName: String
     var tooltip: String? = nil
+    /// Shown in the placeholder colour while nothing is chosen (WinUI PlaceholderText).
+    var placeholder: String? = nil
     var onSelect: (Int) -> Void
     @State private var open = false
     @State private var hover = false
@@ -435,8 +437,11 @@ struct Combo: View {
             Button { open.toggle() } label: {
                 HStack(spacing: 8) {
                     // Hugs the chosen item (at least minWidth wide); fills only when asked.
-                    Text(verbatim: selected >= 0 && selected < items.count ? items[selected] : "")
+                    Text(verbatim: selected >= 0 && selected < items.count ? items[selected] : placeholder ?? "")
                         .font(Fonts.ui(14)).lineLimit(1).winLine(14)
+                        .foregroundColor(selected >= 0 && selected < items.count || placeholder == nil
+                                         ? (enabled ? Th.c("components.comboBox.rest.fg") : Th.c("components.button.normal.disabled.fg"))
+                                         : Th.c("components.textBox.placeholder"))
                         .frame(minWidth: max(0, minWidth - 22 - 18), maxWidth: fill ? .infinity : maxWidth.map { max(0, $0 - 40) },
                                alignment: .leading)
                     Image(systemName: Icon.chevronDown.name).font(.system(size: 10))

@@ -1004,6 +1004,34 @@ Board vote 2021")`. `db.AddDoubts(dock, first.Key, doubts)` gives 2 and a second
   Lund`;
 - `AddSettle` again, and for `h:0`, gives 0.
 
+#### Layers, filters and why not
+
+After the hypotheses checks, on the same desk. One PASS line per fixture (`board.md` §5): `Why not
+harbor`.
+
+#### `Strings take the colour of their layer and the weight of their confidence`
+
+No desk. `F(relation)` = an undated fact `(A, organization, relation, B, organization)`.
+
+- `Layers.All` has 6, and every family of `Ontology.Families` is in exactly one layer;
+- `Layers.Of` gives `money` for `paid`, `power` for `awarded_contract_to`, `people` for
+  `related_to`, `knowledge` for `knew_of`, `place` for `located_in`, `work` for `works_for` and
+  for `nonsense`;
+- `Layers.Of([F(works_for), F(paid), F(paid)])` is `money`; `Layers.Of([F(works_for), F(paid)])`
+  is `work`;
+- `Layers.Width` gives 1.2 for 0, 2.4 for 0.5, 3.6 for 1 and 3.6 for 2.
+
+#### `Filters show only the links an editor asks for`
+
+`links = db.AllLinks(dock)`; `facts` their facts by id; `ivo` the party `Ivo Lund`. With
+`LinkFilter` applied to `links`: `shown` (no fields), `weak` (weak), and, each also with weak:
+`money` (layer `money`), `party` (party `ivo`), `years` (from 2021 to 2021), `sure` (confidence
+0.8), `pattern` (pattern `brainstorm`). Then the first of `shown` is dismissed; `after` (no fields)
+and `dismissed` (dismissed) on `db.AllLinks(dock)`; it is made new again.
+
+- `links` has 6, `shown` 1, `weak` 6, `money` 3, `party` 2, `years` 4, `sure` 5, `pattern` 1,
+  `after` 0, and `dismissed` 1, the link dismissed.
+
 #### `Connections among 100,000 facts are found in under 5 seconds`
 
 No desk. Facts made by a generator every port writes the same way: `x` an unsigned 64-bit number,

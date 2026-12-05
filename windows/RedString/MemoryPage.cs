@@ -44,7 +44,7 @@ public sealed partial class DeskWindow
             return PartyFile(party);
         memParty = 0;
         var tabs = new SelectorBar();
-        foreach (var (key, label) in new[] { ("search", "Search"), ("collections", "Collections"), ("safekeeping", "Safekeeping") })
+        foreach (var (key, label) in new[] { ("search", "Search"), ("collections", "Collections"), ("safekeeping", "Safekeeping"), ("packs", "Packs") })
         {
             var item = new SelectorBarItem { Text = label, Tag = key, IsSelected = memTab == key };
             tabs.Items.Add(item);
@@ -61,6 +61,7 @@ public sealed partial class DeskWindow
         {
             "collections" => CollectionsTab(),
             "safekeeping" => SafekeepingTab(),
+            "packs" => PacksTab(),
             _ => SearchTab(),
         };
         return Sheet(

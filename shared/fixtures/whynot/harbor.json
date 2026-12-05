@@ -1,0 +1,189 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Harbor Council",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 2,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "2021-03",
+      "source": 1,
+      "quote": "Harbor Council awarded_contract_to Gull Dredging.",
+      "status": "record"
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Bay Trust",
+      "subjectKind": "organization",
+      "relation": "owns",
+      "object": 2,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 2,
+      "quote": "Bay Trust owns Gull Dredging.",
+      "status": "found"
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Marta Quill",
+      "subjectKind": "person",
+      "relation": "board_member_of",
+      "object": 3,
+      "objectName": "Bay Trust",
+      "objectKind": "organization",
+      "date": "2018",
+      "source": 3,
+      "quote": "Marta Quill board_member_of Bay Trust.",
+      "status": "found"
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Marta Quill",
+      "subjectKind": "person",
+      "relation": "related_to",
+      "object": 5,
+      "objectName": "Ana Reyes",
+      "objectKind": "person",
+      "date": "",
+      "source": 3,
+      "quote": "Marta Quill related_to Ana Reyes.",
+      "status": "found"
+    },
+    {
+      "id": 5,
+      "subject": 5,
+      "subjectName": "Ana Reyes",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 2,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "2020",
+      "source": 4,
+      "quote": "Ana Reyes works_for Gull Dredging.",
+      "status": "found"
+    },
+    {
+      "id": 6,
+      "subject": 2,
+      "subjectName": "Gull Dredging",
+      "subjectKind": "organization",
+      "relation": "located_in",
+      "object": 6,
+      "objectName": "Port Ellis",
+      "objectKind": "place",
+      "date": "",
+      "source": 4,
+      "quote": "Gull Dredging located_in Port Ellis.",
+      "status": "found"
+    },
+    {
+      "id": 7,
+      "subject": 4,
+      "subjectName": "Marta Quill",
+      "subjectKind": "person",
+      "relation": "located_in",
+      "object": 6,
+      "objectName": "Port Ellis",
+      "objectKind": "place",
+      "date": "",
+      "source": 5,
+      "quote": "Marta Quill located_in Port Ellis.",
+      "status": "found"
+    },
+    {
+      "id": 8,
+      "subject": 4,
+      "subjectName": "Marta Quill",
+      "subjectKind": "person",
+      "relation": "member_of",
+      "object": 1,
+      "objectName": "Harbor Council",
+      "objectKind": "organization",
+      "date": "2017",
+      "source": 5,
+      "quote": "Marta Quill member_of Harbor Council.",
+      "status": "record"
+    }
+  ],
+  "case": [
+    1
+  ],
+  "fine": {},
+  "sources": [
+    {
+      "id": 1,
+      "title": "Council minutes",
+      "url": "https://council.example/minutes",
+      "date": "2021-04-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Company register",
+      "url": "https://register.example/bay-trust",
+      "date": "2019-06-01",
+      "confidential": false
+    },
+    {
+      "id": 3,
+      "title": "Tip from a source",
+      "url": "https://tips.example/1",
+      "date": "2022-01-01",
+      "confidential": true
+    },
+    {
+      "id": 4,
+      "title": "Dock talk",
+      "url": "https://news.example/opinion/dock",
+      "date": "2020-08-01",
+      "confidential": false
+    },
+    {
+      "id": 5,
+      "title": "Council roll",
+      "url": "https://council.example/roll",
+      "date": "2017-01-01",
+      "confidential": false
+    }
+  ],
+  "rulings": [],
+  "ask": [
+    [
+      "Gull Dredging",
+      "Marta Quill"
+    ],
+    [
+      "Harbor Council",
+      "Port Ellis"
+    ],
+    [
+      "Ana Reyes",
+      "Nobody"
+    ],
+    [
+      "Bay Trust",
+      "Bay Trust"
+    ]
+  ],
+  "expect": [
+    [
+      "1-8|0.852|All 2 sources are from council.example, so they may not be independent. / Nothing stops it: no pattern asks for this shape.",
+      "2-3|0.679|Marta Quill sits on the board of Bay Trust (2018) comes from a confidential source outside this case. / A breaker rules it out.",
+      "5-4|0.562|Dock talk is opinion, not reporting. / Marta Quill is family of Ana Reyes comes from a confidential source outside this case. / A breaker rules it out."
+    ],
+    [
+      "1-6|0.562|Dock talk is opinion, not reporting. / Nothing stops it: no pattern asks for this shape.",
+      "8-7|0.475|Every fact here comes from one source: Council roll. / Nothing stops it: no pattern asks for this shape."
+    ],
+    [],
+    []
+  ]
+}

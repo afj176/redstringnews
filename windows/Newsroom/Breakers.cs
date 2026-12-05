@@ -427,10 +427,21 @@ public static class Breakers
     {
         var kept = new List<Link>();
         foreach (var link in links)
+            if (Weigh(link, c, e) is { Veto: false } w && w.Link.Confidence >= 0.25)
+                kept.Add(w.Link);
+        return kept;
+    }
+
+    /// <summary>
+    /// One link weighed (breakers.md 4): the link with its strength, confidence and lines for and
+    /// against, and whether a breaker vetoed it; null when none of its facts is known.
+    /// </summary>
+    public static (Link Link, bool Veto)? Weigh(Link link, Patterns.Context c, Evidence e)
+    {
         {
             var facts = link.Facts.Select(id => e.ById.GetValueOrDefault(id)).OfType<Fact>().ToList();
             if (facts.Count == 0)
-                continue;
+                return null;
             var support = new List<string>();
             var against = new List<string>();
             var weakest = double.MaxValue;
@@ -495,17 +506,14 @@ public static class Breakers
             if (record != null)
                 against.Add(record);
             var confidence = Math.Round(1 / (1 + Math.Exp(-x)), 3);
-            if (veto || confidence < 0.25)
-                continue;
-            kept.Add(link with
+            return (link with
             {
                 Strength = Math.Round(Math.Min(1, link.Score), 3),
                 Confidence = confidence,
                 Score = Math.Round(link.Score * confidence, 3),
                 Support = string.Join("\n", support),
                 Against = string.Join("\n", against),
-            });
+            }, veto);
         }
-        return kept;
     }
 }

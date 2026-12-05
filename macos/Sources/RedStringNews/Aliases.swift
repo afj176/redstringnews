@@ -49,3 +49,4 @@ typealias TierPick = RedStringUI.TierPick
 typealias Tone = RedStringUI.Tone
 typealias Texts = RedStringUI.Texts
 typealias Fmt = RedStringUI.Fmt
+typealias LinkFilter = RedStringUI.LinkFilter

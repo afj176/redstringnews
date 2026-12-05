@@ -7,8 +7,27 @@ import SwiftUI
 /// Case view state kept for the session.
 @MainActor
 final class CaseViewState: ObservableObject {
-    /// Board, Dossier, Review, Connections: remembered across cases.
+    /// Board, Dossier, Review, Connections, Hypotheses: remembered across cases.
     var tab = 0
+    /// The Connections filter (board.md §2): kept for the session, reset when another case is shown.
+    var linkFilter = LinkFilter()
+    var linkFilterCase: Int64 = 0
+    /// Why not? (board.md §3): the two parties chosen and the answer, kept until another case is shown.
+    var whyCase: Int64 = 0
+    var whyA: Int64 = 0
+    var whyB: Int64 = 0
+    var whyPaths: [WhyPath]?
+
+    /// Resets the filter and the Why not? answer when another case is shown.
+    func show(_ caseId: Int64) {
+        guard linkFilterCase != caseId else { return }
+        linkFilter = LinkFilter()
+        linkFilterCase = caseId
+        whyCase = caseId
+        whyA = 0
+        whyB = 0
+        whyPaths = nil
+    }
     var copilotCase: Int64 = 0
     var copilotQuestion = ""
     var copilotAnswer = ""
@@ -176,7 +195,8 @@ struct CaseView: View {
                 }
             }
             SelectorBar(items: [(str("caseView.tab.board"), .pin), (str("caseView.tab.dossier"), .document),
-                                (str("caseView.tab.review"), .checklist), (str("caseView.tab.connections"), .link)],
+                                (str("caseView.tab.review"), .checklist), (str("caseView.tab.connections"), .link),
+                                (str("caseView.tab.hypotheses"), .lightbulb)],
                         selected: state.tab) { i in state.tab = i; app.draw() }
                 .padding(.leading, -10)
             Group {
@@ -188,7 +208,8 @@ struct CaseView: View {
                             switch state.tab {
                             case 1: DossierTab(file: c)
                             case 2: ReviewTab(file: c)
-                            default: ConnectionsTab(file: c)
+                            case 3: ConnectionsTab(file: c)
+                            default: HypothesesTab(file: c)
                             }
                         }
                         .padding(EdgeInsets(top: 4, leading: 0, bottom: 20, trailing: 14))

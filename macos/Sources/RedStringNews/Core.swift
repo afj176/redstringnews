@@ -166,7 +166,17 @@ final class Core {
 
     private func ui(_ l: NewsroomKit.Link) -> Link {
         Link(id: l.id, caseId: l.caseId, kind: l.kind, signature: l.signature, title: l.title, detail: l.detail, facts: l.facts,
-             score: l.score, status: l.status, created: l.created)
+             score: l.score, status: l.status, created: l.created, pattern: l.pattern, strength: l.strength, confidence: l.confidence,
+             support: l.support, against: l.against, reason: l.reason)
+    }
+
+    private func ui(_ l: NewsroomKit.Layers.Layer) -> LinkLayer { LinkLayer(id: l.id, name: l.name, string: l.string, text: l.text) }
+
+    private func ui(_ s: NewsroomKit.Stories.Step) -> SettleStep { SettleStep(link: s.link, question: s.question, tool: s.tool, argument: s.argument) }
+
+    private func kit(_ f: LinkFilter) -> NewsroomKit.LinkFilter {
+        NewsroomKit.LinkFilter(layer: f.layer, pattern: f.pattern, party: f.party, from: f.from, to: f.to, confidence: f.confidence,
+                               weak: f.weak, dismissed: f.dismissed)
     }
 
     private func ui(_ p: NewsroomKit.PartyRow) -> PartyRow { PartyRow(id: p.id, name: p.name, kind: p.kind, facts: p.facts, sources: p.sources) }
@@ -291,8 +301,9 @@ final class Core {
     func loadSample() throws -> Int64 { try write { try NewsroomKit.Sample.load($0) } }
     func removeSample() { quietly { try NewsroomKit.Sample.remove($0) } }
 
-    /// Chains whose two ends are both on the board, by card name (Windows Leads(caseId)).
-    func boardLeads(_ caseId: Int64) -> [(String, String)] {
+    /// Links the editor has not dismissed whose ends are both on the board, by card name, with the
+    /// colour of their layer and the weight of their confidence (Windows Leads(caseId); board.md §1).
+    func boardLeads(_ caseId: Int64) -> [BoardLead] {
         read([]) { desk in
             var onBoard: [Int64: String] = [:]
             let names = try desk.figures(caseId).map(\.name)
@@ -300,17 +311,34 @@ final class Core {
             for name in names {
                 if let actor = try desk.known(name), onBoard[actor.id] == nil { onBoard[actor.id] = name }
             }
-            var leads: [(String, String)] = []
-            for link in try desk.links(caseId) where link.kind == "chain" {
-                let parts = link.signature.split(separator: ":")
-                guard parts.count > 1 else { continue }
-                let ends = parts[1].split(separator: "-")
-                if ends.count == 2, let a = Int64(ends[0]), let b = Int64(ends[1]), let x = onBoard[a], let y = onBoard[b] {
-                    leads.append((x, y))
+            let links = try desk.links(caseId)
+            let facts = try factMap(desk, links)
+            var leads: [BoardLead] = []
+            for link in links {
+                let mine = link.facts.compactMap { facts[$0] }
+                var ends: [Int64] = []
+                for f in mine {
+                    for p in [f.subject, f.object] where onBoard[p] != nil && !ends.contains(p) { ends.append(p) }
                 }
+                guard ends.count >= 2, let a = onBoard[ends[0]], let b = onBoard[ends[ends.count - 1]] else { continue }
+                let layer = ui(NewsroomKit.Layers.of(mine))
+                leads.append(BoardLead(a: a, b: b, title: link.title, color: layer.color(), width: NewsroomKit.Layers.width(link.confidence),
+                                       accepted: link.status == "accepted"))
             }
             return leads
         }
+    }
+
+    /// The facts of some links by id (desk.FactsByIds of their distinct ids).
+    private func factMap(_ desk: NewsroomKit.Desk, _ links: [NewsroomKit.Link]) throws -> [Int64: NewsroomKit.Fact] {
+        var ids: [Int64] = []
+        var seen = Set<Int64>()
+        for l in links {
+            for id in l.facts where seen.insert(id).inserted { ids.append(id) }
+        }
+        var facts: [Int64: NewsroomKit.Fact] = [:]
+        for f in try desk.factsByIds(ids) { facts[f.id] = f }
+        return facts
     }
 
     // MARK: investigations
@@ -652,10 +680,118 @@ final class Core {
         }
     }
     func caseFacts(_ caseId: Int64) -> [Fact] { read([]) { try $0.factsFrom(try $0.caseSources(caseId)).map(ui) } }
-    func judgeLink(_ id: Int64, _ status: String) { quietly { try $0.judgeLink(id, status) } }
+    /// desk.JudgeLink(id, status, reason): a dismissal carries the editor's reason key.
+    func judgeLink(_ id: Int64, _ status: String, reason: String = "") { quietly { try $0.judgeLink(id, status, reason) } }
     func dropFollowUp(_ id: Int64) { quietly { try $0.dropFollowUp(id) } }
-    func addFollowUp(_ caseId: Int64, question: String, tool: String, argument: String) {
-        quietly { try $0.addFollowUp(caseId, 0, question, tool, argument) }
+    func addFollowUp(_ caseId: Int64, link: Int64 = 0, question: String, tool: String, argument: String) {
+        quietly { try $0.addFollowUp(caseId, link, question, tool, argument) }
+    }
+
+    // MARK: the board's views (board.md; Views.swift)
+
+    /// The layers strings are drawn in, in design/layers.json order.
+    var layers: [LinkLayer] { NewsroomKit.Layers.all.map(ui) }
+
+    /// The Connections tab's links (Connections.cs): desk.AllLinks with their facts, those
+    /// `filter.Apply` keeps, and per link its layer (Layers.Of) and Stories.Settle steps.
+    func linkBoard(_ caseId: Int64, _ filter: LinkFilter) -> LinkBoard {
+        read(LinkBoard()) { desk in
+            let all = try desk.allLinks(caseId)
+            let facts = try factMap(desk, all)
+            let shown = kit(filter).apply(all, facts)
+            var layers: [Int64: LinkLayer] = [:]
+            var settle: [Int64: [SettleStep]] = [:]
+            for l in all {
+                let mine = l.facts.compactMap { facts[$0] }
+                layers[l.id] = ui(NewsroomKit.Layers.of(mine))
+                settle[l.id] = NewsroomKit.Stories.settle(l, mine).map(ui)
+            }
+            var shownFacts: [Int64: Fact] = [:]
+            for (id, f) in facts { shownFacts[id] = ui(f) }
+            return LinkBoard(all: all.map(ui), shown: shown.map(ui), facts: shownFacts, layers: layers, settle: settle)
+        }
+    }
+
+    /// desk.FactsByIds.
+    func facts(_ ids: [Int64]) -> [Fact] { read([]) { try $0.factsByIds(ids).map(ui) } }
+
+    /// desk.WhyNotConnected(case, a, b): the nearest chains between two parties and what stopped each.
+    func whyNot(_ caseId: Int64, _ a: Int64, _ b: Int64) throws -> [WhyPath] {
+        try write { try $0.whyNotConnected(caseId, a, b).map { WhyPath(facts: $0.facts, confidence: $0.confidence, lines: $0.lines) } }
+    }
+
+    /// Breakers.Reasons in order: the editor's reasons for dismissing a link.
+    var dismissReasons: [(key: String, text: String)] { NewsroomKit.Breakers.reasonList }
+    /// The text of a dismissal reason key, or nil when it is not a known one.
+    func dismissReason(_ key: String) -> String? { NewsroomKit.Breakers.reason(key) }
+
+    // MARK: hypotheses (stories.md)
+
+    /// desk.Hypotheses(case), each with its brief (Stories.Brief with its sources' titles) and
+    /// whether it is watched and doubted.
+    func hypotheses(_ caseId: Int64) -> [Hypothesis] {
+        read([]) { desk in
+            try desk.hypotheses(caseId).map { h in
+                var titles: [Int64: String] = [:]
+                for f in h.timeline where titles[f.source] == nil {
+                    titles[f.source] = try desk.articleById(f.source)?.title ?? str("cases.missingSource.title")
+                }
+                return Hypothesis(
+                    key: h.key, account: h.account, score: h.score, scoreText: NewsroomKit.WhyNot.fixed3(h.score),
+                    cast: h.cast.map { Hypothesis.Member(party: $0.party, name: $0.name, kind: $0.kind, links: $0.links) },
+                    links: h.links.count, timeline: h.timeline.map(ui),
+                    money: h.money, motive: h.motive, means: h.means, opportunity: h.opportunity, innocent: h.innocent, rival: h.rival,
+                    matrix: h.matrix.map { Hypothesis.Row(fact: $0.fact, guilty: $0.guilty, innocent: $0.innocent, rival: $0.rival) },
+                    settle: h.settle.map(ui), brief: NewsroomKit.Stories.brief(h, titles),
+                    watched: try desk.watched(caseId, h.key), doubted: try desk.doubted(caseId, h.key))
+            }
+        }
+    }
+    /// WatchHypothesis / UnwatchHypothesis.
+    func watchHypothesis(_ caseId: Int64, _ key: String, _ on: Bool) {
+        quietly { desk in
+            if on { try desk.watchHypothesis(caseId, key) } else { try desk.unwatchHypothesis(caseId, key) }
+        }
+    }
+    /// desk.AddSettle(case, key) → follow-ups added.
+    func addSettle(_ caseId: Int64, _ key: String) throws -> Int { try write { try $0.addSettle(caseId, key) } }
+    /// desk.Doubt(case, models) → follow-ups added. The caller has made the model ready.
+    func doubt(_ caseId: Int64) async throws -> Int {
+        let desk = try needDesk()
+        return try await desk.doubt(caseId, engine)
+    }
+
+    // MARK: packs (packs.md; board.md §4)
+
+    /// desk.AllPacks: the packs that come with the app, then those imported.
+    func packs() -> [PackInfo] {
+        let builtin = Set(NewsroomKit.Packs.builtin.map(\.id))
+        return read([]) {
+            try $0.allPacks().map { p in
+                PackInfo(id: p.id, name: p.name, version: p.version, author: p.author, about: p.about,
+                         patterns: p.sets.reduce(0) { $0 + $1.patterns.count }, breakers: p.breakers.count, lenses: p.lenses.count,
+                         domains: p.domains.count, builtin: builtin.contains(p.id))
+            }
+        }
+    }
+    /// desk.ImportPack(folder) → the pack's name.
+    func importPack(_ folder: String) throws -> String { try write { try $0.importPack(folder).name } }
+    func removePack(_ id: String) throws { try write { try $0.removePack(id) } }
+    /// desk.ExportPack (the named patterns) or desk.ExportHarvest into `folder` → the pack's name.
+    func exportPack(harvest: Bool, folder: String, id: String, name: String, author: String, about: String) throws -> String {
+        try write { desk in
+            if harvest { return try desk.exportHarvest(folder, id, name, author, about).name }
+            return try desk.exportPack(folder, id, name, author, about).name
+        }
+    }
+    /// desk.NamedPatterns and desk.LearnedPatterns, each by id and why.
+    func learnedShapes() -> (named: [LearnedShape], learned: [LearnedShape]) {
+        func shape(_ p: NewsroomKit.JSONValue) -> LearnedShape { LearnedShape(id: p["id"]?.text ?? "", why: p["why"]?.text ?? "") }
+        return (read([]) { try $0.namedPatterns().map(shape) }, read([]) { try $0.learnedPatterns().map(shape) })
+    }
+    /// desk.HarvestLibrary.
+    func harvestLibrary() -> [SchemeInfo] {
+        read([]) { try $0.harvestLibrary().map { SchemeInfo(id: $0.id, name: $0.first.name, summary: $0.first.summary, count: $0.count, flags: $0.flags) } }
     }
 
     // MARK: pictures and exhibits

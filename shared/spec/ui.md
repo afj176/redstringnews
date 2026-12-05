@@ -154,6 +154,10 @@ named as below (draw them to match the Segoe shapes; fall back to the Adwaita ic
 | U+E734 | FavoriteStar | star outline | Models tab "Recommended" | `star` | `starred-symbolic` (outline: `non-starred-symbolic`) |
 | U+E73A | CheckboxComposite | checked box | Memory tray "{n} chosen" | `checkmark.square` | `checkbox-checked-symbolic` |
 | U+E73E | CheckMark | tick | Worth pursuing; source says this; This is the right…; Checked; Use it; On this PC | `checkmark` | `object-select-symbolic` |
+| U+E82F | Lightbulb | light bulb | Case tab "Hypotheses"; no hypotheses empty | `lightbulb` | `rsn-lightbulb-symbolic` |
+| U+E897 | Help | question mark | Why not? "Ask" | `questionmark` | `rsn-help-symbolic` (fallback `help-about-symbolic`) |
+| U+E9CE | Unknown | question mark in a circle | Ask the sceptic | `questionmark.circle` | `rsn-unknown-symbolic` |
+| U+E7A7 | Undo | curved arrow back | Restore a dismissed connection | `arrow.uturn.backward` | `edit-undo-symbolic` |
 | U+E74D | Delete | trash can | Remove feed; Remove follow-up; Remove picture; Remove from board; Delete collection; Forget source; Delete download… | `trash` | `user-trash-symbolic` |
 | U+E74E | Save | floppy disk | Keep a copy now; export Save | `square.and.arrow.down` | `document-save-symbolic` |
 | U+E768 | Play | play triangle | Run follow-ups; Load model; Try it Run | `play` | `media-playback-start-symbolic` |
@@ -668,7 +672,7 @@ If a party is open (and still exists) the page is the **party file** (8.9). Othe
 - Sheet: PageTitle `Memory`, subtitle `Everything the newsroom has kept: sources, passages, facts and
   the parties in them. Search it, read it, and take out what you need, always with its citations.`,
   action Act **Bring in files** (primary, U+E8B5) → 8.14.
-- Tabs (no icons): **Search**, **Collections**, **Safekeeping**. Changing tab redraws.
+- Tabs (no icons): **Search**, **Collections**, **Safekeeping**, **Packs** (8.14). Changing tab redraws.
 - Body by tab.
 
 ### 8.1 Search tab layout
@@ -1060,6 +1064,39 @@ whose RMS (every 32nd sample) is below 120, send each to the model with mime `au
 `[mm:ss] ` from the piece's start. Progress: `Converting the recording`, `Transcribing {i} of {n}`.
 Errors: see en.json `readers.*`.
 
+### 8.14 Packs tab
+
+What the connection finder knows (`board.md` §4). Column(18):
+
+1. Split of Text 13.5 soft (`Packs teach the connection finder the shapes of wrongdoing in one field.
+   Every pack is data only: patterns, breakers and the questions to ask. Import one a colleague
+   shares, or share what this newsroom has learned.`) and Act **Import a pack…** (primary, U+E8B5) →
+   folder picker → `desk.ImportPack(folder)` → toast **Pack imported** / `{name} now runs on every
+   case.`; a refused pack → error toast **That pack was refused** / the message; redraw.
+2. Column(10): SectionTitle `Packs` + Count; per pack of `AllPacks()` a Card(14) Split of Column(3)
+   [Head(name, 16); Label 11.5 muted `{id} · version {version} · {author}`; Text 13 soft about, max 3
+   lines; Label 11.5 blue `{n} pattern(s) · {n} breaker(s) · {n} lens/lenses · {n} domain(s)`
+   (patterns = all patterns of its sets)] and, for a built-in pack, green Chip `Comes with the app`;
+   otherwise IconButton U+E74D `Remove {name}` → `RemovePack(id)`; redraw.
+3. Column(10): SectionTitle `Learned by this newsroom` + Count(named + learned); Text 13 muted
+   (`Shapes taken from connections your editors accepted, and shapes they named. They run on every
+   case.`); per named pattern then learned pattern a Card(12) of Column(2) [Text 13.5 its `why`, max 2
+   lines; Label 11 muted its `id`]; none → Text 13 muted `Nothing yet. Accept a connection on a case
+   and its shape is learned.`; Act **Export as a pack…** (U+EDE1, enabled when there are named
+   patterns) → export dialog (named).
+4. Column(10): SectionTitle `Harvested schemes` + Count; Text 13 muted (`Schemes read from the public
+   record of enforcement: how others were caught, and what gave them away.`); per scheme of
+   `HarvestLibrary()` a Card(12) of Column(3) [Head(first template's name, 15); Text 13 soft its
+   summary, max 3 lines; Label 11.5 amber `{n} case(s) · {first 4 flags joined by ", "}`]; none → Text
+   13 muted `None yet. Harvesting reads enforcement press releases as they reach the wire.`; Act
+   **Export as a pack…** (enabled when there are schemes) → export dialog (harvest).
+
+**Export dialog** `Export as a pack`, primary **Choose a folder…**, close **Cancel**: Column(12) of
+text boxes `Pack id (lower case, words joined by -)` (`our-patterns`, or `harvested`), `Name` (`Our
+named patterns`, or `Harvested schemes`), `Author`, `About`. Then a folder picker; the pack is
+written to `<folder>/<id>` by `ExportPack` or `ExportHarvest` → toast **Pack written** / `{name} is in
+{path}.`; a refusal → error toast **The pack could not be written** / the message.
+
 ---
 
 ## 9. Case files
@@ -1103,7 +1140,7 @@ Grid, padding `[24, 18, 24, 18]`, row gap 12: header · tabs · body (fills).
     Markdown` (9.10); if status is not Review: Act **Reopen** → `desk.Transition(id, "Review")`;
     OpenCase.
 - **Tabs** (selector bar, margin left −10, icons): **Board** (U+E718), **Dossier** (U+E8A5), **Review**
-  (U+E9D5), **Connections** (U+E71B). The chosen tab is remembered across cases for the session.
+  (U+E9D5), **Connections** (U+E71B), **Hypotheses** (U+E82F). The chosen tab is remembered across cases for the session.
 - **Body**: Board fills; other tabs are in a vertical scroller with padding `[0, 4, 14, 20]` (this is
   the page scroll that is preserved across redraws).
 
@@ -1183,7 +1220,7 @@ Papers (colours are in tokens `color.paper`):
 ### 9.4 Board: interaction
 
 - **Hover** a node (pointer enters) or **focus** it: every string touching it becomes "hot" (main
-  `#FF4A3D` fully opaque; dashed leads `#FFC14D`), every other string dims to opacity 0.16. Leaving
+  `#FF4A3D` fully opaque; leads their layer colour fully opaque and 1 wider), every other string dims to opacity 0.16. Leaving
   restores all strings.
 - **Drag** a node (mouse or touch, translate only): on start, bring it above other papers (z-order
   increments from 10) and set opacity 0.94; while moving, X is clamped to [4, 1210 − width − 4] and Y
@@ -1216,14 +1253,19 @@ put(node, lane, height): x = lanes[lane] + FNV1a(id) mod 13; y = floor[lane]; fl
 - Ties: claim → its source; exhibit → its source; each person/subject → every claim whose `text + " " +
   quote` contains the name (case-insensitive); if none, → the first cited source whose `title + " " +
   body` contains the name.
-- **Leads** (dashed): for each "chain" connection whose two ends are both on the board (matched via
-  `desk.Known(name)` actor ids and `Desk.NameKey`), one dashed amber string between the two subjects,
-  no duplicates either direction, never to itself.
+- **Leads** (`board.md` §1): the subjects on the board are the figures and named people, each by
+  `desk.Known(name)` actor id (the first name for an id). For each link of `desk.Links(case)` (not
+  dismissed, in that order): its facts' subjects and objects, in order, that are on the board, each
+  once; with at least two, one lead from the first to the last (matched to papers by
+  `Desk.NameKey`), no duplicates either direction, never to itself. Its colour is its layer's string
+  colour (`Layers.Of(facts)`), its width `Layers.Width(confidence)`; dashed unless the link is
+  accepted.
 - Each string = three quadratic Bézier curves from pin A to pin B with control point at the midpoint
   shifted down by `sag = clamp(0.1 × distance, 10, 46)`:
   shadow black alpha 120, width 4.2, offset (+2, +5); main `#C8302A` alpha 215, width 2.6; fiber
-  `#EE857C` alpha 150, width 1.1, offset (−0.4, −0.9). Round caps. Leads: main `#E8A33A` alpha 230,
-  width 2, dashes 8 on / 6 off, round dash caps; shadow width 3 dashed 12/9; no fiber.
+  `#EE857C` alpha 150, width 1.1, offset (−0.4, −0.9). Round caps. Leads: main the layer colour at alpha 230,
+  width the lead's width; shadow width + 1; no fiber; unless accepted, main and shadow dashed 4 on / 3
+  off (in units of the stroke width), round dash caps.
 - Z-order: papers (bottom) < all strings < all pin heads (top).
 - Pin centre = (X + width / 2, Y + 9). **Pin head**: 18×18 circle filled with a radial gradient,
   centre and origin at (36%, 30%) of the box, radius 75%: white at 0, the pin colour at 0.38, the pin
@@ -1402,29 +1444,80 @@ claims)`; redraw; toast **Revisions saved** / `Review the updated claims before 
 Column(18):
 1. Split of Column(4) [Text 13.5 muted (connections.intro); Label 12 soft `{facts} facts from this
    case's {sources} sources · {total} facts on file in the newsroom`] and Row(8):
-   - Job `Find connections` (no links yet; primary) or `Look again` (U+E71B) → model required →
-     `Investigator.Connect(case, model, Report, ct)` → report `No new connections.` or `{n} new possible
-     connections.`; redraw.
+   - Job `Find connections` (no links at all yet; primary; U+E71B) or `Look again` (U+E71B) → model
+     required → `Investigator.Connect(case, model, Report, ct)` → report `No new connections.` or `{n}
+     new possible connections.`; redraw.
    - Job `Run {n} follow-up` / `Run {n} follow-ups` (U+E768; primary when links exist; disabled when
      no open follow-ups) → `Investigator.FollowUp(...)` → report `Follow-ups done. No new connections.`
      or `Follow-ups done. {n} new possible connections.`; redraw.
 2. No links and no facts: Empty(U+E71B, `No connections looked for yet`, `Find connections reads this
    case's sources for facts, checks them against everything on file, and lists what ties together.`,
    [the Find button]).
-3. For each kind with links, Column(10): SectionTitle(title) + Count; Text(explain, 13, muted); link
-   cards. Kinds in order: chain `Possible links` (red), timing `Order of events` (amber), elsewhere
-   `Also on file` (blue), similar `Similar findings` (green).
-4. Follow-ups panel.
-5. Facts panel (if any facts).
+3. When the case has any link (`AllLinks`): the **filter bar** (below). The links shown are
+   `filter.Apply(AllLinks(case), their facts)`.
+4. For each kind with shown links, Column(10): SectionTitle(title) + Count; Text(explain, 13, muted);
+   link cards. Kinds in order: chain `Possible links` (red) `Chains of sourced facts that tie two
+   subjects together through others.`; timing `Order of events` (amber) `Money then a favor, a warning
+   then a denial, a job then oversight.`; elsewhere `Also on file` (blue) `Subjects of this case that
+   turn up in other cases and other reporting.`; similar `Similar findings` (green) `Facts elsewhere in
+   the newsroom that say nearly the same thing.`; brainstorm `Ideas the facts bear out` (green)
+   `Imagined by the model, then found on the record. Check them like any other lead.`; any other kind
+   `Other leads` (soft) `Found by patterns from packs and from what the newsroom learned.`
+5. When the case has any link: the **Why not?** panel (below).
+6. Follow-ups panel.
+7. Facts panel (if any facts).
 
-**Link card**: Spine(kind colour) of an Expander (expanded when accepted; accessible name = title):
-header Column(4) [Text(title, 15) max 2; Label 11.5 in the kind colour `{n} sourced facts · strength
-{strong|moderate|weak}` (score ≥ 1 strong, ≥ 0.5 moderate, else weak)]; content Column(10): body
-Column(6) [first detail line (Text 13 muted) unless it contains `[fact `; per fact: Split of Column(2)
-(Text(sentence, 14), Text `“{quote}”` 13 soft selectable, Label 11.5 muted `{source title} · {domain}`
-+ ` · official record` for records) and IconButton U+E8A7 `Open source`]; Row(6): Act `Worth pursuing`
-or `Worth pursuing ✓` (primary when accepted, U+E73E) toggles `desk.JudgeLink(id, accepted|new)`; Act
-**Dismiss** (U+E711) → `desk.JudgeLink(id, "dismissed")`; each redraws.
+**Filter bar** (`board.md` §2). The filter is kept for the session and reset when another case is
+shown; every change redraws. Column(8): Flow(8) of
+- combo `Layer` (min width 150): `All layers`, then each layer's name → layer id;
+- combo `Pattern` (150): `All patterns`, then the distinct non-empty patterns of the case's links,
+  ordinal order;
+- combo `Party` (150): `Anyone`, then every party of the links' facts (subjects and non-zero objects,
+  each id once, by name ordinal);
+- text boxes `From year` and `To year` (width 92, placeholder = name), applied on Enter or losing
+  focus: a whole number 1700–2100, else empty;
+- combo `Confidence` (140): `Any confidence` 0, `At least 50%` 0.5, `At least 65%` 0.65, `At least
+  80%` 0.8;
+- checkboxes `Show weak leads`, `Show dismissed`;
+
+then Label 11.5 muted `Showing all {total} connections`, or `Showing {shown} of {total} connections ·
+{hidden} hidden by the filters`.
+
+**Link card**: the link's facts (its ids found, in order), `layer = Layers.Of(facts)`, tone = the
+layer's string colour; a dismissed link uses muted text and an `edge` spine. Spine(tone) of an
+Expander (expanded when accepted; accessible name = title):
+- header Column(4) [Text(title, 15) max 2; Flow(6) of Chip(layer name, tone) and Label 11.5 in the
+  tone: `{n} sourced fact(s) · strength {strong|moderate|weak} · {round(confidence × 100)}% confidence`
+  (score ≥ 1 strong, ≥ 0.5 moderate, else weak), or for a dismissed link `{n} sourced fact(s) ·
+  Dismissed` + `: {reason text, lower case}` when its reason is a known one];
+- content Column(14):
+  1. body Column(6) [first detail line (Text 13 muted) unless empty or it contains `[fact `; per
+     fact: Split of Column(2) (Text(sentence, 14), Text `“{quote}”` 13 soft selectable, Label 11.5
+     muted `{source title} · {domain}` + ` · official record` for records) and IconButton U+E8A7
+     `Open source`];
+  2. two equal columns (gap 16): Label `FOR` green 11.5 and each support line (the text after the
+     tab, `· ` before it, Text 13 soft), or Text 13 muted `Nothing on record speaks for it beyond the
+     facts.`; Label `AGAINST` red and each against line likewise, or `Nothing on record argues against
+     it yet.`;
+  3. Column(6): Label `WHAT WOULD SETTLE IT` amber 11.5; per step of `Stories.Settle(link, facts)` a
+     Split of Column(2) [Text(question, 13.5); Label 11 muted `{tool} · {argument}`] and Act **Add as
+     follow-up** (U+E710) → `AddFollowUp(case, link, question, tool, argument)`; redraw. When the
+     case already has a follow-up with that tool and question: Act `Added` (U+E73E), disabled. No
+     steps → Text 13 muted `No step is known for this kind of connection yet.`;
+  4. Row(6): for a dismissed link Act **Restore** (U+E7A7) → `JudgeLink(id, "new")`; otherwise Act
+     `Worth pursuing` or `Worth pursuing ✓` (primary when accepted, U+E73E) toggles `JudgeLink(id,
+     accepted|new)`, and a drop-down button **Dismiss** (U+E711; accessible name `Dismiss, with a
+     reason`) whose menu lists `Breakers.Reasons` texts in order → `JudgeLink(id, "dismissed",
+     key)`; each redraws.
+
+**Why not?** panel (`board.md` §3) Column(10): SectionTitle `Why not?`; Text 13 muted `Pick two
+parties to see the nearest chains of facts between them, and what kept each one off the list.`;
+Flow(8) of combos `First party` and `Second party` (min width 220; the parties of the links' facts and
+the case's facts, each id once, by name ordinal) and Act **Ask** (U+E897): both chosen →
+`WhyNotConnected(case, a, b)`; redraw. The choice and answer are kept until another case is shown.
+Answer: none → Text 13.5 soft `No chain of four facts or fewer joins them on file.`; else per path a
+Card(12) of Column(6): Label 11.5 amber `{n} fact(s) · {round(confidence × 100)}% confidence`; each
+fact's sentence (Text 14); each line `· {line}` (Text 13, the last soft, the others muted).
 
 **Follow-ups panel** Column(10): SectionTitle `Follow-ups` + Count(open); Text 13 muted (connections.
 followUps.body); per follow-up Card(12) Split of Column(3) [Text(question, 14; ink if open else muted);
@@ -1440,7 +1533,7 @@ companies, filings, offshore, sanctions, nonprofits, rules, government, document
 profile, domain, place, papers.
 
 **Facts panel** Expander (collapsed): header Column(2) [Text `Facts on file for this case` 15; Label
-11.5 muted `{n} sourced facts · rejecting one removes it from every connection`]; content Column(6) of
+11.5 muted `{n} sourced fact(s) · rejecting one removes it from every connection`]; content Column(6) of
 up to 80 facts (dated first, by date): Card(10) Split of Column(2) [Text(sentence, 13.5); Text
 `“{quote}”` 12.5 soft max 3; Label 11 `{domain} · checked|record|read by model` (green/blue/muted)] and
 Row(4) of IconButtons U+E73E `The source says this` (`JudgeFact(true)`), U+E711 `The source does not
@@ -1473,6 +1566,45 @@ Ruling: {state}
 - {name}: {credit, license, origin, page — non-empty, joined ", "}[ (identity not confirmed)]
 ```
 Then toast **Exported** / `{file name}`.
+
+
+### 9.14 Hypotheses tab
+
+`stories.md`; `hypotheses = desk.Hypotheses(case)`. Column(18):
+
+1. Split of Text 13.5 muted (`Connections that share parties and fit in time, told as one account and
+   argued both ways. A hypothesis is a question to settle, never a finding.`) and Job **Ask the
+   sceptic** (U+E9CE; enabled when some hypothesis is not yet doubted) → `models.Ready(model)`,
+   `desk.Doubt(case, models)` → report `The sceptic had nothing new to check.` or `{n} doubt(s) about
+   the hypotheses to check.`; redraw.
+2. None: Empty(U+E82F, `No hypotheses yet`, `A hypothesis needs at least two connections that share a
+   party. Find connections first, then come back.`, [Act **Open connections** → Connections tab]).
+3. Per hypothesis (n from 1) a Spine(amber) of Column(16):
+   - Split of Column(8) [Flow(6) of Chips `Hypothesis {nn}` amber, `score {score:0.000}`, `{links}
+     connections`, `Watched` green when watched, `Sceptic asked` blue when doubted; Head(account, 18)
+     selectable] and Row(6) [Act `Watch` or `Watching ✓` (primary when watched, U+E7B3) toggles
+     `WatchHypothesis`/`UnwatchHypothesis`; Act **Add these steps** (U+E710) → `AddSettle(case, key)`
+     → report `Those steps are already follow-ups.` or `{n} follow-up(s) added.`; redraw — shown as
+     `Steps added` (U+E73E), disabled, when every settle step is already a follow-up (same tool and
+     question), and disabled with no steps].
+   - Column(6): Label `CAST` muted 11.5; Flow(6) of Chips `{name} · {kind} · {links}`, the first two
+     red, the rest soft.
+   - Column(6): Label `TIMELINE` muted 11.5; per fact Column(1) [Text(sentence, 13.5); Label 11 muted `{date or
+     undated} · {source domain}`].
+   - Four equal columns (gap 8), each a Card(10) of Column(3): Label 11 `MONEY`, `MOTIVE`, `MEANS`,
+     `OPPORTUNITY` (amber when any, else muted) and each fact's sentence (Text 12.5 soft), or Text 12.5
+     muted `The facts do not show it.`
+   - Label `THE INNOCENT ACCOUNT` green 11.5 and each innocent line `· {line}` (Text 13 soft), or Text
+     13 muted `No breaker found an innocent account on record yet.`
+   - Label `SOMEONE ELSE GAINED` blue and each rival line, or `No one else is on record as gaining.`
+   - Column(6): Label `EVIDENCE AGAINST EACH ACCOUNT` muted; the matrix: a grid of four columns (fact,
+     then 92 each; gaps 12 and 6) headed Label 11 muted `Fact`, `Guilty`, `Innocent`, `Someone else`;
+     per row the fact's sentence (Text 12.5 soft, max 2 lines) and three Chips with the cell's word
+     (`for` green, `against` red, `neutral` muted).
+   - Column(6): Label `WHAT WOULD SETTLE IT` amber; per step Column(2) [Text(question, 13.5); Label 11
+     muted `{tool} · {argument}`], or Text 13 muted `No step is known for these connections yet.`
+   - Expander (collapsed) header Text `Brief for the drafting desk` 14, content `Stories.Brief(h, the
+     titles of its sources)` as Text 12.5 soft selectable.
 
 ---
 

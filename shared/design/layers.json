@@ -1,0 +1,82 @@
+{
+ "note": "The layers strings are drawn in (connections.md 10, board.md 1): each relation family belongs to one layer; a link's layer is that of most of its facts. string is the board colour, text the palette token for labels.",
+ "layers": [
+  {
+   "id": "power",
+   "name": "Power",
+   "string": "#C8302A",
+   "text": "red",
+   "families": [
+    "office",
+    "governance",
+    "regulation",
+    "politics",
+    "favor",
+    "influence"
+   ]
+  },
+  {
+   "id": "money",
+   "name": "Money",
+   "string": "#E8A33A",
+   "text": "amber",
+   "families": [
+    "money"
+   ]
+  },
+  {
+   "id": "people",
+   "name": "People and kin",
+   "string": "#5B8FD6",
+   "text": "blue",
+   "families": [
+    "identity",
+    "kinship",
+    "social",
+    "education"
+   ]
+  },
+  {
+   "id": "knowledge",
+   "name": "Knowledge",
+   "string": "#3E9E6A",
+   "text": "green",
+   "families": [
+    "knowledge",
+    "statement",
+    "scrutiny",
+    "concealment",
+    "response"
+   ]
+  },
+  {
+   "id": "place",
+   "name": "Places and contact",
+   "string": "#8A6BBE",
+   "text": "soft",
+   "families": [
+    "place",
+    "movement",
+    "contact"
+   ]
+  },
+  {
+   "id": "work",
+   "name": "Work and ownership",
+   "string": "#B8AE9C",
+   "text": "muted",
+   "families": [
+    "employment",
+    "membership",
+    "ownership",
+    "production",
+    "dependence",
+    "coordination",
+    "opposition",
+    "harm",
+    "topic",
+    "other"
+   ]
+  }
+ ]
+}

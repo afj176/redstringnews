@@ -373,6 +373,11 @@ extension Desk {
         try !read("SELECT 1 FROM hypotheses WHERE case_id=$p0 AND key=$p1 AND doubted=1", caseId, key) { _ in 1 }.isEmpty
     }
 
+    /// Whether an editor watches a hypothesis.
+    public func watched(_ caseId: Int64, _ key: String) throws -> Bool {
+        try !read("SELECT 1 FROM hypotheses WHERE case_id=$p0 AND key=$p1 AND watched=1", caseId, key) { _ in 1 }.isEmpty
+    }
+
     /// Asks the sceptic about the case's hypotheses not yet doubted, at most 3 (stories.md 4). Returns follow-ups added.
     @discardableResult
     public func doubt(_ caseId: Int64, _ models: any ChatModel) async throws -> Int {

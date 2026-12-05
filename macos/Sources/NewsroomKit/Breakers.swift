@@ -165,6 +165,22 @@ public enum Breakers {
     /// The text of a dismissal reason key, or nil when it is not one.
     public static func reason(_ key: String) -> String? { reasons[Units(key)] }
 
+    /// The dismissal reasons in file order (`Breakers.Reasons` as Windows enumerates it), for the Dismiss menu.
+    public static let reasonList: [(key: String, text: String)] = {
+        var list: [(key: String, text: String)] = []
+        for file in (try? Shared.json("breakers/index.json"))?["files"]?.array ?? [] {
+            for r in (try? Shared.json("breakers/" + file.text))?["reasons"]?.array ?? [] {
+                let key = r["key"]?.text ?? ""
+                if let i = list.firstIndex(where: { DotnetText.ordinalEquals($0.key, key) }) {
+                    list[i].text = r["text"]?.text ?? ""
+                } else {
+                    list.append((key, r["text"]?.text ?? ""))
+                }
+            }
+        }
+        return list
+    }()
+
     /// Reads shared/breakers. Throws `invalidData` for a breaker id no code runs.
     static func load() throws -> (all: [Breaker], reasons: [Units: String]) {
         var all: [Breaker] = []
@@ -499,8 +515,17 @@ public enum Breakers {
     public static func judge(_ links: [Link], _ c: Patterns.Context, _ e: Evidence) -> [Link] {
         var kept: [Link] = []
         for link in links {
+            if let w = weigh(link, c, e), !w.veto, w.link.confidence >= 0.25 { kept.append(w.link) }
+        }
+        return kept
+    }
+
+    /// One link weighed (breakers.md 4): the link with its strength, confidence and lines for and
+    /// against, and whether a breaker vetoed it; nil when none of its facts is known.
+    public static func weigh(_ link: Link, _ c: Patterns.Context, _ e: Evidence) -> (link: Link, veto: Bool)? {
+        do {
             let facts = link.facts.compactMap { e.byId[$0] }
-            if facts.isEmpty { continue }
+            if facts.isEmpty { return nil }
             var support: [String] = []
             var against: [String] = []
             var weakest = Double.greatestFiniteMagnitude
@@ -555,15 +580,13 @@ public enum Breakers {
             }
             if let record { against.append(record) }
             let confidence = roundNet(1 / (1 + Foundation.exp(-x)), 3)
-            if veto || confidence < 0.25 { continue }
             var l = link
             l.strength = roundNet(Swift.min(1, link.score), 3)
             l.confidence = confidence
             l.score = roundNet(link.score * confidence, 3)
             l.support = support.joined(separator: "\n")
             l.against = against.joined(separator: "\n")
-            kept.append(l)
+            return (l, veto)
         }
-        return kept
     }
 }
