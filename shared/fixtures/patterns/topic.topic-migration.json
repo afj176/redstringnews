@@ -1,0 +1,183 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 30,
+      "subjectName": "Orrin Strategies",
+      "subjectKind": "organization",
+      "relation": "consulted_for",
+      "object": 31,
+      "objectName": "Brightleaf Tobacco",
+      "objectKind": "organization",
+      "date": "2005",
+      "source": 1,
+      "quote": "Orrin Strategies consulted for Brightleaf Tobacco in 2005."
+    },
+    {
+      "id": 2,
+      "subject": 30,
+      "subjectName": "Orrin Strategies",
+      "subjectKind": "organization",
+      "relation": "consulted_for",
+      "object": 32,
+      "objectName": "Ridge Pharma",
+      "objectKind": "organization",
+      "date": "2014",
+      "source": 2,
+      "quote": "Orrin Strategies consulted for Ridge Pharma in 2014."
+    },
+    {
+      "id": 3,
+      "subject": 31,
+      "subjectName": "Brightleaf Tobacco",
+      "subjectKind": "organization",
+      "relation": "works_on_topic",
+      "object": 33,
+      "objectName": "tort reform",
+      "objectKind": "thing",
+      "date": "",
+      "source": 3,
+      "quote": "Brightleaf Tobacco campaigned for tort reform."
+    },
+    {
+      "id": 4,
+      "subject": 32,
+      "subjectName": "Ridge Pharma",
+      "subjectKind": "organization",
+      "relation": "works_on_topic",
+      "object": 33,
+      "objectName": "tort reform",
+      "objectKind": "thing",
+      "date": "",
+      "source": 4,
+      "quote": "Ridge Pharma campaigned for tort reform."
+    },
+    {
+      "id": 5,
+      "subject": 31,
+      "subjectName": "Brightleaf Tobacco",
+      "subjectKind": "organization",
+      "relation": "in_industry",
+      "object": 34,
+      "objectName": "tobacco",
+      "objectKind": "thing",
+      "date": "",
+      "source": 5,
+      "quote": "Brightleaf Tobacco is a tobacco company."
+    },
+    {
+      "id": 6,
+      "subject": 32,
+      "subjectName": "Ridge Pharma",
+      "subjectKind": "organization",
+      "relation": "in_industry",
+      "object": 35,
+      "objectName": "pharmaceuticals",
+      "objectKind": "thing",
+      "date": "",
+      "source": 6,
+      "quote": "Ridge Pharma is a drug maker."
+    },
+    {
+      "id": 7,
+      "subject": 37,
+      "subjectName": "Hale Partners",
+      "subjectKind": "organization",
+      "relation": "advised",
+      "object": 38,
+      "objectName": "Coastline Tobacco",
+      "objectKind": "organization",
+      "date": "2010",
+      "source": 7,
+      "quote": "Hale Partners advised Coastline Tobacco in 2010."
+    },
+    {
+      "id": 8,
+      "subject": 37,
+      "subjectName": "Hale Partners",
+      "subjectKind": "organization",
+      "relation": "advised",
+      "object": 36,
+      "objectName": "Leafline Tobacco",
+      "objectKind": "organization",
+      "date": "2012",
+      "source": 8,
+      "quote": "Hale Partners advised Leafline Tobacco in 2012."
+    },
+    {
+      "id": 9,
+      "subject": 38,
+      "subjectName": "Coastline Tobacco",
+      "subjectKind": "organization",
+      "relation": "works_on_topic",
+      "object": 33,
+      "objectName": "tort reform",
+      "objectKind": "thing",
+      "date": "",
+      "source": 9,
+      "quote": "Coastline Tobacco pressed for tort reform."
+    },
+    {
+      "id": 10,
+      "subject": 36,
+      "subjectName": "Leafline Tobacco",
+      "subjectKind": "organization",
+      "relation": "works_on_topic",
+      "object": 33,
+      "objectName": "tort reform",
+      "objectKind": "thing",
+      "date": "",
+      "source": 10,
+      "quote": "Leafline Tobacco pressed for tort reform."
+    },
+    {
+      "id": 11,
+      "subject": 38,
+      "subjectName": "Coastline Tobacco",
+      "subjectKind": "organization",
+      "relation": "in_industry",
+      "object": 34,
+      "objectName": "tobacco",
+      "objectKind": "thing",
+      "date": "",
+      "source": 11,
+      "quote": "Coastline Tobacco sells cigarettes."
+    },
+    {
+      "id": 12,
+      "subject": 36,
+      "subjectName": "Leafline Tobacco",
+      "subjectKind": "organization",
+      "relation": "in_industry",
+      "object": 34,
+      "objectName": "tobacco",
+      "objectKind": "thing",
+      "date": "",
+      "source": 12,
+      "quote": "Leafline Tobacco sells cigarettes."
+    }
+  ],
+  "case": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+  ],
+  "board": [],
+  "fine": {},
+  "expect": [
+    {
+      "signature": "timing:topic.topic-migration:30-33-34-35",
+      "title": "Orrin Strategies worked on tort reform for Brightleaf Tobacco (tobacco, 2005), then for Ridge Pharma (pharmaceuticals, 2014)",
+      "score": 0.52
+    }
+  ]
+}

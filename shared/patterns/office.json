@@ -514,6 +514,75 @@
    "fixture": "patterns/office.successor-continuity.json"
   },
   {
+   "id": "office.vacancy-exploit",
+   "title": "{g} {d.phrase} {z} ({d.date}) while {o}, which oversees {z}, had no holder on record: {p1} left ({h1.until}) and {p2} came in ({h2.date})",
+   "why": "No one watching. A vacancy is often routine; check who was acting and who signed.",
+   "strength": 1.2,
+   "key": [
+    "o",
+    "z",
+    "g"
+   ],
+   "match": [
+    {
+     "as": "d",
+     "relation": [
+      "family:favor"
+     ],
+     "subject": "g",
+     "object": "z",
+     "party": true
+    },
+    {
+     "as": "r",
+     "relation": [
+      "regulates",
+      "audited",
+      "inspected",
+      "investigated"
+     ],
+     "subject": "o",
+     "object": "z",
+     "party": true
+    },
+    {
+     "as": "h1",
+     "relation": [
+      "holds_office"
+     ],
+     "subject": "p1",
+     "object": "o",
+     "party": true
+    },
+    {
+     "as": "h2",
+     "relation": [
+      "holds_office"
+     ],
+     "subject": "p2",
+     "object": "o",
+     "party": true
+    },
+    {
+     "as": "e",
+     "relation": [
+      "holds_office"
+     ],
+     "object": "o",
+     "party": true,
+     "absent": true
+    }
+   ],
+   "where": [
+    "p1 is not p2",
+    "g is not o",
+    "h1 ended-before d",
+    "d before h2",
+    "d during e"
+   ],
+   "fixture": "patterns/office.vacancy-exploit.json"
+  },
+  {
    "id": "rule.waiver-pattern",
    "title": "{o} waived a rule for {x} more than once ({a.date}, {b.date})",
    "why": "The rule does not apply to them.",

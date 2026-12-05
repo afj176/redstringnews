@@ -1,0 +1,155 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "2016-05-02",
+      "source": 1,
+      "quote": "Acme Builders paid Jane Roe in May 2016."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "2017-05-04",
+      "source": 2,
+      "quote": "Acme Builders paid Jane Roe in May 2017."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Acme Builders",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "2019-06-01",
+      "source": 3,
+      "quote": "Acme Builders paid Jane Roe in June 2019."
+    },
+    {
+      "id": 4,
+      "subject": 3,
+      "subjectName": "Gull Dredging",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "2016-05-02",
+      "source": 4,
+      "quote": "Gull Dredging paid Jane Roe in May 2016."
+    },
+    {
+      "id": 5,
+      "subject": 3,
+      "subjectName": "Gull Dredging",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "2017-05-03",
+      "source": 5,
+      "quote": "Gull Dredging paid Jane Roe in May 2017."
+    },
+    {
+      "id": 6,
+      "subject": 3,
+      "subjectName": "Gull Dredging",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "2018-05-02",
+      "source": 6,
+      "quote": "Gull Dredging paid Jane Roe in May 2018."
+    },
+    {
+      "id": 7,
+      "subject": 3,
+      "subjectName": "Gull Dredging",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "2019-05-03",
+      "source": 7,
+      "quote": "Gull Dredging paid Jane Roe in May 2019."
+    },
+    {
+      "id": 8,
+      "subject": 4,
+      "subjectName": "Tern Logistics",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "2016-01-04",
+      "source": 8,
+      "quote": "Tern Logistics paid Jane Roe in January 2016."
+    },
+    {
+      "id": 9,
+      "subject": 4,
+      "subjectName": "Tern Logistics",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "2016-03-01",
+      "source": 9,
+      "quote": "Tern Logistics paid Jane Roe in March 2016."
+    },
+    {
+      "id": 10,
+      "subject": 4,
+      "subjectName": "Tern Logistics",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Jane Roe",
+      "objectKind": "person",
+      "date": "2019-01-07",
+      "source": 10,
+      "quote": "Tern Logistics paid Jane Roe in January 2019."
+    }
+  ],
+  "case": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ],
+  "board": [],
+  "fine": {},
+  "expect": [
+    {
+      "signature": "timing:time.gap:1-2",
+      "title": "Acme Builders paid Jane Roe a year apart (2016-05-02, 2017-05-04), then nothing on record until 2019-06-01",
+      "score": 0.123
+    }
+  ]
+}
