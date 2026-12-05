@@ -1,0 +1,7 @@
+Here are the facts on record about a case and the parties in it. List up to eight connections or schemes they might hide, the odd ones included: who might benefit, who might have paid, who might be hiding a tie, what might have happened before or after.
+
+For each idea: Idea says it in one sentence. Acts are the ties the idea needs, each between two parties named exactly as in the facts, with a Relation in a few words in the past tense, such as paid, owned, awarded a contract to or is related to. Look is the one question a reporter should ask to check it, the research tool that could answer it, and what to give that tool: a name for a register, or a few search words.
+
+Case: {{title}}
+Facts:
+{{facts}}

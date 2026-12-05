@@ -695,6 +695,21 @@ public sealed class Investigator(Desk desk, Models models)
         var asked = desk.AskLenses(caseId);
         if (asked > 0)
             log($"{asked} research question{(asked == 1 ? "" : "s")} to follow up.");
+        // Ties the shape of the graph says are probably there (learn.md 3).
+        var predicted = desk.PredictTies(caseId);
+        if (predicted > 0)
+            log($"{predicted} predicted tie{(predicted == 1 ? "" : "s")} to look for.");
+        // The model brainstorms; only what the facts bear out is shown (learn.md 4).
+        try
+        {
+            var steps = await desk.BrainstormCase(caseId, models, ct);
+            if (steps > 0)
+                log($"{steps} brainstormed idea{(steps == 1 ? "" : "s")} to check.");
+        }
+        catch (Exception e) when (e is HttpRequestException or InvalidDataException or JsonException && !ct.IsCancellationRequested)
+        {
+            log("Ideas could not be brainstormed: " + e.Message);
+        }
         try
         {
             await MissingPieces(caseId, log, ct);

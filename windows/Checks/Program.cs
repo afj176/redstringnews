@@ -731,6 +731,7 @@ static void Holdings(Desk db, long caseId, Article tip, Article other)
     Exported(db, berth);
     Asked(db, berth);
     Harvested(db);
+    Learnt(db, berth);
     Quick();
 }
 static System.Text.Json.Nodes.JsonNode Fixture(string path)
@@ -1295,6 +1296,118 @@ static void Harvested(Desk db)
         if (Directory.Exists(folder))
             Directory.Delete(folder, true);
     }
+}
+
+// The fixture names of one folder of shared/fixtures, without .json, in ordinal order.
+static string[] FixtureNames(string folder) =>
+    [.. typeof(Program).Assembly.GetManifestResourceNames()
+        .Where(n => n.StartsWith("fixtures/" + folder + "/", StringComparison.Ordinal))
+        .Select(n => n[("fixtures/" + folder + "/").Length..^5])
+        .Order(StringComparer.Ordinal)];
+
+static Patterns.Context FixtureContext(System.Text.Json.Nodes.JsonNode fixture)
+{
+    var facts = FixtureFacts(fixture).Where(f => f.Modality != "not").ToList();
+    var caseSources = fixture["case"]!.AsArray().Select(n => n!.GetValue<long>()).ToHashSet();
+    var titles = facts.Select(f => f.Source).Distinct().ToDictionary(id => id, id => "source " + id);
+    var context = Connections.Context(facts, caseSources, [], titles, [], null);
+    var fine = fixture["fine"]?.AsObject().ToDictionary(p => long.Parse(p.Key), p => p.Value!.ToString()) ?? [];
+    context.Fine = id => fine.GetValueOrDefault(id, "");
+    return context;
+}
+
+// Section 3c: predicted ties, brainstormed ideas and learned patterns (shared/spec/learn.md 5).
+static void Learnt(Desk db, long berth)
+{
+    var results = new List<(string Name, bool Ok)>();
+    foreach (var name in FixtureNames("predict"))
+    {
+        var fixture = Fixture("predict/" + name + ".json");
+        var c = FixtureContext(fixture);
+        var got = new System.Text.Json.Nodes.JsonArray(Predict.Ties(c)
+            .Select(t => (System.Text.Json.Nodes.JsonNode)$"{c.Graph.Names[t.A]}|{c.Graph.Names[t.B]}|{t.Score:0.000}|{t.Question}|{t.Argument}").ToArray());
+        var ok = System.Text.Json.Nodes.JsonNode.DeepEquals(got, fixture["expect"]);
+        if (!ok)
+            Console.Error.WriteLine($"predict {name}: got {got.ToJsonString()}");
+        results.Add(("Predict " + name, ok));
+    }
+    foreach (var name in FixtureNames("brainstorm"))
+    {
+        var fixture = Fixture("brainstorm/" + name + ".json");
+        var c = FixtureContext(fixture);
+        var ideas = Brainstorm.Read(fixture["answer"]!.ToJsonString());
+        var got = new System.Text.Json.Nodes.JsonObject
+        {
+            ["ideas"] = ideas.Count,
+            ["links"] = new System.Text.Json.Nodes.JsonArray(Brainstorm.Links(ideas, c)
+                .Select(l => (System.Text.Json.Nodes.JsonNode)$"{l.Signature}|{l.Title}|{l.Score:0.000}").ToArray()),
+            ["steps"] = new System.Text.Json.Nodes.JsonArray(ideas.Where(i => Brainstorm.Proof(i, c) == null && i.Question != "")
+                .Select(i => (System.Text.Json.Nodes.JsonNode)$"{i.Question}|{i.Tool}|{Desk.FollowUpArgument(i.Tool, i.Argument)}").ToArray()),
+        };
+        var ok = System.Text.Json.Nodes.JsonNode.DeepEquals(got, fixture["expect"])
+            && ideas.All(i => Brainstorm.ToJson(Brainstorm.FromJson(Brainstorm.ToJson(i))) == Brainstorm.ToJson(i))
+            && Brainstorm.Read("[]").Count == 0 && Brainstorm.Read("not json").Count == 0 && Brainstorm.Read("{\"Ideas\": 3}").Count == 0;
+        if (!ok)
+            Console.Error.WriteLine($"brainstorm {name}: got {got.ToJsonString()}");
+        results.Add(("Brainstorm " + name, ok));
+    }
+    foreach (var (name, ok) in results)
+        Check(ok, name);
+
+    // An accepted link becomes a pattern, which finds its twin in another case and not the link itself.
+    var link = db.Links(berth).First(l => l.Pattern == "timing.money-then-favor");
+    db.JudgeLink(link.Id, "accepted");
+    var learned = db.LearnedPatterns();
+    var same = Connections.Find(db, berth).Where(l => l.Pattern.StartsWith("learned.", StringComparison.Ordinal)).ToList();
+    var gift = db.Keep("Dock fund record", "https://records.example/dock-fund", "Gannet Shipping donated $25,000 to Friends of Ivo Lund in March 2020.", "2020-04-01");
+    var board = db.Keep("Dock board minutes", "https://board.example/minutes-2021", "Ivo Lund chairs the Dock Board. The Dock Board contracted with Gannet Shipping in May 2021.", "2021-06-01");
+    Facts.Store(db, gift, new RecordFact[] { new("Gannet Shipping", "organization", "donated_to", "Friends of Ivo Lund", "organization", "2020-03", "Gannet Shipping donated $25,000 to Friends of Ivo Lund in March 2020.") });
+    Facts.Store(db, board, new RecordFact[]
+    {
+        new("Ivo Lund", "person", "leads", "Dock Board", "organization", "2018", "Ivo Lund chairs the Dock Board."),
+        new("Dock Board", "organization", "contracted_with", "Gannet Shipping", "organization", "2021-05", "The Dock Board contracted with Gannet Shipping in May 2021."),
+        new("Ivo Lund", "person", "leads", "Friends of Ivo Lund", "organization", "", "Ivo Lund chairs the Dock Board."),
+    });
+    var dock = db.SaveDraft(new("Dock board", "A shipper gave to a board chair's group.", [new("Donation", gift.Id, "Gannet Shipping donated $25,000")], "Was the contract connected?"), "fixture", [gift]);
+    db.AddCaseSources(dock, [gift.Id]);
+    var twins = Connections.Find(db, dock).Where(l => l.Pattern == "learned.timing-money-then-favor").ToList();
+    var twice = db.Learn(link.Id);
+    db.JudgeLink(link.Id, "new");
+    Check(
+        learned.Count == 1 && learned[0]["id"]!.ToString() == "learned.timing-money-then-favor" && same.Count == 0 && twice == ""
+            && twins.Count == 1 && twins[0].Title == "Like a connection editors accepted: Gannet Shipping donated to Friends of Ivo Lund; Dock Board had a contract with Gannet Shipping"
+            && db.LearnedPatterns().Count == 0,
+        "An accepted link becomes a pattern that finds its twin in another case"
+    );
+
+    // The ties the graph says are probably there become research steps, once.
+    var before = db.FollowUps(dock).Select(f => f.Id).ToHashSet();
+    var added = db.PredictTies(dock);
+    var again = db.PredictTies(dock);
+    var asked = db.FollowUps(dock).Where(f => !before.Contains(f.Id)).Select(f => $"{f.Tool}|{f.Argument}|{f.Question}").ToList();
+    Check(
+        added == 2 && again == 0 && asked.SequenceEqual([
+            "web|Friends of Ivo Lund Dock Board|Is there a tie between Friends of Ivo Lund and Dock Board (2018–2021)? Both are tied to Gannet Shipping and Ivo Lund.",
+            "web|Gannet Shipping Ivo Lund|Is there a tie between Gannet Shipping and Ivo Lund (2018–2021)? Both are tied to Dock Board and Friends of Ivo Lund.",
+        ]),
+        "Predicted ties become research steps"
+    );
+
+    // Brainstormed ideas reach the board only when the facts bear them out; the rest are questions.
+    Brainstorm.Idea[] thought =
+    [
+        new("The shipper gave to the chair's group and won a contract.", [new("Gannet Shipping", "donated to", "Friends of Ivo Lund"), new("Dock Board", "contracted with", "Gannet Shipping")], "Did the chair vote on the contract?", "documents", "Dock Board vote Gannet Shipping"),
+        new("The chair owns part of the shipper.", [new("Ivo Lund", "owns", "Gannet Shipping")], "Does Ivo Lund own shares in Gannet Shipping?", "companies", "Gannet Shipping"),
+    ];
+    var steps = db.AddIdeas(dock, thought);
+    var stepsAgain = db.AddIdeas(dock, thought);
+    var shown = Connections.Find(db, dock).Where(l => l.Pattern == "brainstorm").ToList();
+    Check(
+        steps == 1 && stepsAgain == 0 && db.Ideas(dock).Count == 2 && shown.Count == 1
+            && shown[0].Title == "Imagined, then found on the record: The shipper gave to the chair's group and won a contract." && shown[0].Facts.Length == 2
+            && db.FollowUps(dock).Any(f => f.Question == "Does Ivo Lund own shares in Gannet Shipping?" && f.Tool == "companies"),
+        "Brainstormed ideas reach the board only when the facts bear them out"
+    );
 }
 
 sealed class CheckFailed(string name) : Exception(name);

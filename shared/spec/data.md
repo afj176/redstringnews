@@ -282,6 +282,8 @@ Every reader must treat a missing file as "not set", as Windows does.
 | `followups` | `status` ∈ `open`, `done`. |
 | `packs` | Domain packs the newsroom imported (`packs.md` §6). `id` the pack's id; `name`, `version`, `author`, `about` from its `pack.json`; `sources` a JSON array of texts. The pack's files are in the memory folder under `packs/<id>/`. |
 | `harvests` | Schemes read from the public record (`harvest.md` §5). `source` the source, unique; `template` the template as compact JSON, or `''` when the source gave none; `key` its shape key or `''`. |
+| `learned_patterns` | Patterns learned from accepted links (`learn.md` §2). `name` the pattern's id (`learned.{slug}`), unique; `shape` its match and tests, unique; `pattern` its JSON; `link` the link it was learned from. |
+| `ideas` | A case's brainstormed ideas (`learn.md` §4.3). `idea` the idea as compact JSON. |
 | `named_patterns` | Patterns editors named (`generate.md` §3). `name` the pattern's name (`named.{slug}`), unique; `pattern` its JSON; `link` the link it was made from. |
 | `source_info` | `confidential` 0/1, `origin` (absolute import path), `sha256` (lowercase hex of the imported file). |
 | `collections`, `collection_items` | Item `kind` ∈ `source`, `passage`, `fact`, `party`, `link`. `ref` = id. |
@@ -838,6 +840,9 @@ Otherwise one transaction:
 | `ImportPack(folder) → pack`, `ImportedPacks()`, `AllPacks()`, `RemovePack(id)` | `packs.md` §6. |
 | `ExportPack(folder, id, name, author, about) → pack` | `packs.md` §7. |
 | `AddHarvest(source, template)`, `Harvested(source)`, `Harvests()`, `HarvestLibrary()`, `ExportHarvest(folder, id, name, author, about) → pack` | `harvest.md` §5 and §8. |
+| `Learn(link) → id`, `LearnedPatterns()`, `RuledLinks(case)` | `learn.md` §2; `JudgeLink` learns from an accepted link and forgets one no longer accepted. |
+| `PredictTies(case) → count` | `learn.md` §3: predicted ties added as follow-ups with no link. |
+| `AddIdeas(case, ideas) → count`, `Ideas(case)`, `BrainstormCase(case, models) → count` | `learn.md` §4.3. |
 | `AskLenses(case) → count` | `packs.md` §5.3: the lenses' questions about the case's parties, added as follow-ups with no link. |
 
 `SaveLinks(case, found)`:

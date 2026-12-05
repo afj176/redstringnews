@@ -1,0 +1,117 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Harbor Council",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 2,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "2021-03",
+      "source": 1,
+      "quote": "Harbor Council awarded_contract_to Gull Dredging."
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Bay Trust",
+      "subjectKind": "organization",
+      "relation": "owns",
+      "object": 2,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 2,
+      "quote": "Bay Trust owns Gull Dredging."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Marta Quill",
+      "subjectKind": "person",
+      "relation": "board_member_of",
+      "object": 3,
+      "objectName": "Bay Trust",
+      "objectKind": "organization",
+      "date": "2018",
+      "source": 3,
+      "quote": "Marta Quill board_member_of Bay Trust."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Marta Quill",
+      "subjectKind": "person",
+      "relation": "related_to",
+      "object": 5,
+      "objectName": "Ana Reyes",
+      "objectKind": "person",
+      "date": "",
+      "source": 3,
+      "quote": "Marta Quill related_to Ana Reyes."
+    },
+    {
+      "id": 5,
+      "subject": 5,
+      "subjectName": "Ana Reyes",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 2,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "2020",
+      "source": 4,
+      "quote": "Ana Reyes works_for Gull Dredging."
+    },
+    {
+      "id": 6,
+      "subject": 2,
+      "subjectName": "Gull Dredging",
+      "subjectKind": "organization",
+      "relation": "located_in",
+      "object": 6,
+      "objectName": "Port Ellis",
+      "objectKind": "place",
+      "date": "",
+      "source": 4,
+      "quote": "Gull Dredging located_in Port Ellis."
+    },
+    {
+      "id": 7,
+      "subject": 4,
+      "subjectName": "Marta Quill",
+      "subjectKind": "person",
+      "relation": "located_in",
+      "object": 6,
+      "objectName": "Port Ellis",
+      "objectKind": "place",
+      "date": "",
+      "source": 5,
+      "quote": "Marta Quill located_in Port Ellis."
+    },
+    {
+      "id": 8,
+      "subject": 4,
+      "subjectName": "Marta Quill",
+      "subjectKind": "person",
+      "relation": "member_of",
+      "object": 1,
+      "objectName": "Harbor Council",
+      "objectKind": "organization",
+      "date": "2017",
+      "source": 5,
+      "quote": "Marta Quill member_of Harbor Council."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "fine": {},
+  "expect": [
+    "Gull Dredging|Marta Quill|2.000|Is there a tie between Gull Dredging and Marta Quill (2017–2021)? Both are tied to Ana Reyes, Bay Trust, Harbor Council and 1 more.|Gull Dredging Marta Quill",
+    "Harbor Council|Ana Reyes|0.500|Is there a tie between Harbor Council and Ana Reyes (2017–2021)? Both are tied to Gull Dredging and Marta Quill.|Harbor Council Ana Reyes",
+    "Harbor Council|Bay Trust|0.500|Is there a tie between Harbor Council and Bay Trust (2017–2021)? Both are tied to Gull Dredging and Marta Quill.|Harbor Council Bay Trust"
+  ]
+}

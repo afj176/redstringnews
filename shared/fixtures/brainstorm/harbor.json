@@ -1,0 +1,229 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Harbor Council",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 2,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "2021-03",
+      "source": 1,
+      "quote": "Harbor Council awarded_contract_to Gull Dredging."
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Bay Trust",
+      "subjectKind": "organization",
+      "relation": "owns",
+      "object": 2,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 2,
+      "quote": "Bay Trust owns Gull Dredging."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Marta Quill",
+      "subjectKind": "person",
+      "relation": "board_member_of",
+      "object": 3,
+      "objectName": "Bay Trust",
+      "objectKind": "organization",
+      "date": "2018",
+      "source": 3,
+      "quote": "Marta Quill board_member_of Bay Trust."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Marta Quill",
+      "subjectKind": "person",
+      "relation": "related_to",
+      "object": 5,
+      "objectName": "Ana Reyes",
+      "objectKind": "person",
+      "date": "",
+      "source": 3,
+      "quote": "Marta Quill related_to Ana Reyes."
+    },
+    {
+      "id": 5,
+      "subject": 5,
+      "subjectName": "Ana Reyes",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 2,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "2020",
+      "source": 4,
+      "quote": "Ana Reyes works_for Gull Dredging."
+    },
+    {
+      "id": 6,
+      "subject": 2,
+      "subjectName": "Gull Dredging",
+      "subjectKind": "organization",
+      "relation": "located_in",
+      "object": 6,
+      "objectName": "Port Ellis",
+      "objectKind": "place",
+      "date": "",
+      "source": 4,
+      "quote": "Gull Dredging located_in Port Ellis."
+    },
+    {
+      "id": 7,
+      "subject": 4,
+      "subjectName": "Marta Quill",
+      "subjectKind": "person",
+      "relation": "located_in",
+      "object": 6,
+      "objectName": "Port Ellis",
+      "objectKind": "place",
+      "date": "",
+      "source": 5,
+      "quote": "Marta Quill located_in Port Ellis."
+    },
+    {
+      "id": 8,
+      "subject": 4,
+      "subjectName": "Marta Quill",
+      "subjectKind": "person",
+      "relation": "member_of",
+      "object": 1,
+      "objectName": "Harbor Council",
+      "objectKind": "organization",
+      "date": "2017",
+      "source": 5,
+      "quote": "Marta Quill member_of Harbor Council."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "answer": {
+    "Ideas": [
+      {
+        "Idea": "The council gave the contract to a dredger owned by a trust on whose board a councillor sits.",
+        "Acts": [
+          {
+            "Subject": "Harbor Council",
+            "Relation": "awarded a contract to",
+            "Object": "Gull Dredging"
+          },
+          {
+            "Subject": "Bay Trust",
+            "Relation": "owned",
+            "Object": "Gull Dredging"
+          },
+          {
+            "Subject": "Marta Quill",
+            "Relation": "sits on the board of",
+            "Object": "Bay Trust"
+          }
+        ],
+        "Look": {
+          "Question": "Did Marta Quill declare her seat on the Bay Trust board?",
+          "Tool": "documents",
+          "Argument": "Marta Quill declaration of interests"
+        }
+      },
+      {
+        "Idea": "The councillor paid the dredger.",
+        "Acts": [
+          {
+            "Subject": "Marta Quill",
+            "Relation": "paid",
+            "Object": "Gull Dredging"
+          }
+        ],
+        "Look": {
+          "Question": "Are there payments between Marta Quill and Gull Dredging?",
+          "Tool": "spending",
+          "Argument": "Gull Dredging, 2021"
+        }
+      },
+      {
+        "Idea": "The councillor's relative was hired after the award.",
+        "Acts": [
+          {
+            "Subject": "ana reyes",
+            "Relation": "works for",
+            "Object": "GULL  DREDGING"
+          },
+          {
+            "Subject": "Marta Quill",
+            "Relation": "is related to",
+            "Object": "Ana Reyes"
+          }
+        ],
+        "Look": {
+          "Question": "When was Ana Reyes hired?",
+          "Tool": "telepathy",
+          "Argument": "Ana Reyes Gull Dredging hire date"
+        }
+      },
+      {
+        "Idea": "Someone may have leaked the tender.",
+        "Acts": [],
+        "Look": {
+          "Question": "Who saw the tender before it was published?",
+          "Tool": "web",
+          "Argument": "Harbor Council dredging tender leak"
+        }
+      },
+      {
+        "Idea": "The trust and the dredger share a mood.",
+        "Acts": [
+          {
+            "Subject": "Bay Trust",
+            "Relation": "zzz",
+            "Object": "Gull Dredging"
+          }
+        ],
+        "Look": {
+          "Question": "",
+          "Tool": "web",
+          "Argument": ""
+        }
+      },
+      {
+        "Idea": "The councillor paid the dredger.",
+        "Acts": [],
+        "Look": {
+          "Question": "A repeat",
+          "Tool": "web",
+          "Argument": "repeat"
+        }
+      },
+      "not an idea",
+      {
+        "Idea": "   ",
+        "Acts": [],
+        "Look": {
+          "Question": "No idea",
+          "Tool": "web",
+          "Argument": "nothing"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ideas": 5,
+    "links": [
+      "brainstorm:1,2,3|Imagined, then found on the record: The council gave the contract to a dredger owned by a trust on whose board a councillor sits.|0.500"
+    ],
+    "steps": [
+      "Are there payments between Marta Quill and Gull Dredging?|spending|Gull Dredging",
+      "When was Ana Reyes hired?|web|Ana Reyes Gull Dredging hire date",
+      "Who saw the tender before it was published?|web|Harbor Council dredging tender leak"
+    ]
+  }
+}

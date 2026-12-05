@@ -536,6 +536,16 @@ public final class Investigator: @unchecked Sendable {
         // The questions an investigator asks of the case's parties (packs.md 5.3).
         let asked = try desk.askLenses(caseId)
         if asked > 0 { log("\(asked) research question\(asked == 1 ? "" : "s") to follow up.") }
+        // Ties the shape of the graph says are probably there (learn.md 3).
+        let predicted = try desk.predictTies(caseId)
+        if predicted > 0 { log("\(predicted) predicted tie\(predicted == 1 ? "" : "s") to look for.") }
+        // The model brainstorms; only what the facts bear out is shown (learn.md 4).
+        do {
+            let steps = try await desk.brainstormCase(caseId, models)
+            if steps > 0 { log("\(steps) brainstormed idea\(steps == 1 ? "" : "s") to check.") }
+        } catch where Investigator.readable(error) {
+            log("Ideas could not be brainstormed: " + errorMessage(error))
+        }
         do {
             try await missingPieces(caseId, log)
         } catch where Investigator.readable(error) {

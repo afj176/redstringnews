@@ -142,6 +142,8 @@ scheme it can imagine, however odd. Nothing from this step reaches the board dir
 must either be matched by facts through the engine (and so pass the breakers), or becomes a
 research step. Free association widens the search; evidence decides what is shown.
 
+E, F and G were built in phase 8: `learn.md` is the contract.
+
 ### What makes it better than a brain
 
 | A brain | The app |
@@ -972,7 +974,7 @@ same checks.
 | **5. Generate** (built) | motif enumeration ranked by surprise (A); unnamed patterns; naming one adds it to the library; network operators (§4.8) | a planted unusual shape is found without a pattern for it; speed budget met |
 | **6. Domain packs and lenses** (built) | pack format, import and export, authorship; lens × domain questions (C, D); the first packs | a pack written as data alone finds its fixture cases on all platforms |
 | **7. Harvest** (built) | the scheme harvester over public enforcement records (B); merging templates; counts | harvested templates from fixture press releases match on all platforms |
-| **8. Predict, learn, brainstorm** | link prediction to research steps (E); learned patterns from accepted links (F); free brainstorm that must prove itself (G) | an accepted link becomes a pattern that finds its twin in another case |
+| **8. Predict, learn, brainstorm** (built) | link prediction to research steps (E); learned patterns from accepted links (F); free brainstorm that must prove itself (G) | an accepted link becomes a pattern that finds its twin in another case |
 | **9. Stories** | hypotheses, competing-hypotheses matrix, sceptic pass, settle steps, watching | hypothesis fixtures produce the expected accounts and steps |
 | **10. Board and app** | layered strings, for/against panel, filters, why-not, dismissal reasons, hypotheses tab, packs page | screens match across platforms (the temporary Mac pipeline, or a Mac) |
 | **11. Website** | the site describes the engine as it now is | copy only claims what the app does |
