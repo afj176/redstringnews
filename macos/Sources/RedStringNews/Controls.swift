@@ -42,6 +42,7 @@ struct RButtonBody: View {
             .font(Fonts.ui(fontSize))
             .foregroundColor(Color(s.fg))
             .lineLimit(1)
+            .winLine(fontSize)
             .padding(padding)
             .frame(maxWidth: fill ? .infinity : nil)
             .background(RoundedRectangle(cornerRadius: 4).fill(Color(s.bg)))
@@ -212,6 +213,9 @@ struct RToggle: View {
                     .frame(width: 40, height: 20)
                     if let label { Txt(label, 14) }
                 }
+                // WinUI's ToggleSwitch is 32 tall and keeps the 12 after the track without state text.
+                .padding(.vertical, 6)
+                .padding(.trailing, label == nil ? 12 : 0)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -243,6 +247,9 @@ struct CheckBox: View {
                 .frame(width: 20, height: 20)
                 if let label { Txt(label, 14).padding(.top, 1) }
             }
+            // WinUI CheckBox: at least 32 tall, box centred on the first line.
+            .padding(.vertical, 6)
+            .frame(minHeight: 32)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -264,6 +271,8 @@ struct Radio: View {
                 .frame(width: 20, height: 20)
                 Txt(label, 14)
             }
+            .padding(.vertical, 6)
+            .frame(minHeight: 32)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -423,14 +432,16 @@ struct Combo: View {
         Header(header) {
             Button { open.toggle() } label: {
                 HStack(spacing: 8) {
+                    // Hugs the chosen item (at least minWidth wide); fills only when asked.
                     Text(verbatim: selected >= 0 && selected < items.count ? items[selected] : "")
-                        .font(Fonts.ui(14)).lineLimit(1)
-                    Spacer(minLength: 8)
-                    Image(systemName: Icon.chevronDown.name).font(.system(size: 12))
+                        .font(Fonts.ui(14)).lineLimit(1).winLine(14)
+                        .frame(minWidth: max(0, minWidth - 22 - 18), maxWidth: fill ? .infinity : maxWidth.map { max(0, $0 - 40) },
+                               alignment: .leading)
+                    Image(systemName: Icon.chevronDown.name).font(.system(size: 10))
                 }
                 .foregroundColor(enabled ? Th.c("components.comboBox.rest.fg") : Th.c("components.button.normal.disabled.fg"))
                 .padding(EdgeInsets(top: 5, leading: 11, bottom: 6, trailing: 11))
-                .frame(minWidth: minWidth, maxWidth: fill ? .infinity : maxWidth, minHeight: 32, alignment: .leading)
+                .frame(minHeight: 32, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 4).fill(!enabled ? Th.c("components.button.normal.disabled.bg")
                                                                    : hover ? Th.c("components.comboBox.hover.bg") : Th.c("components.comboBox.rest.bg")))
                 .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Th.c("components.comboBox.rest.border"), lineWidth: 1))

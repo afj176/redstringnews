@@ -1041,7 +1041,7 @@ struct LibraryTab: View {
                 }
                 if chatShown.isEmpty {
                     if m.library.isEmpty {
-                        EmptyState(.library, str("library.empty.title"), str("library.empty.body")) {
+                        EmptyState(.chip, str("library.empty.title"), str("library.empty.body")) {
                             Act(str("library.empty.action"), primary: true) { m.tab = 2; app.draw() }
                         }
                     } else {

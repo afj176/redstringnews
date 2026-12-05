@@ -67,7 +67,7 @@ jobs:
             name="$1"; shift
             echo "::group::$name"
             env REDSTRING_HOME="$home" REDSTRING_SNAPSHOT="$out/$name.png" REDSTRING_SNAPSHOT_DELAY=3000 "$@" \
-              perl -e 'alarm shift; exec @ARGV' 60 "$bin" > "$out/$name.log" 2>&1
+              perl -e 'alarm shift; exec @ARGV' 60 "$bin" -AppleShowScrollBars WhenScrolling > "$out/$name.log" 2>&1
             code=$?
             cat "$out/$name.log"
             if [ $code -ne 0 ] || [ ! -s "$out/$name.png" ]; then
@@ -78,13 +78,14 @@ jobs:
           }
           shot desk       REDSTRING_SNAPSHOT_SECTION=0
           shot wire       REDSTRING_SNAPSHOT_SECTION=1
-          shot mem-search REDSTRING_SNAPSHOT_SECTION=2 REDSTRING_SNAPSHOT_MEMORY_TAB=0
-          shot mem-col    REDSTRING_SNAPSHOT_SECTION=2 REDSTRING_SNAPSHOT_MEMORY_TAB=1
-          shot mem-safe   REDSTRING_SNAPSHOT_SECTION=2 REDSTRING_SNAPSHOT_MEMORY_TAB=2
+          # The sample is loaded from here on, as in the Linux reference shots.
           shot board      REDSTRING_SNAPSHOT_SAMPLE=0
           shot dossier    REDSTRING_SNAPSHOT_SAMPLE=1
           shot review     REDSTRING_SNAPSHOT_SAMPLE=2
           shot conn       REDSTRING_SNAPSHOT_SAMPLE=3
+          shot mem-search REDSTRING_SNAPSHOT_SECTION=2 REDSTRING_SNAPSHOT_MEMORY_TAB=0
+          shot mem-col    REDSTRING_SNAPSHOT_SECTION=2 REDSTRING_SNAPSHOT_MEMORY_TAB=1
+          shot mem-safe   REDSTRING_SNAPSHOT_SECTION=2 REDSTRING_SNAPSHOT_MEMORY_TAB=2
           shot archive    REDSTRING_SNAPSHOT_SECTION=4
           shot models0    REDSTRING_SNAPSHOT_SECTION=5 REDSTRING_SNAPSHOT_MODELS_TAB=0
           shot models1    REDSTRING_SNAPSHOT_SECTION=5 REDSTRING_SNAPSHOT_MODELS_TAB=1

@@ -124,9 +124,35 @@ enum Fonts {
 
 // MARK: text styles (§1.2)
 
+/// Windows sets interface text (Segoe UI Variable) on lines 1.33 em tall; the system font's own
+/// lines are about 1.19 em. `winLine` adds the difference: between lines, and half above and half
+/// below, so single lines, buttons and wrapped paragraphs are as tall as on Windows.
+struct WinLine: ViewModifier {
+    var size: CGFloat
+    var factor: CGFloat = 1.33
+    func body(content: Content) -> some View {
+        let f = NSFont.systemFont(ofSize: size)
+        let natural = f.ascender - f.descender + f.leading
+        let extra = max(0, size * factor - natural)
+        return content.lineSpacing(extra).padding(.vertical, extra / 2)
+    }
+}
+
+extension View {
+    func winLine(_ size: CGFloat, _ factor: CGFloat = 1.33) -> some View { modifier(WinLine(size: size, factor: factor)) }
+}
+
+/// Barlow is a little wider than Bahnschrift (Condensed Bold by 0.035 em a letter, SemiCondensed
+/// SemiBold by 0.008 em): the tracking is tightened by the difference, as on Linux.
+enum BarlowFix {
+    static let display: CGFloat = -0.035
+    static let head: CGFloat = -0.008
+}
+
 /// Text(s, size = 14, colour = ink): wraps.
 func Txt(_ s: String, _ size: CGFloat = 14, _ color: Color = Th.ink, weight: Font.Weight = .regular) -> some View {
     Text(verbatim: s).font(Fonts.ui(size, weight)).foregroundColor(color)
+        .winLine(size)
         .fixedSize(horizontal: false, vertical: true)
         .multilineTextAlignment(.leading)
 }
@@ -139,19 +165,23 @@ func Lbl(_ s: String, _ color: Color = Th.muted, _ size: CGFloat = 11) -> some V
 
 /// Head: condensed semibold 20.
 func Head(_ s: String, _ size: CGFloat = 20, _ color: Color = Th.ink) -> some View {
-    Text(verbatim: s).font(Fonts.head(size)).foregroundColor(color)
+    Text(verbatim: s).font(Fonts.head(size)).tracking(size * BarlowFix.head).foregroundColor(color)
         .fixedSize(horizontal: false, vertical: true)
         .multilineTextAlignment(.leading)
 }
 
-/// Display: condensed bold, UPPER, line height = size × 1.08 where the font allows.
+/// Display: condensed bold, UPPER, lines 1.08 em, with WinUI's tight line bounds: the box starts at
+/// the cap top of the first line and every line is 1.08 em tall.
 func Display(_ s: String, _ size: CGFloat, _ color: Color = Th.ink, tracking: CGFloat = 0) -> some View {
     let natural = Fonts.displayNS(size)
     let lineH = natural.ascender - natural.descender + natural.leading
-    return Text(verbatim: Fmt.upper(s)).font(Fonts.display(size)).tracking(size * tracking).foregroundColor(color)
-        .lineSpacing(max(0, size * 1.08 - lineH))
+    let above = max(0, natural.ascender - natural.capHeight)
+    return Text(verbatim: Fmt.upper(s)).font(Fonts.display(size)).tracking(size * (tracking + BarlowFix.display)).foregroundColor(color)
+        .lineSpacing(size * 1.08 - lineH)
         .fixedSize(horizontal: false, vertical: true)
         .multilineTextAlignment(.leading)
+        .padding(.top, -above)
+        .padding(.bottom, size * 1.08 - (lineH - above))
 }
 
 extension View {
