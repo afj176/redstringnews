@@ -196,7 +196,10 @@ func Display(_ s: String, _ size: CGFloat, _ color: Color = Th.ink, tracking: CG
 extension View {
     /// Clamp(n): at most n lines with a trailing ellipsis.
     func clamp(_ n: Int) -> some View { lineLimit(n).truncationMode(.tail) }
-    func selectable() -> some View { textSelection(.enabled) }
+    @ViewBuilder func selectable() -> some View {
+        // Diagnostic: REDSTRING_SNAPSHOT_PLAIN_TEXT=1 leaves text unselectable, to compare layouts.
+        if ProcessInfo.processInfo.environment["REDSTRING_SNAPSHOT_PLAIN_TEXT"] == "1" { self } else { textSelection(.enabled) }
+    }
 }
 
 // MARK: icons (§2)
