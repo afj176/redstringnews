@@ -93,6 +93,23 @@ public static class Patterns
             ))
             .ToList();
         var where = (p["where"]?.AsArray() ?? []).Select(t => ReadTest(t!)).ToList();
+        var slotNames = match.Select(m => m.As).ToHashSet();
+        void Known(Test t)
+        {
+            foreach (var g in t.Groups)
+                g.ForEach(Known);
+            var slots = t.Op switch
+            {
+                "before" or "within" => new[] { t.A, t.B },
+                "relation" or "party" => [t.A],
+                "circle" when t.B.Contains('.') => [t.B[..t.B.IndexOf('.')]],
+                _ => [],
+            };
+            foreach (var s in slots)
+                if (!slotNames.Contains(s))
+                    throw new InvalidDataException($"Test names no slot of {p["id"]}: {s}");
+        }
+        where.ForEach(Known);
         return new(
             Str(p, "id"),
             Str(p, "name"),

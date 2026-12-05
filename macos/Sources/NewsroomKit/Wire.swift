@@ -12,7 +12,7 @@ public enum Wire {
 
     /// Tags removed, entities decoded, whitespace collapsed and trimmed.
     public static func plain(_ html: String) -> String {
-        DotnetText.trim(Patterns.whitespace.replace(HTML.decode(tagRx.replace(html, " ")), " "))
+        DotnetText.trim(Regexes.whitespace.replace(HTML.decode(tagRx.replace(html, " ")), " "))
     }
 
     /// The paragraphs of a page, inside its article element when it has one.

@@ -31,7 +31,7 @@ mkdir -p "$app/usr/bin" "$app/usr/share/applications" "$app/usr/share/icons/hico
 install -m755 target/release/redstringnews "$app/usr/bin/redstringnews"
 install -m644 packaging/redstringnews.desktop "$app/usr/share/applications/redstringnews.desktop"
 install -m644 packaging/redstringnews.png "$app/usr/share/icons/hicolor/256x256/apps/redstringnews.png"
-cp -r ../shared/design ../shared/strings ../shared/prompts ../shared/ontology ../shared/fixtures "$app/usr/share/redstringnews/"
+cp -r ../shared/design ../shared/strings ../shared/prompts ../shared/ontology ../shared/patterns ../shared/fixtures "$app/usr/share/redstringnews/"
 cp -r assets "$app/usr/share/redstringnews/"
 
 # tar.gz: the same tree, runnable in place.

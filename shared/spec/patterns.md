@@ -108,7 +108,8 @@ Each entry of `where` is a test string or a group. A match is kept when every en
 In `circle(r) has x`, `x` is a role name, `s.subject` or `s.object` (a slot's party id).
 
 Tokens are separated by single spaces; inside `within( , , )` the arguments are separated by a
-comma and a space. A test the engine cannot read stops the pattern file from loading.
+comma and a space. A test the engine cannot read, or one that names a slot the pattern does not
+have, stops the pattern files from loading.
 
 ### 4.1 Circle
 

@@ -559,8 +559,8 @@ extension Research {
                 e.children.first { $0.namespace == atom && $0.localName == name }?.value ?? ""
             }
             for entry in ([xml] + xml.descendants).filter({ $0.namespace == atom && $0.localName == "entry" }) {
-                found.append(Finding(title: DotnetText.trim(Patterns.whitespace.replace(child(entry, "title"), " ")), url: child(entry, "id"),
-                                     summary: short(DotnetText.trim(Patterns.whitespace.replace(child(entry, "summary"), " ")), 200),
+                found.append(Finding(title: DotnetText.trim(Regexes.whitespace.replace(child(entry, "title"), " ")), url: child(entry, "id"),
+                                     summary: short(DotnetText.trim(Regexes.whitespace.replace(child(entry, "summary"), " ")), 200),
                                      date: first10(child(entry, "published")), origin: "arXiv"))
             }
         } catch let x as NewsroomError where x.isHttpOrInvalidData {}
@@ -585,7 +585,7 @@ extension Research {
         let json = try await self.json("https://www.loc.gov/collections/chronicling-america/?fo=json&c=8&at=results&q=" + e(query))
         var found: [Finding] = []
         for r in try JSON.arr(JSON.get(json, "results")) {
-            let text = DotnetText.trim(Patterns.whitespace.replace(S(JSON.at(JSON.get(r, "description"), 0)), " "))
+            let text = DotnetText.trim(Regexes.whitespace.replace(S(JSON.at(JSON.get(r, "description"), 0)), " "))
             let part = S(JSON.at(JSON.get(r, "partof_title"), 0))
             let paper = part.isEmpty ? S(JSON.get(r, "title")) : part
             let url = S(JSON.get(r, "id"))
@@ -649,7 +649,7 @@ extension Research {
                     if first.name.isEmpty || second.name.isEmpty { continue }
                     let when = [S(JSON.get(a, "start_date")), S(JSON.get(a, "end_date"))].filter { !$0.isEmpty }.joined(separator: "–")
                     let amount = money(JSON.get(a, "amount"))
-                    let line = DotnetText.trimEnd(DotnetText.trim(Patterns.whitespace.replace(S(JSON.get(a, "description")), " ")), ".")
+                    let line = DotnetText.trimEnd(DotnetText.trim(Regexes.whitespace.replace(S(JSON.get(a, "description")), " ")), ".")
                         + (amount.isEmpty ? "" : ", \(amount)") + (when.isEmpty ? "" : " (\(when))") + "."
                     let category = JSON.get(a, "category_id")
                     let relation = littleSis[category.flatMap { $0.int }.map { Int($0) } ?? 12] ?? "other"

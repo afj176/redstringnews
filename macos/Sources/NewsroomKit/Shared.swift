@@ -1,4 +1,4 @@
-// The files copied from ../shared by sync-shared.sh: design tokens, strings, prompts, ontology,
+// The files copied from ../shared by sync-shared.sh: design tokens, strings, prompts, ontology, patterns,
 // fixtures and the schema, bundled as the `Shared` resource folder of NewsroomKit.
 import Foundation
 

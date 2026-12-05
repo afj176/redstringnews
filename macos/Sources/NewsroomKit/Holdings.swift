@@ -276,7 +276,7 @@ extension Desk {
     }
 
     static func lead(_ body: String) -> String {
-        let text = DotnetText.trim(Patterns.whitespace.replace(body, " "))
+        let text = DotnetText.trim(Regexes.whitespace.replace(body, " "))
         return DotnetText.length(text) > 320 ? DotnetText.prefix(text, 320) + "…" : text
     }
 
@@ -378,7 +378,7 @@ extension Desk {
             id, relation, obj, party ? "" : DotnetText.trim(other), Facts.day(date))
     }
 
-    static let editorPlainRx = Patterns.whitespace
+    static let editorPlainRx = Regexes.whitespace
 
     /// Adds a fact an editor read in a source. The quotation must be in the source, so every
     /// fact on file can be traced to words someone actually wrote.
@@ -388,7 +388,7 @@ extension Desk {
         func plain(_ s: String) -> String {
             let swapped = s.replacingOccurrences(of: "’", with: "'").replacingOccurrences(of: "‘", with: "'")
                 .replacingOccurrences(of: "“", with: "\"").replacingOccurrences(of: "”", with: "\"")
-            return DotnetText.trim(DotnetText.trim(Patterns.whitespace.replace(swapped, " ")), "\"")
+            return DotnetText.trim(DotnetText.trim(Regexes.whitespace.replace(swapped, " ")), "\"")
         }
         let wanted = plain(quote ?? "")
         let whole = plain(source.title + " " + source.body)

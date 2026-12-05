@@ -677,7 +677,7 @@ extension Desk {
     /// What a follow-up's tool should be given: one name for a register lookup (the first of
     /// a list, without years), a short query otherwise.
     public static func followUpArgument(_ tool: String, _ argument: String?) -> String {
-        let text = DotnetText.trim(DotnetText.trim(Patterns.whitespace.replace(argument ?? "", " ")), "\"“”")
+        let text = DotnetText.trim(DotnetText.trim(Regexes.whitespace.replace(argument ?? "", " ")), "\"“”")
         if namedTools.contains(tool) {
             let parts = text.split(whereSeparator: { ",|;/".contains($0) }).map { DotnetText.trim(String($0)) }.filter { !$0.isEmpty }
             let first = parts.first { !yearOnly.isMatch($0) } ?? ""
