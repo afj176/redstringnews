@@ -731,7 +731,8 @@ static void Holdings(Desk db, long caseId, Article tip, Article other)
     Exported(db, berth);
     Asked(db, berth);
     Harvested(db);
-    Learnt(db, berth);
+    var dock = Learnt(db, berth);
+    Told(db, dock);
     Quick();
 }
 static System.Text.Json.Nodes.JsonNode Fixture(string path)
@@ -1317,7 +1318,7 @@ static Patterns.Context FixtureContext(System.Text.Json.Nodes.JsonNode fixture)
 }
 
 // Section 3c: predicted ties, brainstormed ideas and learned patterns (shared/spec/learn.md 5).
-static void Learnt(Desk db, long berth)
+static long Learnt(Desk db, long berth)
 {
     var results = new List<(string Name, bool Ok)>();
     foreach (var name in FixtureNames("predict"))
@@ -1408,6 +1409,94 @@ static void Learnt(Desk db, long berth)
             && db.FollowUps(dock).Any(f => f.Question == "Does Ivo Lund own shares in Gannet Shipping?" && f.Tool == "companies"),
         "Brainstormed ideas reach the board only when the facts bear them out"
     );
+    return dock;
+}
+
+// Section 3c: hypotheses, the sceptic, settle steps and watching (shared/spec/stories.md 8).
+static void Told(Desk db, long dock)
+{
+    static string N(double x) => x.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture);
+    var results = new List<(string Name, bool Ok)>();
+    foreach (var name in FixtureNames("stories"))
+    {
+        var fixture = Fixture("stories/" + name + ".json");
+        var c = FixtureContext(fixture);
+        var facts = FixtureFacts(fixture).ToDictionary(f => f.Id);
+        var links = fixture["links"]!.AsArray().Select((n, i) => new Link(i + 1, 0, n!["kind"]!.ToString(), n["signature"]!.ToString(), n["title"]!.ToString(), "",
+            n["facts"]!.AsArray().Select(x => x!.GetValue<long>()).ToArray(), n["score"]!.GetValue<double>(), "new", "", n["pattern"]!.ToString(),
+            Against: string.Join("\n", n["against"]!.AsArray().Select(x => x!.ToString())))).ToList();
+        static System.Text.Json.Nodes.JsonArray A(IEnumerable<string> xs) => new(xs.Select(x => (System.Text.Json.Nodes.JsonNode)x).ToArray());
+        static System.Text.Json.Nodes.JsonArray Ids(IEnumerable<long> xs) => new(xs.Select(x => (System.Text.Json.Nodes.JsonNode)x).ToArray());
+        var got = new System.Text.Json.Nodes.JsonObject
+        {
+            ["hypotheses"] = new System.Text.Json.Nodes.JsonArray(Stories.Build(links, facts, c).Select(h => (System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject
+            {
+                ["key"] = h.Key,
+                ["account"] = h.Account,
+                ["score"] = N(h.Score),
+                ["cast"] = A(h.Cast.Select(m => $"{m.Name}|{m.Kind}|{m.Links}")),
+                ["links"] = A(h.Links.Select(l => l.Signature)),
+                ["timeline"] = Ids(h.Timeline.Select(f => f.Id)),
+                ["money"] = Ids(h.Money),
+                ["motive"] = Ids(h.Motive),
+                ["means"] = Ids(h.Means),
+                ["opportunity"] = Ids(h.Opportunity),
+                ["innocent"] = A(h.Innocent),
+                ["rival"] = A(h.Rival),
+                ["matrix"] = A(h.Matrix.Select(r => $"{r.Fact}|{r.Guilty}|{r.Innocent}|{r.Rival}")),
+                ["settle"] = A(h.Settle.Select(st => $"{st.Link}|{st.Question}|{st.Tool}|{Desk.FollowUpArgument(st.Tool, st.Argument)}")),
+            }).ToArray()),
+            ["doubts"] = A(Stories.Doubts(fixture["sceptic"]!.ToJsonString()).Select(d => $"{d.Text}|{d.Question}|{d.Tool}|{d.Argument}")),
+        };
+        var ok = System.Text.Json.Nodes.JsonNode.DeepEquals(got, fixture["expect"])
+            && Stories.Doubts("[]").Count == 0 && Stories.Doubts("not json").Count == 0 && Stories.Doubts("{\"Doubts\": {}}").Count == 0;
+        if (!ok)
+            Console.Error.WriteLine($"stories {name}: got {got.ToJsonString()}");
+        results.Add(("Story " + name, ok));
+    }
+    foreach (var (name, ok) in results)
+        Check(ok, name);
+
+    db.SaveLinks(dock, Connections.Find(db, dock));
+    var hypotheses = db.Hypotheses(dock);
+    var first = hypotheses.FirstOrDefault();
+    var titles = new Dictionary<long, string>();
+    Check(hypotheses.Count == 1 && first != null && N(first.Score) == "1.772" && first.Links.Count == 6
+            && first.Account == "Friends of Ivo Lund and Dock Board: 6 connections, 2018–2021. Strongest: Gannet Shipping donated to Friends of Ivo Lund (2020-03), then Dock Board had a contract with Gannet Shipping (2021-05)"
+            && Stories.Brief(first, titles).StartsWith("Account: " + first.Account + "\nFacts:\n- ", StringComparison.Ordinal),
+        "Connections that share parties and fit in time become hypotheses");
+
+    var key = first!.Key;
+    db.WatchHypothesis(dock, key);
+    var quiet = db.Rewatch(dock);
+    var weakest = first.Links.OrderBy(l => l.Score).First();
+    db.JudgeLink(weakest.Id, "dismissed");
+    var weaker = db.Rewatch(dock);
+    db.JudgeLink(weakest.Id, "new");
+    var stronger = db.Rewatch(dock);
+    db.UnwatchHypothesis(dock, key);
+    Check(
+        quiet.Count == 0 && weaker.Count == 1 && weaker[0].Key == key && weaker[0].Change == "weaker" && N(weaker[0].Before) == "1.772" && N(weaker[0].After) == "1.662"
+            && stronger.Count == 1 && stronger[0].Change == "stronger" && stronger[0].After == weaker[0].Before && db.Rewatch(dock).Count == 0,
+        "A watched hypothesis says when it grows stronger or weaker"
+    );
+
+    var factsBefore = db.AllFacts().Count;
+    Stories.Doubt[] doubts =
+    [
+        new("The contract may have been the lowest bid.", "Was Gannet Shipping the lowest bid for the Dock Board contract?", "documents", "Dock Board Gannet Shipping bids"),
+        new("Ivo Lund may have stood aside.", "Did Ivo Lund vote on the Gannet Shipping contract?", "government", "Ivo Lund Dock Board vote 2021"),
+    ];
+    var doubted = db.AddDoubts(dock, key, doubts);
+    var again = db.AddDoubts(dock, key, doubts);
+    Check(doubted == 2 && again == 0 && db.Doubted(dock, key) && !db.Doubted(dock, "h:0") && db.AllFacts().Count == factsBefore,
+        "The sceptic's doubts become research steps, never facts");
+
+    var settled = db.AddSettle(dock, key);
+    var steps = db.FollowUps(dock).Where(f => f.Link != 0).ToList();
+    Check(settled == 6 && steps.Count == 6 && steps[5].Tool == "companies" && steps[5].Argument == "Friends of Ivo Lund"
+            && steps[0].Question == "Ask Dock Board whether the money from Gannet Shipping was known when the decision on Gannet Shipping was taken." && steps.All(f => first.Links.Any(l => l.Id == f.Link)) && db.AddSettle(dock, key) == 0 && db.AddSettle(dock, "h:0") == 0,
+        "Every hypothesis says what would settle it");
 }
 
 sealed class CheckFailed(string name) : Exception(name);

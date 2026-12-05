@@ -691,6 +691,9 @@ public sealed class Investigator(Desk desk, Models models)
         log("Looking for connections");
         var fresh = desk.SaveLinks(caseId, Connections.Find(desk, caseId));
         log(fresh.Count == 0 ? "No new connections." : $"{fresh.Count} new possible connection{(fresh.Count == 1 ? "" : "s")} to review.");
+        // Watched hypotheses say when they grow stronger or weaker (stories.md 6).
+        foreach (var (_, change, before, after) in desk.Rewatch(caseId))
+            log($"A watched hypothesis grew {change}: {before:0.###} to {after:0.###}.");
         // The questions an investigator asks of the case's parties (packs.md 5.3).
         var asked = desk.AskLenses(caseId);
         if (asked > 0)
@@ -709,6 +712,17 @@ public sealed class Investigator(Desk desk, Models models)
         catch (Exception e) when (e is HttpRequestException or InvalidDataException or JsonException && !ct.IsCancellationRequested)
         {
             log("Ideas could not be brainstormed: " + e.Message);
+        }
+        // Every hypothesis meets its sceptic; the doubts become research steps (stories.md 4).
+        try
+        {
+            var doubts = await desk.Doubt(caseId, models, ct);
+            if (doubts > 0)
+                log($"{doubts} doubt{(doubts == 1 ? "" : "s")} about the hypotheses to check.");
+        }
+        catch (Exception e) when (e is HttpRequestException or InvalidDataException or JsonException && !ct.IsCancellationRequested)
+        {
+            log("The sceptic could not be asked: " + e.Message);
         }
         try
         {

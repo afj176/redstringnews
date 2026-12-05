@@ -1,0 +1,9 @@
+What would make this account wrong? List up to five doubts: an innocent explanation, a fact that may be misread or mistimed, a missing record, someone else who gained, a source that may not be independent.
+
+For each: Doubt says it in one sentence. Question is the one thing a reporter should check to settle it, Tool the research tool that could answer it, and Argument what to give that tool: a name for a register, or a few search words.
+
+Account: {{account}}
+Facts:
+{{facts}}
+Already against it:
+{{against}}

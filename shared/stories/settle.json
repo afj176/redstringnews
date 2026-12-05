@@ -1,0 +1,171 @@
+{
+ "note": "The steps that would confirm or refute a connection (stories.md 5): for a link of a pattern listed here, its own steps first; then, for each of its facts, the steps of the fact's relation family; else the default. {fN.subject}, {fN.phrase}, {fN.target}, {fN.year} name the link's Nth fact.",
+ "default": [
+  {
+   "ask": "Find a record that shows {f1.subject} {f1.phrase} {f1.target}.",
+   "tool": "web",
+   "argument": "{f1.subject} {f1.target} {f1.year}"
+  }
+ ],
+ "families": {
+  "money": [
+   {
+    "ask": "Pull the records of what {f1.subject} {f1.phrase} {f1.target}: amounts, dates and accounts.",
+    "tool": "documents",
+    "argument": "{f1.subject} {f1.target} payment records {f1.year}"
+   },
+   {
+    "ask": "What has {f1.target} received from public money?",
+    "tool": "spending",
+    "argument": "{f1.target}"
+   }
+  ],
+  "favor": [
+   {
+    "ask": "Pull the file for {f1.subject}'s decision on {f1.target}: who else applied or bid, and who signed.",
+    "tool": "documents",
+    "argument": "{f1.subject} {f1.target} bid file {f1.year}"
+   },
+   {
+    "ask": "What other awards has {f1.target} won?",
+    "tool": "spending",
+    "argument": "{f1.target}"
+   }
+  ],
+  "politics": [
+   {
+    "ask": "Pull the filings that show {f1.subject} {f1.phrase} {f1.target}.",
+    "tool": "donations",
+    "argument": "{f1.subject}"
+   }
+  ],
+  "office": [
+   {
+    "ask": "Pin down when {f1.subject} held office at {f1.target}, and what they voted on.",
+    "tool": "government",
+    "argument": "{f1.subject} {f1.target} {f1.year}"
+   }
+  ],
+  "governance": [
+   {
+    "ask": "Pin down when {f1.subject} held the post at {f1.target}, and what passed through their hands.",
+    "tool": "companies",
+    "argument": "{f1.target}"
+   }
+  ],
+  "ownership": [
+   {
+    "ask": "Pull the register entry that shows who owns {f1.target}, and since when.",
+    "tool": "companies",
+    "argument": "{f1.target}"
+   }
+  ],
+  "employment": [
+   {
+    "ask": "Pin down when {f1.subject} worked for {f1.target}, and in what role.",
+    "tool": "profile",
+    "argument": "{f1.subject}"
+   }
+  ],
+  "kinship": [
+   {
+    "ask": "Confirm from a record that {f1.subject} {f1.phrase} {f1.target}.",
+    "tool": "known",
+    "argument": "{f1.subject}"
+   }
+  ],
+  "social": [
+   {
+    "ask": "Ask people who know them how close {f1.subject} and {f1.target} are.",
+    "tool": "ties",
+    "argument": "{f1.subject}"
+   }
+  ],
+  "membership": [
+   {
+    "ask": "Pull the membership or board lists that name {f1.subject} at {f1.target}.",
+    "tool": "documents",
+    "argument": "{f1.target} members {f1.year}"
+   }
+  ],
+  "regulation": [
+   {
+    "ask": "Pull the regulator's file on {f1.target}: inspections, findings, penalties.",
+    "tool": "rules",
+    "argument": "{f1.target}"
+   }
+  ],
+  "scrutiny": [
+   {
+    "ask": "Pull the record of the inquiry: who looked at {f1.target}, what they found, what was done.",
+    "tool": "courts",
+    "argument": "{f1.target}"
+   }
+  ],
+  "concealment": [
+   {
+    "ask": "Ask {f1.subject} what was {f1.phrase}, when, and on whose order.",
+    "tool": "documents",
+    "argument": "{f1.subject} {f1.target} {f1.year}"
+   }
+  ],
+  "knowledge": [
+   {
+    "ask": "Pin down when {f1.subject} learned of {f1.target}, and what they did next.",
+    "tool": "timeline",
+    "argument": "{f1.subject} {f1.target}"
+   }
+  ],
+  "contact": [
+   {
+    "ask": "Pin down the date, place and attendees of the contact between {f1.subject} and {f1.target}.",
+    "tool": "documents",
+    "argument": "{f1.subject} {f1.target} meeting {f1.year}"
+   }
+  ],
+  "influence": [
+   {
+    "ask": "Pull the lobbying disclosures that show {f1.subject} {f1.phrase} {f1.target}.",
+    "tool": "lobbying",
+    "argument": "{f1.subject}"
+   }
+  ],
+  "harm": [
+   {
+    "ask": "Find the people harmed and ask them what happened.",
+    "tool": "web",
+    "argument": "{f1.target} {f1.subject} victims"
+   }
+  ]
+ },
+ "patterns": {
+  "timing.money-then-favor": [
+   {
+    "ask": "Ask {f2.subject} whether the money from {f1.subject} was known when the decision on {f2.target} was taken.",
+    "tool": "statements",
+    "argument": "{f2.subject}"
+   }
+  ],
+  "timing.revolving-door": [
+   {
+    "ask": "Pull the cooling-off rules and any waiver for the move.",
+    "tool": "rules",
+    "argument": "{f1.subject} {f1.target}"
+   }
+  ],
+  "exchange.donation-then-contract": [
+   {
+    "ask": "Pull the bid evaluation: was the donor the best bid on the record?",
+    "tool": "documents",
+    "argument": "{f2.subject} {f2.target} bid evaluation"
+   }
+  ],
+  "exchange.relative-hired": [
+   {
+    "ask": "Pull the hiring file: was the post advertised, and who else applied?",
+    "tool": "documents",
+    "argument": "{f2.target} hiring {f2.year}"
+   }
+  ]
+ }
+}

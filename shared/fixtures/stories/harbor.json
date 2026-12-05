@@ -1,0 +1,373 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Gull Dredging",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Friends of Marta Quill",
+      "objectKind": "organization",
+      "date": "2020-02",
+      "source": 1,
+      "quote": "Gull Dredging donated_to Friends of Marta Quill.",
+      "status": "record"
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Harbor Council",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 1,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "2021-03",
+      "source": 1,
+      "quote": "Harbor Council awarded_contract_to Gull Dredging.",
+      "status": "record"
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Marta Quill",
+      "subjectKind": "person",
+      "relation": "member_of",
+      "object": 3,
+      "objectName": "Harbor Council",
+      "objectKind": "organization",
+      "date": "2017",
+      "source": 2,
+      "quote": "Marta Quill member_of Harbor Council.",
+      "status": "found"
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Marta Quill",
+      "subjectKind": "person",
+      "relation": "related_to",
+      "object": 5,
+      "objectName": "Ana Reyes",
+      "objectKind": "person",
+      "date": "",
+      "source": 2,
+      "quote": "Marta Quill related_to Ana Reyes.",
+      "status": "found"
+    },
+    {
+      "id": 5,
+      "subject": 5,
+      "subjectName": "Ana Reyes",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 1,
+      "objectName": "Gull Dredging",
+      "objectKind": "organization",
+      "date": "2021-06",
+      "source": 3,
+      "quote": "Ana Reyes works_for Gull Dredging.",
+      "status": "found"
+    },
+    {
+      "id": 6,
+      "subject": 3,
+      "subjectName": "Harbor Council",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 6,
+      "objectName": "Tern Works",
+      "objectKind": "organization",
+      "date": "2021-05",
+      "source": 3,
+      "quote": "Harbor Council awarded_contract_to Tern Works.",
+      "status": "record"
+    },
+    {
+      "id": 7,
+      "subject": 4,
+      "subjectName": "Marta Quill",
+      "subjectKind": "person",
+      "relation": "leads",
+      "object": 2,
+      "objectName": "Friends of Marta Quill",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Marta Quill leads Friends of Marta Quill.",
+      "status": "found"
+    },
+    {
+      "id": 8,
+      "subject": 7,
+      "subjectName": "Old Mill Co",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 3,
+      "objectName": "Harbor Council",
+      "objectKind": "organization",
+      "date": "2008",
+      "source": 4,
+      "quote": "Old Mill Co paid Harbor Council.",
+      "status": "record"
+    },
+    {
+      "id": 9,
+      "subject": 7,
+      "subjectName": "Old Mill Co",
+      "subjectKind": "organization",
+      "relation": "owns",
+      "object": 8,
+      "objectName": "Port Ellis Depot",
+      "objectKind": "place",
+      "date": "2008",
+      "source": 4,
+      "quote": "Old Mill Co owns Port Ellis Depot.",
+      "status": "found"
+    },
+    {
+      "id": 10,
+      "subject": 8,
+      "subjectName": "Port Ellis Depot",
+      "subjectKind": "place",
+      "relation": "located_in",
+      "object": 9,
+      "objectName": "Harbor County",
+      "objectKind": "place",
+      "date": "2009",
+      "source": 4,
+      "quote": "Port Ellis Depot located_in Harbor County.",
+      "status": "found"
+    }
+  ],
+  "case": [
+    1
+  ],
+  "links": [
+    {
+      "signature": "timing:1",
+      "pattern": "timing.money-then-favor",
+      "kind": "timing",
+      "title": "Gull Dredging gave to Friends of Marta Quill, then won a contract from Harbor Council",
+      "score": 0.8,
+      "facts": [
+        1,
+        2
+      ],
+      "against": [
+        "alt.competitive-award\tHarbor Council awarded it after open competition.",
+        "time.long-gap\tA year passed between them."
+      ]
+    },
+    {
+      "signature": "chain:2",
+      "pattern": "exchange.relative-hired",
+      "kind": "exchange",
+      "title": "Marta Quill's relative Ana Reyes works for Gull Dredging",
+      "score": 0.6,
+      "facts": [
+        4,
+        5
+      ],
+      "against": []
+    },
+    {
+      "signature": "chain:3",
+      "pattern": "",
+      "kind": "chain",
+      "title": "Marta Quill sits on Harbor Council and leads Friends of Marta Quill",
+      "score": 0.4,
+      "facts": [
+        3,
+        7
+      ],
+      "against": [
+        "norm.common-tie\tMany councillors lead local groups.",
+        "alt.competitive-award\tHarbor Council awarded it after open competition."
+      ]
+    },
+    {
+      "signature": "chain:4",
+      "pattern": "",
+      "kind": "chain",
+      "title": "Old Mill Co paid Harbor Council and owns Port Ellis Depot",
+      "score": 0.5,
+      "facts": [
+        8,
+        9
+      ],
+      "against": []
+    },
+    {
+      "signature": "chain:5",
+      "pattern": "",
+      "kind": "chain",
+      "title": "Old Mill Co's depot is in Harbor County",
+      "score": 0.3,
+      "facts": [
+        9,
+        10
+      ],
+      "against": []
+    },
+    {
+      "signature": "chain:6",
+      "pattern": "",
+      "kind": "chain",
+      "title": "Nothing on record",
+      "score": 0.9,
+      "facts": [
+        99
+      ],
+      "against": []
+    }
+  ],
+  "sceptic": {
+    "Doubts": [
+      {
+        "Doubt": "The contract may have gone to the lowest bidder.",
+        "Question": "Was Gull Dredging the lowest bid?",
+        "Tool": "documents",
+        "Argument": "Harbor Council dredging bids 2021"
+      },
+      {
+        "Doubt": "Ana Reyes may have been hired before the award.",
+        "Question": "When was Ana Reyes hired?",
+        "Tool": "telepathy",
+        "Argument": "Ana Reyes Gull Dredging"
+      },
+      {
+        "Doubt": "The contract may have gone to the lowest bidder.",
+        "Question": "Repeat",
+        "Tool": "web",
+        "Argument": "repeat"
+      },
+      {
+        "Doubt": "No question here.",
+        "Question": "",
+        "Tool": "web",
+        "Argument": "x"
+      },
+      "not a doubt",
+      {
+        "Doubt": "Marta Quill may have recused herself.",
+        "Question": "Did Marta Quill vote on the contract?",
+        "Tool": "government",
+        "Argument": "Marta Quill Harbor Council vote 2021"
+      }
+    ]
+  },
+  "expect": {
+    "hypotheses": [
+      {
+        "key": "h:1,2",
+        "account": "Gull Dredging and Friends of Marta Quill: 3 connections, 2017–2021. Strongest: Gull Dredging gave to Friends of Marta Quill, then won a contract from Harbor Council",
+        "score": "1.800",
+        "cast": [
+          "Gull Dredging|organization|2",
+          "Friends of Marta Quill|organization|2",
+          "Harbor Council|organization|2",
+          "Marta Quill|person|2",
+          "Ana Reyes|person|1"
+        ],
+        "links": [
+          "timing:1",
+          "chain:2",
+          "chain:3"
+        ],
+        "timeline": [
+          3,
+          1,
+          2,
+          5,
+          4,
+          7
+        ],
+        "money": [
+          1
+        ],
+        "motive": [
+          2
+        ],
+        "means": [
+          7
+        ],
+        "opportunity": [
+          3,
+          5,
+          4
+        ],
+        "innocent": [
+          "Harbor Council awarded it after open competition.",
+          "Many councillors lead local groups."
+        ],
+        "rival": [
+          "Harbor Council also favoured Tern Works: someone else may have gained."
+        ],
+        "matrix": [
+          "3|for|for|neutral",
+          "1|for|for|neutral",
+          "2|for|for|for",
+          "5|for|neutral|neutral",
+          "4|for|neutral|neutral",
+          "7|for|for|neutral"
+        ],
+        "settle": [
+          "1|Ask Harbor Council whether the money from Gull Dredging was known when the decision on Gull Dredging was taken.|statements|Harbor Council",
+          "1|Pull the records of what Gull Dredging donated to Friends of Marta Quill: amounts, dates and accounts.|documents|Gull Dredging Friends of Marta Quill payment records 2020",
+          "1|What has Friends of Marta Quill received from public money?|spending|Friends of Marta Quill",
+          "1|Pull the file for Harbor Council's decision on Gull Dredging: who else applied or bid, and who signed.|documents|Harbor Council Gull Dredging bid file 2021",
+          "1|What other awards has Gull Dredging won?|spending|Gull Dredging",
+          "2|Pull the hiring file: was the post advertised, and who else applied?|documents|Gull Dredging hiring 2021"
+        ]
+      },
+      {
+        "key": "h:7,8",
+        "account": "Old Mill Co and Port Ellis Depot: 2 connections, 2008–2009. Strongest: Old Mill Co paid Harbor Council and owns Port Ellis Depot",
+        "score": "0.800",
+        "cast": [
+          "Old Mill Co|organization|2",
+          "Port Ellis Depot|place|2",
+          "Harbor Council|organization|1",
+          "Harbor County|place|1"
+        ],
+        "links": [
+          "chain:4",
+          "chain:5"
+        ],
+        "timeline": [
+          8,
+          9,
+          10
+        ],
+        "money": [
+          8
+        ],
+        "motive": [],
+        "means": [],
+        "opportunity": [
+          9
+        ],
+        "innocent": [],
+        "rival": [],
+        "matrix": [
+          "8|for|against|neutral",
+          "9|for|neutral|neutral",
+          "10|for|neutral|neutral"
+        ],
+        "settle": [
+          "4|Pull the records of what Old Mill Co paid Harbor Council: amounts, dates and accounts.|documents|Old Mill Co Harbor Council payment records 2008",
+          "4|What has Harbor Council received from public money?|spending|Harbor Council",
+          "4|Pull the register entry that shows who owns Port Ellis Depot, and since when.|companies|Port Ellis Depot",
+          "5|Find a record that shows Port Ellis Depot is located in Harbor County.|web|Port Ellis Depot Harbor County 2009"
+        ]
+      }
+    ],
+    "doubts": [
+      "The contract may have gone to the lowest bidder.|Was Gull Dredging the lowest bid?|documents|Harbor Council dredging bids 2021",
+      "Ana Reyes may have been hired before the award.|When was Ana Reyes hired?|web|Ana Reyes Gull Dredging",
+      "Marta Quill may have recused herself.|Did Marta Quill vote on the contract?|government|Marta Quill Harbor Council vote 2021"
+    ]
+  }
+}
