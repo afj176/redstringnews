@@ -155,11 +155,12 @@ extension View {
 
 /// The system font sets wider than Segoe UI Variable at the same size (DirectWrite sets Segoe's
 /// optical size to 0.75 × the DIP size), so lines filled on Windows wrapped early here. Interface
-/// text is drawn at this fraction of the WinUI size: the mean ratio of set widths over interface
-/// strings, Segoe at opsz = 0.75 × size against the system font, as Linux does for Inter.
+/// text is drawn at this fraction of the WinUI size, as Linux does for Inter: the mean ratio of set
+/// widths over interface strings (Segoe at opsz = 0.75 × size against the system font), times 0.973,
+/// the further difference measured between those widths and the same strings on screen.
 enum UIScale {
-    static let regular: [(CGFloat, CGFloat)] = [(10, 0.962), (10.5, 0.968), (11, 0.959), (12, 0.955), (13, 0.967), (14, 0.962), (15, 0.964), (16, 0.972)]
-    static let semibold: [(CGFloat, CGFloat)] = [(10, 0.947), (10.5, 0.952), (11, 0.944), (12, 0.942), (13, 0.954), (14, 0.949), (15, 0.953), (16, 0.960)]
+    static let regular: [(CGFloat, CGFloat)] = [(10, 0.936), (10.5, 0.942), (11, 0.933), (12, 0.929), (13, 0.941), (14, 0.936), (15, 0.938), (16, 0.946)]
+    static let semibold: [(CGFloat, CGFloat)] = [(10, 0.921), (10.5, 0.926), (11, 0.919), (12, 0.917), (13, 0.928), (14, 0.923), (15, 0.927), (16, 0.934)]
 
     static func of(_ size: CGFloat, _ weight: Font.Weight) -> CGFloat {
         switch weight {
