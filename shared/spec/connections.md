@@ -980,7 +980,7 @@ same checks.
 | **8. Predict, learn, brainstorm** (built) | link prediction to research steps (E); learned patterns from accepted links (F); free brainstorm that must prove itself (G) | an accepted link becomes a pattern that finds its twin in another case |
 | **9. Stories** (built) | hypotheses, competing-hypotheses matrix, sceptic pass, settle steps, watching | hypothesis fixtures produce the expected accounts and steps |
 | **10. Board and app** (built) | layered strings, for/against panel, filters, why-not, dismissal reasons, hypotheses tab, packs page | screens match across platforms (the temporary Mac pipeline, or a Mac) |
-| **11. Website** | the site describes the engine as it now is | copy only claims what the app does |
+| **11. Website** (built) | the site describes the engine as it now is | copy only claims what the app does |
 
 Phase 4 built most of §4.1–4.7 and 4.9–4.15 under the ids listed there, plus a few more of its
 own (`shared/patterns/`). Left for later, because they need what the app does not yet read:

@@ -120,6 +120,7 @@ h1 { font-size: clamp(60px, 9vw, 112px); line-height: .88; letter-spacing: .01em
 .polaroid { flex: 2 1 560px; margin: 0; background: var(--paper); padding: 14px 14px 48px; transform: rotate(-1.2deg); position: relative; }
 .polaroid img { display: block; width: 100%; }
 .polaroid figcaption { position: absolute; bottom: 12px; left: 18px; font-family: var(--hand); font-weight: 600; font-size: 23px; color: var(--paper-ink); }
+.polaroid.wide-shot { max-width: 900px; margin: 64px auto 0; transform: rotate(.8deg); }
 .tape { position: absolute; top: -12px; left: 40%; width: 120px; height: 28px; background: rgba(246, 224, 138, .75); transform: rotate(3deg); }
 
 /* Native platforms */

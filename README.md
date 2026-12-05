@@ -1,6 +1,6 @@
 # Red String News
 
-An investigative newsroom that runs on your own computer. It watches the wire, follows leads into public records, and drafts stories where every claim cites its source. The language models run locally.
+An investigative newsroom that runs on your own computer. It watches the wire, follows leads into public records, finds what connects the people, companies and money, and drafts stories where every claim cites its source. The language models run locally.
 
 There are three native apps, which must look and behave the same:
 
