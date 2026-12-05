@@ -6,7 +6,7 @@
 #      version:none   no release (docs, the website, pipelines)
 # 2. Runs the shared checks (shared/spec/checks.md) on Windows, macOS and Linux and fails
 #    unless all three print exactly the same PASS lines: the apps must not drift apart.
-# 3. Builds each app.
+# 3. Builds each app, and runs the macOS and Linux unit tests (Windows has none).
 name: Checks
 
 on:
@@ -85,6 +85,9 @@ jobs:
       - name: Build the app
         working-directory: macos
         run: swift build -c release --product RedStringNews
+      - name: Unit tests
+        working-directory: macos
+        run: swift test
 
   linux:
     name: Linux
@@ -111,6 +114,9 @@ jobs:
       - name: Build the app
         working-directory: linux
         run: cargo build --release -p redstring
+      - name: Unit tests
+        working-directory: linux
+        run: cargo test --release
 
   parity:
     name: Same checks on every platform
