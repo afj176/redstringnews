@@ -1,0 +1,106 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Brellin Pharma",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Dr Ina Morrow",
+      "objectKind": "person",
+      "date": "2021-03-10",
+      "source": 1,
+      "quote": "Brellin Pharma paid Dr Ina Morrow.",
+      "amount": "$48,000",
+      "role": "speaking fees"
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Dr Ina Morrow",
+      "subjectKind": "person",
+      "relation": "recommended",
+      "object": 3,
+      "objectName": "Cardovex",
+      "objectKind": "thing",
+      "date": "2021-06-02",
+      "source": 2,
+      "quote": "Dr Ina Morrow recommended Cardovex."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Brellin Pharma",
+      "subjectKind": "organization",
+      "relation": "makes",
+      "object": 3,
+      "objectName": "Cardovex",
+      "objectKind": "thing",
+      "date": "",
+      "source": 3,
+      "quote": "Brellin Pharma makes Cardovex."
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "Brellin Pharma",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 4,
+      "objectName": "Dr Osric Vane",
+      "objectKind": "person",
+      "date": "2021-04-01",
+      "source": 4,
+      "quote": "Brellin Pharma paid Dr Osric Vane.",
+      "amount": "$12,000",
+      "role": "advisory board"
+    },
+    {
+      "id": 5,
+      "subject": 4,
+      "subjectName": "Dr Osric Vane",
+      "subjectKind": "person",
+      "relation": "recommended",
+      "object": 5,
+      "objectName": "Tolvane",
+      "objectKind": "thing",
+      "date": "2021-07-15",
+      "source": 5,
+      "quote": "Dr Osric Vane recommended Tolvane."
+    },
+    {
+      "id": 6,
+      "subject": 6,
+      "subjectName": "Halden Labs",
+      "subjectKind": "organization",
+      "relation": "makes",
+      "object": 5,
+      "objectName": "Tolvane",
+      "objectKind": "thing",
+      "date": "",
+      "source": 6,
+      "quote": "Halden Labs makes Tolvane."
+    }
+  ],
+  "case": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:drugs-and-devices.paid-prescriber:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "chain:drugs-and-devices.paid-prescriber:1-2-3",
+      "title": "Brellin Pharma paid Dr Ina Morrow, who recommended Cardovex, a product of Brellin Pharma",
+      "score": 0.672
+    }
+  ]
+}

@@ -1,0 +1,136 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Garrow Land Company",
+      "subjectKind": "organization",
+      "relation": "acquired",
+      "object": 2,
+      "objectName": "Fenwick Meadow",
+      "objectKind": "thing",
+      "date": "2021-03-01",
+      "source": 1,
+      "quote": "Garrow Land Company acquired Fenwick Meadow.",
+      "amount": "$400,000"
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Thornbury Town Council",
+      "subjectKind": "organization",
+      "relation": "rezoned_for",
+      "object": 2,
+      "objectName": "Fenwick Meadow",
+      "objectKind": "thing",
+      "date": "2021-11-15",
+      "source": 2,
+      "quote": "Thornbury Town Council rezoned land for Fenwick Meadow.",
+      "role": "farmland to housing"
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Councillor Ansel Brade",
+      "subjectKind": "person",
+      "relation": "member_of",
+      "object": 3,
+      "objectName": "Thornbury Town Council",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Councillor Ansel Brade is or was a member of Thornbury Town Council."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Councillor Ansel Brade",
+      "subjectKind": "person",
+      "relation": "shareholder_of",
+      "object": 1,
+      "objectName": "Garrow Land Company",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Councillor Ansel Brade holds shares in Garrow Land Company."
+    },
+    {
+      "id": 5,
+      "subject": 5,
+      "subjectName": "Harlow Homes",
+      "subjectKind": "organization",
+      "relation": "acquired",
+      "object": 6,
+      "objectName": "Quarry Field",
+      "objectKind": "thing",
+      "date": "2021-04-01",
+      "source": 5,
+      "quote": "Harlow Homes acquired Quarry Field.",
+      "amount": "$350,000"
+    },
+    {
+      "id": 6,
+      "subject": 3,
+      "subjectName": "Thornbury Town Council",
+      "subjectKind": "organization",
+      "relation": "rezoned_for",
+      "object": 6,
+      "objectName": "Quarry Field",
+      "objectKind": "thing",
+      "date": "2021-12-01",
+      "source": 6,
+      "quote": "Thornbury Town Council rezoned land for Quarry Field.",
+      "role": "farmland to housing"
+    },
+    {
+      "id": 7,
+      "subject": 1,
+      "subjectName": "Garrow Land Company",
+      "subjectKind": "organization",
+      "relation": "acquired",
+      "object": 7,
+      "objectName": "Low Marsh",
+      "objectKind": "thing",
+      "date": "2015-05-01",
+      "source": 7,
+      "quote": "Garrow Land Company acquired Low Marsh.",
+      "amount": "$90,000"
+    },
+    {
+      "id": 8,
+      "subject": 3,
+      "subjectName": "Thornbury Town Council",
+      "subjectKind": "organization",
+      "relation": "rezoned_for",
+      "object": 7,
+      "objectName": "Low Marsh",
+      "objectKind": "thing",
+      "date": "2021-12-01",
+      "source": 8,
+      "quote": "Thornbury Town Council rezoned land for Low Marsh.",
+      "role": "farmland to housing"
+    }
+  ],
+  "case": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:land-and-housing.bought-before-rezoning:1-2-3-4"
+  ],
+  "expect": [
+    {
+      "signature": "chain:land-and-housing.bought-before-rezoning:1-2-3-4",
+      "title": "Garrow Land Company bought Fenwick Meadow (2021-03-01) shortly before Thornbury Town Council rezoned it (2021-11-15); Councillor Ansel Brade of Thornbury Town Council is tied to Garrow Land Company",
+      "score": 0.728
+    }
+  ]
+}

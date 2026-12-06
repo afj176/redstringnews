@@ -117,6 +117,8 @@ sealed partial class Board : Grid
     readonly Action<Dictionary<string, Spot>> save;
     readonly Action<string> open;
     readonly Action addSubject;
+    readonly bool full;
+    readonly Action<bool>? setFull;
     bool fitted;
     int top = 10;
 
@@ -128,12 +130,16 @@ sealed partial class Board : Grid
         Action<Dictionary<string, Spot>> save,
         Action<string> open,
         Action addSubject,
-        IReadOnlyList<Lead>? leads = null
+        IReadOnlyList<Lead>? leads = null,
+        bool full = false,
+        Action<bool>? setFull = null
     )
     {
         this.save = save;
         this.open = open;
         this.addSubject = addSubject;
+        this.full = full;
+        this.setFull = setFull;
         canvas.Background = new ImageBrush
         {
             ImageSource = cork ??= Cork(),
@@ -174,14 +180,14 @@ sealed partial class Board : Grid
             return;
         fitted = true;
         Cover();
-        var zoom = (float)Math.Clamp(viewer.ActualWidth / Wide, .35, 1.15);
+        var zoom = (float)Math.Clamp(viewer.ActualWidth / Wide, .35, full ? 1.6 : 1.15);
         DispatcherQueue.TryEnqueue(() => viewer.ChangeView(0, 0, zoom, true));
     }
 
     /// <summary>Cork always reaches the bottom of the frame.</summary>
     void Cover()
     {
-        var zoom = Math.Clamp(viewer.ActualWidth / Wide, .35, 1.15);
+        var zoom = Math.Clamp(viewer.ActualWidth / Wide, .35, full ? 1.6 : 1.15);
         canvas.Height = Math.Max(canvas.Height, viewer.ActualHeight / zoom);
     }
 
@@ -226,6 +232,11 @@ sealed partial class Board : Grid
                 }
             )
         );
+        // Full screen (ui.md 9.2): the board alone fills the screen; F11 and Esc do the same.
+        if (setFull != null)
+            bar.Children.Add(
+                IconButton(full ? "" : "", full ? "Leave full screen (Esc)" : "Full screen (F11)", () => setFull(!full))
+            );
         Children.Add(
             new Border
             {

@@ -1,0 +1,112 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 2,
+      "subjectName": "Idris Fenn",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 1,
+      "objectName": "Norvale Transport Committee",
+      "objectKind": "organization",
+      "date": "2015",
+      "source": 1,
+      "quote": "Idris Fenn works or worked for Norvale Transport Committee.",
+      "until": "2019-06"
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Idris Fenn",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 3,
+      "objectName": "Pallister Public Affairs",
+      "objectKind": "organization",
+      "date": "2019-09",
+      "source": 2,
+      "quote": "Idris Fenn works or worked for Pallister Public Affairs."
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Pallister Public Affairs",
+      "subjectKind": "organization",
+      "relation": "lobbied",
+      "object": 1,
+      "objectName": "Norvale Transport Committee",
+      "objectKind": "organization",
+      "date": "2020-02-10",
+      "source": 3,
+      "quote": "Pallister Public Affairs lobbied Norvale Transport Committee."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Mara Okell",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 1,
+      "objectName": "Norvale Transport Committee",
+      "objectKind": "organization",
+      "date": "2016",
+      "source": 4,
+      "quote": "Mara Okell works or worked for Norvale Transport Committee."
+    },
+    {
+      "id": 5,
+      "subject": 4,
+      "subjectName": "Mara Okell",
+      "subjectKind": "person",
+      "relation": "consulted_for",
+      "object": 3,
+      "objectName": "Pallister Public Affairs",
+      "objectKind": "organization",
+      "date": "2020-01",
+      "source": 5,
+      "quote": "Mara Okell consulted for Pallister Public Affairs."
+    },
+    {
+      "id": 6,
+      "subject": 6,
+      "subjectName": "Tobin Wray",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 1,
+      "objectName": "Norvale Transport Committee",
+      "objectKind": "organization",
+      "date": "2012",
+      "source": 6,
+      "quote": "Tobin Wray works or worked for Norvale Transport Committee.",
+      "until": "2014-03"
+    },
+    {
+      "id": 7,
+      "subject": 6,
+      "subjectName": "Tobin Wray",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 5,
+      "objectName": "Greyhame Strategies",
+      "objectKind": "organization",
+      "date": "2015",
+      "source": 7,
+      "quote": "Tobin Wray works or worked for Greyhame Strategies."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:lobbying-and-influence.hired-insider:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "chain:lobbying-and-influence.hired-insider:1-2-3",
+      "title": "Idris Fenn worked for Norvale Transport Committee until 2019-06, then for Pallister Public Affairs, which lobbied Norvale Transport Committee (2020-02-10)",
+      "score": 0.78
+    }
+  ]
+}

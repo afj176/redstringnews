@@ -1,0 +1,29 @@
+{
+ "group": "data-and-surveillance",
+ "breakers": [
+  {
+   "id": "data-and-surveillance.with-consent",
+   "weight": 0.6,
+   "text": "The record says this was done with consent, a court order or names removed: {f.subject} {f.phrase} {f.target}.",
+   "each": "fact",
+   "where": [
+    {
+     "any": [
+      [
+       "f.role has warrant or court order or consent or opted in or anonymis or anonymiz or names removed"
+      ],
+      [
+       "f.value has warrant or court order or consent or opted in or anonymis or anonymiz or names removed"
+      ],
+      [
+       "f.quote has warrant or court order or consent or opted in or anonymis or anonymiz or names removed"
+      ]
+     ]
+    }
+   ],
+   "patterns": [
+    "data-and-surveillance."
+   ]
+  }
+ ]
+}

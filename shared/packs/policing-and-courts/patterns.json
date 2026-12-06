@@ -1,0 +1,213 @@
+{
+ "kind": "chain",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "policing-and-courts.moved-on",
+   "title": "{f1} {a.phrase} {p} ({a.date}), then {f2} took {p} on ({b.date})",
+   "why": "An officer who is removed by one force and hired by another carries the same risk to a place that may not know the record.",
+   "strength": 1.2,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "fired",
+      "suspended",
+      "sanctioned",
+      "banned"
+     ],
+     "subject": "f1",
+     "object": "p",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "hired",
+      "works_for"
+     ],
+     "subject": "f2",
+     "object": "p",
+     "party": true,
+     "either": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "f1 is not f2",
+    "kind(p) is person",
+    {
+     "any": [
+      [
+       "b.relation is hired",
+       "b.subject is f2"
+      ],
+      [
+       "b.relation is works_for",
+       "b.subject is p"
+      ]
+     ]
+    },
+    {
+     "any": [
+      [
+       "fine(f2) is organization/police force"
+      ],
+      [
+       "fine(p) is person/police officer"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/policing-and-courts.moved-on.json"
+  },
+  {
+   "id": "policing-and-courts.paid-out-kept-on",
+   "title": "{x} paid to settle claims by {v1} and {v2} over {p}, and no discipline of {p} is on record",
+   "why": "When the public pays more than once for what one officer did and the officer is never disciplined, the cost of the conduct is being hidden.",
+   "strength": 1.2,
+   "key": [
+    "p"
+   ],
+   "match": [
+    {
+     "as": "h1",
+     "relation": [
+      "family:harm",
+      "arrested",
+      "sued",
+      "complained_about",
+      "accused"
+     ],
+     "subject": "p",
+     "object": "v1",
+     "party": true,
+     "either": true
+    },
+    {
+     "as": "s1",
+     "relation": [
+      "settled_with",
+      "settled_confidentially",
+      "compensated"
+     ],
+     "subject": "x",
+     "object": "v1",
+     "party": true
+    },
+    {
+     "as": "h2",
+     "relation": [
+      "family:harm",
+      "arrested",
+      "sued",
+      "complained_about",
+      "accused"
+     ],
+     "subject": "p",
+     "object": "v2",
+     "party": true,
+     "either": true
+    },
+    {
+     "as": "s2",
+     "relation": [
+      "settled_with",
+      "settled_confidentially",
+      "compensated"
+     ],
+     "subject": "x",
+     "object": "v2",
+     "party": true
+    },
+    {
+     "as": "d",
+     "relation": [
+      "fired",
+      "suspended",
+      "sanctioned",
+      "banned",
+      "charged",
+      "convicted"
+     ],
+     "object": "p",
+     "party": true,
+     "absent": true
+    }
+   ],
+   "where": [
+    "v1 is not v2",
+    "x is not p",
+    "kind(p) is person",
+    {
+     "any": [
+      [
+       "fine(p) is person/police officer"
+      ],
+      [
+       "fine(x) is organization/police force"
+      ],
+      [
+       "fine(x) is organization/prison"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/policing-and-courts.paid-out-kept-on.json"
+  },
+  {
+   "id": "policing-and-courts.paid-by-party",
+   "title": "{j} {a.phrase} {y} ({a.date}); {y} {m.phrase} {r}, in {j}'s own circle",
+   "why": "A judge or prosecutor who rules on a party that pays them or someone close to them has a reason to favour it.",
+   "strength": 1.3,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "decided",
+      "dropped_case_against",
+      "acquitted",
+      "cleared",
+      "pardoned",
+      "approved"
+     ],
+     "subject": "j",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "m",
+     "relation": [
+      "paid",
+      "paid_salary_to",
+      "gave_gift_to",
+      "paid_travel_for",
+      "lent_to",
+      "forgave_debt_of",
+      "donated_to"
+     ],
+     "subject": "y",
+     "object": "r",
+     "party": true
+    }
+   ],
+   "where": [
+    "kind(j) is person",
+    "kind(r) is person",
+    "circle(j at a) has r",
+    {
+     "any": [
+      [
+       "fine(j) is person/judge"
+      ],
+      [
+       "fine(j) is person/prosecutor"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/policing-and-courts.paid-by-party.json"
+  }
+ ]
+}

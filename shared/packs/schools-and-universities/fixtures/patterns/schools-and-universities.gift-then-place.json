@@ -1,0 +1,114 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Owen Marlow",
+      "subjectKind": "person",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Brackwell University",
+      "objectKind": "organization",
+      "date": "2021-11-05",
+      "source": 1,
+      "quote": "Owen Marlow donated to Brackwell University.",
+      "amount": "$2 million"
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Kit Marlow",
+      "subjectKind": "person",
+      "relation": "child_of",
+      "object": 1,
+      "objectName": "Owen Marlow",
+      "objectKind": "person",
+      "date": "",
+      "source": 2,
+      "quote": "Kit Marlow is a child of Owen Marlow."
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Kit Marlow",
+      "subjectKind": "person",
+      "relation": "studied_at",
+      "object": 2,
+      "objectName": "Brackwell University",
+      "objectKind": "organization",
+      "date": "2022-09",
+      "source": 3,
+      "quote": "Kit Marlow studied at Brackwell University."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Ada Pryce",
+      "subjectKind": "person",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Brackwell University",
+      "objectKind": "organization",
+      "date": "2022-03-01",
+      "source": 4,
+      "quote": "Ada Pryce donated to Brackwell University.",
+      "amount": "$500,000"
+    },
+    {
+      "id": 5,
+      "subject": 5,
+      "subjectName": "Jude Pryce",
+      "subjectKind": "person",
+      "relation": "child_of",
+      "object": 4,
+      "objectName": "Ada Pryce",
+      "objectKind": "person",
+      "date": "",
+      "source": 5,
+      "quote": "Jude Pryce is a child of Ada Pryce."
+    },
+    {
+      "id": 6,
+      "subject": 5,
+      "subjectName": "Jude Pryce",
+      "subjectKind": "person",
+      "relation": "studied_at",
+      "object": 2,
+      "objectName": "Brackwell University",
+      "objectKind": "organization",
+      "date": "2019-09",
+      "source": 6,
+      "quote": "Jude Pryce studied at Brackwell University."
+    },
+    {
+      "id": 7,
+      "subject": 6,
+      "subjectName": "Lia Senn",
+      "subjectKind": "person",
+      "relation": "studied_at",
+      "object": 2,
+      "objectName": "Brackwell University",
+      "objectKind": "organization",
+      "date": "2022-09",
+      "source": 7,
+      "quote": "Lia Senn studied at Brackwell University."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "2": "organization/university"
+  },
+  "intend": [
+    "chain:schools-and-universities.gift-then-place:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "chain:schools-and-universities.gift-then-place:1-2-3",
+      "title": "Owen Marlow gave $2 million to Brackwell University (2021-11-05), then Kit Marlow, family of Owen Marlow, studied at Brackwell University (2022-09)",
+      "score": 0.715
+    }
+  ]
+}

@@ -1,0 +1,107 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Larkmoor Care Home",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Tessel Property Company",
+      "objectKind": "organization",
+      "date": "2021-12-31",
+      "source": 1,
+      "quote": "Larkmoor Care Home paid Tessel Property Company.",
+      "amount": "$1.2 million",
+      "role": "rent"
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Edric Vaughn",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 1,
+      "objectName": "Larkmoor Care Home",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Edric Vaughn owns or owned Larkmoor Care Home."
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Edric Vaughn",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 2,
+      "objectName": "Tessel Property Company",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Edric Vaughn owns or owned Tessel Property Company."
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "Larkmoor Care Home",
+      "subjectKind": "organization",
+      "relation": "billed",
+      "object": 4,
+      "objectName": "Northfold Health Programme",
+      "objectKind": "organization",
+      "date": "2021-12-31",
+      "source": 4,
+      "quote": "Larkmoor Care Home billed Northfold Health Programme.",
+      "amount": "$4.6 million"
+    },
+    {
+      "id": 5,
+      "subject": 1,
+      "subjectName": "Larkmoor Care Home",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 5,
+      "objectName": "Quillon Catering",
+      "objectKind": "organization",
+      "date": "2021-12-31",
+      "source": 5,
+      "quote": "Larkmoor Care Home paid Quillon Catering.",
+      "amount": "$310,000",
+      "role": "meals"
+    },
+    {
+      "id": 6,
+      "subject": 6,
+      "subjectName": "Hesper Dain",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 5,
+      "objectName": "Quillon Catering",
+      "objectKind": "organization",
+      "date": "",
+      "source": 6,
+      "quote": "Hesper Dain owns or owned Quillon Catering."
+    }
+  ],
+  "case": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:health-billing.owner-pays-own-company:1-2-3-4"
+  ],
+  "expect": [
+    {
+      "signature": "chain:health-billing.owner-pays-own-company:1-2-3-4",
+      "title": "Larkmoor Care Home, which bills Northfold Health Programme, paid $1.2 million to Tessel Property Company; Edric Vaughn owns both",
+      "score": 0.603
+    }
+  ]
+}

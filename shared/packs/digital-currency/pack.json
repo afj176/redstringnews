@@ -1,0 +1,47 @@
+{
+ "id": "digital-currency",
+ "name": "Digital currency",
+ "version": "1",
+ "author": "Red String News",
+ "about": "Coins, tokens and the exchanges that trade them: insiders who sell before a collapse, customers' money moved to a firm with the same owner, and money passed through wallets used only once.",
+ "sources": [
+  "FATF, Virtual Assets Red Flag Indicators of Money Laundering and Terrorist Financing (2020)",
+  "IOSCO, Policy Recommendations for Crypto and Digital Asset Markets (2023)",
+  "Financial Stability Board, The Financial Stability Implications of Multifunction Crypto-asset Intermediaries (2023)"
+ ],
+ "patterns": [
+  "patterns.json"
+ ],
+ "breakers": [
+  "breakers.json"
+ ],
+ "domains": [
+  {
+   "id": "digital-currency.exchange",
+   "group": "industry",
+   "name": "crypto exchange",
+   "words": "crypto exchanges and coin issuers",
+   "when": [
+    "industry cryptocurrency",
+    "name has crypto",
+    "name has coin",
+    "name has token",
+    "name has blockchain"
+   ]
+  }
+ ],
+ "lenses": [
+  {
+   "id": "digital-currency.custody",
+   "ask": "Who holds the customers' money at {party}, and is it kept apart from the firm's own?",
+   "kinds": [
+    "organization"
+   ],
+   "groups": [
+    "industry"
+   ],
+   "tool": "filings",
+   "argument": "{party} customer funds custody"
+  }
+ ]
+}

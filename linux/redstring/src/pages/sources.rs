@@ -309,9 +309,19 @@ fn add_card(feeds: &[core::Feed]) -> gtk::Widget {
     let mix_row = hbox(14);
     mix_row.append(&bar);
     mix_row.append(&legend);
-    mix_row.append(&fill);
+    // The beat is always one click away, not only on first run (sources.md 5.1).
+    let beat = link("Your beat", || {
+        open_beat("");
+        shell::draw();
+    });
+    beat.set_tooltip_text(Some("The topics and places you cover, and sources proposed for them"));
+    let links = hbox(16);
+    links.set_valign(gtk::Align::Center);
+    links.append(&beat);
+    links.append(&fill);
+    mix_row.append(&links);
     // One row when there is room; the legend under the bar when it is narrow.
-    let (row2, bar2, legend2, fill2) = (mix_row.clone(), bar.clone(), legend.clone(), fill.clone());
+    let (row2, bar2, legend2, fill2) = (mix_row.clone(), bar.clone(), legend.clone(), links.clone());
     let stacked = Rc::new(std::cell::Cell::new(false));
     let mix_row: gtk::Widget = pane::watch(&mix_row, move |w| {
         let narrow = w < 640;
@@ -933,7 +943,7 @@ fn run_proposal() {
         s.proposal_stop = Some(stop.clone());
         (s.places.clone(), s.topics.clone(), s.languages.clone(), s.known.clone())
     });
-    let beat = src::Beat { places, topics: atlas::topics().iter().filter(|t| topic_keys.contains(&t.key)).cloned().collect(), languages };
+    let beat = src::Beat { places, topics: core::all_topics().into_iter().filter(|t| topic_keys.contains(&t.key)).collect(), languages };
     paint_proposal();
     start_painting();
     let view = core::sources_view();
@@ -1016,6 +1026,34 @@ fn spaced(w: impl IsA<gtk::Widget>) -> gtk::Widget {
     w.upcast()
 }
 
+/// Adds an editor's own topic (sources.md 3.3a): it is chosen, the card redrawn and the proposal
+/// run again; a label that makes none says so.
+fn add_topic(text: &str) {
+    let Some(topic) = core::add_own_topic(text) else {
+        if !core::topic_label(text).is_empty() {
+            shell::notify("That topic is already there", "Pick it from the list above.", shell::Severity::Informational, None);
+        }
+        return;
+    };
+    st(|s| {
+        if !s.topics.contains(&topic.key) {
+            s.topics.push(topic.key.clone());
+        }
+    });
+    shell::draw();
+    propose(0);
+}
+
+/// The model is asked which topics the cases and the wire point to (sources.md 3.3b).
+async fn suggest_topics(ctx: shell::Ctx) -> Res<()> {
+    let said = topics_suggested(&ctx.bg(|c, r| core::topics_ask(r, c)).await?);
+    ctx.report(if said.is_empty() { "No new topics to suggest." } else { &said });
+    if shell::app().section.get() == shell::Section::Wire {
+        shell::draw();
+    }
+    Ok(())
+}
+
 fn questions() -> gtk::Widget {
     let col = vbox(10);
     col.append(&head("What do you cover?", 21.0, "ink"));
@@ -1023,24 +1061,78 @@ fn questions() -> gtk::Widget {
     // Topics
     col.append(&label("Topics", "muted", 11.0));
     let chosen = st(|s| s.topics.clone());
-    let topic_chips: Vec<gtk::Widget> = atlas::topics()
+    let topic_chips: Vec<gtk::Widget> = core::all_topics()
         .iter()
         .map(|t| {
             let key = t.key.clone();
-            toggle_chip(&t.label, chosen.contains(&key), move |on| {
-                st(|s| {
-                    if on {
-                        s.topics.push(key.clone());
-                    } else {
-                        s.topics.retain(|k| *k != key);
-                    }
-                });
-                propose(600);
-            })
-            .upcast()
+            let chip = {
+                let key = key.clone();
+                toggle_chip(&t.label, chosen.contains(&key), move |on| {
+                    st(|s| {
+                        if on {
+                            s.topics.push(key.clone());
+                        } else {
+                            s.topics.retain(|k| *k != key);
+                        }
+                    });
+                    propose(600);
+                })
+            };
+            if !key.starts_with("own-") {
+                return chip.upcast();
+            }
+            // An editor's own topic can be taken away again (sources.md 3.3a).
+            let drop = icon_button(G::Cancel, &format!("Remove the topic {}", t.label), move || {
+                shell::try_(|| core::remove_own_topic(&key));
+                st(|s| s.topics.retain(|k| *k != key));
+                shell::draw();
+                propose(0);
+            });
+            row(2, &[chip.upcast(), drop.upcast()]).upcast()
         })
         .collect();
     col.append(&pane::flow(8, &topic_chips));
+
+    let own = entry("Add your own topic", "Add your own topic");
+    own.set_max_length(40);
+    {
+        own.connect_activate(|e| add_topic(&e.text()));
+    }
+    let add_own = {
+        let own = own.clone();
+        icon_button(G::Add, "Add this topic", move || add_topic(&own.text()))
+    };
+    let own_row = hbox(6);
+    own_row.append(&own);
+    own_row.append(&add_own);
+    col.append(&own_row);
+
+    // What the newsroom's own cases are about, offered as topics: the model's ideas first, then
+    // the industries its facts name. With a model chosen, it can be asked for more.
+    let suggested = core::suggested_topics();
+    let can_ask = model_file().is_some();
+    if !suggested.is_empty() || can_ask {
+        col.append(&label("Suggested by your cases", "muted", 11.0));
+        let mut offers: Vec<gtk::Widget> = suggested
+            .iter()
+            .map(|t| {
+                let text = t.label.clone();
+                let offer = act(&t.label, false, Some(G::Add), move || add_topic(&text));
+                set_name(&offer, &format!("Add the suggested topic {}", t.label));
+                let why = core::topic_reason(&t.key);
+                if !why.is_empty() {
+                    offer.set_tooltip_text(Some(&why));
+                }
+                offer.upcast()
+            })
+            .collect();
+        if can_ask {
+            let ask = link("Suggest topics", || shell::work_as("Suggest topics", true, suggest_topics));
+            ask.set_tooltip_text(Some("The model reads your case titles and the wire's headlines and suggests topics to follow"));
+            offers.push(ask.upcast());
+        }
+        col.append(&pane::flow(8, &offers));
+    }
 
     // Places
     col.append(&spaced(label("Places", "muted", 11.0)));
@@ -1300,7 +1392,7 @@ fn close_beat() {
 async fn start_wire(ctx: shell::Ctx, rows: Vec<Candidate>) -> Res<()> {
     use newsroom::dotnet_json::Json;
     let (topics, places) = st(|s| (s.topics.clone(), s.places.clone()));
-    let keys: Vec<String> = atlas::topics().iter().filter(|t| topics.contains(&t.key)).map(|t| t.key.clone()).collect();
+    let keys: Vec<String> = core::all_topics().into_iter().filter(|t| topics.contains(&t.key)).map(|t| t.key).collect();
     core::set_setting("beat-topics", &keys.join(","));
     let list: Vec<Json> = places.iter().map(|p| Json::object().with("Name", &p.name).with("Country", &p.country).with("Lat", p.lat).with("Lon", p.lon)).collect();
     core::set_setting("beat-places", &Json::from(list).to_compact());

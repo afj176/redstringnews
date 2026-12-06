@@ -1,0 +1,104 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Alder Finch",
+      "subjectKind": "person",
+      "relation": "invested_in",
+      "object": 2,
+      "objectName": "Corvane Systems",
+      "objectKind": "organization",
+      "date": "2023-01-10",
+      "source": 1,
+      "quote": "Alder Finch invested in Corvane Systems.",
+      "amount": "$120,000"
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Port Lyle Transit Agency",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 2,
+      "objectName": "Corvane Systems",
+      "objectKind": "organization",
+      "date": "2023-02-20",
+      "source": 2,
+      "quote": "Port Lyle Transit Agency awarded a contract to Corvane Systems.",
+      "amount": "$40 million"
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Alder Finch",
+      "subjectKind": "person",
+      "relation": "board_member_of",
+      "object": 3,
+      "objectName": "Port Lyle Transit Agency",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Alder Finch sits on the board of Port Lyle Transit Agency."
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "Alder Finch",
+      "subjectKind": "person",
+      "relation": "invested_in",
+      "object": 4,
+      "objectName": "Dunlin Foods",
+      "objectKind": "organization",
+      "date": "2021-01-05",
+      "source": 4,
+      "quote": "Alder Finch invested in Dunlin Foods.",
+      "amount": "$15,000"
+    },
+    {
+      "id": 5,
+      "subject": 3,
+      "subjectName": "Port Lyle Transit Agency",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 4,
+      "objectName": "Dunlin Foods",
+      "objectKind": "organization",
+      "date": "2023-03-01",
+      "source": 5,
+      "quote": "Port Lyle Transit Agency awarded a contract to Dunlin Foods.",
+      "amount": "$200,000"
+    },
+    {
+      "id": 6,
+      "subject": 5,
+      "subjectName": "Mira Stroud",
+      "subjectKind": "person",
+      "relation": "invested_in",
+      "object": 2,
+      "objectName": "Corvane Systems",
+      "objectKind": "organization",
+      "date": "2023-01-15",
+      "source": 6,
+      "quote": "Mira Stroud invested in Corvane Systems.",
+      "amount": "$60,000"
+    }
+  ],
+  "case": [
+    1,
+    4,
+    6
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:markets.traded-before-award:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "chain:markets.traded-before-award:1-2-3",
+      "title": "Alder Finch, of Port Lyle Transit Agency, bought into Corvane Systems (2023-01-10) weeks before Port Lyle Transit Agency awarded a contract to Corvane Systems (2023-02-20)",
+      "score": 0.728
+    }
+  ]
+}

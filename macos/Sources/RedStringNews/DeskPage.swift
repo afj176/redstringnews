@@ -16,6 +16,14 @@ extension AppModel {
         report(n == 1 ? str("wire.refresh.one") : str("wire.refresh.other", ["n": n]))
         wire.sources.loadFinds(core)
         if section == .desk || section == .wire { draw() }
+        try await harvestWire()
+    }
+
+    /// HarvestWire (harvest.md 7.2): after every refresh the enforcement records waiting on the wire
+    /// are read for their schemes; what was kept is said in a toast.
+    func harvestWire() async throws {
+        let kept = try await core.harvestWire(reporter)
+        if kept > 0 { notify(plural("harvest.wire.title", kept), str("harvest.wire.body")) }
     }
 
     /// Investigate(topic) (§6).
@@ -30,6 +38,16 @@ extension AppModel {
         let title = core.caseFile(id)?.draft.title ?? ""
         notify(str("investigation.notify.title"), title, .success,
                action: (str("investigation.notify.action"), { [weak self] in self?.toasts.close(); self?.openCase(id) }))
+        // While the model is still loaded, it says which topics the cases now point to (sources.md 3.3b).
+        let said = try await core.topicsAfterDraft()
+        if !said.isEmpty { report(str("investigation.report.draftReady") + " " + said) }
+    }
+
+    /// The job "Suggest topics": the model is asked which topics the cases and the wire point to.
+    func suggestTopics() async throws {
+        let said = try await core.suggestTopics(reporter)
+        report(said.isEmpty ? "No new topics to suggest." : said)
+        if section == .wire { draw() }
     }
 
     /// Job "New investigation": the dialog opens while the work model runs, so it never waits in

@@ -1,0 +1,46 @@
+{
+ "id": "charities-and-nonprofits",
+ "name": "Charities and nonprofits",
+ "version": "1",
+ "author": "Red String News",
+ "about": "How a good cause can serve private ends: gifts to an official's charity that come before a decision, money passed on to a related body, and the founder's family on the payroll.",
+ "sources": [
+  "Charity Commission for England and Wales, Conflicts of interest: a guide for charity trustees (CC29) (2014)",
+  "Internal Revenue Service, Instructions for Schedule L (Form 990), Transactions With Interested Persons (2023)",
+  "Marion R. Fremont-Smith, Governing Nonprofit Organizations: Federal and State Law and Regulation (2004)"
+ ],
+ "patterns": [
+  "patterns.json"
+ ],
+ "breakers": [
+  "breakers.json"
+ ],
+ "domains": [
+  {
+   "id": "charities-and-nonprofits.appeal",
+   "group": "ownership",
+   "name": "fundraising appeal",
+   "words": "fundraising appeals and relief funds",
+   "when": [
+    "name has relief fund",
+    "name has appeal fund",
+    "name has benevolent fund",
+    "name has memorial fund"
+   ]
+  }
+ ],
+ "lenses": [
+  {
+   "id": "charities-and-nonprofits.insiders",
+   "ask": "Who sits on the board of {party}, and does it pay them, their relatives or their companies?",
+   "kinds": [
+    "organization"
+   ],
+   "groups": [
+    "ownership"
+   ],
+   "tool": "nonprofits",
+   "argument": "{party} trustees"
+  }
+ ]
+}

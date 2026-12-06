@@ -85,6 +85,11 @@ pub struct App {
     pub width: Cell<i32>,
     unlock_asked: Cell<bool>,
     timer: RefCell<Option<glib::SourceId>>,
+    /// The board alone fills the screen (ui.md 9.2), and what is hidden meanwhile.
+    board_full: Cell<bool>,
+    title_strip: gtk::WindowHandle,
+    side_pane: gtk::ScrolledWindow,
+    foot_strip: gtk::Widget,
 }
 
 thread_local! {
@@ -282,6 +287,10 @@ pub fn build(gapp: &gtk::Application) {
         width: Cell::new(w),
         unlock_asked: Cell::new(false),
         timer: RefCell::new(None),
+        board_full: Cell::new(false),
+        title_strip: handle,
+        side_pane: rail_outer,
+        foot_strip: status_bar,
     });
     APP.with(|a| *a.borrow_mut() = Some(app.clone()));
     activity::draw(true);
@@ -409,6 +418,32 @@ pub fn draw_engine_card() {
 
 // ---- navigation and redraw (4.10) ------------------------------------------------------
 
+/// Whether the board alone fills the screen (ui.md 9.2).
+pub fn board_full() -> bool {
+    app().board_full.get()
+}
+
+/// Full screen for the board (ui.md 9.2): the window takes the whole screen and shows only the
+/// board; everything comes back as it was on leaving (GTK keeps a maximized window maximized).
+pub fn set_board_full(on: bool, redraw: bool) {
+    let a = app();
+    if on == a.board_full.get() {
+        return;
+    }
+    a.board_full.set(on);
+    a.title_strip.set_visible(!on);
+    a.side_pane.set_visible(!on);
+    a.foot_strip.set_visible(!on);
+    if on {
+        a.window.fullscreen();
+    } else {
+        a.window.unfullscreen();
+    }
+    if redraw {
+        draw();
+    }
+}
+
 pub fn go(s: Section) {
     let a = app();
     a.section.set(s);
@@ -433,6 +468,10 @@ pub fn draw() {
     let a = app();
     if a.closing.get() {
         return;
+    }
+    // Another page or case tab leaves full screen first (ui.md 9.2).
+    if a.board_full.get() && !(a.section.get() == Section::Cases && crate::pages::cases::tab() == 0) {
+        set_board_full(false, false);
     }
     let keep = a.keep_scroll.replace(true);
     let offset = if keep { a.page_scroller.borrow().as_ref().map(|s| s.vadjustment().value()).unwrap_or(0.0) } else { 0.0 };
@@ -1315,6 +1354,27 @@ fn window_events() {
         }
     });
 
+    // F11 puts the open board on the whole screen and takes it back; Esc takes it back (4.11).
+    let keys = gtk::EventControllerKey::new();
+    keys.connect_key_pressed(|_, key, _, _| {
+        let a = app();
+        if a.locked.get() {
+            return glib::Propagation::Proceed;
+        }
+        let full = a.board_full.get();
+        if key == gdk::Key::F11 {
+            if full || (a.section.get() == Section::Cases && crate::pages::cases::tab() == 0 && core::cases().iter().any(|c| c.status != "Published")) {
+                set_board_full(!full, true);
+                return glib::Propagation::Stop;
+            }
+        } else if key == gdk::Key::Escape && full {
+            set_board_full(false, true);
+            return glib::Propagation::Stop;
+        }
+        glib::Propagation::Proceed
+    });
+    w.add_controller(keys);
+
     let show = gio::SimpleAction::new("show-window", None);
     show.connect_activate(|_, _| show_from_tray());
     a.gapp.add_action(&show);
@@ -1410,6 +1470,7 @@ pub fn start_timer() {
                 let n = ctx.bg(|c, r| core::wire_refresh(r, c)).await?;
                 let _ = crate::pages::scores::after_refresh(&ctx).await;
                 ctx.report(&tf("shell.timer.newArticles", &[("n", &n.to_string())]));
+                crate::pages::harvest_wire(&ctx).await?;
                 if core::setting("commission") == "yes" {
                     ctx.bg(|c, r| core::discovery_sweep(r, c)).await?;
                 }

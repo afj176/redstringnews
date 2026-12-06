@@ -5,6 +5,119 @@ using Newsroom;
 // Same number and date formatting on every OS (shared/spec/decisions.md).
 System.Globalization.CultureInfo.DefaultThreadCurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
 System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+// Authoring a pack: `--pack <folder>` reads one pack from disk (packs.md 3) and runs every pattern
+// and breaker on its fixture, printing what each gives. With `--fix` the fixtures' `expect` is
+// rewritten from what was found, to be read over by the author. Not one of the checks.
+if (args.Contains("--pack"))
+{
+    var folder = args[Array.IndexOf(args, "--pack") + 1];
+    var fix = args.Contains("--fix");
+    var indented = new System.Text.Json.JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    var pack = Packs.Read(name =>
+    {
+        var path = Path.Combine(folder, name.Replace('/', Path.DirectorySeparatorChar));
+        return File.Exists(path) ? File.ReadAllBytes(path) : null;
+    });
+    Console.WriteLine($"{pack.Id}: {pack.Sets.Sum(s => s.Patterns.Count)} patterns, {pack.Breakers.Count} breakers, {pack.Domains.Count} domains, {pack.Lenses.Count} lenses");
+    var bad = 0;
+    foreach (var set in pack.Sets)
+        foreach (var pattern in set.Patterns)
+        {
+            if (pattern.Fixture == "")
+            {
+                Console.WriteLine($"FAIL {pattern.Id}: no fixture");
+                bad++;
+                continue;
+            }
+            var path = Path.Combine(folder, "fixtures", pattern.Fixture.Replace('/', Path.DirectorySeparatorChar));
+            var fixture = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+            var facts = FixtureFacts(fixture).Where(f => f.Modality != "not").ToList();
+            var context = Connections.Context(
+                facts,
+                fixture["case"]!.AsArray().Select(n => n!.GetValue<long>()).ToHashSet(),
+                fixture["board"]!.AsArray().Select(n => n!.GetValue<long>()).ToHashSet(),
+                facts.Select(f => f.Source).Distinct().ToDictionary(id => id, id => "source " + id),
+                [],
+                null
+            );
+            var fine = fixture["fine"]?.AsObject().ToDictionary(p => long.Parse(p.Key), p => p.Value!.ToString()) ?? [];
+            context.Fine = id => fine.GetValueOrDefault(id, "");
+            var got = Patterns.Run(set, pattern, context).ToList();
+            var intend = fixture["intend"]?.AsArray().Select(n => n!.ToString()).ToList() ?? [];
+            var expect = fixture["expect"]!.AsArray();
+            var same = got.Count == expect.Count
+                && got.Zip(expect).All(x => x.First.Signature == x.Second!["signature"]!.ToString() && x.First.Title == x.Second!["title"]!.ToString()
+                    && x.First.Score == x.Second!["score"]!.GetValue<double>());
+            var meant = got.Select(l => l.Signature).SequenceEqual(intend);
+            Console.WriteLine($"{(same && meant ? "PASS" : meant ? "DIFF" : "FAIL")} {pattern.Id}{(meant ? "" : "  (found is not what `intend` lists)")}");
+            foreach (var l in got)
+                Console.WriteLine($"     {l.Signature} | {l.Title} | {l.Score}");
+            if (!same || !meant)
+                bad++;
+            if (fix && !same && meant)
+            {
+                fixture["expect"] = new System.Text.Json.Nodes.JsonArray(got.Select(l => (System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject
+                {
+                    ["signature"] = l.Signature,
+                    ["title"] = l.Title,
+                    ["score"] = l.Score,
+                }).ToArray());
+                File.WriteAllText(path, fixture.ToJsonString(indented) + "\n");
+                Console.WriteLine("     expect rewritten");
+            }
+        }
+    foreach (var b in pack.Breakers)
+    {
+        var path = Path.Combine(folder, "fixtures", "breakers", b.Id + ".json");
+        if (!File.Exists(path))
+        {
+            Console.WriteLine($"FAIL {b.Id}: no fixture");
+            bad++;
+            continue;
+        }
+        var fixture = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+        var all = FixtureFacts(fixture);
+        var context = Connections.Context(
+            all.Where(f => f.Modality != "not").ToList(),
+            fixture["case"]!.AsArray().Select(n => n!.GetValue<long>()).ToHashSet(),
+            [],
+            all.Select(f => f.Source).Distinct().ToDictionary(id => id, id => "source " + id),
+            [],
+            null
+        );
+        var sources = fixture["sources"]!.AsArray().ToDictionary(
+            n => n!["id"]!.GetValue<long>(),
+            n => new Breakers.Source(n!["id"]!.GetValue<long>(), n["title"]!.ToString(), n["url"]!.ToString(), n["date"]!.ToString(), n["confidential"]!.GetValue<bool>()));
+        var fine = fixture["fine"]!.AsObject().ToDictionary(p => long.Parse(p.Key), p => p.Value!.ToString());
+        context.Fine = id => fine.GetValueOrDefault(id, "");
+        var evidence = new Breakers.Evidence(all, sources, id => fine.GetValueOrDefault(id, ""), []);
+        var links = fixture["links"]!.AsArray();
+        var expect = fixture["expect"]!.AsArray();
+        var intend = fixture["intend"]?.AsArray().Select(n => n!.GetValue<int>()).ToList() ?? [];
+        var lines = links.Select((l, i) =>
+        {
+            var ids = l!["facts"]!.AsArray().Select(x => x!.GetValue<long>()).ToArray();
+            var link = new Link(0, 0, l["kind"]!.ToString(), "fixture:" + i, "", "", ids, 1, "new", "", l["pattern"]!.ToString());
+            return Breakers.Lines(b, link, ids.Select(id => evidence.ById[id]).ToList(), context, evidence);
+        }).ToList();
+        var same = lines.Count == expect.Count && lines.Zip(expect).All(x => x.First.SequenceEqual(x.Second!.AsArray().Select(v => v!.ToString())));
+        var meant = lines.Select(l => l.Count).SequenceEqual(intend);
+        Console.WriteLine($"{(same && meant ? "PASS" : meant ? "DIFF" : "FAIL")} {b.Id}{(meant ? "" : "  (lines per link are not what `intend` lists)")}");
+        for (var i = 0; i < lines.Count; i++)
+            Console.WriteLine($"     link {i}: [{string.Join(" | ", lines[i])}]");
+        if (!same || !meant)
+            bad++;
+        if (fix && !same && meant)
+        {
+            fixture["expect"] = new System.Text.Json.Nodes.JsonArray(lines.Select(l => (System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonArray(l.Select(v => (System.Text.Json.Nodes.JsonNode)v).ToArray())).ToArray());
+            File.WriteAllText(path, fixture.ToJsonString(indented) + "\n");
+            Console.WriteLine("     expect rewritten");
+        }
+    }
+    Console.WriteLine(bad == 0 ? "Pack is sound." : $"{bad} to fix.");
+    Environment.ExitCode = bad == 0 ? 0 : 1;
+    return;
+}
 var root = Path.Combine(Path.GetTempPath(), "redstring-check-" + Guid.NewGuid());
 using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(15));
 var ct = timeout.Token;
@@ -545,6 +658,7 @@ try
     StoreChecks();
     UpdateChecks();
     await PieceChecks();
+    LearningAndTopicChecks();
 }
 catch (CheckFailed failed)
 {
@@ -824,7 +938,129 @@ static void UpdateChecks()
     );
 }
 
-/// <summary>A GGUF v3 header with these keys and no tensors (checks.md 3f).</summary>
+// Section 3i: enforcement records on the wire, where a pattern came from, and own topics.
+static void LearningAndTopicChecks()
+{
+    var root = Path.Combine(Path.GetTempPath(), $"rsn-learning-{Guid.NewGuid():N}");
+    try
+    {
+        using var desk = new Desk(root);
+        (string Title, string Url, string Date)[] wire =
+        [
+            ("Contractor pleads guilty", "https://www.justice.gov/opa/pr/a", "2026-01-03"),
+            ("Council meets", "https://gazette.example/council", "2026-01-04"),
+            ("SEC charges adviser", "https://www.sec.gov/news/press-release/b", "2026-01-05"),
+            ("Record c", "https://www.justice.gov/opa/pr/c", "2026-01-06"),
+            ("Record d", "https://www.justice.gov/opa/pr/d", "2026-01-07"),
+            ("Record e", "https://www.justice.gov/opa/pr/e", "2026-01-08"),
+            ("Record f", "https://www.justice.gov/opa/pr/f", "2026-01-09"),
+            ("Record g", "https://www.justice.gov/opa/pr/g", "2026-01-10"),
+        ];
+        foreach (var (title, url, date) in wire)
+            desk.AddArticle(title, url, "A record.", date);
+        var waiting = Harvest.Waiting(desk).Select(a => a.Title).ToList();
+        desk.AddHarvest(desk.Articles().Single(a => a.Title == "Record g").Id, null);
+        var next = Harvest.Waiting(desk, 2).Select(a => a.Title).ToList();
+        var before = desk.FollowsEnforcement();
+        var added = desk.FollowEnforcement();
+        var again = desk.FollowEnforcement();
+        Check(
+            string.Join("|", waiting) == "Record g|Record f|Record e|Record d|Record c"
+                && string.Join("|", next) == "Record f|Record e"
+                && Harvest.Feeds.Count == 3
+                && Harvest.Feeds[0].Name == "Justice Department press releases"
+                && Harvest.Feeds.All(f => Harvest.IsRecord(f.Url))
+                && !before
+                && added == 3
+                && again == 0
+                && desk.FollowsEnforcement()
+                && desk.Feeds().Count == 7
+                && desk.Feeds().Single(f => f.Url == Harvest.Feeds[2].Url).Name == "CFTC enforcement",
+            "Enforcement records on the wire wait to be read"
+        );
+
+        Check(
+            Learned.Origin("learned.timing-money-then-favor", Packs.Builtin) == "Learned here"
+                && Learned.Origin("named.berth-for-donations", Packs.Builtin) == "Named here"
+                && Learned.Origin("harvest.kickbacks-for-county-paving-contracts", Packs.Builtin) == "From the public record"
+                && Learned.Origin("shells.staffless-winner", Packs.Builtin) == "Shell and front companies"
+                && Learned.Origin("money.round-sums", Packs.Builtin) == ""
+                && Learned.Origin("path", Packs.Builtin) == "",
+            "A link says where its pattern came from"
+        );
+
+        var own = Topics.Own("  Data   centers ")!;
+        var suggested = Topics.Suggest(["Shipping", "Dredging", "shipping", "Health", "Dredging", "Dredging", ""], Atlas.Topics);
+        var first = desk.AddOwnTopic("Data centers");
+        var second = desk.AddOwnTopic("data  centers");
+        var all = desk.AllTopics();
+        desk.Set("beat-topics", "contracts,own-data-centers");
+        var source = desk.Articles().Single(a => a.Title == "Council meets");
+        var firm = desk.Resolve("Gull Marine", "organization");
+        desk.AddFact(firm, "in_industry", 0, "Dredging", "2026", source.Id, "Gull Marine is a dredging firm.", "model");
+        desk.AddFact(firm, "in_industry", 0, "Data centers", "2026", source.Id, "Gull Marine also runs data centers.", "model");
+        var offered = desk.SuggestedTopics().Select(t => t.Key).ToList();
+        desk.RemoveOwnTopic("own-data-centers");
+        Check(
+            own.Key == "own-data-centers"
+                && own.Label == "Data centers"
+                && own.Terms.SequenceEqual(["Data centers"])
+                && own.Watch == "data\\s+centers"
+                && own.Federal.Length == 0
+                && !own.Courts
+                && own.Govuk == "Data centers"
+                && Topics.Own("Courts") == null
+                && Topics.Own("health") == null
+                && Topics.Own("!!!") == null
+                && Topics.Label(new string('x', 50)).Length == 40
+                && string.Join("|", suggested.Select(t => t.Label)) == "Dredging|Shipping"
+                && first?.Key == "own-data-centers"
+                && second?.Label == "Data centers"
+                && all.Count == 15
+                && all[^1].Key == "own-data-centers"
+                && string.Join("|", offered) == "own-dredging"
+                && desk.OwnTopics().Count == 0
+                && desk.Setting("beat-topics") == "contracts",
+            "Editors add their own topics, and cases suggest more"
+        );
+
+        // 64.4: what the model is asked about topics, and how its answer is read (sources.md 3.3b).
+        var have = Atlas.Topics;
+        var ideas = Topics.Read(
+            """{"topics":[{"label":"  Port   dredging ","why":"Three cases turn on  dredging contracts."},{"label":"Health","why":"x"},{"label":"port dredging","why":"again"},{"label":"!!!","why":""},{"label":7,"why":"no"},"loose",{"label":"Shipping lines"}]}""",
+            have
+        );
+        var question = Topics.Question(["Courts"], [], ["  Council\n meets "]);
+        var (cases, headlines) = desk.TopicMaterial();
+        desk.KeepTopicIdeas(ideas);
+        var mixed = string.Join("|", desk.SuggestedTopics().Select(t => t.Key));
+        var reason = desk.TopicReason("own-port-dredging");
+        var none = desk.TopicReason("own-dredging");
+        desk.AddOwnTopic("Port dredging");
+        Check(
+            string.Join("|", ideas.Select(i => i.Topic.Label + "=" + i.Why)) == "Port dredging=Three cases turn on dredging contracts.|Shipping lines="
+                && Topics.Read("not json", have).Count == 0
+                && Topics.Read("[]", have).Count == 0
+                && Topics.Read("""{"topics":{}}""", have).Count == 0
+                && question.EndsWith("Topics it follows:\n- Courts\n\nIts cases:\n- (none)\n\nRecent headlines:\n- Council meets\n", StringComparison.Ordinal)
+                && !question.Contains("{{", StringComparison.Ordinal)
+                && cases.Count == 0
+                && headlines.Count == 8
+                && headlines[0] == "Record g"
+                && mixed == "own-port-dredging|own-shipping-lines|own-data-centers|own-dredging"
+                && reason == "Three cases turn on dredging contracts."
+                && none == ""
+                && string.Join("|", desk.TopicIdeas().Select(i => i.Topic.Key)) == "own-shipping-lines",
+            "The model's topic ideas are read with care"
+        );
+    }
+    finally
+    {
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        if (Directory.Exists(root))
+            Directory.Delete(root, true);
+    }
+}
 /// <summary>3h: the pieces of a long job stop, fail and retry on their own (ui.md 4.5).</summary>
 static async Task PieceChecks()
 {
@@ -908,6 +1144,7 @@ static async Task PieceChecks()
     );
 }
 
+/// <summary>A GGUF v3 header with these keys and no tensors (checks.md 3f).</summary>
 static byte[] GgufBytes(System.Text.Json.Nodes.JsonArray kv)
 {
     using var stream = new MemoryStream();
@@ -1876,7 +2113,7 @@ static void Refused(Desk db)
         Directory.Delete(folder, true);
     Check(
         refused == 5 && db.ImportedPacks().Count == 0 && !Directory.Exists(Path.Combine(db.Root, "packs", "bad-code"))
-            && Packs.Builtin.Select(p => p.Id).SequenceEqual(["shells", "public-contracts", "campaign-money"]),
+            && Packs.Builtin.Select(p => p.Id).SequenceEqual(["shells", "public-contracts", "campaign-money", "lobbying-and-influence", "charities-and-nonprofits", "markets", "buyouts", "digital-currency", "sanctions-and-trade", "tech-infrastructure", "data-and-surveillance", "energy-and-utilities", "pollution-and-permits", "land-and-housing", "farming-and-food", "drugs-and-devices", "health-billing", "work-and-supply-chains", "policing-and-courts", "schools-and-universities", "media-and-influence"]),
         "A pack that would run code or break a rule is refused"
     );
 }
@@ -1914,7 +2151,7 @@ static void Asked(Desk db, long berth)
         "spending|Tern Logistics|What public money has Tern Logistics received?",
         "web|Friends of Orrin Marsh foreign investor|Is there foreign money behind Friends of Orrin Marsh?",
     ];
-    Check(crossing == 10390 && added == 8 && again == 0 && asked.Select(f => $"{f.Tool}|{f.Argument}|{f.Question}").SequenceEqual(want),
+    Check(crossing == 12942 && added == 8 && again == 0 && asked.Select(f => $"{f.Tool}|{f.Argument}|{f.Question}").SequenceEqual(want),
         "Lenses cross every domain, and a case's questions become research steps");
 }
 // Section 3c: connections for a case among 100,000 facts are found within the budget (connections.md 11).

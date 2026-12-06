@@ -1,0 +1,130 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 2,
+      "subjectName": "Patients for Choice Norvale",
+      "subjectKind": "organization",
+      "relation": "testified_before",
+      "object": 1,
+      "objectName": "Norvale Health Committee",
+      "objectKind": "organization",
+      "date": "2021-03-04",
+      "source": 1,
+      "quote": "Patients for Choice Norvale testified before Norvale Health Committee."
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Kestrel Pharma",
+      "subjectKind": "organization",
+      "relation": "funded",
+      "object": 2,
+      "objectName": "Patients for Choice Norvale",
+      "objectKind": "organization",
+      "date": "2020-11",
+      "source": 2,
+      "quote": "Kestrel Pharma funded Patients for Choice Norvale.",
+      "amount": "$250,000"
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Kestrel Pharma",
+      "subjectKind": "organization",
+      "relation": "lobbied",
+      "object": 1,
+      "objectName": "Norvale Health Committee",
+      "objectKind": "organization",
+      "date": "2021-02",
+      "source": 3,
+      "quote": "Kestrel Pharma lobbied Norvale Health Committee.",
+      "role": "entered in the lobbying register"
+    },
+    {
+      "id": 4,
+      "subject": 5,
+      "subjectName": "Brandle Foods",
+      "subjectKind": "organization",
+      "relation": "lobbied",
+      "object": 1,
+      "objectName": "Norvale Health Committee",
+      "objectKind": "organization",
+      "date": "2021-05",
+      "source": 4,
+      "quote": "Brandle Foods lobbied Norvale Health Committee."
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 3,
+      "title": "Report 3",
+      "url": "https://outlet3.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 4,
+      "title": "Report 4",
+      "url": "https://outlet4.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {},
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "chain",
+      "pattern": "lobbying-and-influence.funded-witness",
+      "facts": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "kind": "chain",
+      "pattern": "lobbying-and-influence.foreign-client",
+      "facts": [
+        4
+      ]
+    },
+    {
+      "kind": "chain",
+      "pattern": "revolving.staffer-to-lobbyist",
+      "facts": [
+        3
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0,
+    0
+  ],
+  "expect": [
+    [
+      "The lobbying was declared in public: Kestrel Pharma lobbied Norvale Health Committee."
+    ],
+    [],
+    []
+  ]
+}

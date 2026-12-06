@@ -90,6 +90,27 @@ pub fn domains() -> Result<&'static [String]> {
         .map_err(|e| Error::InvalidData(e.clone()))
 }
 
+/// The feeds of enforcement news an editor can follow in one step (harvest.md 7.1), each a name
+/// and an address, in file order.
+pub fn feeds() -> Result<&'static [(String, String)]> {
+    static FEEDS: OnceLock<std::result::Result<Vec<(String, String)>, String>> = OnceLock::new();
+    FEEDS
+        .get_or_init(|| {
+            let load = || -> Result<Vec<(String, String)>> {
+                let v: Value = serde_json::from_str(&crate::shared::text("harvest/sources.json")?)?;
+                let field = |f: &Value, key: &str| f.get(key).and_then(Value::as_str).unwrap_or("").to_string();
+                Ok(v.get("feeds").and_then(Value::as_array).map(|a| a.iter().map(|f| (field(f, "name"), field(f, "url"))).collect()).unwrap_or_default())
+            };
+            load().map_err(|e| e.to_string())
+        })
+        .as_ref()
+        .map(Vec::as_slice)
+        .map_err(|e| Error::InvalidData(e.clone()))
+}
+
+/// How many records of the wire are read after one refresh (harvest.md 7.2).
+pub const EACH_REFRESH: usize = 5;
+
 /// Whether a source is from the public record of enforcement (harvest.md 2).
 pub fn is_record(url: &str) -> bool {
     let host = crate::breakers::domain(url);
@@ -417,6 +438,50 @@ pub fn set(schemes: &[Scheme]) -> Result<Set> {
     patterns::named(&schemes.iter().map(pattern).collect::<Vec<_>>())
 }
 
+/// The wire's records of enforcement not read yet (harvest.md 7.2): newest first, as the wire
+/// lists them, at most `most`.
+pub fn waiting(desk: &Desk, most: usize) -> Result<Vec<Article>> {
+    let mut found = Vec::new();
+    for a in desk.articles()? {
+        if found.len() >= most {
+            break;
+        }
+        if is_record(&a.url) && !desk.harvested(a.id)? {
+            found.push(a);
+        }
+    }
+    Ok(found)
+}
+
+/// After a refresh: reads the records waiting on the wire. A wire item often holds only a
+/// summary, so a body under 1500 characters is replaced by the page's own text when the page
+/// opens and says more. The model is made ready first, as an investigation does. Returns how
+/// many templates were kept.
+pub fn wire(desk: &Desk, models: &mut dyn crate::llm::Chat, log: &dyn Fn(&str), cancel: &Cancel) -> Result<usize> {
+    let waiting = waiting(desk, EACH_REFRESH)?;
+    if waiting.is_empty() {
+        return Ok(0);
+    }
+    models.ready(&desk.setting("model")?, log, cancel)?;
+    let mut full = Vec::new();
+    for mut a in waiting {
+        if text::len16(&a.body) < 1500 {
+            match crate::research::open(&a.url, cancel) {
+                Ok(page) => {
+                    if text::len16(&page.body) > text::len16(&a.body) {
+                        a.body = page.body;
+                    }
+                }
+                // A page that does not open leaves the body as it is.
+                Err(Error::Http(..) | Error::Timeout(_) | Error::InvalidData(_) | Error::Io(_) | Error::Argument(_)) if !cancel.is_cancelled() => {}
+                Err(e) => return Err(e),
+            }
+        }
+        full.push(a);
+    }
+    run(desk, models, &full, log, cancel)
+}
+
 /// Reads the sources of the public record not read before (harvest.md 7), and keeps each one's
 /// template, or that it has none. Returns how many templates were kept.
 pub fn run(desk: &Desk, models: &dyn crate::llm::Chat, sources: &[Article], log: &dyn Fn(&str), cancel: &Cancel) -> Result<usize> {
@@ -452,6 +517,33 @@ impl Desk {
             &[&source, &json, &key],
         )?;
         Ok(())
+    }
+
+    /// Whether every feed of enforcement news is on the wire (harvest.md 7.1).
+    pub fn follows_enforcement(&self) -> Result<bool> {
+        let have: HashSet<String> = self.feeds()?.into_iter().map(|f| f.url).collect();
+        for (_, url) in feeds()? {
+            if !have.contains(Desk::web_url(url)?.as_str()) {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    /// Adds the feeds of enforcement news not on the wire yet, named; returns how many were added.
+    pub fn follow_enforcement(&self) -> Result<usize> {
+        let have: HashSet<String> = self.feeds()?.into_iter().map(|f| f.url).collect();
+        let mut added = 0;
+        for (name, url) in feeds()? {
+            let address = Desk::web_url(url)?.to_string();
+            if have.contains(&address) {
+                continue;
+            }
+            self.add_feed(&address)?;
+            self.exec("UPDATE feeds SET name=$p1 WHERE url=$p0 AND ifnull(name,'')=''", &[&address, name])?;
+            added += 1;
+        }
+        Ok(added)
     }
 
     /// Whether a source was read by the harvester.

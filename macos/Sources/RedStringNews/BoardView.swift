@@ -15,6 +15,8 @@ final class BoardModel: ObservableObject {
     var dragStart: (x: Double, y: Double) = (0, 0)
     var caseId: Int64 = 0
     var fitted = false
+    /// The board alone fills the screen (§9.2): Fit and Cover reach 1.6.
+    var full = false
     var viewer: CGSize = .zero
     var viewerFrame: CGRect = .zero
     private var monitor: Any?
@@ -30,17 +32,17 @@ final class BoardModel: ObservableObject {
         }
         var p = BoardPlan(file: file, article: app.sourceArticle, exhibits: core.exhibits(), figures: core.figures(file.id),
                           leads: core.boardLeads(file.id), nameKey: core.nameKey)
-        if viewer.width > 0 { p.cover(viewerWidth: Double(viewer.width), viewerHeight: Double(viewer.height)) }
+        if viewer.width > 0 { p.cover(viewerWidth: Double(viewer.width), viewerHeight: Double(viewer.height), full: full) }
         plan = p
     }
 
     func setZoom(_ v: Double) { zoom = BoardPlan.clamp(v, BoardPlan.minZoom, BoardPlan.maxZoom) }
 
-    func fit() { zoom = BoardPlan.fitZoom(viewerWidth: Double(viewer.width)) }
+    func fit() { zoom = BoardPlan.fitZoom(viewerWidth: Double(viewer.width), full: full) }
 
     func cover() {
         guard var p = plan, viewer.width > 0 else { return }
-        p.cover(viewerWidth: Double(viewer.width), viewerHeight: Double(viewer.height))
+        p.cover(viewerWidth: Double(viewer.width), viewerHeight: Double(viewer.height), full: full)
         plan = p
     }
 
@@ -73,6 +75,10 @@ final class BoardModel: ObservableObject {
 struct BoardView: View {
     @EnvironmentObject var app: AppModel
     var file: CaseFile
+    /// The board alone fills the screen (§9.2).
+    var full = false
+    /// Enters and leaves full screen; nil on the Archive, where there is no such button.
+    var setFull: ((Bool) -> Void)? = nil
     @StateObject private var board = BoardModel()
     @FocusState private var focus: Int?
     @State private var pinchBase: Double?
@@ -100,6 +106,7 @@ struct BoardView: View {
                         .onEnded { _ in pinchBase = nil }
                 )
                 .onAppear {
+                    board.full = full
                     board.viewer = g.size
                     board.viewerFrame = g.frame(in: .global)
                     board.build(app, file)
@@ -125,6 +132,15 @@ struct BoardView: View {
                     if let fresh = app.core.caseFile(file.id) { board.build(app, fresh) }
                 }
                 .onChange(of: file.id) { _, _ in board.build(app, file) }
+                // The window has finished entering or leaving full screen: Fit again at its new size.
+                .onChange(of: app.boardRefit) { _, _ in
+                    DispatchQueue.main.async {
+                        guard board.viewer.width > 0 else { return }
+                        board.fit()
+                        board.cover()
+                        proxy.scrollTo("board-origin", anchor: .topLeading)
+                    }
+                }
                 .overlay(alignment: .bottomTrailing) { toolbar(proxy).padding(14) }
             }
         }
@@ -154,6 +170,10 @@ struct BoardView: View {
                 proxy.scrollTo("board-origin", anchor: .topLeading)
             }
             IconButton(.restore, str("board.reset")) { resetLayout() }
+            // Full screen (§9.2): the board alone fills the screen; F11 and Esc do the same.
+            if let setFull {
+                IconButton(full ? .leaveFullScreen : .fullScreen, str(full ? "board.leaveFullScreen" : "board.fullScreen")) { setFull(!full) }
+            }
         }
         .padding(8)
         .background(RoundedRectangle(cornerRadius: 6).fill(Color(Th.paper.toolbarBg)))

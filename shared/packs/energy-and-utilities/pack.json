@@ -1,0 +1,46 @@
+{
+ "id": "energy-and-utilities",
+ "name": "Energy and utilities",
+ "version": "1",
+ "author": "Red String News",
+ "about": "How power, gas and water companies tilt the decisions that set their prices: groups paid to speak for them, deals with their own sister companies, and money for the people who speak for the other side.",
+ "sources": [
+  "FERC, Cross-Subsidization Restrictions on Affiliate Transactions, Order No. 707 (2008)",
+  "NARUC, Guidelines for Cost Allocations and Affiliate Transactions (1999)",
+  "OECD, The Governance of Regulators (2014)"
+ ],
+ "patterns": [
+  "patterns.json"
+ ],
+ "breakers": [
+  "breakers.json"
+ ],
+ "domains": [
+  {
+   "id": "energy-and-utilities.utility-regulator",
+   "group": "institution",
+   "name": "utility regulator",
+   "words": "utility regulators",
+   "when": [
+    "name has public service commission",
+    "name has public utilities commission",
+    "name has public utility commission",
+    "name has energy regulator"
+   ]
+  }
+ ],
+ "lenses": [
+  {
+   "id": "energy-and-utilities.rate-cases",
+   "ask": "Who spoke for and against price rises before {party}, and who pays them?",
+   "kinds": [
+    "organization"
+   ],
+   "groups": [
+    "institution"
+   ],
+   "tool": "government",
+   "argument": "{party} rate case testimony"
+  }
+ ]
+}

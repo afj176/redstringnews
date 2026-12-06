@@ -213,6 +213,16 @@ public sealed partial class DeskWindow
             }
         );
         ToolTipService.SetToolTip(fill, "Propose sources for your beat again, for the thinnest part of the mix");
+        // The beat is always one click away, not only on first run (ui.md).
+        var beat = Link(
+            "Your beat",
+            () =>
+            {
+                OpenBeat("");
+                Draw();
+            }
+        );
+        ToolTipService.SetToolTip(beat, "The topics and places you cover, and sources proposed for them");
         var bar = MixBar(mix, 220);
         var mixRow = new Grid { ColumnSpacing = 14 };
         mixRow.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
@@ -220,11 +230,12 @@ public sealed partial class DeskWindow
         mixRow.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
         var legend = Legend(mix);
         Grid.SetColumn(legend, 1);
-        Grid.SetColumn(fill, 2);
-        bar.VerticalAlignment = legend.VerticalAlignment = fill.VerticalAlignment = VerticalAlignment.Center;
+        var links = Row(16, beat, fill);
+        Grid.SetColumn(links, 2);
+        bar.VerticalAlignment = legend.VerticalAlignment = links.VerticalAlignment = VerticalAlignment.Center;
         mixRow.Children.Add(bar);
         mixRow.Children.Add(legend);
-        mixRow.Children.Add(fill);
+        mixRow.Children.Add(links);
 
         lookupHost = new Border();
         PaintLookup();
@@ -859,6 +870,20 @@ public sealed partial class DeskWindow
         });
     }
 
+    /// <summary>The model is asked which topics the cases and the wire point to (sources.md 3.3b).</summary>
+    async Task SuggestTopics(CancellationToken ct)
+    {
+        var fresh = await Newsroom.Topics.Ask(desk, models, Report, ct);
+        Report(TopicsSuggested(fresh) is { Length: > 0 } said ? said : "No new topics to suggest.");
+        if (section is WireSection)
+            Draw();
+    }
+
+    /// <summary>The line that says which topics were just suggested, or empty when none.</summary>
+    static string TopicsSuggested(List<Newsroom.Topics.Idea> fresh) =>
+        fresh.Count == 0 ? ""
+        : $"{fresh.Count} topic{(fresh.Count == 1 ? "" : "s")} suggested for your beat: {string.Join(", ", fresh.Select(i => i.Topic.Label))}.";
+
     // ---- Scores (scores.md 1.6) ------------------------------------------------------------
 
     ScoreBoard? scores;
@@ -1262,7 +1287,7 @@ public sealed partial class DeskWindow
         p.Changed = () => proposalDirty = true;
         var beat = new Newsroom.Sources.Beat(
             [.. beatPlaces],
-            Atlas.Topics.Where(x => beatTopics.Contains(x.Key)).ToList(),
+            desk.AllTopics().Where(x => beatTopics.Contains(x.Key)).ToList(),
             English
         );
         PaintProposal();
@@ -1329,21 +1354,91 @@ public sealed partial class DeskWindow
         // Topics
         col.Children.Add(Label("Topics", Muted, 11));
         var topics = Flow(8);
-        foreach (var t in Atlas.Topics)
+        foreach (var t in desk.AllTopics())
         {
             var key = t.Key;
-            topics.Children.Add(
-                Toggle(t.Label, beatTopics.Contains(key), on =>
-                {
-                    if (on)
-                        beatTopics.Add(key);
-                    else
-                        beatTopics.Remove(key);
-                    Propose();
-                })
-            );
+            var chip = Toggle(t.Label, beatTopics.Contains(key), on =>
+            {
+                if (on)
+                    beatTopics.Add(key);
+                else
+                    beatTopics.Remove(key);
+                Propose();
+            });
+            if (!key.StartsWith("own-", StringComparison.Ordinal))
+            {
+                topics.Children.Add(chip);
+                continue;
+            }
+            // An editor's own topic can be taken away again (sources.md 3.3a).
+            var label = t.Label;
+            var drop = IconButton("", "Remove the topic " + label, () =>
+            {
+                desk.RemoveOwnTopic(key);
+                beatTopics.Remove(key);
+                Draw();
+                Propose();
+            });
+            topics.Children.Add(Row(2, chip, drop));
         }
         col.Children.Add(topics);
+
+        void AddTopic(string text)
+        {
+            if (desk.AddOwnTopic(text) is not { } topic)
+            {
+                if (Newsroom.Topics.Label(text) != "")
+                    Notify("That topic is already there", "Pick it from the list above.", InfoBarSeverity.Informational);
+                return;
+            }
+            if (!beatTopics.Contains(topic.Key))
+                beatTopics.Add(topic.Key);
+            Draw();
+            Propose();
+        }
+        var own = new TextBox { PlaceholderText = "Add your own topic", MaxLength = 40 };
+        AutomationProperties.SetName(own, "Add your own topic");
+        own.KeyDown += (_, e) =>
+        {
+            if (e.Key != Windows.System.VirtualKey.Enter)
+                return;
+            e.Handled = true;
+            AddTopic(own.Text);
+        };
+        var addOwn = IconButton("", "Add this topic", () => AddTopic(own.Text));
+        var ownRow = new Grid { ColumnSpacing = 6 };
+        ownRow.ColumnDefinitions.Add(new() { Width = new GridLength(1, GridUnitType.Star) });
+        ownRow.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        Grid.SetColumn(addOwn, 1);
+        ownRow.Children.Add(own);
+        ownRow.Children.Add(addOwn);
+        col.Children.Add(ownRow);
+
+        // What the newsroom's own cases are about, offered as topics: the model's ideas first,
+        // then the industries its facts name. With a model chosen, it can be asked for more.
+        var suggested = desk.SuggestedTopics();
+        var canAsk = File.Exists(desk.Setting("model"));
+        if (suggested.Count > 0 || canAsk)
+        {
+            col.Children.Add(Label("Suggested by your cases", Muted, 11));
+            var offers = Flow(8);
+            foreach (var t in suggested)
+            {
+                var label = t.Label;
+                var offer = Act(label, () => AddTopic(label), icon: "");
+                AutomationProperties.SetName(offer, "Add the suggested topic " + label);
+                if (desk.TopicReason(t.Key) is { Length: > 0 } why)
+                    ToolTipService.SetToolTip(offer, why);
+                offers.Children.Add(offer);
+            }
+            if (canAsk)
+            {
+                var ask = Link("Suggest topics", () => _ = Work(SuggestTopics, "Suggest topics"));
+                ToolTipService.SetToolTip(ask, "The model reads your case titles and the wire's headlines and suggests topics to follow");
+                offers.Children.Add(ask);
+            }
+            col.Children.Add(offers);
+        }
 
         // Places
         col.Children.Add(Spaced(Label("Places", Muted, 11)));
@@ -1598,7 +1693,7 @@ public sealed partial class DeskWindow
 
     async Task StartWire(List<Candidate> rows, CancellationToken ct)
     {
-        desk.Set("beat-topics", string.Join(",", Atlas.Topics.Where(t => beatTopics.Contains(t.Key)).Select(t => t.Key)));
+        desk.Set("beat-topics", string.Join(",", desk.AllTopics().Where(t => beatTopics.Contains(t.Key)).Select(t => t.Key)));
         desk.Set("beat-places", System.Text.Json.JsonSerializer.Serialize(beatPlaces.Select(p => new { p.Name, p.Country, p.Lat, p.Lon })));
         CloseBeat();
         await FollowRows(rows, () => { }, ct);

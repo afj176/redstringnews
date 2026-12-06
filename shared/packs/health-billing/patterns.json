@@ -1,0 +1,174 @@
+{
+ "kind": "chain",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "health-billing.paid-for-patients",
+   "title": "{x} {a.phrase} {p}, and {p} sent patients to {x}",
+   "why": "A provider that pays whoever sends it patients may be buying those patients, and the public programme pays for care chosen for money.",
+   "strength": 1.3,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "paid",
+      "paid_salary_to",
+      "gave_gift_to",
+      "transferred_to",
+      "paid_travel_for"
+     ],
+     "subject": "x",
+     "object": "p",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "recommended"
+     ],
+     "subject": "p",
+     "object": "x",
+     "party": true
+    }
+   ],
+   "where": [
+    {
+     "any": [
+      [
+       "b.role has patient or referr"
+      ],
+      [
+       "b.quote has patient or referr"
+      ],
+      [
+       "b.value has patient or referr"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/health-billing.paid-for-patients.json"
+  },
+  {
+   "id": "health-billing.owner-pays-own-company",
+   "title": "{x}, which bills {g}, paid {c.amount} to {y}; {o} owns both",
+   "why": "A care home or clinic that pays rent or fees to a company with the same owner can move public money out as profit while the home itself looks poor.",
+   "strength": 1.2,
+   "match": [
+    {
+     "as": "c",
+     "relation": [
+      "paid",
+      "transferred_to"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "a",
+     "relation": [
+      "owns",
+      "beneficial_owner_of",
+      "shareholder_of",
+      "controls"
+     ],
+     "subject": "o",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "owns",
+      "beneficial_owner_of",
+      "shareholder_of",
+      "controls"
+     ],
+     "subject": "o",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "d",
+     "relation": [
+      "billed"
+     ],
+     "subject": "x",
+     "object": "g",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not y",
+    "y is not g"
+   ],
+   "fixture": "patterns/health-billing.owner-pays-own-company.json"
+  },
+  {
+   "id": "health-billing.barred-then-billing",
+   "title": "{g} {a.phrase} {x} ({a.date}); {o}, who was behind it, is also behind {y}, which billed {h} ({d.date})",
+   "why": "A provider shut out or punished in one place can come back under another company name and go on billing public money.",
+   "strength": 1.3,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "banned",
+      "suspended",
+      "sanctioned",
+      "fined",
+      "convicted"
+     ],
+     "subject": "g",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "owns",
+      "beneficial_owner_of",
+      "shareholder_of",
+      "controls",
+      "leads",
+      "officer_of",
+      "founded"
+     ],
+     "subject": "o",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "owns",
+      "beneficial_owner_of",
+      "shareholder_of",
+      "controls",
+      "leads",
+      "officer_of",
+      "founded"
+     ],
+     "subject": "o",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "d",
+     "relation": [
+      "billed"
+     ],
+     "subject": "y",
+     "object": "h",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not y",
+    "d after a"
+   ],
+   "fixture": "patterns/health-billing.barred-then-billing.json"
+  }
+ ]
+}

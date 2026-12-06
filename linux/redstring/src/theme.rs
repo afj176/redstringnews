@@ -790,6 +790,8 @@ pub enum G {
     Export, Info, Warning, ErrorBadge, Lightbulb, Undo, Help, Unknown,
     /// Clock U+E823: waiting (activity drawer, ui.md 4.5).
     Clock,
+    /// FullScreen U+E740 and BackToWindow U+E73F: the board on the whole screen (ui.md 9.2).
+    FullScreen, BackToWindow,
 }
 
 fn icon_names(g: G) -> &'static [&'static str] {
@@ -858,6 +860,8 @@ fn icon_names(g: G) -> &'static [&'static str] {
         Help => &["rsn-help-symbolic", "dialog-question-symbolic"],
         Unknown => &["rsn-unknown-symbolic", "dialog-question-symbolic"],
         Clock => &["rsn-clock-symbolic", "preferences-system-time-symbolic"],
+        FullScreen => &["view-fullscreen-symbolic"],
+        BackToWindow => &["view-restore-symbolic"],
     }
 }
 

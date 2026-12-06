@@ -1,0 +1,30 @@
+{
+ "group": "sanctions-and-trade",
+ "breakers": [
+  {
+   "id": "sanctions-and-trade.licensed",
+   "weight": 0.8,
+   "text": "{r} {g.phrase} {p} ({g.date}): what {p} did may have been allowed.",
+   "each": "party",
+   "match": [
+    {
+     "as": "g",
+     "relation": [
+      "granted_licence_to",
+      "waived_rule_for",
+      "cleared"
+     ],
+     "subject": "r",
+     "object": "p",
+     "party": true
+    }
+   ],
+   "where": [
+    "count(sanctioned, r, any, facts) >= 1"
+   ],
+   "patterns": [
+    "sanctions-and-trade."
+   ]
+  }
+ ]
+}

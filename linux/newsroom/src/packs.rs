@@ -338,7 +338,7 @@ mod tests {
     #[test]
     fn builtin_packs_read() {
         let packs = builtin().unwrap();
-        assert_eq!(packs.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["shells", "public-contracts", "campaign-money"]);
+        assert_eq!(packs.iter().take(3).map(|p| p.id.as_str()).collect::<Vec<_>>(), ["shells", "public-contracts", "campaign-money"]);
         for p in packs {
             assert!(p.breakers.iter().all(|b| b.rule.is_some()));
             assert!(p.breakers.iter().all(|b| p.files.contains_key(&format!("fixtures/breakers/{}.json", b.id))));

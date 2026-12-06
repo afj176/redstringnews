@@ -1,0 +1,121 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Norvane Power",
+      "subjectKind": "organization",
+      "relation": "funded",
+      "object": 2,
+      "objectName": "Families for Fair Energy",
+      "objectKind": "organization",
+      "date": "2022-01-15",
+      "source": 1,
+      "quote": "Norvane Power funded Families for Fair Energy.",
+      "amount": "$600,000"
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Families for Fair Energy",
+      "subjectKind": "organization",
+      "relation": "testified_before",
+      "object": 3,
+      "objectName": "Asker Public Service Commission",
+      "objectKind": "organization",
+      "date": "2022-05-03",
+      "source": 2,
+      "quote": "Families for Fair Energy testified before Asker Public Service Commission.",
+      "role": "in favour of the price rise"
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Asker Public Service Commission",
+      "subjectKind": "organization",
+      "relation": "regulates",
+      "object": 1,
+      "objectName": "Norvane Power",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Asker Public Service Commission regulates or oversees Norvane Power."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Asker Pensioners League",
+      "subjectKind": "organization",
+      "relation": "testified_before",
+      "object": 3,
+      "objectName": "Asker Public Service Commission",
+      "objectKind": "organization",
+      "date": "2022-05-03",
+      "source": 4,
+      "quote": "Asker Pensioners League testified before Asker Public Service Commission.",
+      "role": "against the price rise"
+    },
+    {
+      "id": 5,
+      "subject": 1,
+      "subjectName": "Norvane Power",
+      "subjectKind": "organization",
+      "relation": "funded",
+      "object": 5,
+      "objectName": "Stonebridge Youth Orchestra",
+      "objectKind": "organization",
+      "date": "2022-02-01",
+      "source": 5,
+      "quote": "Norvane Power funded Stonebridge Youth Orchestra.",
+      "amount": "$20,000"
+    },
+    {
+      "id": 6,
+      "subject": 6,
+      "subjectName": "Calloway Glass",
+      "subjectKind": "organization",
+      "relation": "funded",
+      "object": 7,
+      "objectName": "Asker Business Forum",
+      "objectKind": "organization",
+      "date": "2022-01-20",
+      "source": 6,
+      "quote": "Calloway Glass funded Asker Business Forum.",
+      "amount": "$50,000"
+    },
+    {
+      "id": 7,
+      "subject": 7,
+      "subjectName": "Asker Business Forum",
+      "subjectKind": "organization",
+      "relation": "testified_before",
+      "object": 3,
+      "objectName": "Asker Public Service Commission",
+      "objectKind": "organization",
+      "date": "2022-05-03",
+      "source": 7,
+      "quote": "Asker Business Forum testified before Asker Public Service Commission."
+    }
+  ],
+  "case": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:energy-and-utilities.paid-voice:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "chain:energy-and-utilities.paid-voice:1-2-3",
+      "title": "Norvane Power funded Families for Fair Energy, and Families for Fair Energy testified before Asker Public Service Commission, which oversees Norvane Power",
+      "score": 0.672
+    }
+  ]
+}

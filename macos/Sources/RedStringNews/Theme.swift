@@ -248,6 +248,8 @@ struct Icon: Hashable {
     static let stop = Icon(name: "stop")
     static let link = Icon(name: "link")
     static let zoomOut = Icon(name: "minus.magnifyingglass")
+    static let fullScreen = Icon(name: "arrow.up.left.and.arrow.down.right")
+    static let leaveFullScreen = Icon(name: "arrow.down.right.and.arrow.up.left")
     static let search = Icon(name: "magnifyingglass")
     static let attach = Icon(name: "paperclip")
     static let back = Icon(name: "arrow.left")

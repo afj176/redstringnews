@@ -1,0 +1,110 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Harlow Homes",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Mayor Aldith Crane",
+      "objectKind": "person",
+      "date": "2020-09-10",
+      "source": 1,
+      "quote": "Harlow Homes donated to Mayor Aldith Crane.",
+      "amount": "$20,000"
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Thornbury Town Council",
+      "subjectKind": "organization",
+      "relation": "granted_subsidy_to",
+      "object": 1,
+      "objectName": "Harlow Homes",
+      "objectKind": "organization",
+      "date": "2021-06-01",
+      "source": 2,
+      "quote": "Thornbury Town Council granted a subsidy to Harlow Homes.",
+      "amount": "$3 million",
+      "role": "ten year property tax break"
+    },
+    {
+      "id": 3,
+      "subject": 2,
+      "subjectName": "Mayor Aldith Crane",
+      "subjectKind": "person",
+      "relation": "leads",
+      "object": 3,
+      "objectName": "Thornbury Town Council",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Mayor Aldith Crane leads or led Thornbury Town Council."
+    },
+    {
+      "id": 4,
+      "subject": 3,
+      "subjectName": "Thornbury Town Council",
+      "subjectKind": "organization",
+      "relation": "granted_subsidy_to",
+      "object": 1,
+      "objectName": "Harlow Homes",
+      "objectKind": "organization",
+      "date": "2021-08-01",
+      "source": 4,
+      "quote": "Thornbury Town Council granted a subsidy to Harlow Homes.",
+      "amount": "$150,000",
+      "role": "road repair grant"
+    },
+    {
+      "id": 5,
+      "subject": 4,
+      "subjectName": "Pike Street Builders",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 5,
+      "objectName": "Senator Ewan Lorne",
+      "objectKind": "person",
+      "date": "2020-09-10",
+      "source": 5,
+      "quote": "Pike Street Builders donated to Senator Ewan Lorne.",
+      "amount": "$20,000"
+    },
+    {
+      "id": 6,
+      "subject": 3,
+      "subjectName": "Thornbury Town Council",
+      "subjectKind": "organization",
+      "relation": "granted_subsidy_to",
+      "object": 4,
+      "objectName": "Pike Street Builders",
+      "objectKind": "organization",
+      "date": "2021-06-01",
+      "source": 6,
+      "quote": "Thornbury Town Council granted a subsidy to Pike Street Builders.",
+      "amount": "$1 million",
+      "role": "ten year property tax break"
+    }
+  ],
+  "case": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:land-and-housing.gift-then-tax-break:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "chain:land-and-housing.gift-then-tax-break:1-2",
+      "title": "Harlow Homes donated to Mayor Aldith Crane (2020-09-10), then Thornbury Town Council gave Harlow Homes a tax break (2021-06-01)",
+      "score": 0.384
+    }
+  ]
+}

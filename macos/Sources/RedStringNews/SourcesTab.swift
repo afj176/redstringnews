@@ -403,11 +403,19 @@ struct AddCard: View {
                 HStack(spacing: 14) {
                     MixBar(mix: mixParts(mix), width: 220)
                     MixLegend(mix: mixParts(mix)).frame(maxWidth: .infinity, alignment: .leading)
-                    LinkButton(fill) {
-                        s.openBeat(thin, app.core)
-                        app.draw()
+                    HStack(spacing: 16) {
+                        // The beat is always one click away, not only on first run (sources.md 5.1).
+                        LinkButton("Your beat") {
+                            s.openBeat("", app.core)
+                            app.draw()
+                        }
+                        .help("The topics and places you cover, and sources proposed for them")
+                        LinkButton(fill) {
+                            s.openBeat(thin, app.core)
+                            app.draw()
+                        }
+                        .help("Propose sources for your beat again, for the thinnest part of the mix")
                     }
-                    .help("Propose sources for your beat again, for the thinnest part of the mix")
                 }
                 if let l = s.lookup { LookupPanel(s: s, lookup: l) }
             }
@@ -847,9 +855,12 @@ struct BeatQuestions: View {
     @ObservedObject var s: SourcesState
     @State private var find = ""
     @State private var paste = ""
+    @State private var ownTopic = ""
 
     var body: some View {
         let core = app.core
+        let suggested = core.suggestedTopics()
+        let canAsk = app.modelExists
         let found = find.trimmingCharacters(in: .whitespaces).isEmpty ? [] : core.findPlaces(find)
         let region = core.homePlace(SourcesState.systemRegion())
         return VStack(alignment: .leading, spacing: 10) {
@@ -858,10 +869,53 @@ struct BeatQuestions: View {
             Lbl("Topics", Th.muted, 11)
             Flow(gap: 8) {
                 ForEach(core.beatTopics()) { t in
-                    BeatChip(title: t.label, on: s.beatTopics.contains(t.key)) {
+                    let chip = BeatChip(title: t.label, on: s.beatTopics.contains(t.key)) {
                         if let i = s.beatTopics.firstIndex(of: t.key) { s.beatTopics.remove(at: i) } else { s.beatTopics.append(t.key) }
                         s.repaint()
                         s.propose(core)
+                    }
+                    if t.key.hasPrefix("own-") {
+                        // An editor's own topic can be taken away again (sources.md 3.3a).
+                        HStack(spacing: 2) {
+                            chip
+                            IconButton(.cancel, "Remove the topic " + t.label) {
+                                core.removeOwnTopic(t.key)
+                                s.beatTopics.removeAll { $0 == t.key }
+                                app.draw()
+                                s.repaint()
+                                s.propose(core)
+                            }
+                        }
+                    } else {
+                        chip
+                    }
+                }
+            }
+            HStack(spacing: 6) {
+                Field(text: $ownTopic, placeholder: "Add your own topic", accessibleName: "Add your own topic", onSubmit: {
+                    addTopic(ownTopic)
+                })
+                IconButton(.add, "Add this topic") { addTopic(ownTopic) }
+            }
+            // At most 40 characters.
+            .onChange(of: ownTopic) { _, now in
+                if now.count > 40 { ownTopic = String(now.prefix(40)) }
+            }
+            // What the newsroom's own cases are about, offered as topics: the model's ideas first,
+            // then the industries its facts name. With a model chosen, it can be asked for more.
+            if !suggested.isEmpty || canAsk {
+                Lbl("Suggested by your cases", Th.muted, 11)
+                Flow(gap: 8) {
+                    ForEach(suggested) { t in
+                        Act(t.label, icon: .add) { addTopic(t.label) }
+                            .accessibilityLabel("Add the suggested topic " + t.label)
+                            .help(core.topicReason(t.key))
+                    }
+                    if canAsk {
+                        LinkButton("Suggest topics") {
+                            app.work(title: "Suggest topics") { try await app.suggestTopics() }
+                        }
+                        .help("The model reads your case titles and the wire's headlines and suggests topics to follow")
                     }
                 }
             }
@@ -905,6 +959,22 @@ struct BeatQuestions: View {
             Txt("Places and topics stay on this Mac to choose outlets from the atlas. Checking a source asks that source directly; looking up your places asks Wikidata, and searches ask GDELT.", 12, Th.muted)
                 .padding(.top, 8)
         }
+    }
+
+    /// AddOwnTopic(text): the topic is chosen, the card drawn again and the proposal run again.
+    func addTopic(_ text: String) {
+        let core = app.core
+        guard let topic = core.addOwnTopic(text) else {
+            if !core.topicLabel(text).isEmpty {
+                app.notify("That topic is already there", "Pick it from the list above.", .informational)
+            }
+            return
+        }
+        if !s.beatTopics.contains(topic.key) { s.beatTopics.append(topic.key) }
+        ownTopic = ""
+        app.draw()
+        s.repaint()
+        s.propose(core)
     }
 
     func add(_ p: Place) {

@@ -285,7 +285,11 @@ public sealed partial class DeskWindow
                     link.Status == "accepted" ? "Worth pursuing ✓" : "Worth pursuing",
                     () =>
                     {
+                        var before = desk.LearnedPatterns().Count;
                         desk.JudgeLink(link.Id, link.Status == "accepted" ? "new" : "accepted");
+                        // Learning is said out loud (learn.md 2.1).
+                        if (desk.LearnedPatterns().Count > before)
+                            Notify("Pattern learned", "Connections of this shape are now looked for on every case. See Memory, Packs.");
                         Draw();
                     },
                     link.Status == "accepted",
@@ -315,12 +319,15 @@ public sealed partial class DeskWindow
         var status = dismissed
             ? "Dismissed" + (Breakers.Reasons.TryGetValue(link.Reason, out var why) ? ": " + why.ToLowerInvariant() : "")
             : $"strength {Strength(link.Score)} · {Math.Round(link.Confidence * 100):0}% confidence";
+        var origin = Learned.Origin(link.Pattern, desk.AllPacks());
         var expander = new Expander
         {
             Header = Column(
                 4,
                 Text(link.Title, 15, dismissed ? Muted : Ink).Clamp(2),
-                Flow(6, Chip(layer.Name, tone), Label($"{facts.Count} sourced fact{(facts.Count == 1 ? "" : "s")} · {status}", dismissed ? Muted : tone, 11.5))
+                origin == ""
+                    ? Flow(6, Chip(layer.Name, tone), Label($"{facts.Count} sourced fact{(facts.Count == 1 ? "" : "s")} · {status}", dismissed ? Muted : tone, 11.5))
+                    : Flow(6, Chip(layer.Name, tone), Chip(origin, Amber), Label($"{facts.Count} sourced fact{(facts.Count == 1 ? "" : "s")} · {status}", dismissed ? Muted : tone, 11.5))
             ),
             Content = Column(14, body, sides, settle, actions),
             HorizontalAlignment = HorizontalAlignment.Stretch,

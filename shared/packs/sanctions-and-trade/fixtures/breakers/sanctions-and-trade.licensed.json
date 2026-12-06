@@ -1,0 +1,193 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Meridian Sanctions Office",
+      "subjectKind": "organization",
+      "relation": "sanctioned",
+      "object": 2,
+      "objectName": "Volkhar Steel",
+      "objectKind": "organization",
+      "date": "2022-03-10",
+      "source": 1,
+      "quote": "Meridian Sanctions Office sanctioned Volkhar Steel."
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Tessaly Trading",
+      "subjectKind": "organization",
+      "relation": "registered_in",
+      "object": 4,
+      "objectName": "Azmara Free Zone",
+      "objectKind": "place",
+      "date": "2022-08-01",
+      "source": 2,
+      "quote": "Tessaly Trading is registered in Azmara Free Zone."
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Tessaly Trading",
+      "subjectKind": "organization",
+      "relation": "imports_from",
+      "object": 2,
+      "objectName": "Volkhar Steel",
+      "objectKind": "organization",
+      "date": "2022-11-05",
+      "source": 3,
+      "quote": "Tessaly Trading imports from Volkhar Steel."
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "Meridian Sanctions Office",
+      "subjectKind": "organization",
+      "relation": "granted_licence_to",
+      "object": 3,
+      "objectName": "Tessaly Trading",
+      "objectKind": "organization",
+      "date": "2022-10-01",
+      "source": 4,
+      "quote": "Meridian Sanctions Office granted a licence to Tessaly Trading.",
+      "role": "licence to wind down old steel orders"
+    },
+    {
+      "id": 5,
+      "subject": 5,
+      "subjectName": "Old Quay Metals",
+      "subjectKind": "organization",
+      "relation": "registered_in",
+      "object": 4,
+      "objectName": "Azmara Free Zone",
+      "objectKind": "place",
+      "date": "2022-09-01",
+      "source": 5,
+      "quote": "Old Quay Metals is registered in Azmara Free Zone."
+    },
+    {
+      "id": 6,
+      "subject": 5,
+      "subjectName": "Old Quay Metals",
+      "subjectKind": "organization",
+      "relation": "imports_from",
+      "object": 2,
+      "objectName": "Volkhar Steel",
+      "objectKind": "organization",
+      "date": "2022-12-01",
+      "source": 6,
+      "quote": "Old Quay Metals imports from Volkhar Steel."
+    },
+    {
+      "id": 7,
+      "subject": 6,
+      "subjectName": "Azmara Fisheries Office",
+      "subjectKind": "organization",
+      "relation": "granted_licence_to",
+      "object": 5,
+      "objectName": "Old Quay Metals",
+      "objectKind": "organization",
+      "date": "2022-10-01",
+      "source": 7,
+      "quote": "Azmara Fisheries Office granted a licence to Old Quay Metals.",
+      "role": "fishing licence"
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 3,
+      "title": "Report 3",
+      "url": "https://outlet3.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 4,
+      "title": "Report 4",
+      "url": "https://outlet4.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 5,
+      "title": "Report 5",
+      "url": "https://outlet5.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 6,
+      "title": "Report 6",
+      "url": "https://outlet6.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 7,
+      "title": "Report 7",
+      "url": "https://outlet7.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {},
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "chain",
+      "pattern": "sanctions-and-trade.new-middleman",
+      "facts": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "kind": "chain",
+      "pattern": "sanctions-and-trade.new-middleman",
+      "facts": [
+        1,
+        5,
+        6
+      ]
+    },
+    {
+      "kind": "chain",
+      "pattern": "place.route",
+      "facts": [
+        3,
+        1
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0,
+    0
+  ],
+  "expect": [
+    [
+      "Meridian Sanctions Office granted a licence to Tessaly Trading (2022-10-01): what Tessaly Trading did may have been allowed."
+    ],
+    [],
+    []
+  ]
+}

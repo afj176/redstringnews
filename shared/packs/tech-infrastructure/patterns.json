@@ -1,0 +1,181 @@
+{
+ "kind": "chain",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "tech-infrastructure.hidden-behind-llc",
+   "title": "{g} {a.phrase} {l} ({a.date}), a company set up shortly before ({n.date}) and owned by {o}",
+   "why": "Public help for a data centre or plant went to a newly made company, so the public could not see which large firm was really getting it.",
+   "strength": 1.2,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "granted_subsidy_to",
+      "rezoned_for",
+      "granted_permit_to",
+      "waived_rule_for"
+     ],
+     "subject": "g",
+     "object": "l",
+     "party": true
+    },
+    {
+     "as": "n",
+     "relation": [
+      "registered_in",
+      "founded"
+     ],
+     "subject": "l",
+     "either": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "owns",
+      "beneficial_owner_of",
+      "parent_company_of",
+      "controls"
+     ],
+     "subject": "o",
+     "object": "l",
+     "party": true
+    }
+   ],
+   "where": [
+    "n before a",
+    "within(n, a, 1)",
+    "kind(l) is organization",
+    {
+     "any": [
+      [
+       "a.role has data centre or data center or server farm or cloud or chip plant or chip factory or semiconductor or fibre or fiber or telecom or phone mast or cell tower"
+      ],
+      [
+       "a.value has data centre or data center or server farm or cloud or chip plant or chip factory or semiconductor or fibre or fiber or telecom or phone mast or cell tower"
+      ],
+      [
+       "a.quote has data centre or data center or server farm or cloud or chip plant or chip factory or semiconductor or fibre or fiber or telecom or phone mast or cell tower"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/tech-infrastructure.hidden-behind-llc.json"
+  },
+  {
+   "id": "tech-infrastructure.approver-joined",
+   "title": "{p} {a.phrase} {x} ({a.date}), then took a job with {e} ({b.date})",
+   "why": "An official who said yes to a data centre, network or chip project later went to work for the company that gained from it.",
+   "strength": 1.2,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "approved",
+      "voted_for",
+      "granted_permit_to",
+      "rezoned_for",
+      "granted_subsidy_to",
+      "recommended",
+      "fast_tracked",
+      "pushed_for"
+     ],
+     "subject": "p",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "works_for",
+      "joined",
+      "consulted_for",
+      "advised",
+      "board_member_of"
+     ],
+     "subject": "p",
+     "object": "e",
+     "party": true
+    }
+   ],
+   "where": [
+    "kind(p) is person",
+    "b after a",
+    "within(a, b, 3)",
+    "circle(x) has e",
+    {
+     "any": [
+      [
+       "a.role has data centre or data center or server farm or cloud or chip plant or chip factory or semiconductor or fibre or fiber or telecom or phone mast or cell tower"
+      ],
+      [
+       "a.value has data centre or data center or server farm or cloud or chip plant or chip factory or semiconductor or fibre or fiber or telecom or phone mast or cell tower"
+      ],
+      [
+       "a.quote has data centre or data center or server farm or cloud or chip plant or chip factory or semiconductor or fibre or fiber or telecom or phone mast or cell tower"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/tech-infrastructure.approver-joined.json"
+  },
+  {
+   "id": "tech-infrastructure.power-deal",
+   "title": "{x} {a.phrase} {y} ({a.date}), then got a water or power deal from {u} ({b.date})",
+   "why": "A company won special terms for water or power after it lobbied or gave money to someone inside the body that granted them.",
+   "strength": 1.1,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "lobbied",
+      "donated_to",
+      "gave_gift_to",
+      "paid_travel_for",
+      "hosted",
+      "dined_with"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "contracted_with",
+      "approved",
+      "granted_subsidy_to",
+      "waived_rule_for",
+      "supplies",
+      "fast_tracked"
+     ],
+     "subject": "u",
+     "object": "x",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 2)",
+    "circle(u) has y",
+    {
+     "any": [
+      [
+       "b.role has water or electric or power supply or power line or tariff or grid"
+      ],
+      [
+       "b.value has water or electric or power supply or power line or tariff or grid"
+      ],
+      [
+       "b.quote has water or electric or power supply or power line or tariff or grid"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/tech-infrastructure.power-deal.json"
+  }
+ ]
+}

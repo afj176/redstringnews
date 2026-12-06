@@ -1,0 +1,12 @@
+Below are the topics this newsroom already follows, the cases it has opened, and recent headlines from its wire. Suggest up to six further topics it should follow.
+
+A topic is a subject a reporter could search for and keep watching: a field, an industry or a kind of public business, such as port dredging, nursing homes or school bus contracts. Give each as a label of one to four plain words, without the name of any person, company or place. Do not repeat a topic it already follows, or give one that only reworks one of them. Prefer what its cases keep coming back to over what is merely in the news. Why says in one short sentence what in the cases or headlines points to the topic. If nothing stands out, give no topics.
+
+Topics it follows:
+{{have}}
+
+Its cases:
+{{cases}}
+
+Recent headlines:
+{{headlines}}

@@ -71,13 +71,18 @@ struct Board {
     fitted: Cell<bool>,
     last: Cell<(i32, i32)>,
     filter: Cell<usize>,
+    /// The board alone fills the screen (ui.md 9.2): Fit and Cover may zoom further.
+    full: bool,
 }
 
 fn tilt_of(id: &str) -> f64 {
     (fmt::fnv1a(&format!("{id}tilt")) % 70) as f64 / 10.0 - 3.5
 }
 
-pub fn draw(c: &CaseFile) -> gtk::Widget {
+/// A case's board. `full_screen` is whether the board fills the screen, for an open case (it
+/// gets the full-screen button); `None` in the Archive.
+pub fn draw(c: &CaseFile, full_screen: Option<bool>) -> gtk::Widget {
+    let full = full_screen == Some(true);
     let canvas = gtk::Fixed::new();
     let cork = gtk::Picture::for_filename(design("cork.png"));
     cork.set_content_fit(gtk::ContentFit::Cover);
@@ -122,6 +127,7 @@ pub fn draw(c: &CaseFile) -> gtk::Widget {
         fitted: Cell::new(false),
         last: Cell::new((0, 0)),
         filter: Cell::new(0),
+        full,
     });
     build(&b, c);
     canvas.put(&yarn_da, 0.0, 0.0);
@@ -213,6 +219,14 @@ pub fn draw(c: &CaseFile) -> gtk::Widget {
             .upcast(),
         ],
     );
+    // Full screen (ui.md 9.2): the board alone fills the screen; F11 and Esc do the same.
+    if full_screen.is_some() {
+        tools.append(&if full {
+            icon_button(G::BackToWindow, &tx("board.leaveFullScreen", "Leave full screen (Esc)"), || shell::set_board_full(false, true))
+        } else {
+            icon_button(G::FullScreen, &tx("board.fullScreen", "Full screen (F11)"), || shell::set_board_full(true, true))
+        });
+    }
     let bar = vbox(0);
     bar.add_css_class("board-toolbar");
     pad(&tools, 8, 8, 8, 8);
@@ -684,7 +698,7 @@ fn save_layout(b: &Board, empty_: bool) {
 }
 
 fn base_zoom(b: &Board) -> f64 {
-    (b.sw.width() as f64 / W).clamp(0.35, 1.15)
+    (b.sw.width() as f64 / W).clamp(0.35, if b.full { 1.6 } else { 1.15 })
 }
 
 fn cover(b: &Board) {

@@ -1,0 +1,131 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Marsh County Sheriff's Office",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 2,
+      "objectName": "Argus Lattice",
+      "objectKind": "organization",
+      "date": "2022-05-01",
+      "source": 1,
+      "quote": "Marsh County Sheriff's Office awarded a contract to Argus Lattice.",
+      "amount": "$2 million",
+      "role": "number plate cameras"
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Corin Vale",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 1,
+      "objectName": "Marsh County Sheriff's Office",
+      "objectKind": "organization",
+      "date": "2012",
+      "source": 2,
+      "quote": "Corin Vale works or worked for Marsh County Sheriff's Office.",
+      "until": "2020"
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Corin Vale",
+      "subjectKind": "person",
+      "relation": "consulted_for",
+      "object": 2,
+      "objectName": "Argus Lattice",
+      "objectKind": "organization",
+      "date": "2021-01-15",
+      "source": 3,
+      "quote": "Corin Vale consulted for Argus Lattice."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Edda Lorne",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 2,
+      "objectName": "Argus Lattice",
+      "objectKind": "organization",
+      "date": "2010",
+      "source": 4,
+      "quote": "Edda Lorne works or worked for Argus Lattice.",
+      "until": "2014"
+    },
+    {
+      "id": 5,
+      "subject": 4,
+      "subjectName": "Edda Lorne",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 1,
+      "objectName": "Marsh County Sheriff's Office",
+      "objectKind": "organization",
+      "date": "2016",
+      "source": 5,
+      "quote": "Edda Lorne works or worked for Marsh County Sheriff's Office."
+    },
+    {
+      "id": 6,
+      "subject": 1,
+      "subjectName": "Marsh County Sheriff's Office",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 5,
+      "objectName": "Kestrel Signal",
+      "objectKind": "organization",
+      "date": "2022-01-10",
+      "source": 6,
+      "quote": "Marsh County Sheriff's Office awarded a contract to Kestrel Signal.",
+      "amount": "$90,000",
+      "role": "radio sets"
+    },
+    {
+      "id": 7,
+      "subject": 6,
+      "subjectName": "Tobin Ashe",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 1,
+      "objectName": "Marsh County Sheriff's Office",
+      "objectKind": "organization",
+      "date": "2011",
+      "source": 7,
+      "quote": "Tobin Ashe works or worked for Marsh County Sheriff's Office.",
+      "until": "2019"
+    },
+    {
+      "id": 8,
+      "subject": 6,
+      "subjectName": "Tobin Ashe",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 5,
+      "objectName": "Kestrel Signal",
+      "objectKind": "organization",
+      "date": "2020-02-01",
+      "source": 8,
+      "quote": "Tobin Ashe works or worked for Kestrel Signal."
+    }
+  ],
+  "case": [
+    1,
+    6
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:data-and-surveillance.official-to-vendor:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "chain:data-and-surveillance.official-to-vendor:1-2-3",
+      "title": "Corin Vale worked for Marsh County Sheriff's Office, then for Argus Lattice (2021-01-15), which sells tracking or data tools to Marsh County Sheriff's Office",
+      "score": 0.509
+    }
+  ]
+}

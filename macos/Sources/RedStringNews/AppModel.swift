@@ -135,6 +135,17 @@ final class AppModel: ObservableObject {
     @Published var navToken = 0
     @Published var locked = false
     @Published var railCompact = false
+    /// The board alone fills the screen (§9.2). Not kept between runs.
+    @Published private(set) var boardFull = false
+    /// Bumped when the window has finished entering or leaving full screen for the board: the board fits again.
+    @Published var boardRefit = 0
+    /// The app's window, for full screen.
+    weak var mainWindow: NSWindow?
+    /// Whether the window was full screen already when the board took the screen: leaving keeps it so.
+    private var windowWasFull = false
+    /// A full-screen change the board asked for is under way.
+    private var boardFullMoving = false
+    private var boardKeys: Any?
 
     let titleDate = Fmt.titleDate()
     var closing = false
@@ -168,7 +179,75 @@ final class AppModel: ObservableObject {
 
     func draw() {
         guard !closing else { return }
+        // Going to another page, another case tab or the Archive leaves full screen first (§9.2).
+        if boardFull && (section != .cases || casesState.tab != 0) { setBoardFull(false, redraw: false) }
         version &+= 1
+    }
+
+    // MARK: full screen for the board (§9.2)
+
+    /// The window takes the whole screen and shows only the board; everything comes back as it
+    /// was on leaving.
+    func setBoardFull(_ on: Bool, redraw: Bool = true) {
+        guard on != boardFull else { return }
+        boardFull = on
+        if let w = mainWindow {
+            let isFull = w.styleMask.contains(.fullScreen)
+            if on {
+                windowWasFull = isFull
+                if !isFull {
+                    boardFullMoving = true
+                    w.toggleFullScreen(nil)
+                }
+            } else if isFull && !windowWasFull {
+                boardFullMoving = true
+                w.toggleFullScreen(nil)
+            }
+        }
+        if redraw { draw() }
+    }
+
+    /// The window finished entering or leaving full screen (the window's delegate says so).
+    func windowFullScreenChanged(entered: Bool) {
+        // Left by the system's own control: the board gives the screen back too.
+        if !entered && boardFull {
+            windowWasFull = false
+            setBoardFull(false)
+        }
+        if boardFullMoving {
+            boardFullMoving = false
+            boardRefit &+= 1
+        }
+    }
+
+    /// Whether the Board tab of an open case is showing.
+    private var boardShowing: Bool {
+        section == .cases && casesState.tab == 0 && core.cases().contains { $0.status != "Published" }
+    }
+
+    /// F11 (and Control-Command-F, as F11 belongs to the system on many Macs) puts the open board
+    /// on the whole screen and takes it back; Escape takes it back.
+    func installBoardKeys() {
+        guard boardKeys == nil else { return }
+        boardKeys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
+            MainActor.assumeIsolated {
+                guard let self, !self.closing, !self.locked, self.dialogs.stack.isEmpty,
+                      let w = self.mainWindow, e.window === w else { return e }
+                let flags = e.modifierFlags.intersection([.command, .control, .option, .shift])
+                // 103 is F11, 3 is the F key, 53 is Escape.
+                let toggle = (e.keyCode == 103 && flags.isEmpty) || (e.keyCode == 3 && flags == [.control, .command])
+                if toggle {
+                    guard self.boardFull || self.boardShowing else { return e }
+                    self.setBoardFull(!self.boardFull)
+                    return nil
+                }
+                if e.keyCode == 53 && flags.isEmpty && self.boardFull {
+                    self.setBoardFull(false)
+                    return nil
+                }
+                return e
+            }
+        }
     }
 
     func go(_ s: Section) {
@@ -405,6 +484,7 @@ final class AppModel: ObservableObject {
             let n = try await core.refreshWire(reporter)
             report(str("shell.timer.newArticles", ["n": n]))
             wire.sources.loadFinds(core)
+            try await harvestWire()
             if core.setting("commission") == "yes" { try await core.sweep(reporter) }
             if section == .desk || section == .log { draw() }
         }

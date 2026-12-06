@@ -104,6 +104,28 @@ pub async fn refresh_wire(ctx: Ctx) -> Res<()> {
     if s == Section::Desk || s == Section::Wire {
         shell::draw();
     }
+    harvest_wire(&ctx).await
+}
+
+/// After every refresh, when a model is chosen: the enforcement records waiting on the wire are
+/// read for the schemes they describe (harvest.md 7.2). It comes after the refresh has said what
+/// it brought in, so what the reading says is what stays on the status line.
+pub async fn harvest_wire(ctx: &Ctx) -> Res<()> {
+    let read = core::harvest_waiting();
+    if model_file().is_none() || read == 0 {
+        return Ok(());
+    }
+    // `None`: the schemes could not be read, and the line saying so was reported.
+    let Some(kept) = ctx.bg(|c, r| core::harvest_wire(r, c)).await? else { return Ok(()) };
+    if kept > 0 {
+        ctx.report(&format!("{kept} scheme{} harvested from the public record.", if kept == 1 { "" } else { "s" }));
+        shell::toast(
+            &if kept == 1 { "A scheme was harvested".to_string() } else { format!("{kept} schemes were harvested") },
+            "Read from enforcement records on the wire. Every case is now checked for the same shape.",
+        );
+    } else {
+        ctx.report(&format!("{read} enforcement record{} read. None described a new scheme.", if read == 1 { "" } else { "s" }));
+    }
     Ok(())
 }
 
@@ -133,7 +155,20 @@ pub async fn investigate(ctx: Ctx, topic: String) -> Res<()> {
             shell::open_case(id);
         }))),
     );
+    // While the model is still loaded, it says which topics the cases now point to
+    // (sources.md 3.3b). A failure here never fails the investigation.
+    let said = topics_suggested(&ctx.bg(|c, _| core::topics_ask_quietly(c)).await?);
+    let ready = t("investigation.report.draftReady");
+    ctx.report(&if said.is_empty() { ready } else { format!("{ready} {said}") });
     Ok(())
+}
+
+/// The line that says which topics were just suggested, or empty when none.
+pub fn topics_suggested(fresh: &[String]) -> String {
+    if fresh.is_empty() {
+        return String::new();
+    }
+    format!("{} topic{} suggested for your beat: {}.", fresh.len(), if fresh.len() == 1 { "" } else { "s" }, fresh.join(", "))
 }
 
 /// The New investigation dialog (spec/ui.md 6), opened by its Job.

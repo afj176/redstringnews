@@ -1,0 +1,47 @@
+{
+ "id": "work-and-supply-chains",
+ "name": "Work and supply chains",
+ "version": "1",
+ "author": "Red String News",
+ "about": "How the people who do the work are kept out of sight: goods bought through a go-between from a penalised supplier, firms that shut after wage claims and come back under a new name, and chains of subcontractors with one owner.",
+ "sources": [
+  "David Weil, The Fissured Workplace: Why Work Became So Bad for So Many and What Can Be Done to Improve It (2014)",
+  "OECD, OECD Due Diligence Guidance for Responsible Supply Chains in the Garment and Footwear Sector (2018)",
+  "International Labour Organization, General Principles and Operational Guidelines for Fair Recruitment (2016)"
+ ],
+ "patterns": [
+  "patterns.json"
+ ],
+ "breakers": [
+  "breakers.json"
+ ],
+ "domains": [
+  {
+   "id": "work-and-supply-chains.labour-broker",
+   "group": "industry",
+   "name": "labour broker",
+   "words": "labour brokers and staffing agencies",
+   "when": [
+    "name has staffing",
+    "name has recruitment",
+    "name has manpower",
+    "name has labour hire",
+    "name has employment agency"
+   ]
+  }
+ ],
+ "lenses": [
+  {
+   "id": "work-and-supply-chains.behind-the-work",
+   "ask": "Which suppliers and labour brokers does {party} get its goods and workers through, and has any been penalised?",
+   "kinds": [
+    "organization"
+   ],
+   "groups": [
+    "industry"
+   ],
+   "tool": "web",
+   "argument": "{party} suppliers labour violations"
+  }
+ ]
+}

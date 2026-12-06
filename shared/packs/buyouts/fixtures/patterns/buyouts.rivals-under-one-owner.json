@@ -1,0 +1,124 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Brook Lane Vets",
+      "subjectKind": "organization",
+      "relation": "competes_with",
+      "object": 2,
+      "objectName": "Hartwell Animal Clinic",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Brook Lane Vets competes with Hartwell Animal Clinic."
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Pawsley Holdings",
+      "subjectKind": "organization",
+      "relation": "acquired",
+      "object": 1,
+      "objectName": "Brook Lane Vets",
+      "objectKind": "organization",
+      "date": "2021-05-01",
+      "source": 2,
+      "quote": "Pawsley Holdings acquired Brook Lane Vets."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Greyfield Care",
+      "subjectKind": "organization",
+      "relation": "acquired",
+      "object": 2,
+      "objectName": "Hartwell Animal Clinic",
+      "objectKind": "organization",
+      "date": "2022-02-01",
+      "source": 3,
+      "quote": "Greyfield Care acquired Hartwell Animal Clinic."
+    },
+    {
+      "id": 4,
+      "subject": 5,
+      "subjectName": "Carrow Peak Partners",
+      "subjectKind": "organization",
+      "relation": "owns",
+      "object": 3,
+      "objectName": "Pawsley Holdings",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Carrow Peak Partners owns or owned Pawsley Holdings."
+    },
+    {
+      "id": 5,
+      "subject": 5,
+      "subjectName": "Carrow Peak Partners",
+      "subjectKind": "organization",
+      "relation": "owns",
+      "object": 4,
+      "objectName": "Greyfield Care",
+      "objectKind": "organization",
+      "date": "",
+      "source": 5,
+      "quote": "Carrow Peak Partners owns or owned Greyfield Care."
+    },
+    {
+      "id": 6,
+      "subject": 2,
+      "subjectName": "Hartwell Animal Clinic",
+      "subjectKind": "organization",
+      "relation": "competes_with",
+      "object": 6,
+      "objectName": "Elm Row Vets",
+      "objectKind": "organization",
+      "date": "",
+      "source": 6,
+      "quote": "Hartwell Animal Clinic competes with Elm Row Vets."
+    },
+    {
+      "id": 7,
+      "subject": 7,
+      "subjectName": "Tansy Pet Group",
+      "subjectKind": "organization",
+      "relation": "acquired",
+      "object": 6,
+      "objectName": "Elm Row Vets",
+      "objectKind": "organization",
+      "date": "2022-06-01",
+      "source": 7,
+      "quote": "Tansy Pet Group acquired Elm Row Vets."
+    },
+    {
+      "id": 8,
+      "subject": 8,
+      "subjectName": "Dovecote Fund",
+      "subjectKind": "organization",
+      "relation": "owns",
+      "object": 7,
+      "objectName": "Tansy Pet Group",
+      "objectKind": "organization",
+      "date": "",
+      "source": 8,
+      "quote": "Dovecote Fund owns or owned Tansy Pet Group."
+    }
+  ],
+  "case": [
+    1,
+    6
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:buyouts.rivals-under-one-owner:1-2-3-4-5"
+  ],
+  "expect": [
+    {
+      "signature": "chain:buyouts.rivals-under-one-owner:1-2-3-4-5",
+      "title": "Carrow Peak Partners bought rivals Brook Lane Vets and Hartwell Animal Clinic through two different companies, Pawsley Holdings and Greyfield Care",
+      "score": 0.78
+    }
+  ]
+}

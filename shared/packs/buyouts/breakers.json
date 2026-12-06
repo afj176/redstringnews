@@ -1,0 +1,41 @@
+{
+ "group": "buyouts",
+ "breakers": [
+  {
+   "id": "buyouts.deal-cleared",
+   "weight": 0.5,
+   "text": "The deal was looked at and allowed: {g.subject} {g.phrase} the purchase of {o} ({g.date}).",
+   "each": "fact",
+   "match": [
+    {
+     "as": "g",
+     "relation": [
+      "cleared",
+      "approved"
+     ],
+     "object": "o",
+     "party": true
+    }
+   ],
+   "where": [
+    "f.relation in acquired or merged_with",
+    {
+     "any": [
+      [
+       "g.role has merger or takeover or purchase or acquisition or buyout or deal"
+      ],
+      [
+       "g.value has merger or takeover or purchase or acquisition or buyout or deal"
+      ],
+      [
+       "g.quote has merger or takeover or purchase or acquisition or buyout or deal"
+      ]
+     ]
+    }
+   ],
+   "patterns": [
+    "buyouts."
+   ]
+  }
+ ]
+}

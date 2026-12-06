@@ -34,7 +34,7 @@ Contents
 4. **Order.** Checks run and print in the order of section 3. Checks 1-57 always run first; then the
    pattern checks of section 3a, the breaker checks of 3b and the ten checks of 3c; then any
    live modes requested on the command line (section 4), in the fixed order given there; then
-   check 58 (`Persistent archive`), 58a, the ten source checks of 3d, the score checks of 3e, the six model store checks of 3f, the five update checks of 3g, and the two piece checks of 3h last. `--trial`, `--advisor`, and `--pictures … --rest-wikidata`
+   check 58 (`Persistent archive`), 58a, the ten source checks of 3d, the score checks of 3e, the six model store checks of 3f, the five update checks of 3g, the two piece checks of 3h, and the four checks of 3i last. `--trial`, `--advisor`, and `--pictures … --rest-wikidata`
    end the run early, so check 58 is not run in those modes.
 5. **First failure stops the run.** When an assertion is false the runner stops at once (no later
    check runs), writes the failing check's name to standard error, cleans up (rule 1) and exits
@@ -762,8 +762,8 @@ and go on with every pattern of the seed library (phase 4), file by file in inde
 13 network measures (`Pattern net.cut-point` … `Pattern net.coverage-gap`) and `Pattern
 shape.unusual` (phase 5), then the patterns of the packs that come with the app, pack by pack in
 `shared/packs/index.json` order (`Pattern shells.staffless-winner` … `Pattern
-campaign-money.gift-returned`), each on its fixture in the pack's `fixtures/patterns/` (`packs.md`
-§1), 243 lines in all. The list is the pattern files themselves; no port lists them in code.
+media-and-influence.same-script`), each on its fixture in the pack's `fixtures/patterns/` (`packs.md`
+§1), 297 lines in all. The list is the pattern files themselves; no port lists them in code.
 
 Checks 26-29 run through the same engine: `Connections.Find` is every set of
 `shared/patterns/index.json` run on the case (`patterns.md` §1), after the packs' (`packs.md` §4).
@@ -776,8 +776,7 @@ then file order, named `Breaker <id>`: it runs the breaker alone on each link of
 `expect` for every link (`breakers.md` §7). A breaker without a fixture stops the run. About 100
 lines, from `Breaker id.single-word-name` to `Breaker industry.trade-association`, then the breakers of
 the packs that come with the app, pack by pack, each on `fixtures/breakers/<id>.json` in its pack
-(`Breaker shells.has-staff`, `Breaker public-contracts.open-tender`, `Breaker
-campaign-money.refunded`).
+(`Breaker shells.has-staff` … `Breaker media-and-influence.agency-copy`, 21 lines).
 
 ### 3c. Weighing on a desk
 
@@ -869,7 +868,7 @@ holding the files of the first pack that comes with the app (`shells`), each giv
 
 - all 5 are refused (`InvalidDataException`, or the port's equivalent);
 - `db.ImportedPacks()` is empty and `<desk root>/packs/bad-code` does not exist;
-- the packs that come with the app are `shells`, `public-contracts`, `campaign-money`, in order.
+- the packs that come with the app are the 21 of `shared/packs/index.json`, in its order: `shells`, `public-contracts`, `campaign-money`, `lobbying-and-influence`, `charities-and-nonprofits`, `markets`, `buyouts`, `digital-currency`, `sanctions-and-trade`, `tech-infrastructure`, `data-and-surveillance`, `energy-and-utilities`, `pollution-and-permits`, `land-and-housing`, `farming-and-food`, `drugs-and-devices`, `health-billing`, `work-and-supply-chains`, `policing-and-courts`, `schools-and-universities`, `media-and-influence`.
 
 #### `The newsroom's named patterns travel as a pack`
 
@@ -890,7 +889,7 @@ db.ImportPack(folder)`, then the folder is deleted; `found = Connections.Find(db
 the app included; `added = db.AskLenses(case)`; `again = db.AskLenses(case)`; `asked` = the case's
 follow-ups with link 0, in `FollowUps` order.
 
-- `crossing` is 10390; `added` is 8 and `again` is 0;
+- `crossing` is 12942; `added` is 8 and `again` is 0;
 - `asked`, as `tool|argument|question`, is exactly:
   1. `companies|Tern Logistics|Who really owns Tern Logistics?`
   2. `filings|Friends of Orrin Marsh beneficial owner|Who controls Friends of Orrin Marsh behind its nonprofits and charities structure?`
@@ -1559,6 +1558,78 @@ its token is cancelled (else returns `never`). Then close the set.
 - New current Pieces; `Each` over `z` whose body throws a format/parse error `bad`, with `when`
   accepting only I/O errors. The format error comes out of `Each`; printed: `z:Failed:bad`.
 - Clear the current pieces afterwards.
+
+### 3i. Harvest, origin and topic checks (`harvest.md` 7.1–7.2, `learn.md` 2.1, `sources.md` 3.3a)
+
+After 3h, four offline checks on a new desk in a new temporary folder `rsn-learning-<32 hex>`
+(deleted afterwards; it starts with the four default feeds).
+
+### 64.1 `Enforcement records on the wire wait to be read`
+
+`AddArticle(title, url, "A record.", date)` for, in order: `Contractor pleads guilty`,
+`https://www.justice.gov/opa/pr/a`, `2026-01-03`; `Council meets`, `https://gazette.example/council`,
+`2026-01-04`; `SEC charges adviser`, `https://www.sec.gov/news/press-release/b`, `2026-01-05`; then
+`Record c` … `Record g` at `https://www.justice.gov/opa/pr/c` … `/g`, dated `2026-01-06` …
+`2026-01-10`. `waiting = Harvest.Waiting(desk)`; `AddHarvest(<Record g's id>, none)`; `next =
+Harvest.Waiting(desk, 2)`; `before = FollowsEnforcement()`; `added = FollowEnforcement()`; `again =
+FollowEnforcement()`.
+
+- `waiting` titles are `Record g`, `Record f`, `Record e`, `Record d`, `Record c`; `next` is
+  `Record f`, `Record e`;
+- `Harvest.Feeds` has 3, the first named `Justice Department press releases`, and every feed's
+  address is from the public record (`IsRecord`);
+- `before` is false, `added` 3, `again` 0, and then `FollowsEnforcement()` is true;
+- the desk has 7 feeds, and the one at the third feed's address is named `CFTC enforcement`.
+
+### 64.2 `A link says where its pattern came from`
+
+`Learned.Origin(p, <the packs that come with the app>)` is `Learned here` for
+`learned.timing-money-then-favor`, `Named here` for `named.berth-for-donations`, `From the public
+record` for `harvest.kickbacks-for-county-paving-contracts`, `Shell and front companies` for
+`shells.staffless-winner`, and `""` for `money.round-sums` and for `path`.
+
+### 64.3 `Editors add their own topics, and cases suggest more`
+
+On the same desk. `own = Topics.Own("  Data   centers ")`; `suggested = Topics.Suggest(["Shipping",
+"Dredging", "shipping", "Health", "Dredging", "Dredging", ""], <the app's topics>)`; `first =
+AddOwnTopic("Data centers")`; `second = AddOwnTopic("data  centers")`; `all = AllTopics()`; set
+`beat-topics` to `contracts,own-data-centers`; `firm = Resolve("Gull Marine", "organization")`; on
+the source `Council meets`, `AddFact(firm, "in_industry", 0, "Dredging", "2026", source, "Gull
+Marine is a dredging firm.", "model")` and the same with value `Data centers` and quote `Gull Marine
+also runs data centers.`; `offered = SuggestedTopics()`; `RemoveOwnTopic("own-data-centers")`.
+
+- `own`: key `own-data-centers`, label `Data centers`, terms exactly `Data centers`, watch
+  `data\s+centers`, no federal slugs, courts false, govuk `Data centers`;
+- `Topics.Own` of `Courts`, of `health` and of `!!!` is none; `Topics.Label` of 50 `x` has 40;
+- `suggested` labels are `Dredging`, `Shipping`;
+- `first` has key `own-data-centers`; `second` has label `Data centers` (the one already there);
+- `all` has 15, the last with key `own-data-centers`;
+- `offered` keys are exactly `own-dredging`;
+- afterwards `OwnTopics()` is empty and `beat-topics` is `contracts`.
+
+### 64.4 `The model's topic ideas are read with care`
+
+On the same desk, after 64.3 (`sources.md` 3.3b). `have` = the app's topics. `ideas = Topics.Read(A,
+have)` with `A` exactly:
+
+```
+{"topics":[{"label":"  Port   dredging ","why":"Three cases turn on  dredging contracts."},{"label":"Health","why":"x"},{"label":"port dredging","why":"again"},{"label":"!!!","why":""},{"label":7,"why":"no"},"loose",{"label":"Shipping lines"}]}
+```
+
+`question = Topics.Question(["Courts"], [], ["  Council\n meets "])` (the headline has a line feed
+in it); `(cases, headlines) = TopicMaterial()`; `KeepTopicIdeas(ideas)`; `mixed` = the keys of
+`SuggestedTopics()`; `reason = TopicReason("own-port-dredging")`; `none =
+TopicReason("own-dredging")`; `AddOwnTopic("Port dredging")`.
+
+- `ideas`, as `label=why`, are `Port dredging=Three cases turn on dredging contracts.` and
+  `Shipping lines=`;
+- `Topics.Read` of `not json`, of `[]` and of `{"topics":{}}` gives none;
+- `question` ends, byte for byte, with `Topics it follows:⏎- Courts⏎⏎Its cases:⏎- (none)⏎⏎Recent
+  headlines:⏎- Council meets⏎` (⏎ a line feed) and holds no `{{`;
+- `cases` is empty; `headlines` has 8, the first `Record g`;
+- `mixed` is `own-port-dredging`, `own-shipping-lines`, `own-data-centers`, `own-dredging`;
+- `reason` is `Three cases turn on dredging contracts.` and `none` is empty;
+- afterwards the keys of `TopicIdeas()` are exactly `own-shipping-lines`.
 
 
 

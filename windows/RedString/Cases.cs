@@ -32,6 +32,8 @@ public sealed partial class DeskWindow
             );
         var c = cases.FirstOrDefault(x => x.Id == selected) ?? cases[0];
         selected = c.Id;
+        if (boardFull)
+            return CaseBoard(c, Sources(), desk.Exhibits());
         var list = Column(8, SectionTitle("Case files", Count(cases.Length)));
         foreach (var item in cases)
             list.Children.Add(CaseTile(item));
@@ -91,6 +93,26 @@ public sealed partial class DeskWindow
                 ? a
                 : new(id, "Source no longer on the wire", "https://unavailable.invalid/", "", "");
     }
+
+    /// <summary>A case's board. Open cases can put it on the whole screen (ui.md 9.2).</summary>
+    Board CaseBoard(CaseFile c, Func<long, Article> article, List<Exhibit> exhibits) =>
+        new(
+            c,
+            article,
+            exhibits,
+            desk.Figures(c.Id),
+            layout =>
+            {
+                var fresh = desk.Cases().FirstOrDefault(x => x.Id == c.Id);
+                if (fresh != null)
+                    desk.SaveMeta(c.Id, fresh.Meta with { Layout = layout });
+            },
+            id => OpenEvidence(c.Id, id, article, exhibits),
+            () => AddSubject(c.Id),
+            Leads(c.Id),
+            boardFull,
+            section == CaseSection ? on => SetBoardFull(on) : null
+        );
 
     FrameworkElement CaseView(CaseFile c, Button? back)
     {
@@ -168,21 +190,7 @@ public sealed partial class DeskWindow
             scroll = null;
             if (caseTab == 0)
             {
-                body.Content = new Board(
-                    c,
-                    article,
-                    exhibits,
-                    desk.Figures(c.Id),
-                    layout =>
-                    {
-                        var fresh = desk.Cases().FirstOrDefault(x => x.Id == c.Id);
-                        if (fresh != null)
-                            desk.SaveMeta(c.Id, fresh.Meta with { Layout = layout });
-                    },
-                    id => OpenEvidence(c.Id, id, article, exhibits),
-                    () => AddSubject(c.Id),
-                    Leads(c.Id)
-                );
+                body.Content = CaseBoard(c, article, exhibits);
                 return;
             }
             var fresh = desk.Cases().First(x => x.Id == c.Id);

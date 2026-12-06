@@ -1,0 +1,28 @@
+{
+ "group": "energy-and-utilities",
+ "breakers": [
+  {
+   "id": "energy-and-utilities.member-dues",
+   "weight": 0.6,
+   "text": "{s} is a member of {o}, so the money may be ordinary membership fees.",
+   "each": "fact",
+   "match": [
+    {
+     "as": "g",
+     "relation": [
+      "member_of"
+     ],
+     "subject": "s",
+     "object": "o",
+     "party": true
+    }
+   ],
+   "where": [
+    "f.relation in funded or paid or donated_to or transferred_to"
+   ],
+   "patterns": [
+    "energy-and-utilities."
+   ]
+  }
+ ]
+}

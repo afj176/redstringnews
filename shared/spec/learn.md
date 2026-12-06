@@ -62,6 +62,15 @@ Otherwise:
 any)**, the packs', the harvested schemes (when any), the library; then the brainstorm's links
 (§4.2, when the case has ideas) as one more set; then the cap (`connections.md`).
 
+### 2.1 Saying so
+
+Learning is not silent. `Learned.Origin(pattern, packs)` says where a link's pattern came from, for
+the chip on its card (`ui.md` 9.12): `Learned here` when the pattern id starts `learned.`; `Named
+here` for `named.`; `From the public record` for `harvest.`; else the `name` of the first of
+`packs` whose id is the part of the pattern id before its first `.` (none when the id has no `.`
+or starts with one); else `""` (the app's own library). And accepting a link that stores a learned
+pattern shows a toast (`ui.md` 9.12).
+
 The learned set's links whose facts, as a set, (sorted fact ids) are those of a link of the case that an editor
 accepted or dismissed (`Desk.RuledLinks(case)`) are dropped: a learned pattern finding the link it
 was learned from is not news.

@@ -1,0 +1,123 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Maren Ostby",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 2,
+      "objectName": "Pellow Cement Works",
+      "objectKind": "organization",
+      "date": "2012-01-01",
+      "source": 1,
+      "quote": "Maren Ostby works or worked for Pellow Cement Works.",
+      "role": "environment manager",
+      "until": "2018-06-30"
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Maren Ostby",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 3,
+      "objectName": "Kessock Environment Agency",
+      "objectKind": "organization",
+      "date": "2018-09-01",
+      "source": 2,
+      "quote": "Maren Ostby works or worked for Kessock Environment Agency.",
+      "role": "head of permits"
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Kessock Environment Agency",
+      "subjectKind": "organization",
+      "relation": "granted_permit_to",
+      "object": 2,
+      "objectName": "Pellow Cement Works",
+      "objectKind": "organization",
+      "date": "2020-03-15",
+      "source": 3,
+      "quote": "Kessock Environment Agency granted a permit to Pellow Cement Works."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Ivo Sandell",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 3,
+      "objectName": "Kessock Environment Agency",
+      "objectKind": "organization",
+      "date": "2015-01-01",
+      "source": 4,
+      "quote": "Ivo Sandell works or worked for Kessock Environment Agency.",
+      "role": "permit officer",
+      "until": "2020-12-31"
+    },
+    {
+      "id": 5,
+      "subject": 4,
+      "subjectName": "Ivo Sandell",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 2,
+      "objectName": "Pellow Cement Works",
+      "objectKind": "organization",
+      "date": "2021-02-01",
+      "source": 5,
+      "quote": "Ivo Sandell works or worked for Pellow Cement Works.",
+      "role": "adviser"
+    },
+    {
+      "id": 6,
+      "subject": 5,
+      "subjectName": "Runa Feld",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 2,
+      "objectName": "Pellow Cement Works",
+      "objectKind": "organization",
+      "date": "2010-01-01",
+      "source": 6,
+      "quote": "Runa Feld works or worked for Pellow Cement Works.",
+      "until": "2016-01-01"
+    },
+    {
+      "id": 7,
+      "subject": 5,
+      "subjectName": "Runa Feld",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 6,
+      "objectName": "Kessock Harbour Board",
+      "objectKind": "organization",
+      "date": "2016-02-01",
+      "source": 7,
+      "quote": "Runa Feld works or worked for Kessock Harbour Board."
+    }
+  ],
+  "case": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:pollution-and-permits.permit-from-former-staff:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "chain:pollution-and-permits.permit-from-former-staff:1-2-3",
+      "title": "Kessock Environment Agency granted a permit to Pellow Cement Works (2020-03-15); Maren Ostby, now at Kessock Environment Agency, used to work for Pellow Cement Works",
+      "score": 0.78
+    }
+  ]
+}

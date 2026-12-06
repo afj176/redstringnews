@@ -1,0 +1,79 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Marsh County Sheriff's Office",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 2,
+      "objectName": "Tallow Insight",
+      "objectKind": "organization",
+      "date": "2022-03-01",
+      "source": 1,
+      "quote": "Marsh County Sheriff's Office awarded a contract to Tallow Insight.",
+      "amount": "$300,000"
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "StepCount",
+      "subjectKind": "organization",
+      "relation": "supplies",
+      "object": 2,
+      "objectName": "Tallow Insight",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "StepCount supplies Tallow Insight.",
+      "role": "location data from phones"
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Brightwell Grocers",
+      "subjectKind": "organization",
+      "relation": "contracted_with",
+      "object": 2,
+      "objectName": "Tallow Insight",
+      "objectKind": "organization",
+      "date": "2022-04-01",
+      "source": 3,
+      "quote": "Brightwell Grocers had a contract with Tallow Insight."
+    },
+    {
+      "id": 4,
+      "subject": 5,
+      "subjectName": "Penrose Paper",
+      "subjectKind": "organization",
+      "relation": "supplies",
+      "object": 2,
+      "objectName": "Tallow Insight",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Penrose Paper supplies Tallow Insight.",
+      "role": "printer paper"
+    }
+  ],
+  "case": [
+    1,
+    3
+  ],
+  "board": [],
+  "fine": {
+    "1": "organization/police force",
+    "3": "platform/app",
+    "4": "organization/company"
+  },
+  "intend": [
+    "chain:data-and-surveillance.app-to-agency:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "chain:data-and-surveillance.app-to-agency:1-2",
+      "title": "Marsh County Sheriff's Office awarded a contract to Tallow Insight, which gets its data from StepCount",
+      "score": 0.984
+    }
+  ]
+}

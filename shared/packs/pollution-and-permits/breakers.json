@@ -1,0 +1,27 @@
+{
+ "group": "pollution-and-permits",
+ "breakers": [
+  {
+   "id": "pollution-and-permits.public-hearing",
+   "weight": 0.6,
+   "text": "The decision was taken in the open, after the public had its say: {f.subject} {f.phrase} {f.target}.",
+   "each": "fact",
+   "where": [
+    "f.relation in waived_rule_for or granted_permit_to or granted_licence_to",
+    {
+     "any": [
+      [
+       "f.role has public hearing or public comment or public consultation"
+      ],
+      [
+       "f.quote has public hearing or public comment or public consultation"
+      ]
+     ]
+    }
+   ],
+   "patterns": [
+    "pollution-and-permits."
+   ]
+  }
+ ]
+}

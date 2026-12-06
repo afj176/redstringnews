@@ -24,6 +24,7 @@ use std::path::{Path, PathBuf};
 
 mod live_models;
 mod live_research;
+mod learning_checks;
 mod piece_checks;
 mod score_checks;
 mod source_checks;
@@ -722,6 +723,7 @@ fn checks(root: &Path, args: &[String]) -> Run<()> {
     store_checks::store_checks()?;
     update_checks::update_checks()?;
     piece_checks::piece_checks()?;
+    learning_checks::learning_and_topic_checks()?;
     Ok(())
 }
 
@@ -1703,7 +1705,7 @@ fn refused(db: &Desk) -> Run<()> {
         refused == 5
             && db.imported_packs()?.is_empty()
             && !db.root().join("packs").join("bad-code").exists()
-            && builtin.iter().map(|p| p.id.as_str()).collect::<Vec<_>>() == ["shells", "public-contracts", "campaign-money"],
+            && builtin.iter().map(|p| p.id.as_str()).collect::<Vec<_>>() == ["shells", "public-contracts", "campaign-money", "lobbying-and-influence", "charities-and-nonprofits", "markets", "buyouts", "digital-currency", "sanctions-and-trade", "tech-infrastructure", "data-and-surveillance", "energy-and-utilities", "pollution-and-permits", "land-and-housing", "farming-and-food", "drugs-and-devices", "health-billing", "work-and-supply-chains", "policing-and-courts", "schools-and-universities", "media-and-influence"],
     )
 }
 
@@ -1747,10 +1749,10 @@ fn asked(db: &Desk, berth: i64) -> Run<()> {
         "spending|Tern Logistics|What public money has Tern Logistics received?",
         "web|Friends of Orrin Marsh foreign investor|Is there foreign money behind Friends of Orrin Marsh?",
     ];
-    if asked != want || crossing != 10390 {
+    if asked != want || crossing != 12942 {
         eprintln!("crossing {crossing}, added {added}, again {again}\n{}", asked.join("\n"));
     }
-    pass("Lenses cross every domain, and a case's questions become research steps", crossing == 10390 && added == 8 && again == 0 && asked == want)
+    pass("Lenses cross every domain, and a case's questions become research steps", crossing == 12942 && added == 8 && again == 0 && asked == want)
 }
 
 /// Section 3c: harvested schemes (harvest.md 9).

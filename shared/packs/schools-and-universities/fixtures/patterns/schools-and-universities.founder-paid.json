@@ -1,0 +1,104 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 2,
+      "subjectName": "Eastmark Education Department",
+      "subjectKind": "organization",
+      "relation": "funded",
+      "object": 1,
+      "objectName": "Brightwater Academy",
+      "objectKind": "organization",
+      "date": "2021",
+      "source": 1,
+      "quote": "Eastmark Education Department funded Brightwater Academy.",
+      "amount": "$6 million"
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Brightwater Academy",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 3,
+      "objectName": "Lantern Property Ltd",
+      "objectKind": "organization",
+      "date": "2021-09",
+      "source": 2,
+      "quote": "Brightwater Academy paid Lantern Property Ltd.",
+      "amount": "$900,000",
+      "role": "rent"
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Silas Thorne",
+      "subjectKind": "person",
+      "relation": "founded",
+      "object": 1,
+      "objectName": "Brightwater Academy",
+      "objectKind": "organization",
+      "date": "2016",
+      "source": 3,
+      "quote": "Silas Thorne founded Brightwater Academy."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Silas Thorne",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 3,
+      "objectName": "Lantern Property Ltd",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Silas Thorne owns or owned Lantern Property Ltd."
+    },
+    {
+      "id": 5,
+      "subject": 1,
+      "subjectName": "Brightwater Academy",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 5,
+      "objectName": "Kettle Catering",
+      "objectKind": "organization",
+      "date": "2021-10",
+      "source": 5,
+      "quote": "Brightwater Academy paid Kettle Catering.",
+      "amount": "$50,000",
+      "role": "school meals"
+    },
+    {
+      "id": 6,
+      "subject": 6,
+      "subjectName": "Mina Dorr",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 5,
+      "objectName": "Kettle Catering",
+      "objectKind": "organization",
+      "date": "",
+      "source": 6,
+      "quote": "Mina Dorr owns or owned Kettle Catering."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "1": "organization/school"
+  },
+  "intend": [
+    "chain:schools-and-universities.founder-paid:1-2-3-4"
+  ],
+  "expect": [
+    {
+      "signature": "chain:schools-and-universities.founder-paid:1-2-3-4",
+      "title": "Brightwater Academy, funded by Eastmark Education Department, paid Lantern Property Ltd, a company of Silas Thorne, who helps run Brightwater Academy",
+      "score": 0.984
+    }
+  ]
+}

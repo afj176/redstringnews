@@ -1,0 +1,25 @@
+{
+ "group": "work-and-supply-chains",
+ "breakers": [
+  {
+   "id": "work-and-supply-chains.put-right",
+   "weight": 0.5,
+   "text": "{p} {g.phrase} {g.target} ({g.date}), which may have put the matter right.",
+   "each": "party",
+   "match": [
+    {
+     "as": "g",
+     "relation": [
+      "compensated",
+      "reformed"
+     ],
+     "subject": "p"
+    }
+   ],
+   "where": [],
+   "patterns": [
+    "work-and-supply-chains."
+   ]
+  }
+ ]
+}

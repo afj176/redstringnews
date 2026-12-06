@@ -73,6 +73,13 @@ public sealed partial class DeskWindow : Window
     bool railCompact;
     int refreshQueued;
 
+    /// <summary>The board alone fills the screen (ui.md 9.2).</summary>
+    bool boardFull;
+    Microsoft.UI.Windowing.AppWindowPresenterKind beforeFull;
+    FrameworkElement? titleStrip;
+    FrameworkElement? sidePane;
+    FrameworkElement? footStrip;
+
     static BitmapImage LoadArt(string filename)
     {
         var image = new BitmapImage { DecodePixelWidth = 1600 };
@@ -157,6 +164,7 @@ public sealed partial class DeskWindow : Window
                     var n = await Wire.Refresh(desk, Report, ct);
                     await AfterRefresh(ct);
                     Report($"{n} new articles");
+                    await HarvestWire(ct);
                     if (desk.Setting("commission") == "yes")
                         await Discovery.Sweep(desk, models, Report, ct);
                     if (section is DeskSection or LogSection)
@@ -223,6 +231,7 @@ public sealed partial class DeskWindow : Window
         bar.BorderBrush = Edge;
         bar.BorderThickness = new Thickness(0, 0, 0, 1);
         shell.Children.Add(bar);
+        titleStrip = bar;
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(bar);
         var caption = AppWindow.TitleBar;
@@ -269,6 +278,7 @@ public sealed partial class DeskWindow : Window
         Grid.SetRow(engineCard, 2);
         sidebar.Children.Add(engineCard);
         body.Children.Add(sidebar);
+        sidePane = sidebar;
 
         Grid.SetColumn(workspace, 1);
         body.Children.Add(workspace);
@@ -285,6 +295,7 @@ public sealed partial class DeskWindow : Window
         BuildActivity(body, foot);
         Grid.SetRow(foot, 2);
         shell.Children.Add(foot);
+        footStrip = foot;
 
         shell.SizeChanged += (_, e) =>
         {
@@ -292,9 +303,32 @@ public sealed partial class DeskWindow : Window
             if (compact == railCompact)
                 return;
             railCompact = compact;
-            railColumn.Width = new GridLength(compact ? 66 : 212);
+            if (!boardFull)
+                railColumn.Width = new GridLength(compact ? 66 : 212);
             DrawRail();
         };
+
+        // F11 puts the open board on the whole screen and takes it back; Esc takes it back.
+        var f11 = new Microsoft.UI.Xaml.Input.KeyboardAccelerator { Key = Windows.System.VirtualKey.F11 };
+        f11.Invoked += (_, e) =>
+        {
+            if (boardFull || (section == CaseSection && caseTab == 0 && desk.Cases().Any(c => c.Status != "Published")))
+            {
+                SetBoardFull(!boardFull);
+                e.Handled = true;
+            }
+        };
+        var esc = new Microsoft.UI.Xaml.Input.KeyboardAccelerator { Key = Windows.System.VirtualKey.Escape };
+        esc.Invoked += (_, e) =>
+        {
+            if (!boardFull)
+                return;
+            SetBoardFull(false);
+            e.Handled = true;
+        };
+        shell.KeyboardAccelerators.Add(f11);
+        shell.KeyboardAccelerators.Add(esc);
+        shell.KeyboardAcceleratorPlacementMode = Microsoft.UI.Xaml.Input.KeyboardAcceleratorPlacementMode.Hidden;
     }
 
     void QueueRefresh()
@@ -588,6 +622,36 @@ public sealed partial class DeskWindow : Window
 
     // ---- Navigation ----------------------------------------------------------------
 
+    /// <summary>
+    /// Full screen for the board (ui.md 9.2): the window takes the whole screen and shows only the
+    /// board; everything comes back as it was on leaving.
+    /// </summary>
+    void SetBoardFull(bool on, bool draw = true)
+    {
+        if (on == boardFull)
+            return;
+        boardFull = on;
+        var show = on ? Visibility.Collapsed : Visibility.Visible;
+        if (titleStrip != null)
+            titleStrip.Visibility = show;
+        if (sidePane != null)
+            sidePane.Visibility = show;
+        if (footStrip != null)
+            footStrip.Visibility = show;
+        railColumn.Width = new GridLength(on ? 0 : railCompact ? 66 : 212);
+        if (on)
+        {
+            beforeFull = AppWindow.Presenter.Kind;
+            AppWindow.SetPresenter(Microsoft.UI.Windowing.AppWindowPresenterKind.FullScreen);
+        }
+        else
+            AppWindow.SetPresenter(beforeFull == Microsoft.UI.Windowing.AppWindowPresenterKind.FullScreen
+                ? Microsoft.UI.Windowing.AppWindowPresenterKind.Default
+                : beforeFull);
+        if (draw)
+            Draw();
+    }
+
     void Go(string name)
     {
         section = name;
@@ -612,6 +676,8 @@ public sealed partial class DeskWindow : Window
     {
         if (closing)
             return;
+        if (boardFull && (section != CaseSection || caseTab != 0))
+            SetBoardFull(false, false);
         var offset = scroll?.VerticalOffset ?? 0;
         scroll = null;
         live = null;

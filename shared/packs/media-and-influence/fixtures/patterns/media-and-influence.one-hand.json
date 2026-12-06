@@ -1,0 +1,104 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Meridian Digital",
+      "subjectKind": "organization",
+      "relation": "owns_media",
+      "object": 2,
+      "objectName": "Varn Valley Courier",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Meridian Digital owns the outlet Varn Valley Courier."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Meridian Digital",
+      "subjectKind": "organization",
+      "relation": "controls",
+      "object": 3,
+      "objectName": "Eastmark Daily Ledger",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Meridian Digital controls Eastmark Daily Ledger."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Meridian Digital",
+      "subjectKind": "organization",
+      "relation": "owns",
+      "object": 4,
+      "objectName": "Pikeford Sentinel",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Meridian Digital owns or owned Pikeford Sentinel."
+    },
+    {
+      "id": 4,
+      "subject": 5,
+      "subjectName": "Jonah Reeve",
+      "subjectKind": "person",
+      "relation": "owns_media",
+      "object": 6,
+      "objectName": "Marlby Herald",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Jonah Reeve owns the outlet Marlby Herald."
+    },
+    {
+      "id": 5,
+      "subject": 5,
+      "subjectName": "Jonah Reeve",
+      "subjectKind": "person",
+      "relation": "owns_media",
+      "object": 7,
+      "objectName": "Tolland Echo",
+      "objectKind": "organization",
+      "date": "",
+      "source": 5,
+      "quote": "Jonah Reeve owns the outlet Tolland Echo."
+    },
+    {
+      "id": 6,
+      "subject": 5,
+      "subjectName": "Jonah Reeve",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 8,
+      "objectName": "Reeve Print Works",
+      "objectKind": "organization",
+      "date": "",
+      "source": 6,
+      "quote": "Jonah Reeve owns or owned Reeve Print Works."
+    }
+  ],
+  "case": [
+    1,
+    4
+  ],
+  "board": [],
+  "fine": {
+    "2": "organization/media outlet",
+    "3": "organization/media outlet",
+    "4": "organization/media outlet",
+    "6": "organization/media outlet",
+    "7": "organization/media outlet"
+  },
+  "intend": [
+    "chain:media-and-influence.one-hand:1"
+  ],
+  "expect": [
+    {
+      "signature": "chain:media-and-influence.one-hand:1",
+      "title": "Meridian Digital is behind Varn Valley Courier, Eastmark Daily Ledger and Pikeford Sentinel, which present themselves as separate outlets",
+      "score": 0.672
+    }
+  ]
+}

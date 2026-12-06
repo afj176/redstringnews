@@ -22,6 +22,8 @@ struct ConnectionsTab: View {
         let facts = core.factsFrom(sources)
         let open = followUps.filter { $0.status == "open" }.count
         let asked = Set(followUps.map { Texts.stepKey($0.tool, $0.question) })
+        // Where each link's pattern came from (learn.md 2.1), for the chip on its card.
+        let origins = core.linkOrigins(links.map(\.pattern))
         // The links' facts in the order the links name them, as the Windows dictionary holds them.
         var linkFacts: [Fact] = []
         var seen = Set<Int64>()
@@ -68,7 +70,7 @@ struct ConnectionsTab: View {
                         ForEach(group) { link in
                             LinkCard(file: c, link: link, facts: board.facts(of: link),
                                      layer: board.layers[link.id] ?? LinkLayer(id: "", name: "", string: "#8A8A8A", text: "muted"),
-                                     steps: board.settle[link.id] ?? [], asked: asked)
+                                     steps: board.settle[link.id] ?? [], asked: asked, origin: origins[link.pattern] ?? "")
                         }
                     }
                 }
@@ -178,6 +180,8 @@ struct LinkCard: View {
     var steps: [SettleStep]
     /// The case's follow-ups by tool and question.
     var asked: Set<String>
+    /// Learned.Origin(link pattern, AllPacks()): "" for the app's own library.
+    var origin = ""
     @State private var expanded: Bool?
 
     var body: some View {
@@ -197,6 +201,7 @@ struct LinkCard: View {
                     Txt(link.title, 15, dismissed ? Th.muted : Th.ink).clamp(2)
                     Flow(gap: 6) {
                         Chip(layer.name, tone)
+                        if !origin.isEmpty { Chip(origin, Th.amber) }
                         Lbl(status, dismissed ? Th.muted : tone, 11.5)
                     }
                 }
@@ -250,7 +255,12 @@ struct LinkCard: View {
                             }
                         } else {
                             Act(accepted ? str("connections.link.pursued") : str("connections.link.pursue"), icon: .check, primary: accepted) {
+                                let before = core.learnedCount()
                                 core.judgeLink(link.id, accepted ? "new" : "accepted")
+                                // Learning is said out loud (learn.md 2.1).
+                                if core.learnedCount() > before {
+                                    app.notify(str("connections.learned.title"), str("connections.learned.body"))
+                                }
                                 app.draw()
                             }
                             DropDown(title: str("connections.link.dismiss"), icon: .cancel, items: {

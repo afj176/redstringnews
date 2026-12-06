@@ -1,0 +1,47 @@
+{
+ "id": "land-and-housing",
+ "name": "Land, zoning and housing",
+ "version": "1",
+ "author": "Red String News",
+ "about": "Who profits when land changes use and homes change hands: land bought just before it is rezoned, builders given tax breaks after giving money, and one owner evicting through many companies.",
+ "sources": [
+  "Transparency International and FAO, Corruption in the Land Sector (2011)",
+  "World Bank, The Land Governance Assessment Framework: Identifying and Monitoring Good Practice in the Land Sector (2012)",
+  "Matthew Desmond, Evicted: Poverty and Profit in the American City (2016)"
+ ],
+ "patterns": [
+  "patterns.json"
+ ],
+ "breakers": [
+  "breakers.json"
+ ],
+ "domains": [
+  {
+   "id": "land-and-housing.landlord",
+   "group": "ownership",
+   "name": "landlord or property company",
+   "words": "landlords and property companies",
+   "when": [
+    "name has properties",
+    "name has property management",
+    "name has realty",
+    "name has apartments",
+    "name has estates"
+   ]
+  }
+ ],
+ "lenses": [
+  {
+   "id": "land-and-housing.evictions",
+   "ask": "How many evictions has {party} filed, and under which company names?",
+   "kinds": [
+    "organization"
+   ],
+   "groups": [
+    "ownership"
+   ],
+   "tool": "courts",
+   "argument": "{party} eviction"
+  }
+ ]
+}

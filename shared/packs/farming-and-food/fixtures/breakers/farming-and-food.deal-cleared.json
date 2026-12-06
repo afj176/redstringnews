@@ -1,0 +1,191 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Granhurst Foods",
+      "subjectKind": "organization",
+      "relation": "acquired",
+      "object": 2,
+      "objectName": "Peldon Packing",
+      "objectKind": "organization",
+      "date": "2019-04-01",
+      "source": 1,
+      "quote": "Granhurst Foods acquired Peldon Packing."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Granhurst Foods",
+      "subjectKind": "organization",
+      "relation": "acquired",
+      "object": 3,
+      "objectName": "Marrow Creek Meats",
+      "objectKind": "organization",
+      "date": "2021-02-01",
+      "source": 2,
+      "quote": "Granhurst Foods acquired Marrow Creek Meats."
+    },
+    {
+      "id": 3,
+      "subject": 2,
+      "subjectName": "Peldon Packing",
+      "subjectKind": "organization",
+      "relation": "buys_from",
+      "object": 4,
+      "objectName": "Tarn Valley Cattle Growers",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Peldon Packing buys from Tarn Valley Cattle Growers."
+    },
+    {
+      "id": 4,
+      "subject": 3,
+      "subjectName": "Marrow Creek Meats",
+      "subjectKind": "organization",
+      "relation": "buys_from",
+      "object": 4,
+      "objectName": "Tarn Valley Cattle Growers",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Marrow Creek Meats buys from Tarn Valley Cattle Growers."
+    },
+    {
+      "id": 5,
+      "subject": 5,
+      "subjectName": "Varley Competition Board",
+      "subjectKind": "organization",
+      "relation": "approved",
+      "object": 2,
+      "objectName": "Peldon Packing",
+      "objectKind": "organization",
+      "date": "2019-03-10",
+      "source": 5,
+      "quote": "Varley Competition Board approved the deal after a six month review.",
+      "role": "purchase by Granhurst Foods"
+    },
+    {
+      "id": 6,
+      "subject": 6,
+      "subjectName": "Varley Food Safety Office",
+      "subjectKind": "organization",
+      "relation": "approved",
+      "object": 7,
+      "objectName": "Stell Mill",
+      "objectKind": "organization",
+      "date": "2020-01-10",
+      "source": 6,
+      "quote": "Varley Food Safety Office approved Stell Mill.",
+      "role": "new plant hygiene plan"
+    },
+    {
+      "id": 7,
+      "subject": 8,
+      "subjectName": "Halewood Grain",
+      "subjectKind": "organization",
+      "relation": "acquired",
+      "object": 7,
+      "objectName": "Stell Mill",
+      "objectKind": "organization",
+      "date": "2020-09-01",
+      "source": 7,
+      "quote": "Halewood Grain acquired Stell Mill."
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2023-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2023-01-01",
+      "confidential": false
+    },
+    {
+      "id": 3,
+      "title": "Report 3",
+      "url": "https://outlet3.example/story",
+      "date": "2023-01-01",
+      "confidential": false
+    },
+    {
+      "id": 4,
+      "title": "Report 4",
+      "url": "https://outlet4.example/story",
+      "date": "2023-01-01",
+      "confidential": false
+    },
+    {
+      "id": 5,
+      "title": "Report 5",
+      "url": "https://outlet5.example/story",
+      "date": "2023-01-01",
+      "confidential": false
+    },
+    {
+      "id": 6,
+      "title": "Report 6",
+      "url": "https://outlet6.example/story",
+      "date": "2023-01-01",
+      "confidential": false
+    },
+    {
+      "id": 7,
+      "title": "Report 7",
+      "url": "https://outlet7.example/story",
+      "date": "2023-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {},
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "chain",
+      "pattern": "farming-and-food.buyers-bought-up",
+      "facts": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "kind": "chain",
+      "pattern": "farming-and-food.buyers-bought-up",
+      "facts": [
+        7
+      ]
+    },
+    {
+      "kind": "chain",
+      "pattern": "industry.concentration",
+      "facts": [
+        1
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0,
+    0
+  ],
+  "expect": [
+    [
+      "Varley Competition Board approved the purchase of Peldon Packing by Granhurst Foods (2019-03-10)."
+    ],
+    [],
+    []
+  ]
+}

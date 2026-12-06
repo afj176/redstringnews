@@ -1,0 +1,107 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Dario Venn",
+      "subjectKind": "person",
+      "relation": "sold",
+      "value": "4 million Lumen tokens",
+      "date": "2022-10-20",
+      "source": 1,
+      "quote": "Dario Venn sold 4 million Lumen tokens.",
+      "amount": "$6 million"
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Dario Venn",
+      "subjectKind": "person",
+      "relation": "founded",
+      "object": 4,
+      "objectName": "Lumen Harbor",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 2,
+      "quote": "Dario Venn founded Lumen Harbor."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Lumen Harbor",
+      "subjectKind": "organization",
+      "relation": "suspended",
+      "value": "customer withdrawals",
+      "date": "2022-11-12",
+      "source": 3,
+      "quote": "Lumen Harbor suspended customer withdrawals."
+    },
+    {
+      "id": 4,
+      "subject": 2,
+      "subjectName": "Ilse Brandt",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 4,
+      "objectName": "Lumen Harbor",
+      "objectKind": "organization",
+      "date": "2020",
+      "source": 4,
+      "quote": "Ilse Brandt works or worked for Lumen Harbor."
+    },
+    {
+      "id": 5,
+      "subject": 2,
+      "subjectName": "Ilse Brandt",
+      "subjectKind": "person",
+      "relation": "sold",
+      "value": "200,000 Lumen tokens",
+      "date": "2021-03-01",
+      "source": 5,
+      "quote": "Ilse Brandt sold 200,000 Lumen tokens.",
+      "amount": "$250,000"
+    },
+    {
+      "id": 6,
+      "subject": 3,
+      "subjectName": "Hugo Marlin",
+      "subjectKind": "person",
+      "relation": "leads",
+      "object": 4,
+      "objectName": "Lumen Harbor",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 6,
+      "quote": "Hugo Marlin leads or led Lumen Harbor."
+    },
+    {
+      "id": 7,
+      "subject": 3,
+      "subjectName": "Hugo Marlin",
+      "subjectKind": "person",
+      "relation": "sold",
+      "value": "1 million Lumen tokens",
+      "date": "2022-12-05",
+      "source": 7,
+      "quote": "Hugo Marlin sold 1 million Lumen tokens.",
+      "amount": "$40,000"
+    }
+  ],
+  "case": [
+    1,
+    5,
+    7
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:digital-currency.insiders-sold:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "chain:digital-currency.insiders-sold:1-2-3",
+      "title": "Dario Venn, of Lumen Harbor, sold 4 million Lumen tokens (2022-10-20) weeks before Lumen Harbor suspended customer withdrawals (2022-11-12)",
+      "score": 0.845
+    }
+  ]
+}

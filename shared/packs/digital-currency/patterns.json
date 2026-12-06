@@ -1,0 +1,183 @@
+{
+ "kind": "chain",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "digital-currency.insiders-sold",
+   "title": "{p}, of {x}, sold {b.target} ({b.date}) weeks before {x} {c.phrase} {c.target} ({c.date})",
+   "why": "People who run a coin or an exchange sold their own holdings shortly before it froze or failed, while customers could not get out.",
+   "strength": 1.3,
+   "match": [
+    {
+     "as": "b",
+     "relation": [
+      "sold"
+     ],
+     "subject": "p"
+    },
+    {
+     "as": "t",
+     "relation": [
+      "founded",
+      "leads",
+      "works_for",
+      "officer_of",
+      "board_member_of",
+      "owns",
+      "controls",
+      "advised"
+     ],
+     "subject": "p",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "suspended",
+      "defrauded",
+      "caused"
+     ],
+     "subject": "x"
+    }
+   ],
+   "where": [
+    "b before c",
+    "within-days(b, c, 90)",
+    {
+     "any": [
+      [
+       "b.role has token or coin"
+      ],
+      [
+       "b.value has token or coin"
+      ],
+      [
+       "b.quote has token or coin"
+      ]
+     ]
+    },
+    {
+     "any": [
+      [
+       "c.relation is defrauded"
+      ],
+      [
+       "c.value has withdraw or redemption or trading or bankrupt or collapse or loss"
+      ],
+      [
+       "c.quote has withdraw or redemption or trading or bankrupt or collapse or loss"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/digital-currency.insiders-sold.json"
+  },
+  {
+   "id": "digital-currency.customers-money",
+   "title": "{x} moved {a.amount} of its customers' money to {y}, and {p} is behind both",
+   "why": "An exchange is meant to keep customers' money safe and apart; here it went to another firm with the same person behind it.",
+   "strength": 1.3,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "lent_to",
+      "transferred_to",
+      "invested_in",
+      "paid"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "owns",
+      "beneficial_owner_of",
+      "controls",
+      "founded",
+      "leads",
+      "shareholder_of"
+     ],
+     "subject": "p",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "owns",
+      "beneficial_owner_of",
+      "controls",
+      "founded",
+      "leads",
+      "shareholder_of"
+     ],
+     "subject": "p",
+     "object": "y",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not y",
+    "amount(a) >= 1",
+    {
+     "any": [
+      [
+       "a.role has customer or client or deposit"
+      ],
+      [
+       "a.value has customer or client or deposit"
+      ],
+      [
+       "a.quote has customer or client or deposit"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/digital-currency.customers-money.json"
+  },
+  {
+   "id": "digital-currency.fresh-wallet",
+   "title": "{a.amount} went from {x} into {m}, a wallet used only this once ({a.date}), and {b.amount} went straight on to {z} ({b.date})",
+   "why": "Money passed through a wallet that was used once and never again, a common way to hide where it came from.",
+   "strength": 1.1,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "transferred_to",
+      "paid"
+     ],
+     "subject": "x",
+     "object": "m",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "transferred_to",
+      "paid"
+     ],
+     "subject": "m",
+     "object": "z",
+     "party": true
+    }
+   ],
+   "where": [
+    "fine(m) is identifier/crypto wallet",
+    "b after a",
+    "within-days(a, b, 7)",
+    "amount(a) near amount(b)",
+    "count(under:money, any, m, facts) <= 1",
+    "count(under:money, m, any, facts) <= 1",
+    "x is not z"
+   ],
+   "fixture": "patterns/digital-currency.fresh-wallet.json"
+  }
+ ]
+}

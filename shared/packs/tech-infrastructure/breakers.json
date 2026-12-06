@@ -1,0 +1,18 @@
+{
+ "group": "tech-infrastructure",
+ "breakers": [
+  {
+   "id": "tech-infrastructure.standing-programme",
+   "weight": 0.6,
+   "text": "{f.subject} did the same for at least 3 companies: this may be a standing programme open to all, not a special deal.",
+   "each": "fact",
+   "where": [
+    "f.relation in granted_subsidy_to or granted_permit_to or waived_rule_for or rezoned_for",
+    "count(=f, s, any, objects) >= 3"
+   ],
+   "patterns": [
+    "tech-infrastructure."
+   ]
+  }
+ ]
+}

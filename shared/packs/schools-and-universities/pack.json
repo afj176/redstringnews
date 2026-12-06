@@ -1,0 +1,47 @@
+{
+ "id": "schools-and-universities",
+ "name": "Schools and universities",
+ "version": "1",
+ "author": "Red String News",
+ "about": "How money meant for teaching finds other uses: schools that pay companies their founders own, places and jobs that follow a gift, and college owners with a seat at the body that approves or lends to them.",
+ "sources": [
+  "U.S. Department of Education, Office of Inspector General, Nationwide Assessment of Charter and Education Management Organizations (2016)",
+  "U.S. Government Accountability Office, For-Profit Colleges: Undercover Testing Finds Colleges Encouraged Fraud and Engaged in Deceptive and Questionable Marketing Practices (GAO-10-948T, 2010)",
+  "Daniel Golden, The Price of Admission (2006)"
+ ],
+ "patterns": [
+  "patterns.json"
+ ],
+ "breakers": [
+  "breakers.json"
+ ],
+ "domains": [
+  {
+   "id": "schools-and-universities.operator",
+   "group": "institution",
+   "name": "school operator",
+   "words": "school chains and academy trusts",
+   "when": [
+    "name has academy trust",
+    "name has academies",
+    "name has charter schools",
+    "name has education group",
+    "name has career college"
+   ]
+  }
+ ],
+ "lenses": [
+  {
+   "id": "schools-and-universities.landlord",
+   "ask": "Who owns the buildings and management companies {party} pays, and are they tied to the people who run it?",
+   "kinds": [
+    "organization"
+   ],
+   "groups": [
+    "institution"
+   ],
+   "tool": "documents",
+   "argument": "{party} lease management agreement"
+  }
+ ]
+}

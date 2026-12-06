@@ -1,0 +1,100 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 2,
+      "subjectName": "Gideon Marsh",
+      "subjectKind": "person",
+      "relation": "founded",
+      "object": 1,
+      "objectName": "Tallow Bridge Trust",
+      "objectKind": "organization",
+      "date": "2012",
+      "source": 1,
+      "quote": "Gideon Marsh founded Tallow Bridge Trust."
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Ines Marsh",
+      "subjectKind": "person",
+      "relation": "child_of",
+      "object": 2,
+      "objectName": "Gideon Marsh",
+      "objectKind": "person",
+      "date": "",
+      "source": 2,
+      "quote": "Ines Marsh is a child of Gideon Marsh."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Tallow Bridge Trust",
+      "subjectKind": "organization",
+      "relation": "paid_salary_to",
+      "object": 3,
+      "objectName": "Ines Marsh",
+      "objectKind": "person",
+      "date": "2022",
+      "source": 3,
+      "quote": "Tallow Bridge Trust paid a salary to Ines Marsh.",
+      "amount": "$95,000"
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Paul Okoro",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 1,
+      "objectName": "Tallow Bridge Trust",
+      "objectKind": "organization",
+      "date": "2018",
+      "source": 4,
+      "quote": "Paul Okoro works or worked for Tallow Bridge Trust."
+    },
+    {
+      "id": 5,
+      "subject": 6,
+      "subjectName": "Otto Strand",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 1,
+      "objectName": "Tallow Bridge Trust",
+      "objectKind": "organization",
+      "date": "2020",
+      "source": 5,
+      "quote": "Otto Strand works or worked for Tallow Bridge Trust."
+    },
+    {
+      "id": 6,
+      "subject": 6,
+      "subjectName": "Otto Strand",
+      "subjectKind": "person",
+      "relation": "sibling_of",
+      "object": 4,
+      "objectName": "Paul Okoro",
+      "objectKind": "person",
+      "date": "",
+      "source": 6,
+      "quote": "Otto Strand is a sibling of Paul Okoro."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "1": "organization/charity"
+  },
+  "intend": [
+    "chain:charities-and-nonprofits.family-payroll:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "chain:charities-and-nonprofits.family-payroll:1-2-3",
+      "title": "Tallow Bridge Trust, set up or led by Gideon Marsh, has Ines Marsh, family of Gideon Marsh, on its payroll",
+      "score": 0.65
+    }
+  ]
+}

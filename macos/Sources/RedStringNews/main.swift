@@ -76,6 +76,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.contentView = host
         tray = TrayController(app: app, window: window)
         app.tray = tray
+        app.mainWindow = window
+        app.installBoardKeys()
         buildMenu()
         // 8. Lock at start when the setting is on; Unlock is asked on first activation.
         if app.lockWanted && !SnapshotMode.active { app.lock() }
@@ -146,7 +148,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func windowDidResize(_ notification: Notification) { placeTrafficLights() }
     func windowDidBecomeKey(_ notification: Notification) { placeTrafficLights() }
-    func windowDidExitFullScreen(_ notification: Notification) { placeTrafficLights() }
+    func windowDidEnterFullScreen(_ notification: Notification) { app.windowFullScreenChanged(entered: true) }
+    func windowDidExitFullScreen(_ notification: Notification) {
+        placeTrafficLights()
+        app.windowFullScreenChanged(entered: false)
+    }
 
     /// Traffic lights stay at their standard place on the left, centred in the 44-point strip.
     func placeTrafficLights() {

@@ -1,0 +1,32 @@
+{
+ "group": "digital-currency",
+ "breakers": [
+  {
+   "id": "digital-currency.own-wallets",
+   "weight": 0.8,
+   "text": "{q} owns {f.object}, where the money went: moving money between your own wallets is routine.",
+   "each": "fact",
+   "match": [
+    {
+     "as": "g",
+     "relation": [
+      "owns",
+      "controls",
+      "beneficial_owner_of"
+     ],
+     "subject": "q",
+     "object": "o",
+     "party": true
+    }
+   ],
+   "where": [
+    "f.relation in transferred_to or paid",
+    "fine(o) is identifier/crypto wallet",
+    "circle(q) has s"
+   ],
+   "patterns": [
+    "digital-currency."
+   ]
+  }
+ ]
+}

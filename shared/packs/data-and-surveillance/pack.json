@@ -1,0 +1,48 @@
+{
+ "id": "data-and-surveillance",
+ "name": "Data brokers and surveillance",
+ "version": "1",
+ "author": "Red String News",
+ "about": "The trade in people's data and the tools used to watch them: free trials that turn into contracts, public bodies that buy from brokers what apps collected, and former officials who work for the seller.",
+ "sources": [
+  "Federal Trade Commission, Data Brokers: A Call for Transparency and Accountability (2014)",
+  "Office of the Director of National Intelligence, Senior Advisory Group Panel on Commercially Available Information, Report to the Director of National Intelligence (2022, declassified 2023)",
+  "U.S. Government Accountability Office, Facial Recognition Technology: Federal Law Enforcement Agencies Should Better Assess Privacy and Other Risks (2021)"
+ ],
+ "patterns": [
+  "patterns.json"
+ ],
+ "breakers": [
+  "breakers.json"
+ ],
+ "domains": [
+  {
+   "id": "data-and-surveillance.vendor",
+   "group": "industry",
+   "name": "data broker or surveillance seller",
+   "words": "data brokers and sellers of tracking tools",
+   "when": [
+    "industry data brokers",
+    "industry security services",
+    "name has data broker",
+    "name has analytics",
+    "name has surveillance",
+    "name has biometrics"
+   ]
+  }
+ ],
+ "lenses": [
+  {
+   "id": "data-and-surveillance.buyers",
+   "ask": "Which public bodies buy from {party}, and what do they get for it?",
+   "kinds": [
+    "organization"
+   ],
+   "groups": [
+    "industry"
+   ],
+   "tool": "spending",
+   "argument": "{party} contract"
+  }
+ ]
+}

@@ -27,5 +27,19 @@
   "fca.org.uk",
   "nationalcrimeagency.gov.uk",
   "europa.eu"
+ ],
+ "feeds": [
+  {
+   "name": "Justice Department press releases",
+   "url": "https://www.justice.gov/news/rss?type=press_release&m=1"
+  },
+  {
+   "name": "SEC press releases",
+   "url": "https://www.sec.gov/news/pressreleases.rss"
+  },
+  {
+   "name": "CFTC enforcement",
+   "url": "https://www.cftc.gov/RSS/RSSENF/rssenf.xml"
+  }
  ]
 }

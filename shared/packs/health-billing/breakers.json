@@ -1,0 +1,29 @@
+{
+ "group": "health-billing",
+ "breakers": [
+  {
+   "id": "health-billing.ban-lifted",
+   "weight": 0.8,
+   "text": "{g.subject} later {g.phrase} {o} ({g.date}), so the penalty did not stand.",
+   "each": "fact",
+   "match": [
+    {
+     "as": "g",
+     "relation": [
+      "cleared",
+      "acquitted"
+     ],
+     "object": "o",
+     "party": true
+    }
+   ],
+   "where": [
+    "f.relation in banned or suspended or sanctioned or fined or convicted",
+    "g after f"
+   ],
+   "patterns": [
+    "health-billing."
+   ]
+  }
+ ]
+}

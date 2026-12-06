@@ -1,0 +1,47 @@
+{
+ "id": "buyouts",
+ "name": "Buyouts and roll-ups",
+ "version": "1",
+ "author": "Red String News",
+ "about": "What can happen after an investment firm buys a business: money taken out before the business fails, buildings sold to a related firm and rented back, and local rivals bought up under different names.",
+ "sources": [
+  "Eileen Appelbaum and Rosemary Batt, Private Equity at Work: When Wall Street Manages Main Street (2014)",
+  "Atul Gupta, Sabrina T. Howell, Constantine Yannelis and Abhinav Gupta, Does Private Equity Investment in Healthcare Benefit Patients? Evidence from Nursing Homes, NBER Working Paper 28474 (2021)",
+  "Brian Ayash and Mahdi Rastad, Leveraged Buyouts and Financial Distress (2021)"
+ ],
+ "patterns": [
+  "patterns.json"
+ ],
+ "breakers": [
+  "breakers.json"
+ ],
+ "domains": [
+  {
+   "id": "buyouts.buyout-firm",
+   "group": "ownership",
+   "name": "buyout firm",
+   "words": "buyout firms and the holding companies they buy through",
+   "when": [
+    "fine organization/private equity firm",
+    "name has capital partners",
+    "name has equity partners",
+    "name has private equity",
+    "name has buyout"
+   ]
+  }
+ ],
+ "lenses": [
+  {
+   "id": "buyouts.taken-out",
+   "ask": "What has {party} bought, how much debt did it put on each business, and how much did it take out?",
+   "kinds": [
+    "organization"
+   ],
+   "groups": [
+    "ownership"
+   ],
+   "tool": "filings",
+   "argument": "{party} acquisition debt dividend"
+  }
+ ]
+}

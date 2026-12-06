@@ -1,0 +1,46 @@
+{
+ "id": "lobbying-and-influence",
+ "name": "Lobbying and influence",
+ "version": "1",
+ "author": "Red String News",
+ "about": "How private interests reach the people who decide: former staff who come back as lobbyists, friendly groups that speak for the firms that fund them, and foreign clients who work through local firms.",
+ "sources": [
+  "OECD, Lobbyists, Governments and Public Trust, Volume 3: Implementing the OECD Principles for Transparency and Integrity in Lobbying (2014)",
+  "Transparency International, Lobbying in Europe: Hidden Influence, Privileged Access (2015)",
+  "Foreign Agents Registration Act of 1938 (22 U.S.C. 611 and following)"
+ ],
+ "patterns": [
+  "patterns.json"
+ ],
+ "breakers": [
+  "breakers.json"
+ ],
+ "domains": [
+  {
+   "id": "lobbying-and-influence.firm",
+   "group": "ownership",
+   "name": "lobbying firm",
+   "words": "lobbying and public affairs firms",
+   "when": [
+    "name has public affairs",
+    "name has government relations",
+    "name has lobbying",
+    "name has government affairs"
+   ]
+  }
+ ],
+ "lenses": [
+  {
+   "id": "lobbying-and-influence.clients",
+   "ask": "Which clients pay {party} to lobby, and which officials does it meet for them?",
+   "kinds": [
+    "organization"
+   ],
+   "groups": [
+    "ownership"
+   ],
+   "tool": "lobbying",
+   "argument": "{party} clients"
+  }
+ ]
+}

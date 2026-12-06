@@ -1,0 +1,146 @@
+{
+ "kind": "chain",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "drugs-and-devices.paid-prescriber",
+   "title": "{m} {a.phrase} {p}, who {b.phrase} {d}, a product of {m}",
+   "why": "A maker that pays the doctors or researchers who recommend its product may be buying their judgement.",
+   "strength": 1.2,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "paid",
+      "paid_travel_for",
+      "gave_gift_to",
+      "paid_salary_to",
+      "sponsored_research_by",
+      "funded"
+     ],
+     "subject": "m",
+     "object": "p",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "recommended",
+      "praised",
+      "pushed_for",
+      "endorsed"
+     ],
+     "subject": "p",
+     "object": "d",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "makes",
+      "distributes"
+     ],
+     "subject": "m",
+     "object": "d",
+     "party": true
+    }
+   ],
+   "where": [
+    "m is not p"
+   ],
+   "fixture": "patterns/drugs-and-devices.paid-prescriber.json"
+  },
+  {
+   "id": "drugs-and-devices.reviewer-joined-maker",
+   "title": "{p} {a.phrase} {d} ({a.date}), then went to work for {x}, which makes it ({b.date})",
+   "why": "An official who approves a product and soon takes a job with its maker may have had that job in mind when deciding.",
+   "strength": 1.3,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "approved",
+      "cleared",
+      "certified",
+      "fast_tracked"
+     ],
+     "subject": "p",
+     "object": "d",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "makes",
+      "distributes"
+     ],
+     "subject": "x",
+     "object": "d",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "works_for",
+      "joined",
+      "consulted_for",
+      "board_member_of",
+      "advised"
+     ],
+     "subject": "p",
+     "object": "x",
+     "party": true
+    }
+   ],
+   "where": [
+    "kind(p) is person",
+    "b after a",
+    "within(a, b, 3)"
+   ],
+   "fixture": "patterns/drugs-and-devices.reviewer-joined-maker.json"
+  },
+  {
+   "id": "drugs-and-devices.paid-the-rival-it-sued",
+   "title": "{x} sued its rival {y} ({a.date}), then paid {y} {b.amount} ({b.date})",
+   "why": "A maker that sues a cheaper rival and then pays it may be paying the rival to keep its product off the market, which keeps prices high.",
+   "strength": 1.2,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "sued"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "paid",
+      "transferred_to"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "competes_with"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true,
+     "either": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 5)"
+   ],
+   "fixture": "patterns/drugs-and-devices.paid-the-rival-it-sued.json"
+  }
+ ]
+}

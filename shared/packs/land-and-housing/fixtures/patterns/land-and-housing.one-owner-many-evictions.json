@@ -1,0 +1,110 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Elm Court Lets LLC",
+      "subjectKind": "organization",
+      "relation": "evicted",
+      "value": "31 tenants",
+      "date": "2022-01-20",
+      "source": 1,
+      "quote": "Elm Court Lets LLC evicted 31 tenants."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Birch Row Lets LLC",
+      "subjectKind": "organization",
+      "relation": "evicted",
+      "value": "27 tenants",
+      "date": "2022-02-11",
+      "source": 2,
+      "quote": "Birch Row Lets LLC evicted 27 tenants."
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Castellan Housing Group",
+      "subjectKind": "organization",
+      "relation": "owns",
+      "object": 1,
+      "objectName": "Elm Court Lets LLC",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Castellan Housing Group owns or owned Elm Court Lets LLC."
+    },
+    {
+      "id": 4,
+      "subject": 3,
+      "subjectName": "Castellan Housing Group",
+      "subjectKind": "organization",
+      "relation": "owns",
+      "object": 2,
+      "objectName": "Birch Row Lets LLC",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Castellan Housing Group owns or owned Birch Row Lets LLC."
+    },
+    {
+      "id": 5,
+      "subject": 4,
+      "subjectName": "Tanner Yard Homes",
+      "subjectKind": "organization",
+      "relation": "evicted",
+      "value": "4 tenants",
+      "date": "2022-03-02",
+      "source": 5,
+      "quote": "Tanner Yard Homes evicted 4 tenants."
+    },
+    {
+      "id": 6,
+      "subject": 5,
+      "subjectName": "Odile Marsh",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 4,
+      "objectName": "Tanner Yard Homes",
+      "objectKind": "organization",
+      "date": "",
+      "source": 6,
+      "quote": "Odile Marsh owns or owned Tanner Yard Homes."
+    },
+    {
+      "id": 7,
+      "subject": 3,
+      "subjectName": "Castellan Housing Group",
+      "subjectKind": "organization",
+      "relation": "owns",
+      "object": 6,
+      "objectName": "Castellan Car Parks",
+      "objectKind": "organization",
+      "date": "",
+      "source": 7,
+      "quote": "Castellan Housing Group owns or owned Castellan Car Parks."
+    }
+  ],
+  "case": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:land-and-housing.one-owner-many-evictions:1-2-3-4"
+  ],
+  "expect": [
+    {
+      "signature": "chain:land-and-housing.one-owner-many-evictions:1-2-3-4",
+      "title": "Elm Court Lets LLC and Birch Row Lets LLC both put tenants out (2022-01-20, 2022-02-11), and Castellan Housing Group owns both",
+      "score": 0.715
+    }
+  ]
+}

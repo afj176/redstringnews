@@ -1,0 +1,119 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Dunmere Rural Payments Office",
+      "subjectKind": "organization",
+      "relation": "granted_subsidy_to",
+      "object": 2,
+      "objectName": "Hollin Acres LLC",
+      "objectKind": "organization",
+      "date": "2022-10-01",
+      "source": 1,
+      "quote": "Dunmere Rural Payments Office granted a subsidy to Hollin Acres LLC.",
+      "amount": "$125,000"
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Dunmere Rural Payments Office",
+      "subjectKind": "organization",
+      "relation": "granted_subsidy_to",
+      "object": 3,
+      "objectName": "Hollin Fields LLC",
+      "objectKind": "organization",
+      "date": "2022-10-01",
+      "source": 2,
+      "quote": "Dunmere Rural Payments Office granted a subsidy to Hollin Fields LLC.",
+      "amount": "$125,000"
+    },
+    {
+      "id": 3,
+      "subject": 2,
+      "subjectName": "Hollin Acres LLC",
+      "subjectKind": "organization",
+      "relation": "has_address",
+      "object": 4,
+      "objectName": "14 Mill Lane, Dunmere",
+      "objectKind": "place",
+      "date": "",
+      "source": 3,
+      "quote": "Hollin Acres LLC has the address 14 Mill Lane, Dunmere."
+    },
+    {
+      "id": 4,
+      "subject": 3,
+      "subjectName": "Hollin Fields LLC",
+      "subjectKind": "organization",
+      "relation": "has_address",
+      "object": 4,
+      "objectName": "14 Mill Lane, Dunmere",
+      "objectKind": "place",
+      "date": "",
+      "source": 4,
+      "quote": "Hollin Fields LLC has the address 14 Mill Lane, Dunmere."
+    },
+    {
+      "id": 5,
+      "subject": 1,
+      "subjectName": "Dunmere Rural Payments Office",
+      "subjectKind": "organization",
+      "relation": "granted_subsidy_to",
+      "object": 5,
+      "objectName": "Wexcombe Dairy",
+      "objectKind": "organization",
+      "date": "2022-10-01",
+      "source": 5,
+      "quote": "Dunmere Rural Payments Office granted a subsidy to Wexcombe Dairy.",
+      "amount": "$80,000"
+    },
+    {
+      "id": 6,
+      "subject": 5,
+      "subjectName": "Wexcombe Dairy",
+      "subjectKind": "organization",
+      "relation": "has_address",
+      "object": 6,
+      "objectName": "Stonebank Farm, Dunmere",
+      "objectKind": "place",
+      "date": "",
+      "source": 6,
+      "quote": "Wexcombe Dairy has the address Stonebank Farm, Dunmere."
+    },
+    {
+      "id": 7,
+      "subject": 7,
+      "subjectName": "Hollin Seed Store",
+      "subjectKind": "organization",
+      "relation": "has_address",
+      "object": 4,
+      "objectName": "14 Mill Lane, Dunmere",
+      "objectKind": "place",
+      "date": "",
+      "source": 7,
+      "quote": "Hollin Seed Store has the address 14 Mill Lane, Dunmere."
+    }
+  ],
+  "case": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:farming-and-food.aid-at-one-address:1-2-3-4"
+  ],
+  "expect": [
+    {
+      "signature": "chain:farming-and-food.aid-at-one-address:1-2-3-4",
+      "title": "Dunmere Rural Payments Office gave farm aid to Hollin Acres LLC and Hollin Fields LLC, which share the address 14 Mill Lane, Dunmere",
+      "score": 0.672
+    }
+  ]
+}

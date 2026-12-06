@@ -1,0 +1,107 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Carrow Peak Partners",
+      "subjectKind": "organization",
+      "relation": "acquired",
+      "object": 2,
+      "objectName": "Fennick Stores",
+      "objectKind": "organization",
+      "date": "2017-04-01",
+      "source": 1,
+      "quote": "Carrow Peak Partners acquired Fennick Stores."
+    },
+    {
+      "id": 2,
+      "subject": 4,
+      "subjectName": "Northern Competition Board",
+      "subjectKind": "organization",
+      "relation": "cleared",
+      "object": 2,
+      "objectName": "Fennick Stores",
+      "objectKind": "organization",
+      "date": "2017-03-10",
+      "source": 2,
+      "quote": "Northern Competition Board cleared Fennick Stores.",
+      "role": "takeover by Carrow Peak Partners"
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Carrow Peak Partners",
+      "subjectKind": "organization",
+      "relation": "acquired",
+      "object": 3,
+      "objectName": "Tolland Dairies",
+      "objectKind": "organization",
+      "date": "2016-02-01",
+      "source": 3,
+      "quote": "Carrow Peak Partners acquired Tolland Dairies."
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 3,
+      "title": "Report 3",
+      "url": "https://outlet3.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {},
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "chain",
+      "pattern": "buyouts.stripped-then-failed",
+      "facts": [
+        1
+      ]
+    },
+    {
+      "kind": "chain",
+      "pattern": "buyouts.stripped-then-failed",
+      "facts": [
+        3
+      ]
+    },
+    {
+      "kind": "chain",
+      "pattern": "conceal.restructure-before-liability",
+      "facts": [
+        1
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0,
+    0
+  ],
+  "expect": [
+    [
+      "The deal was looked at and allowed: Northern Competition Board cleared the purchase of Fennick Stores (2017-03-10)."
+    ],
+    [],
+    []
+  ]
+}

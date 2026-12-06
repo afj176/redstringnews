@@ -38,6 +38,24 @@ fn key(s: &str) -> String {
 
 // ---- Learned patterns (learn.md 2) ---------------------------------------------------------
 
+/// Where a link's pattern came from, for the reader (learn.md 2.1): what this newsroom learned
+/// or named, the public record, a pack by its name, or `""` for the app's own library.
+pub fn origin<'a>(pattern: &str, packs: impl IntoIterator<Item = &'a crate::packs::Pack>) -> String {
+    if pattern.starts_with("learned.") {
+        return "Learned here".into();
+    }
+    if pattern.starts_with("named.") {
+        return "Named here".into();
+    }
+    if pattern.starts_with("harvest.") {
+        return "From the public record".into();
+    }
+    match pattern.find('.') {
+        Some(dot) if dot > 0 => packs.into_iter().find(|p| p.id == pattern[..dot]).map(|p| p.name.clone()).unwrap_or_default(),
+        _ => String::new(),
+    }
+}
+
 /// The pattern learned from an accepted link's facts, or `None` when there are none. Its id is
 /// `learned.` and the link's pattern (or kind) made a slug; `taken` are ids in use.
 pub fn learned_pattern(link: &Link, facts: &[Fact], taken: &HashSet<String>) -> Option<Value> {

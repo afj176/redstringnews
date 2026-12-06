@@ -538,7 +538,8 @@ en.json `lock.note.*`); primary button **Unlock** with U+E785, centred.
 - Tab / Shift+Tab move through controls in visual order; Enter/Space activate buttons and tiles.
 - Search boxes submit on Enter. Feed address box adds on Enter. Picture search runs on Enter.
 - Dialogs: Enter = default button, Escape = close button.
-- Board: see 9.4. Combo boxes open with Alt+Down / Space; arrows change selection.
+- Board: see 9.4; F11 and Escape for full screen, see 9.2. Combo boxes open with Alt+Down / Space;
+  arrows change selection.
 
 ### 4.12 Lock behaviour summary
 
@@ -1208,8 +1209,14 @@ What the connection finder knows (`board.md` §4). Column(18):
    record of enforcement: how others were caught, and what gave them away.`); per scheme of
    `HarvestLibrary()` a Card(12) of Column(3) [Head(first template's name, 15); Text 13 soft its
    summary, max 3 lines; Label 11.5 amber `{n} case(s) · {first 4 flags joined by ", "}`]; none → Text
-   13 muted `None yet. Harvesting reads enforcement press releases as they reach the wire.`; Act
-   **Export as a pack…** (enabled when there are schemes) → export dialog (harvest).
+   13 muted: when `FollowsEnforcement()` (`harvest.md` §7.1) `None yet. After each refresh, with a
+   model chosen, enforcement press releases on the wire are read for the scheme they describe.`,
+   else `None yet. Follow enforcement news and, after each refresh, its press releases are read for
+   the scheme they describe. Cases that use such a record teach its scheme too.`; then a Row(8):
+   when not `FollowsEnforcement()`, Act **Follow enforcement news** (U+E710; primary when there are
+   no schemes) → `n = FollowEnforcement()` → toast **Following enforcement news** / `{n} source(s)
+   added to the wire: {the feeds' names joined by ", "}.`; redraw; and Act **Export as a pack…**
+   (enabled when there are schemes) → export dialog (harvest).
 
 **Export dialog** `Export as a pack`, primary **Choose a folder…**, close **Cancel**: Column(12) of
 text boxes `Pack id (lower case, words joined by -)` (`our-patterns`, or `harvested`), `Name` (`Our
@@ -1282,10 +1289,20 @@ Grid, padding `[24, 18, 24, 18]`, row gap 12: header · tabs · body (fills).
   6. IconButton U+E9A6 `Fit board` → Fit.
   7. IconButton U+E777 `Reset layout` → re-run the automatic layout with no saved positions, cover, and
      save an empty layout.
+  8. On an open case (Case files, not the Archive): IconButton U+E740 `Full screen (F11)`, or in
+     full screen U+E73F `Leave full screen (Esc)` → toggles **full screen**.
 - **Fit** (also automatically the first time the viewer has a size): zoom = clamp(viewer width / 1210,
-  0.35, 1.15), scroll to the top-left, instantly. Later size changes only "cover".
-- **Cover**: canvas height = max(canvas height, viewer height / clamp(viewer width / 1210, 0.35, 1.15)),
+  0.35, `top`), scroll to the top-left, instantly. Later size changes only "cover". `top` is 1.15,
+  or 1.6 in full screen, so the cork fills a wide screen.
+- **Cover**: canvas height = max(canvas height, viewer height / clamp(viewer width / 1210, 0.35, `top`)),
   so cork always reaches the bottom.
+- **Full screen**: the window takes the whole screen (the operating system's full-screen mode) and
+  shows only the board: the title bar, the sidebar, the activity bar, the case list, the case's
+  header and its tabs are hidden, and the Case files page is the board alone, with its frame and
+  toolbar. Leaving puts the window back as it was (maximized stays maximized) and shows everything
+  again. F11 enters when the Board tab of an open case is showing, and leaves; Escape leaves. Going
+  to another page, another case tab or the Archive leaves full screen first. The mode is not kept
+  between runs. The board is built again on entering and leaving, so its zoom starts from Fit.
 
 ### 9.3 Board: nodes and their papers
 
@@ -1606,8 +1623,9 @@ then Label 11.5 muted `Showing all {total} connections`, or `Showing {shown} of 
 **Link card**: the link's facts (its ids found, in order), `layer = Layers.Of(facts)`, tone = the
 layer's string colour; a dismissed link uses muted text and an `edge` spine. Spine(tone) of an
 Expander (expanded when accepted; accessible name = title):
-- header Column(4) [Text(title, 15) max 2; Flow(6) of Chip(layer name, tone) and Label 11.5 in the
-  tone: `{n} sourced fact(s) · strength {strong|moderate|weak} · {round(confidence × 100)}% confidence`
+- header Column(4) [Text(title, 15) max 2; Flow(6) of Chip(layer name, tone), then, when
+  `Learned.Origin(link pattern, AllPacks())` (`learn.md` §2.1) is not empty, an amber Chip of it,
+  and Label 11.5 in the tone: `{n} sourced fact(s) · strength {strong|moderate|weak} · {round(confidence × 100)}% confidence`
   (score ≥ 1 strong, ≥ 0.5 moderate, else weak), or for a dismissed link `{n} sourced fact(s) ·
   Dismissed` + `: {reason text, lower case}` when its reason is a known one];
 - content Column(14):
@@ -1626,7 +1644,9 @@ Expander (expanded when accepted; accessible name = title):
      steps → Text 13 muted `No step is known for this kind of connection yet.`;
   4. Row(6): for a dismissed link Act **Restore** (U+E7A7) → `JudgeLink(id, "new")`; otherwise Act
      `Worth pursuing` or `Worth pursuing ✓` (primary when accepted, U+E73E) toggles `JudgeLink(id,
-     accepted|new)`, and a drop-down button **Dismiss** (U+E711; accessible name `Dismiss, with a
+     accepted|new)`; when accepting stored a learned pattern (there is one more than before), the
+     toast **Pattern learned** / `Connections of this shape are now looked for on every case. See
+     Memory, Packs.`; and a drop-down button **Dismiss** (U+E711; accessible name `Dismiss, with a
      reason`) whose menu lists `Breakers.Reasons` texts in order → `JudgeLink(id, "dismissed",
      key)`; each redraws.
 

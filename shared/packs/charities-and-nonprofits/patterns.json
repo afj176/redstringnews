@@ -1,0 +1,208 @@
+{
+ "kind": "chain",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "charities-and-nonprofits.gift-then-decision",
+   "title": "{d} gave {a.amount} to {c}, a charity of {o} ({a.date}), then {b.subject} {b.phrase} {d} ({b.date})",
+   "why": "A gift to an official's own charity, followed by a decision in the giver's favour, can be a way to pay the official without paying them.",
+   "strength": 1.2,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "donated_to",
+      "funded",
+      "gave_gift_to",
+      "raised_money_for"
+     ],
+     "subject": "d",
+     "object": "c",
+     "party": true
+    },
+    {
+     "as": "g",
+     "relation": [
+      "founded",
+      "leads",
+      "chairs",
+      "trustee_of",
+      "board_member_of"
+     ],
+     "subject": "o",
+     "object": "c",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "family:favor"
+     ],
+     "object": "d",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 2)",
+    "kind(o) is person",
+    "o is not d",
+    "b.subject is not c",
+    "circle(o at b) has b.subject",
+    {
+     "any": [
+      [
+       "fine(c) is organization/charity"
+      ],
+      [
+       "fine(c) is organization/foundation"
+      ],
+      [
+       "fine(c) is organization/nonprofit"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/charities-and-nonprofits.gift-then-decision.json"
+  },
+  {
+   "id": "charities-and-nonprofits.passed-on",
+   "title": "{c} took in {i.amount} from {i.subject} and passed {b.amount} on to {r}, a body it is tied to",
+   "why": "A charity that hands half or more of a gift to a related body may be raising money for something other than its cause.",
+   "strength": 1.1,
+   "match": [
+    {
+     "as": "i",
+     "relation": [
+      "donated_to",
+      "funded",
+      "gave_gift_to",
+      "raised_money_for"
+     ],
+     "subject": "giver",
+     "object": "c",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "funded",
+      "donated_to",
+      "transferred_to",
+      "paid"
+     ],
+     "subject": "c",
+     "object": "r",
+     "party": true
+    },
+    {
+     "as": "t",
+     "relation": [
+      "part_of",
+      "subsidiary_of",
+      "parent_company_of",
+      "controls",
+      "founded",
+      "same_address_as",
+      "front_for",
+      "successor_of"
+     ],
+     "subject": "r",
+     "object": "c",
+     "party": true,
+     "either": true
+    }
+   ],
+   "where": [
+    "amount(b) >= 0.5 x amount(i)",
+    "giver is not r",
+    {
+     "any": [
+      [
+       "fine(c) is organization/charity"
+      ],
+      [
+       "fine(c) is organization/foundation"
+      ],
+      [
+       "fine(c) is organization/nonprofit"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/charities-and-nonprofits.passed-on.json"
+  },
+  {
+   "id": "charities-and-nonprofits.family-payroll",
+   "title": "{c}, set up or led by {p}, has {r}, family of {p}, on its payroll",
+   "why": "A charity that pays its founder's relatives may be run for the family and not for the cause.",
+   "strength": 1.0,
+   "match": [
+    {
+     "as": "f",
+     "relation": [
+      "founded",
+      "leads",
+      "chairs"
+     ],
+     "subject": "p",
+     "object": "c",
+     "party": true
+    },
+    {
+     "as": "k",
+     "relation": [
+      "under:kinship"
+     ],
+     "subject": "p",
+     "object": "r",
+     "party": true,
+     "either": true
+    },
+    {
+     "as": "s",
+     "relation": [
+      "paid_salary_to",
+      "hired",
+      "works_for",
+      "consulted_for"
+     ],
+     "subject": "c",
+     "object": "r",
+     "party": true,
+     "either": true
+    }
+   ],
+   "where": [
+    "kind(p) is person",
+    {
+     "any": [
+      [
+       "fine(c) is organization/charity"
+      ],
+      [
+       "fine(c) is organization/foundation"
+      ],
+      [
+       "fine(c) is organization/nonprofit"
+      ]
+     ]
+    },
+    {
+     "any": [
+      [
+       "s.relation in paid_salary_to or hired",
+       "s.subject is c"
+      ],
+      [
+       "s.relation in works_for or consulted_for",
+       "s.subject is r"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/charities-and-nonprofits.family-payroll.json"
+  }
+ ]
+}

@@ -1,0 +1,98 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Carrow Peak Partners",
+      "subjectKind": "organization",
+      "relation": "acquired",
+      "object": 2,
+      "objectName": "Fennick Stores",
+      "objectKind": "organization",
+      "date": "2017-04-01",
+      "source": 1,
+      "quote": "Carrow Peak Partners acquired Fennick Stores."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Fennick Stores",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 1,
+      "objectName": "Carrow Peak Partners",
+      "objectKind": "organization",
+      "date": "2018-06-01",
+      "source": 2,
+      "quote": "Fennick Stores paid Carrow Peak Partners.",
+      "amount": "$180 million",
+      "role": "dividend paid out of new loans"
+    },
+    {
+      "id": 3,
+      "subject": 2,
+      "subjectName": "Fennick Stores",
+      "subjectKind": "organization",
+      "relation": "disclosed",
+      "value": "a bankruptcy filing",
+      "date": "2020-09-15",
+      "source": 3,
+      "quote": "Fennick Stores disclosed a bankruptcy filing."
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "Carrow Peak Partners",
+      "subjectKind": "organization",
+      "relation": "acquired",
+      "object": 3,
+      "objectName": "Tolland Dairies",
+      "objectKind": "organization",
+      "date": "2016-02-01",
+      "source": 4,
+      "quote": "Carrow Peak Partners acquired Tolland Dairies."
+    },
+    {
+      "id": 5,
+      "subject": 3,
+      "subjectName": "Tolland Dairies",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 1,
+      "objectName": "Carrow Peak Partners",
+      "objectKind": "organization",
+      "date": "2017-03-01",
+      "source": 5,
+      "quote": "Tolland Dairies paid Carrow Peak Partners.",
+      "amount": "$90 million",
+      "role": "dividend"
+    },
+    {
+      "id": 6,
+      "subject": 3,
+      "subjectName": "Tolland Dairies",
+      "subjectKind": "organization",
+      "relation": "disclosed",
+      "value": "record yearly sales",
+      "date": "2020-02-10",
+      "source": 6,
+      "quote": "Tolland Dairies disclosed record yearly sales."
+    }
+  ],
+  "case": [
+    1,
+    4
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:buyouts.stripped-then-failed:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "chain:buyouts.stripped-then-failed:1-2-3",
+      "title": "Carrow Peak Partners bought Fennick Stores (2017-04-01), took $180 million out of it (2018-06-01), and Fennick Stores then failed (2020-09-15)",
+      "score": 0.654
+    }
+  ]
+}

@@ -7,7 +7,7 @@
 //! (files under `shared/`), [`ontology`] and [`identifiers`] (Ontology.cs, Identifiers.cs),
 //! [`connections`], [`patterns`] and [`breakers`] (Connections.cs, Patterns.cs, Breakers.cs),
 //! [`packs`] and [`lenses`] (Packs.cs, Lenses.cs), [`learn`] and [`stories`] (Learn.cs, Stories.cs),
-//! [`views`] (Views.cs: layers, link filters, why not),
+//! [`views`] (Views.cs: layers, link filters, why not), [`topics`] (Topics.cs),
 //! [`facts`] (the storage side of Facts.cs) and [`text`] (string rules
 //! that imitate .NET, plus `Wire.Plain`/`Wire.Readable`/`Index.Terms`/`Research.Bare`).
 //!
@@ -64,6 +64,7 @@ pub mod stores;
 pub mod stories;
 pub mod support;
 pub mod text;
+pub mod topics;
 pub mod traces;
 pub mod trial;
 pub mod updates;
