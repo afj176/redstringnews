@@ -101,49 +101,20 @@ public sealed class Models(string root) : IDisposable
     public bool RuntimeInstalled => File.Exists(Bundled) || File.Exists(Installation);
     public static long RuntimeBytes => Runtimes.For(Machine.Current).Sum(p => p.Bytes);
 
-    static readonly EnumerationOptions walk = new()
-    {
-        RecurseSubdirectories = true,
-        IgnoreInaccessible = true,
-        AttributesToSkip = FileAttributes.System,
-    };
-
-    static bool IsProjector(string path) =>
+    public static bool IsProjector(string path) =>
         Path.GetFileName(path).Contains("mmproj", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Quantization matrices and draft heads ship beside weights but cannot run alone.</summary>
-    static bool IsHelper(string path) =>
+    public static bool IsHelper(string path) =>
         Regex.IsMatch(Path.GetFileName(path), @"^(imatrix|mtp)[-_.]", RegexOptions.IgnoreCase);
 
     /// <summary>Standalone weights and the first shard of split weights.</summary>
-    static bool IsEntry(string path)
+    public static bool IsEntry(string path)
     {
         if (IsProjector(path) || IsHelper(path))
             return false;
         var shard = Regex.Match(path, @"-(\d{5})-of-\d{5}\.gguf$", RegexOptions.IgnoreCase);
         return !shard.Success || shard.Groups[1].Value == "00001";
-    }
-
-    public IEnumerable<string> Installed() =>
-        Directory.Exists(Library)
-            ? Directory.EnumerateFiles(Library, "*.gguf", walk).Where(IsEntry)
-            : [];
-
-    public static IEnumerable<string> Cached()
-    {
-        var hfHome = Environment.GetEnvironmentVariable("HF_HOME")
-            ?? Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-                ".cache",
-                "huggingface"
-            );
-        var cache = Environment.GetEnvironmentVariable("HF_HUB_CACHE")
-            ?? Path.Combine(hfHome, "hub");
-        if (!Directory.Exists(cache))
-            return [];
-        return Directory
-            .EnumerateFiles(cache, "*.gguf", walk)
-            .Where(p => IsEntry(p) && File.Exists(p));
     }
 
     static long Length(string path)
@@ -152,7 +123,7 @@ public sealed class Models(string root) : IDisposable
         return file.ResolveLinkTarget(true) is FileInfo target ? target.Length : file.Length;
     }
 
-    static string[] Shards(string path)
+    public static string[] Shards(string path)
     {
         var m = Regex.Match(path, @"^(.*)-00001-of-(\d{5})\.gguf$", RegexOptions.IgnoreCase);
         return m.Success
@@ -163,57 +134,36 @@ public sealed class Models(string root) : IDisposable
             : [path];
     }
 
-    public static string[] ProjectorsFor(string model)
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, LocalModel> known =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Keeps the last look's models, so names and projectors resolve from a path alone.</summary>
+    public static void Remember(IEnumerable<LocalModel> models)
     {
-        var dir = Path.GetDirectoryName(model);
-        return Directory.Exists(dir)
-            ? Directory.EnumerateFiles(dir, "*.gguf").Where(IsProjector).Order().ToArray()
-            : [];
+        foreach (var m in models)
+            known[m.Path] = m;
     }
 
-    /// <summary>Scan disk for usable weights. Reads headers, so call it off the UI thread.</summary>
-    public List<LocalModel> Scan(IEnumerable<string> imports)
+    /// <summary>Speech models found in the last look that are still on disk.</summary>
+    public static string[] SpeechModels() =>
+        known.Values.Where(m => m.IsSpeech && File.Exists(m.Path)).Select(m => m.Path).ToArray();
+
+    /// <summary>A model's name for people: its store's name for it (Ollama's qwen3:14b), else the file name.</summary>
+    public static string Name(string path) =>
+        known.TryGetValue(path, out var m) ? m.Title : LocalModel.Clean(path);
+
+    /// <summary>
+    /// Projectors for a model: the ones its store names (an Ollama manifest), else the files in the
+    /// same folder whose name contains mmproj.
+    /// </summary>
+    public static string[] ProjectorsFor(string model)
     {
-        var library = Path.GetFullPath(Library) + Path.DirectorySeparatorChar;
-        var result = new List<LocalModel>();
-        foreach (
-            var path in Installed()
-                .Concat(Cached())
-                .Concat(imports)
-                .Where(File.Exists)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-        )
-        {
-            try
-            {
-                var shards = Shards(path);
-                if (!shards.All(File.Exists))
-                    continue;
-                var managed = Path.GetFullPath(path)
-                    .StartsWith(library, StringComparison.OrdinalIgnoreCase);
-                var hub = Regex.Match(path, @"models--([^\\/]+?)--([^\\/]+)");
-                var publisher = hub.Success ? hub.Groups[1].Value : "";
-                if (managed)
-                    publisher = Path.GetRelativePath(library, path)
-                        .Split('\\', '/')[0]
-                        .Split('_')[0];
-                result.Add(
-                    new(
-                        path,
-                        LocalModel.Clean(path),
-                        publisher,
-                        managed ? "Downloaded" : hub.Success ? "Hugging Face cache" : "Imported",
-                        Gguf.Quant(LocalModel.Clean(path)),
-                        shards.Sum(Length),
-                        managed,
-                        Gguf.Read(path),
-                        ProjectorsFor(path)
-                    )
-                );
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-        }
-        return result;
+        if (known.TryGetValue(model, out var m) && m.Projectors.Length > 0)
+            return m.Projectors;
+        var dir = Path.GetDirectoryName(model);
+        return Directory.Exists(dir)
+            ? Directory.EnumerateFiles(dir, "*.gguf").Where(IsProjector).Order(StringComparer.OrdinalIgnoreCase).ToArray()
+            : [];
     }
 
     /// <summary>Delete a weight the app downloaded. Files outside the library are refused.</summary>
@@ -300,7 +250,7 @@ public sealed class Models(string root) : IDisposable
     }
 
     /// <summary>Resumable download. An interrupted file keeps a .part that the next attempt continues.</summary>
-    static async Task Download(
+    internal static async Task Download(
         string url,
         string target,
         string hash,

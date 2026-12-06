@@ -16,6 +16,10 @@ final class Transfer: ObservableObject, Identifiable {
     @Published var total: Int64 = 0
     @Published var running = false
     @Published var note = str("transfer.starting")
+    /// A speech model waiting for its chat model to finish (FetchBoth): not started yet.
+    var waiting = false
+    /// The file the download became, once verified.
+    var installed = ""
     var meter = SpeedMeter()
     var resumedFrom: Int64 = 0
     var task: Task<Void, Never>?
@@ -35,6 +39,29 @@ final class ModelsState: ObservableObject {
     @Published var scanning = false
     @Published var scanError = ""
     var filter = ""
+    // Finding models (Places.cs, ui.md 11.9)
+    var places: [ModelPlace] = []
+    var seenFolders: [FolderSuggestion] = []
+    /// The last report of each place or swept root, by folded path.
+    var placeReports: [String: PlaceRead] = [:]
+    var patient: [String] = []
+    var skippedSlow: Set<String> = []
+    var openGroups: Set<String> = []
+    var wholeGroups: Set<String> = []
+    var openPlaces: Set<String> = []
+    var lookNow: LookStep?
+    var lookTask: Task<Void, Never>?
+    var lookCancel: LookCancel?
+    var lookStarted = Date()
+    var lookSeconds: Double = 0
+    var lookedAt: Date?
+    var lookNew = 0
+    var lookAgain = false
+    var newPaths: Set<String> = []
+    var placesPage = false
+    var libraryKind = "all"
+    var placeDraft = ""
+    var consoleSpeech = false
     // Try it
     var tryOpen = false
     var consoleOpen = false
@@ -69,7 +96,11 @@ final class ModelsState: ObservableObject {
         bench?.cancel()
         hubSearch?.cancel()
         for t in transfers { t.task?.cancel() }
+        lookCancel?.cancel()
     }
+
+    /// The report kept for a place or root, by path (ignoring case).
+    func report(_ path: String) -> PlaceRead? { placeReports[LibraryText.key(path)] }
 
     /// The projector for a model: setting `projector:{model}`: `auto` (first sibling, the default), empty = off, or a path (data.md).
     static func projectorSetting(_ core: Core, _ model: String) -> String {
@@ -81,22 +112,108 @@ final class ModelsState: ObservableObject {
 }
 
 extension AppModel {
-    /// Library scan off the UI thread.
-    func scanLibrary(_ rescan: Bool) {
+    /// ScanLibrary(force) (Places.cs, ui.md 11.9.1): shows what earlier looks found at once, then
+    /// sweeps the drives and reads every place again in the background, only where something
+    /// changed. Forced, it sweeps every drive again. A request while a look runs is queued once.
+    @discardableResult
+    func scanLibrary(_ force: Bool) -> Task<Void, Never>? {
         let m = modelsState
-        guard !m.scanning else { return }
+        if let running = m.lookTask {
+            m.lookAgain = true
+            return running
+        }
         m.scanning = true
-        Task { @MainActor in
+        m.scanError = ""
+        m.lookNow = LookStep(current: "", done: 0, total: 1, folders: 0)
+        m.lookStarted = Date()
+        let cancel = LookCancel()
+        m.lookCancel = cancel
+        let task = Task { @MainActor [self] in
             do {
-                m.library = try await core.library(rescan)
-                m.scanError = ""
+                let found = try await core.look(force: force, patient: m.patient, cancel: cancel) { [weak self] e in
+                    guard let self else { return }
+                    switch e {
+                    case let .remembered(models, places):
+                        if !models.isEmpty || !m.scanned {
+                            if m.library.isEmpty || !m.scanned { m.library = models }
+                            m.places = places
+                            m.scanned = true
+                            self.refreshModels()
+                        }
+                    case let .planned(places, suggestions, slow):
+                        m.places = places
+                        m.seenFolders = suggestions
+                        for root in slow {
+                            m.placeReports[LibraryText.key(root)] = PlaceRead(
+                                place: ModelPlace(kind: "Folder", path: root, auto: true, why: "drive", name: root),
+                                state: "slow", models: 0, new: 0, bytes: 0, reread: true)
+                        }
+                    case let .progress(step, report):
+                        m.lookNow = step
+                        if let report { m.placeReports[LibraryText.key(report.place.path)] = report }
+                        self.refreshLive()
+                    }
+                }
+                m.library = found.models
+                m.newPaths = Set(found.new.map(LibraryText.key))
+                m.lookNew = found.new.count
+                m.lookedAt = Date()
+            } catch is CancellationError {
             } catch {
                 m.scanError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             }
+            m.lookSeconds = Date().timeIntervalSince(m.lookStarted)
             m.scanned = true
             m.scanning = false
-            if section == .models { draw() }
+            m.lookTask = nil
+            m.lookCancel = nil
+            m.lookNow = nil
+            refreshModels()
+            if m.lookAgain {
+                m.lookAgain = false
+                scanLibrary(false)
+            }
         }
+        m.lookTask = task
+        return task
+    }
+
+    /// Redraws the Models page if it is showing, keeping the engine's projector in step.
+    func refreshModels() {
+        core.projector = ModelsState.projectorSetting(core, modelPath)
+        if section == .models { draw() }
+    }
+
+    /// UseForRecordings(path): the speech model that writes out recordings.
+    func useForRecordings(_ path: String) {
+        guard available() else { return }
+        core.stopHearing()
+        core.set("speech", path)
+        draw()
+        notify("Recordings set", core.speechName(path))
+    }
+
+    /// AddPlace(path) (ui.md 11.9.5): a whole drive is swept, any other folder read to 6 levels.
+    func addPlace(_ raw: String) {
+        let path = raw.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "\""))
+        if path.isEmpty { return }
+        var directory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: path, isDirectory: &directory), directory.boolValue else {
+            notify("That folder was not found", path, .warning)
+            return
+        }
+        let full = core.normPath(path)
+        let drive = full == "/" || LibraryText.isVolume(full)
+        if drive {
+            core.setLines("places-drives", core.lines("places-drives") + [full])
+        } else {
+            core.setLines("places", core.lines("places") + [full])
+        }
+        core.setLines("places-hidden", core.lines("places-hidden").filter { LibraryText.key($0) != LibraryText.key(full) })
+        modelsState.placeDraft = ""
+        report("Looking in \(full).")
+        scanLibrary(drive)
+        draw()
     }
 
     /// UseModel(path).
@@ -106,7 +223,7 @@ extension AppModel {
         core.set("model", path)
         core.projector = ModelsState.projectorSetting(core, path)
         draw()
-        notify(str("models.used.title"), Fmt.cleanModelName(path))
+        notify(str("models.used.title"), core.modelName(path))
     }
 
     func useEmbedding(_ path: String, _ title: String) {
@@ -179,22 +296,23 @@ extension AppModel {
             fail(CoreError.message(str("library.import.notGguf")))
             return
         }
-        var imports = core.setting("imports").split(separator: "\n").map(String.init)
-        if !imports.contains(path) { imports.append(path) }
-        core.set("imports", imports.joined(separator: "\n"))
-        if info.embedding {
+        core.setLines("imports", core.lines("imports") + [path])
+        scanLibrary(false)
+        if info.speech {
+            useForRecordings(path)
+        } else if info.embedding {
             useEmbedding(path, (path as NSString).lastPathComponent)
         } else {
             useModel(path)
         }
-        scanLibrary(true)
     }
 
-    /// Fetch(repo, weight, projector?, useNow).
-    func fetch(_ repo: String, _ weight: Weight, _ projector: Weight?, useNow: Bool) {
+    /// Fetch(repo, weight, projector?, useNow). A speech model is offered for recordings once verified.
+    @discardableResult
+    func fetch(_ repo: String, _ weight: Weight, _ projector: Weight?, useNow: Bool) -> Transfer {
         let m = modelsState
-        if m.transfers.contains(where: { $0.repo == repo && $0.weight.name == weight.name && $0.running }) { return }
-        let t = m.transfers.first(where: { $0.repo == repo && $0.weight.name == weight.name })
+        if let running = m.transfers.first(where: { $0.repo == repo && $0.weight.name == weight.name && $0.running }) { return running }
+        let t = m.transfers.first(where: { $0.repo == repo && $0.weight.name == weight.name && !$0.waiting })
             ?? Transfer(repo: repo, weight: weight, projector: projector, useNow: useNow)
         if !m.transfers.contains(where: { $0 === t }) { m.transfers.append(t) }
         t.running = true
@@ -212,19 +330,34 @@ extension AppModel {
                     t.note = t.meter.note(done: done, total: total)
                 }
                 t.running = false
+                t.installed = path
                 m.transfers.removeAll { $0 === t }
                 let info = core.modelInfo(path)
-                if t.useNow, info?.embedding != true, !working, !m.benchRunning {
-                    useModel(path)
+                if info?.speech == true {
+                    await scanLibrary(false)?.value
+                    if t.useNow {
+                        useForRecordings(path)
+                    } else {
+                        notify(str("transfer.verified.title"), core.speechName(path), .success,
+                               action: ("Use for recordings", { [weak self] in
+                                   guard let self else { return }
+                                   self.toasts.close()
+                                   self.useForRecordings(path)
+                               }))
+                    }
                 } else {
-                    notify(str("transfer.verified.title"), Fmt.cleanModelName(path), .success,
-                           action: (str("transfer.useNow"), { [weak self] in
-                               guard let self else { return }
-                               self.toasts.close()
-                               if info?.embedding == true { self.useEmbedding(path, Fmt.cleanModelName(path)) } else { self.useModel(path) }
-                           }))
+                    if t.useNow, info?.embedding != true, !working, !m.benchRunning {
+                        useModel(path)
+                    } else {
+                        notify(str("transfer.verified.title"), core.modelName(path), .success,
+                               action: (str("transfer.useNow"), { [weak self] in
+                                   guard let self else { return }
+                                   self.toasts.close()
+                                   if info?.embedding == true { self.useEmbedding(path, self.core.modelName(path)) } else { self.useModel(path) }
+                               }))
+                    }
+                    await scanLibrary(false)?.value
                 }
-                scanLibrary(true)
             } catch {
                 t.running = false
                 if error is CancellationError || Task.isCancelled {
@@ -236,6 +369,27 @@ extension AppModel {
             }
             refreshLive()
         }
+        return t
+    }
+
+    /// FetchBoth (ui.md 11.8): the chat model first, then its speech model, which waits in the queue until then.
+    func fetchBoth(_ repo: String, _ weight: Weight, _ pick: SpeechChoice, useNow: Bool) {
+        let m = modelsState
+        let speech = core.speechWeight(pick)
+        let waiting = Transfer(repo: core.speechRepo, weight: speech, projector: nil, useNow: false)
+        waiting.waiting = true
+        waiting.note = "Next, after the investigation model"
+        m.transfers.append(waiting)
+        refreshLive()
+        let t = fetch(repo, weight, nil, useNow: useNow)
+        Task { @MainActor [self] in
+            await t.task?.value
+            m.transfers.removeAll { $0 === waiting }
+            refreshLive()
+            if !t.installed.isEmpty {
+                fetch(core.speechRepo, speech, nil, useNow: core.setting("speech").isEmpty)
+            }
+        }
     }
 
     /// RunTrial(model) as Work.
@@ -243,7 +397,7 @@ extension AppModel {
         work { [self] in
             let info = modelsState.library.first { $0.path == path } ?? core.modelInfo(path)
             if info?.embedding == true { throw CoreError.message(str("advisor.trial.error.embedding")) }
-            let name = Fmt.cleanModelName(path)
+            let name = core.modelName(path)
             report(str("advisor.trial.loading", ["model": name]))
             let projector = core.projector
             core.projector = ""
@@ -281,7 +435,7 @@ struct ModelsPage: View {
                                 (str("models.tab.discover"), .search)],
                         selected: m.tab) { i in m.tab = i; app.draw() }
             switch m.tab {
-            case 1: LibraryTab(state: m)
+            case 1: LibraryTab(live: app.live, state: m)
             case 2: DiscoverTab(state: m)
             default: RecommendedTab(state: m)
             }
@@ -314,7 +468,7 @@ struct ModelHero: View {
                     Dot(st.1)
                     Lbl(str("models.hero.label", ["state": st.0]), st.1)
                 }
-                Head(exists ? Fmt.cleanModelName(path) : str("models.hero.pick"), 34).clamp(2)
+                Head(exists ? core.modelName(path) : str("models.hero.pick"), 34).clamp(2)
                 if !exists {
                     Txt(str("models.hero.intro"), 14, Th.soft).frame(maxWidth: 400, alignment: .leading)
                     Row(8) {
@@ -330,7 +484,8 @@ struct ModelHero: View {
                                      info.maxContext > 0 ? str("models.hero.maxContext", ["n": Fmt.short(info.maxContext)]) : "",
                                      core.projector.isEmpty ? "" : str("models.hero.visionAudio")].filter { !$0.isEmpty }, id: \.self) { Chip($0, Th.soft) }
                         }
-                        MemoryMeter(size: info.bytes, needed: needed, machine: core.machine, context: core.context, reader: reader)
+                        MemoryMeter(size: info.bytes, needed: needed, machine: core.machine, context: core.context, reader: reader,
+                                    recordings: core.recordingsMemory())
                         if !info.chatTemplate { Txt(str("models.hero.noTemplate"), 13, Th.amber) }
                         if info.embedding { Txt(str("models.hero.embedding"), 13, Th.red) }
                     } else {
@@ -366,18 +521,22 @@ struct MemoryMeter: View {
     var context: Int
     /// The size of the active picture reader (projector) file, or 0.
     var reader: Int64 = 0
+    /// What the speech model takes while a recording is written out, or 0 (amber).
+    var recordings: Int64 = 0
 
     var body: some View {
         let total = Double(machine.gpuBackend ? machine.gpuMemory : machine.ram)
         let verdict = ModelFit.judge(needed: needed, machine: machine)
         let tone = verdictTone(verdict)
         let seg = ModelFit.segments(size: size, needed: needed, total: total, reader: reader)
+        let hearing = total > 0 ? max(0, min(1 - seg.weights - seg.working - seg.pictures, Double(recordings) / total)) : 0
         return Col(5) {
             GeometryReader { g in
                 HStack(spacing: 0) {
                     Rectangle().fill(tone).frame(width: g.size.width * seg.weights)
                     Rectangle().fill(tone.opacity(0.45)).frame(width: g.size.width * seg.working)
                     Rectangle().fill(Th.blue).frame(width: g.size.width * seg.pictures)
+                    Rectangle().fill(Th.amber).frame(width: g.size.width * hearing)
                     Spacer(minLength: 0)
                 }
             }
@@ -387,7 +546,8 @@ struct MemoryMeter: View {
             Split {
                 Txt(str("models.meter.text", ["needed": Fmt.bytes(needed), "total": Fmt.bytes(total),
                                               "place": machine.gpuBackend ? str("models.meter.placeGpu") : str("models.meter.placeRam"),
-                                              "context": Fmt.n0(context)]) + (reader > 0 ? str("models.meter.pictures") : ""), 12.5, Th.soft)
+                                              "context": Fmt.n0(context)]) + (reader > 0 ? str("models.meter.pictures") : "")
+                    + (recordings > 0 ? ", plus \(Fmt.bytes(recordings)) while transcribing" : ""), 12.5, Th.soft)
             } right: {
                 Lbl(ModelFit.verdictText(verdict), tone)
             }
@@ -450,6 +610,7 @@ struct InferenceSettings: View {
             : str("inference.runtime.cpu")
         if !m.runtimeBuild.isEmpty { runtime += str("inference.runtime.build", ["build": m.runtimeBuild]) }
         if !m.runtimeInstalled && m.runtimeDownloadMB > 0 { runtime += str("inference.runtime.download", ["mb": Fmt.n0(m.runtimeDownloadMB)]) }
+        runtime += core.recordingsRuntime()
         // Each setting says whether it is the recommended one, and offers it when it is not (ui.md 11.3):
         // for a chat model in the library only.
         let listed = app.modelsState.library.first { $0.path == path && !$0.embedding }
@@ -508,6 +669,7 @@ struct InferenceSettings: View {
                     }
                 }
                 .fixedSize()
+                if let model, !model.embedding { RecordingsSetting() }
             }
             Txt(runtime, 12.5, Th.muted)
         }
@@ -597,6 +759,8 @@ struct SetUpNote: View {
         let total = Double(max(1, gpu ? machine.gpuMemory : machine.ram))
         let offload = !gpu ? str("setup.offload.cpu") : s.gpuLayers == 999 ? str("setup.offload.all") : str("setup.offload.auto")
         let path = model.path
+        let recordings = core.recordingsMemory()
+        let hears = core.speechRoute()
         return Split(gap: 20) {
             Col(8) {
                 Row(8) {
@@ -607,10 +771,12 @@ struct SetUpNote: View {
                     Chip(str("setup.context", ["n": Fmt.n0(s.context)]), Th.soft)
                     Chip(offload, Th.soft)
                     if s.pictures { Chip(str("setup.pictures"), Th.blue) }
+                    if hears.route == "audio.cpp" { Chip("Hears recordings · " + core.shortSpeech(hears.path), Th.amber) }
                 }
                 Txt(str("setup.need", ["needed": Fmt.bytes(need), "total": Fmt.bytes(total),
                                        "place": gpu ? str("models.meter.placeGpu") : str("models.meter.placeRam"),
-                                       "pictures": s.pictures ? str("models.meter.pictures") : ""]), 12.5, Th.soft)
+                                       "pictures": (s.pictures ? str("models.meter.pictures") : "")
+                                           + (recordings > 0 ? ", and \(Fmt.bytes(recordings)) more while transcribing" : "")]), 12.5, Th.soft)
             }
         } right: {
             VStack(spacing: 8) {
@@ -808,14 +974,22 @@ struct RuntimeOutputPanel: View {
 
     var body: some View {
         let m = app.modelsState
-        let lines = app.core.consoleLines().suffix(200)
-        let text = lines.isEmpty ? str("runtimeOutput.empty") : lines.joined(separator: "\n")
+        let speech = m.consoleSpeech
+        let lines = (speech ? app.core.hearingConsole() : app.core.consoleLines()).suffix(200)
+        let text = lines.isEmpty
+            ? (speech ? "Nothing yet. audio.cpp's output appears here while a recording is written out." : str("runtimeOutput.empty"))
+            : lines.joined(separator: "\n")
         Expander(expanded: m.consoleOpen, accessibleName: str("runtimeOutput.title"), onToggle: { m.consoleOpen = $0; app.draw() }) {
             Row(10) {
                 Txt(str("runtimeOutput.title"), 14.5)
-                Txt(str("runtimeOutput.hint"), 12.5, Th.muted)
+                Txt("What llama.cpp and audio.cpp printed while loading and running", 12.5, Th.muted)
             }
         } content: {
+            Col(8) {
+            SelectorBar(items: [("llama.cpp", nil), ("audio.cpp", nil)], selected: speech ? 1 : 0) { i in
+                m.consoleSpeech = i == 1
+                app.draw()
+            }
             ScrollViewReader { proxy in
                 ScrollView(.vertical) {
                     Text(verbatim: text).font(Fonts.mono(12)).foregroundColor(Th.soft).selectable()
@@ -827,6 +1001,7 @@ struct RuntimeOutputPanel: View {
                 .background(RoundedRectangle(cornerRadius: 4).fill(Th.chrome))
                 .onAppear { proxy.scrollTo("console-end", anchor: .bottom) }
                 .onChange(of: text) { _, _ in proxy.scrollTo("console-end", anchor: .bottom) }
+            }
             }
         }
     }
@@ -855,13 +1030,22 @@ struct TransferCard: View {
         Card(13) {
             Split(gap: 18) {
                 Col(6) {
-                    Head(Fmt.cleanModelName(t.weight.name), 15).lineLimit(1)
+                    if t.repo == app.core.speechRepo {
+                        Row(8) {
+                            Head(Fmt.cleanModelName(t.weight.name), 15).lineLimit(1)
+                            Chip("For recordings", Th.amber)
+                        }
+                    } else {
+                        Head(Fmt.cleanModelName(t.weight.name), 15).lineLimit(1)
+                    }
                     ProgressBar(value: t.total > 0 ? Double(t.done) / Double(t.total) : 0, paused: !t.running, accessibleName: t.weight.name)
                     Txt(t.note, 12.5, Th.muted)
                 }
             } right: {
                 Row(8) {
-                    if t.running {
+                    if t.waiting {
+                        EmptyView()
+                    } else if t.running {
                         Act(str("transfer.pause")) { t.task?.cancel() }
                     } else {
                         Act(str("transfer.resume")) { app.fetch(t.repo, t.weight, t.projector, useNow: t.useNow) }
@@ -898,7 +1082,7 @@ struct RecommendedTab: View {
         let marker = Color(RGBA(hex: "#8A7A68") ?? .missing)
         let sentence: String = {
             guard let inUse else { return "" }
-            let name = Fmt.cleanModelName(inUse.path)
+            let name = core.modelName(inUse.path)
             let caution = core.caution(inUse.path)
             if !caution.isEmpty { return str("advisor.caution", ["model": name, "caution": caution]) }
             let pct = Int(100 * share(currentNeed))
@@ -938,7 +1122,7 @@ struct RecommendedTab: View {
                         Flow(gap: 16) {
                             Row(6) {
                                 Dot(marker)
-                                Txt(inUse.map { str("advisor.legend.inUse", ["model": Fmt.cleanModelName($0.path), "bytes": Fmt.bytes(currentNeed)]) }
+                                Txt(inUse.map { str("advisor.legend.inUse", ["model": core.modelName($0.path), "bytes": Fmt.bytes(currentNeed)]) }
                                     ?? str("advisor.legend.none"), 12, Th.muted)
                             }
                             Row(6) {
@@ -1007,6 +1191,11 @@ struct TierCard: View {
         let trial = core.trialResults().first { !pick.installedPath.isEmpty && $0.model == pick.installedPath }
         let installed = pick.installedPath
         let inUse = !installed.isEmpty && installed == app.modelPath
+        // The speech model this pick works with (ui.md 11.8): one already found wins.
+        let speechSetting = core.setting("speech")
+        let hearsOn = core.audioRuns && speechSetting != "off" && speechSetting != "model"
+        let heard = core.speechModels().first
+        let pair = hearsOn && heard == nil ? core.speechPair(pick.key) : nil
         return Card(18, border: recommended ? Color(RGBA(hex: "#7A2A24") ?? .missing) : Th.edge) {
             Col(10) {
                 Lbl(label, tone)
@@ -1024,13 +1213,36 @@ struct TierCard: View {
                 if let r = trial {
                     Txt(str("advisor.testResult", ["found": r.found, "total": r.total, "invented": r.invented]), 12.5, r.invented == 0 ? Th.green : Th.amber)
                 }
+                if let heard, hearsOn {
+                    let origin = m.library.first { core.pathKey($0.path) == core.pathKey(heard) }?.origin ?? ""
+                    PairLine(mark: "\u{2713}", tone: Th.green, name: core.speechName(heard),
+                             detail: origin.isEmpty ? "on this Mac" : "found in " + (origin == "Downloaded" ? "Red String" : origin))
+                } else if let pair {
+                    PairLine(mark: "+", tone: Th.amber, name: pair.pick.name,
+                             detail: Fmt.bytes(pair.pick.bytes) + (pair.multilingual ? " · " + pair.pick.languages : ""))
+                }
                 Spacer().frame(height: 2)
                 Group {
                     if !installed.isEmpty {
                         if inUse {
-                            Act(str("advisor.inUse"), fill: true) {}
+                            if let pair {
+                                Act("Download \(pair.pick.name) · \(Fmt.bytes(pair.pick.bytes))", icon: .download, fill: true) {
+                                    app.fetch(core.speechRepo, core.speechWeight(pair.pick), nil, useNow: true)
+                                }
+                            } else {
+                                Act(str("advisor.inUse"), fill: true) {}
+                            }
+                        } else if let heard, core.audioRuns {
+                            Act("Use both", icon: .check, primary: recommended, fill: true) {
+                                app.useModel(installed)
+                                if core.setting("speech").isEmpty { core.set("speech", heard) }
+                            }
                         } else {
                             Act(str("advisor.useIt"), icon: .check, primary: recommended, fill: true) { app.useModel(installed) }
+                        }
+                    } else if pick.resolved && !pick.file.isEmpty, let pair {
+                        Act("Download both · \(Fmt.bytes(pick.bytes + pair.pick.bytes))", icon: .download, primary: recommended, fill: true) {
+                            app.fetchBoth(pick.repo, Weight(name: pick.file, quant: pick.quant, bytes: pick.bytes, parts: 1), pair.pick, useNow: recommended)
                         }
                     } else if pick.resolved && !pick.file.isEmpty {
                         Act(recommended ? str("advisor.downloadAndUse") : str("advisor.download"), icon: .download, primary: recommended, fill: true) {
@@ -1047,7 +1259,7 @@ struct TierCard: View {
                         }
                     }
                 }
-                .disabled(inUse || verdict == .tooLarge)
+                .disabled((inUse && pair == nil) || verdict == .tooLarge)
             }
         }
         .onAppear { resolve() }
@@ -1115,7 +1327,7 @@ struct TrialTableCard: View {
                         VStack(spacing: 0) {
                             Rectangle().fill(Th.edge).frame(height: 1)
                             WeightedRow(weights: weights) {
-                                Txt(Fmt.cleanModelName(m.path) + (m.path == app.modelPath ? str("advisor.table.inUseSuffix") : ""), 13.5).clamp(2)
+                                Txt(core.modelName(m.path) + (m.path == app.modelPath ? str("advisor.table.inUseSuffix") : ""), 13.5).clamp(2)
                                 if let r {
                                     let pct = r.total > 0 ? Double(r.found) / Double(r.total) : 0
                                     Txt(str("advisor.table.foundValue", ["found": r.found, "total": r.total]), 13.5,
@@ -1138,6 +1350,27 @@ struct TrialTableCard: View {
                 }
             }
         }
+    }
+}
+
+/// PairLine (ui.md 11.8): `Hears recordings with {name} · {detail}` above the card's button.
+struct PairLine: View {
+    var mark: String
+    var tone: Color
+    var name: String
+    var detail: String
+    var body: some View {
+        Row(8) {
+            Txt(mark, 13, tone)
+            (Text(verbatim: "Hears recordings with ").foregroundColor(Th.soft)
+                + Text(verbatim: name).foregroundColor(Th.ink).fontWeight(.semibold)
+                + Text(verbatim: " · " + detail).foregroundColor(Th.soft))
+                .font(Fonts.ui(12.5))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.top, 9)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .top) { Rectangle().fill(Th.edge).frame(height: 1) }
     }
 }
 
@@ -1196,173 +1429,6 @@ struct SearchModelCard: View {
                 }
             }
         }
-    }
-}
-
-// MARK: Library (§11.9)
-
-struct LibraryTab: View {
-    @EnvironmentObject var app: AppModel
-    @ObservedObject var state: ModelsState
-    @State private var filter = ""
-
-    var body: some View {
-        let m = app.modelsState
-        let current = app.modelPath
-        let embeddingPath = app.core.setting("embedding")
-        let f = filter.trimmingCharacters(in: .whitespaces).lowercased()
-        func matches(_ x: LocalModel) -> Bool {
-            f.isEmpty || x.title.lowercased().contains(f) || x.publisher.lowercased().contains(f) || x.architecture.lowercased().contains(f)
-        }
-        let chat = m.library.filter { !$0.embedding }
-        let chatShown = chat.filter(matches).sorted { a, b in
-            if (a.path == current) != (b.path == current) { return a.path == current }
-            return a.title.localizedCaseInsensitiveCompare(b.title) == .orderedAscending
-        }
-        let embeds = m.library.filter { $0.embedding && matches($0) }
-        return Col(16) {
-            if !m.scanError.isEmpty { Txt(m.scanError, 13, Th.red) }
-            if !m.scanned {
-                Card {
-                    Row(12) { Ring(size: 20); Txt(str("library.looking"), 14) }
-                }
-            } else {
-                Split {
-                    Field(text: $filter, placeholder: str("library.filter.placeholder"), accessibleName: str("library.filter.accessibleName"))
-                        .onChange(of: filter) { _, v in m.filter = v }
-                } right: {
-                    Row(8) {
-                        Act(str("library.addFile"), icon: .add) { Task { await app.importModel() } }
-                        IconButton(.refresh, str("library.rescan")) { app.scanLibrary(true) }
-                    }
-                }
-                SectionTitle(str("library.chat.title")) {
-                    Lbl(str("library.chat.count", ["n": chatShown.count, "bytes": Fmt.bytes(chatShown.reduce(Int64(0)) { $0 + $1.bytes })]))
-                }
-                if chatShown.isEmpty {
-                    if m.library.isEmpty {
-                        EmptyState(.chip, str("library.empty.title"), str("library.empty.body")) {
-                            Act(str("library.empty.action"), primary: true) { m.tab = 2; app.draw() }
-                        }
-                    } else {
-                        Txt(str("library.noChatMatch"), 14, Th.muted)
-                    }
-                } else {
-                    ForEach(chatShown) { x in ModelRow(model: x, current: x.path == current) }
-                }
-                SectionTitle(str("library.embedding.title")) { Lbl(String(embeds.count)) }
-                if embeds.isEmpty {
-                    Txt(str("library.noEmbeddings"), 13.5, Th.muted)
-                } else {
-                    ForEach(embeds) { x in ModelRow(model: x, current: x.path == embeddingPath) }
-                }
-            }
-        }
-        .onAppear { filter = m.filter }
-    }
-}
-
-struct ModelRow: View {
-    @EnvironmentObject var app: AppModel
-    var model: LocalModel
-    var current: Bool
-
-    var body: some View {
-        let core = app.core
-        let x = model
-        let needed = core.needed(x.path, bytes: x.bytes, context: core.context,
-                                 projector: core.fileBytes(ModelsState.projectorSetting(core, x.path)))
-        let action = x.embedding && current ? str("library.turnOff") : current ? str("library.selected") : str("library.use")
-        let content = Split(gap: 16) {
-            Col(6) {
-                Head(x.title, 17).clamp(2).help(x.path)
-                Flow(gap: 6) {
-                    if current { Chip(str("library.chip.inUse"), Th.red, filled: true) }
-                    ForEach([x.architecture, x.sizeLabel, x.quant].filter { !$0.isEmpty }, id: \.self) { Chip($0) }
-                    if x.projector { Chip(str("library.chip.vision"), Th.blue) }
-                    if !x.readable {
-                        Chip(str("library.chip.unreadable"), Th.amber)
-                    } else if !x.chatTemplate && !x.embedding {
-                        Chip(str("library.chip.noTemplate"), Th.amber)
-                    }
-                }
-                Txt(str("library.origin", ["publisher": x.publisher, "origin": x.origin.isEmpty ? str("library.origin.imported") : x.origin]), 12.5, Th.muted)
-            }
-        } right: {
-            Row(14) {
-                VStack(alignment: .trailing, spacing: 5) {
-                    Head(Fmt.bytes(x.bytes), 16)
-                    FitChip(needed: needed, machine: core.machine, context: core.context)
-                }
-                .frame(width: 118, alignment: .trailing)
-                Act(action) {
-                    if x.embedding {
-                        if current { core.set("embedding", ""); app.draw() } else { app.useEmbedding(x.path, x.title) }
-                    } else {
-                        app.useModel(x.path)
-                    }
-                }
-                .frame(minWidth: 88)
-                .disabled(current && !x.embedding)
-                .accessibilityLabel(str("library.use.accessibleName", ["action": action, "title": x.title]))
-                DropDown(title: "", icon: .more, items: { menu(x) }, accessibleName: str("library.more.accessibleName", ["title": x.title]), iconOnly: true)
-            }
-        }
-        return Group {
-            if current {
-                Spine(Th.yarn) { content }
-            } else {
-                Card { content }
-            }
-        }
-    }
-
-    func menu(_ x: LocalModel) -> [FlyoutItem] {
-        var items = [
-            FlyoutItem(title: str("library.menu.reveal"), icon: .folderOpen) { app.reveal(x.path) },
-            FlyoutItem(title: str("library.menu.copyPath"), icon: .copy) {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(x.path, forType: .string)
-                app.report(str("library.pathCopied"))
-            },
-        ]
-        if x.managed {
-            items.append(FlyoutItem(title: str("library.menu.delete"), icon: .delete) { Task { await delete(x) } })
-        } else {
-            items.append(FlyoutItem(title: str("library.menu.forget"), icon: .cancel) { forget(x) })
-        }
-        return items
-    }
-
-    func delete(_ x: LocalModel) async {
-        let core = app.core
-        guard await app.confirm(str("library.delete.confirm.title", ["title": x.title]),
-                                str("library.delete.confirm.body", ["bytes": Fmt.bytes(x.bytes)]), str("library.delete.confirm.yes")) else { return }
-        do {
-            if x.path == app.modelPath { core.stopEngine() }
-            try core.deleteModel(x.path)
-            if core.setting("model") == x.path { core.set("model", "") }
-            if core.setting("embedding") == x.path { core.set("embedding", "") }
-            app.notify(str("library.deleted.title"), str("library.deleted.body", ["bytes": Fmt.bytes(x.bytes)]))
-            app.scanLibrary(true)
-            app.draw()
-        } catch {
-            app.fail(error)
-        }
-    }
-
-    func forget(_ x: LocalModel) {
-        let core = app.core
-        if x.path == app.modelPath {
-            guard app.available() else { return }
-            core.stopEngine()
-            core.set("model", "")
-        }
-        if core.setting("embedding") == x.path { core.set("embedding", "") }
-        let imports = core.setting("imports").split(separator: "\n").map(String.init).filter { $0 != x.path }
-        core.set("imports", imports.joined(separator: "\n"))
-        app.scanLibrary(true)
-        app.draw()
     }
 }
 

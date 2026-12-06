@@ -388,7 +388,7 @@ pub fn draw_engine_card() {
     } else {
         ("muted", t("shell.engine.state.standby"))
     };
-    let title = if exists { fmt::clean_model_name(&model) } else { t("shell.engine.chooseModel") };
+    let title = if exists { core::model_name(&model) } else { t("shell.engine.chooseModel") };
     let backend = t(&format!("backend.{}", core::backend().to_lowercase()));
     let state_line = tf("shell.engine.stateLine", &[("state", &word), ("backend", &backend)]);
     let d = dot(dot_color, 8);

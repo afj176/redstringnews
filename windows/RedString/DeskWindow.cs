@@ -36,6 +36,7 @@ public sealed partial class DeskWindow : Window
     readonly BitmapImage processor = LoadArt("processor.png");
     readonly Desk desk;
     readonly Models models;
+    readonly Hearing hearing;
     readonly Grid shell = new() { Background = Bg };
     readonly StackPanel rail = new() { Spacing = 2 };
     readonly ColumnDefinition railColumn = new() { Width = new GridLength(212) };
@@ -110,6 +111,8 @@ public sealed partial class DeskWindow : Window
         };
         models.Projector = ProjectorSetting(desk.Setting("model"));
         models.Changed += QueueRefresh;
+        hearing = new(root);
+        hearing.Changed += QueueRefresh;
 
         var scale = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96d;
         var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
@@ -177,8 +180,10 @@ public sealed partial class DeskWindow : Window
                 t.Cancel.Cancel();
             bench?.Cancel();
             models.Stop();
+            hearing.Stop();
             if (active == null)
             {
+                hearing.Dispose();
                 models.Dispose();
                 desk.Dispose();
             }
@@ -324,7 +329,7 @@ public sealed partial class DeskWindow : Window
             _ => (Muted, "Standby"),
         };
         engineDot.Fill = dot;
-        engineTitle.Text = File.Exists(model) ? LocalModel.Clean(model) : "Choose a model";
+        engineTitle.Text = File.Exists(model) ? Models.Name(model) : "Choose a model";
         engineState.Text = (text + " · " + (models.Backend == "cpu" ? "CPU" : Models.Label(models.Backend)))
             .ToUpperInvariant();
         ToolTipService.SetToolTip(engineCard, engineTitle.Text);
@@ -419,6 +424,7 @@ public sealed partial class DeskWindow : Window
             active = null;
             if (closing)
             {
+                hearing.Dispose();
                 models.Dispose();
                 desk.Dispose();
             }

@@ -14,9 +14,11 @@ public struct Gguf: Sendable, Equatable {
     public let kvHeads: Int64
     public let hasPooling: Bool
     public let hasChatTemplate: Bool
+    /// `audiocpp.model_spec.family` ("" when missing).
+    public let family: String
 
     public init(architecture: String, name: String, sizeLabel: String, contextLength: Int64, layers: Int64, embedding: Int64,
-                heads: Int64, kvHeads: Int64, hasPooling: Bool, hasChatTemplate: Bool) {
+                heads: Int64, kvHeads: Int64, hasPooling: Bool, hasChatTemplate: Bool, family: String = "") {
         self.architecture = architecture
         self.name = name
         self.sizeLabel = sizeLabel
@@ -27,9 +29,16 @@ public struct Gguf: Sendable, Equatable {
         self.kvHeads = kvHeads
         self.hasPooling = hasPooling
         self.hasChatTemplate = hasChatTemplate
+        self.family = family
     }
 
     public var isEmbedding: Bool { hasPooling || DotnetText.containsIgnoreCase(architecture, "bert") }
+
+    /// An audio.cpp package (any task: speech, voices, music).
+    public var isAudio: Bool { architecture == "audiocpp" }
+
+    /// An audio.cpp package that turns speech into text.
+    public var isSpeech: Bool { isAudio && Speech.families.contains(family) }
 
     /// Approximate bytes used by a 16-bit KV cache at the given context.
     public func kvBytes(_ context: Int64) -> Int64 {
@@ -83,7 +92,8 @@ public struct Gguf: Sendable, Equatable {
             return Gguf(architecture: arch, name: text["general.name"] ?? "", sizeLabel: text["general.size_label"] ?? "",
                         contextLength: n("context_length"), layers: n("block_count"), embedding: n("embedding_length"),
                         heads: n("attention.head_count"), kvHeads: n("attention.head_count_kv"),
-                        hasPooling: number[arch + ".pooling_type"] != nil, hasChatTemplate: text["tokenizer.chat_template"] != nil)
+                        hasPooling: number[arch + ".pooling_type"] != nil, hasChatTemplate: text["tokenizer.chat_template"] != nil,
+                        family: text["audiocpp.model_spec.family"] ?? "")
         } catch {
             return nil
         }
@@ -240,8 +250,11 @@ public struct LocalModel: Sendable, Equatable {
     public let managed: Bool
     public let info: Gguf?
     public let projectors: [String]
+    /// The path of the place it was found in (models.md 2.6.7), "" when unknown.
+    public let place: String
 
-    public init(path: String, title: String, publisher: String, origin: String, quant: String, bytes: Int64, managed: Bool, info: Gguf?, projectors: [String]) {
+    public init(path: String, title: String, publisher: String, origin: String, quant: String, bytes: Int64, managed: Bool, info: Gguf?,
+                projectors: [String], place: String = "") {
         self.path = path
         self.title = title
         self.publisher = publisher
@@ -251,9 +264,11 @@ public struct LocalModel: Sendable, Equatable {
         self.managed = managed
         self.info = info
         self.projectors = projectors
+        self.place = place
     }
 
     public var isEmbedding: Bool { info?.isEmbedding == true }
+    public var isSpeech: Bool { info?.isSpeech == true }
 
     static let shardSuffix = Rx(#"-\d{5}-of-\d{5}$"#)
 

@@ -120,6 +120,27 @@ pub fn upper(s: &str) -> String {
     s.chars().map(upper_char).collect()
 }
 
+/// .NET `StringComparer.OrdinalIgnoreCase.Compare`: UTF-16 code units compared after upper-casing
+/// each, so `_` sorts after letters.
+pub fn cmp_ignore_case(a: &str, b: &str) -> std::cmp::Ordering {
+    let a = a.chars().map(upper_char).flat_map(|c| {
+        let mut buf = [0u16; 2];
+        let n = c.encode_utf16(&mut buf).len();
+        buf.into_iter().take(n)
+    });
+    let b = b.chars().map(upper_char).flat_map(|c| {
+        let mut buf = [0u16; 2];
+        let n = c.encode_utf16(&mut buf).len();
+        buf.into_iter().take(n)
+    });
+    a.cmp(b)
+}
+
+/// .NET `string.Equals(a, b, StringComparison.OrdinalIgnoreCase)`.
+pub fn eq_ignore_case(a: &str, b: &str) -> bool {
+    cmp_ignore_case(a, b) == std::cmp::Ordering::Equal
+}
+
 /// `hay.IndexOf(needle, StringComparison.OrdinalIgnoreCase)` as a byte range of `hay`, so the
 /// matched text can be taken in the source's own capitalisation. An empty needle matches at 0.
 pub fn find_ignore_case(hay: &str, needle: &str) -> Option<(usize, usize)> {

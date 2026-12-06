@@ -587,6 +587,7 @@ var status: Int32 = 0
     upgraded.close()
     try sourceChecks()
     try scoreChecks()
+    try storeChecks()
 }
 
 do {

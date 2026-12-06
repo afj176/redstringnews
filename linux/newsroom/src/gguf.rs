@@ -22,9 +22,21 @@ pub struct Gguf {
     pub kv_heads: i64,
     pub has_pooling: bool,
     pub has_chat_template: bool,
+    /// `audiocpp.model_spec.family` ("" when missing).
+    pub family: String,
 }
 
 impl Gguf {
+    /// An audio.cpp package (any task: speech, voices, music).
+    pub fn is_audio(&self) -> bool {
+        self.architecture == "audiocpp"
+    }
+
+    /// An audio.cpp package that turns speech into text (`models.md` 2.7).
+    pub fn is_speech(&self) -> bool {
+        self.is_audio() && crate::speech::FAMILIES.contains(&self.family.as_str())
+    }
+
     /// An embedding model: it declares a pooling type, or it is a BERT-style architecture.
     pub fn is_embedding(&self) -> bool {
         self.has_pooling || text::contains_ignore_case(&self.architecture, "bert")
@@ -266,6 +278,7 @@ fn parse(path: &Path) -> Option<Gguf> {
         kv_heads: n("attention.head_count_kv"),
         has_pooling: number.contains_key(&format!("{arch}.pooling_type")),
         has_chat_template: text_.contains_key("tokenizer.chat_template"),
+        family: text_.get("audiocpp.model_spec.family").cloned().unwrap_or_default(),
         architecture: arch,
     })
 }
@@ -282,11 +295,17 @@ pub struct LocalModel {
     pub managed: bool,
     pub info: Option<Gguf>,
     pub projectors: Vec<String>,
+    /// The place it was found in ("" for imported files).
+    pub place: String,
 }
 
 impl LocalModel {
     pub fn is_embedding(&self) -> bool {
         self.info.as_ref().is_some_and(Gguf::is_embedding)
+    }
+
+    pub fn is_speech(&self) -> bool {
+        self.info.as_ref().is_some_and(Gguf::is_speech)
     }
 
     /// The file name without its extension or a trailing `-00001-of-00003`.

@@ -545,7 +545,7 @@ public sealed partial class DeskWindow
             // A document of the reporter's own goes in through the usual import path.
             await Work(async ct =>
             {
-                var readers = WindowsReaders.For(models, () => desk.Setting("model"));
+                var readers = WindowsReaders.For(models, hearing, () => desk.Setting("model"), () => desk.Setting("speech"));
                 var results = await Task.Run(() => Imports.Bring(desk, [file.Path], false, readers, Report, ct), ct);
                 Report(results.Any(r => r.Added) ? $"Kept {file.Name} as a primary document." : $"{file.Name} was already kept.");
             });

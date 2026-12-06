@@ -47,7 +47,7 @@ public sealed partial class DeskWindow
         };
         AutomationProperties.SetName(bar, $"The model in use needs about {Bytes(currentNeed)}; the Balanced pick about {Bytes(Advisor.Estimate(balanced))}, of {Bytes(usable)}.");
         var legend = Flow(16,
-            Row(6, Dot(Hex(0x8A7A68)), Text(inUse != null ? $"In use now: {LocalModel.Clean(inUse.Path)} · {Bytes(currentNeed)}" : "No model in use", 12, Muted)),
+            Row(6, Dot(Hex(0x8A7A68)), Text(inUse != null ? $"In use now: {Models.Name(inUse.Path)} · {Bytes(currentNeed)}" : "No model in use", 12, Muted)),
             Row(6, Dot(Yarn), Text($"Balanced pick · about {Bytes(Advisor.Estimate(balanced))}", 12, Muted)));
         var thisPc = Card(Split(
             Column(4, Label("This PC"), Text(gpu ? pc.GpuNames : "No graphics card the runtime can use", 16),
@@ -63,9 +63,9 @@ public sealed partial class DeskWindow
             var share = (int)(100 * Share(currentNeed));
             var larger = Advisor.Estimate(balanced) > currentNeed * 1.6;
             var sentence = caution.Length > 0
-                ? $"You are using {LocalModel.Clean(inUse.Path)}. It {caution}"
+                ? $"You are using {Models.Name(inUse.Path)}. It {caution}"
                 : larger && share < 45
-                    ? $"You are using {LocalModel.Clean(inUse.Path)}, which takes about {share}% of this PC. {balanced.Name} also fits; larger models usually catch more in long documents. Compare them on the test story before switching."
+                    ? $"You are using {Models.Name(inUse.Path)}, which takes about {share}% of this PC. {balanced.Name} also fits; larger models usually catch more in long documents. Compare them on the test story before switching."
                     : "";
             if (sentence.Length > 0)
                 parts.Add(new Border
@@ -169,18 +169,36 @@ public sealed partial class DeskWindow
         if (Setting(TrialSettingFor(family)) is { } result)
             col.Children.Add(Text($"Test story: {result.Found} of {result.Total} facts, {result.Invented} invented", 12.5, result.Invented == 0 ? Green : Amber));
 
+        // The speech model this pick works with (ui.md 11.8): one already found wins.
+        var heard = Speech.Rank(Models.SpeechModels()).FirstOrDefault();
+        var pair = AudioRuntimes.Current == null || desk.Setting("speech") is "off" or "model" ? null
+            : heard == null ? Speech.Pair(tier.Key, gpu ? Machine.Current.GpuMemory : 0) : null;
+        if (heard != null && AudioRuntimes.Current != null && desk.Setting("speech") is not ("off" or "model"))
+        {
+            var where = library?.FirstOrDefault(m => m.Path.Equals(heard, StringComparison.OrdinalIgnoreCase))?.Origin ?? "";
+            col.Children.Add(PairLine("\u2713", Green, Speech.Name(heard), where.Length > 0 ? "found in " + (where == "Downloaded" ? "Red String" : where) : "on this PC"));
+        }
+        else if (pair != null)
+            col.Children.Add(PairLine("+", Amber, pair.Name, Bytes(pair.Bytes) + (pair == Speech.Qwen3Asr ? " · " + pair.Languages : "")));
+
         // Installed already? Then use it; otherwise download it.
-        var installed = library?.FirstOrDefault(m => !m.IsEmbedding && Matches(m.Path, family));
+        var installed = library?.FirstOrDefault(m => !m.IsEmbedding && !m.IsSpeech && Matches(m.Path, family));
         Button action;
         if (installed != null)
             action = desk.Setting("model").Equals(installed.Path, StringComparison.OrdinalIgnoreCase)
-                ? Act("In use", () => { })
-                : Act("Use it", () => UseModel(installed.Path), recommended, "");
+                ? pair != null
+                    ? Act($"Download {pair.Name} · {Bytes(pair.Bytes)}", () => _ = Fetch(Speech.Repo, pair.Weight, null, true), false, "\uE896")
+                    : Act("In use", () => { })
+                : heard != null && AudioRuntimes.Current != null
+                    ? Act("Use both", () => { UseModel(installed.Path); if (desk.Setting("speech").Length == 0) desk.Set("speech", heard); }, recommended, "\uE73E")
+                    : Act("Use it", () => UseModel(installed.Path), recommended, "\uE73E");
+        else if (weight != null && pair != null)
+            action = Act($"Download both · {Bytes(weight.Bytes + pair.Bytes)}", () => _ = FetchBoth(repo, weight, pair, recommended), recommended, "\uE896");
         else if (weight != null)
-            action = Act(recommended ? "Download and use" : "Download", () => _ = Fetch(repo, weight, null, useNow: recommended), recommended, "");
+            action = Act(recommended ? "Download and use" : "Download", () => _ = Fetch(repo, weight, null, useNow: recommended), recommended, "\uE896");
         else
             action = Act("Find it on Discover", () => { hubQuery = family.Search; hubHits = null; hubError = ""; modelTab = 2; Draw(); });
-        action.IsEnabled = !(installed != null && desk.Setting("model").Equals(installed.Path, StringComparison.OrdinalIgnoreCase)) && fit != Fit.TooLarge;
+        action.IsEnabled = !(installed != null && desk.Setting("model").Equals(installed.Path, StringComparison.OrdinalIgnoreCase) && pair == null) && fit != Fit.TooLarge;
         action.HorizontalAlignment = HorizontalAlignment.Stretch;
         col.Children.Add(new Border { Height = 2 });
         col.Children.Add(action);
@@ -188,6 +206,29 @@ public sealed partial class DeskWindow
         card.BorderBrush = recommended ? Hex(0x7A2A24) : Edge;
         card.VerticalAlignment = VerticalAlignment.Stretch;
         return card;
+    }
+
+    static UIElement PairLine(string mark, Microsoft.UI.Xaml.Media.Brush tone, string name, string detail)
+    {
+        var text = new TextBlock { FontSize = 12.5, Foreground = Soft, TextWrapping = TextWrapping.Wrap };
+        text.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = "Hears recordings with " });
+        text.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = name, Foreground = Ink, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        text.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = " · " + detail });
+        var row = Row(8, Text(mark, 13, tone), text);
+        return new Border { BorderBrush = Edge, BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(0, 9, 0, 0), Child = row };
+    }
+
+    /// <summary>The chat model first, then its speech model, which waits in the queue until then.</summary>
+    async Task FetchBoth(string repo, Weight weight, SpeechPick pick, bool useNow)
+    {
+        var waiting = new Transfer(Speech.Repo, pick.Weight) { Running = false, Note = "Next, after the investigation model" };
+        transfers.Add(waiting);
+        live?.Invoke();
+        await Fetch(repo, weight, null, useNow);
+        transfers.Remove(waiting);
+        live?.Invoke();
+        if (library?.Any(m => Path.GetFileName(m.Path).Equals(Path.GetFileName(weight.Parts[0].Name), StringComparison.OrdinalIgnoreCase)) == true)
+            await Fetch(Speech.Repo, pick.Weight, null, desk.Setting("speech").Length == 0);
     }
 
     static bool Matches(string path, Advisor.Family f)
@@ -225,7 +266,7 @@ public sealed partial class DeskWindow
         var info = Gguf.Read(path);
         if (info is { IsEmbedding: true })
             throw new InvalidOperationException("That is a search model; it does not read stories.");
-        Report($"Loading {LocalModel.Clean(path)} for the test story");
+        Report($"Loading {Models.Name(path)} for the test story");
         var projector = models.Projector;
         try
         {
@@ -234,7 +275,7 @@ public sealed partial class DeskWindow
             Report("Reading the test story");
             var result = await Trial.Run(models, path, ct);
             desk.Set(Trial.SettingFor(path), result.Save());
-            Report($"{LocalModel.Clean(path)}: {result.Found} of {result.Total} facts, {result.Invented} invented, {result.ExactPercent}% exact quotes, {result.Seconds:0} s.");
+            Report($"{Models.Name(path)}: {result.Found} of {result.Total} facts, {result.Invented} invented, {result.ExactPercent}% exact quotes, {result.Seconds:0} s.");
         }
         finally
         {
@@ -277,7 +318,7 @@ public sealed partial class DeskWindow
             Grid.SetColumnSpan(line, 6);
             table.Children.Add(line);
             bool using_ = m.Path.Equals(current, StringComparison.OrdinalIgnoreCase);
-            Cell(Text(LocalModel.Clean(m.Path) + (using_ ? " (in use)" : ""), 13.5).Clamp(2), 0);
+            Cell(Text(Models.Name(m.Path) + (using_ ? " (in use)" : ""), 13.5).Clamp(2), 0);
             if (r == null)
             {
                 Cell(Text("not tested", 13, Muted), 1);
@@ -305,7 +346,7 @@ public sealed partial class DeskWindow
     {
         var path = desk.Setting("embedding");
         bool installed = path.Length > 0 && File.Exists(path);
-        var name = installed ? LocalModel.Clean(path) : "bge-small-en v1.5";
+        var name = installed ? Models.Name(path) : "bge-small-en v1.5";
         var (_, passages, embedded, _, _) = desk.Holdings();
         return Card(Column(10,
             Label("Search by meaning"),

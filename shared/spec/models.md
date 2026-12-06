@@ -5,6 +5,8 @@ Parity specification. Source of truth: the Windows app in `windows/`:
 | Area | Windows files |
 |---|---|
 | Runtime packages | `windows/Newsroom/Runtimes.cs` |
+| Speech runtime (audio.cpp), speech picks | `windows/Newsroom/Speech.cs` |
+| Model stores, drive sweep, found-models cache | `windows/Newsroom/Stores.cs`, `windows/Newsroom/Finder.cs` |
 | Engine, Hugging Face, downloads, inference | `windows/Newsroom/Models.cs` |
 | GGUF header, `LocalModel` | `windows/Newsroom/Gguf.cs` |
 | Backend detection (CUDA / Vulkan) | `windows/Newsroom/Machine.cs` |
@@ -224,6 +226,64 @@ All requests go to `http://127.0.0.1:{port}` and use the model name `"newsroom"`
 - **Linux:** in the child, `prctl(PR_SET_PDEATHSIG, SIGKILL)` before exec (also put it in its own process group and kill the group on Stop).
 - **macOS:** no pdeathsig. Watch the parent from a small helper or the child (`kqueue` `EVFILT_PROC`/`NOTE_EXIT` on the app pid), or use a pipe that closes on exit. Kill the process group on Stop. The required behaviour: no llama-server survives the app.
 
+### 1.11 audio.cpp, the speech runtime (`windows/Newsroom/Speech.cs`)
+
+Recordings are written out by a speech model run on [audio.cpp](https://github.com/0xShug0/audio.cpp),
+started beside llama-server and set up the same way: a pinned build, downloaded to `{root}/runtime/`
+on first use, run as a child process on a loopback port, and killed with the app (1.10).
+
+**Pinned build** `v0.9.7` (`AudioRuntimes.Version`). Download URL
+`https://github.com/0xShug0/audio.cpp/releases/download/v0.9.7/{asset}`. `AudioRuntimes.Pick(os, arch,
+llamaBackend)`, where os is `windows`, `linux` or `macos`, arch `x64` or `arm64`, and llamaBackend the
+llama.cpp backend in use (`cpu` when `GpuProblem` is set). A `cuda` or `vulkan` backend takes the
+Vulkan build: audio.cpp's CUDA builds are 0.5 to 1 GB, and Linux has none. Every port keeps the whole
+table, because check 58e reads all of it.
+
+| os, arch | backend | Asset | Bytes | sha256 | Kind | `--backend` |
+|---|---|---|---|---|---|---|
+| windows x64 | cpu | `audio-v0.9.7-bin-windows-x64-cpu-portable.zip` | 38205663 | `d6eb194ad9e009d962ac0274825bb042e12d9db82976ca992d6c27cbc6bd078f` | cpu | cpu |
+| windows x64 | cuda, vulkan | `audio-v0.9.7-bin-windows-x64-vulkan-portable.zip` | 55515226 | `8adbafdc9156f6ed5b5e2d15c9e4ece773f5b21a532ff3e28f106b5e5222ae36` | vulkan | vulkan |
+| linux x64 | cpu | `audio-v0.9.7-bin-ubuntu-x64-cpu-portable.tar.gz` | 73750946 | `32b0e038296de3ebc4aff83d8b24d8cea4f620c9a7420cfacf1914895d7027f5` | cpu | cpu |
+| linux x64 | cuda, vulkan | `audio-v0.9.7-bin-ubuntu-x64-vulkan-portable.tar.gz` | 87567326 | `31b238ae41289fd72829fd0bf83c0813eef9e4ba99dcb407baf64161875eb91a` | vulkan | vulkan |
+| macos arm64 | any | `audio-v0.9.7-bin-macos-arm64-metal.tar.gz` | 42090031 | `10a56675e169c68a3c61fbf87d9243e3cb549352e74babc919cdf93ab86f215f` | metal | metal |
+| macos x64 | any | `audio-v0.9.7-bin-macos-x64-metal.tar.gz` | 44567786 | `0f9a802e43ac100f62704e50858c2d1373b4e7d4803c0f1f7cbdc3485ae3779c` | metal | cpu |
+| windows arm64, linux arm64 | any | none: `Pick` returns null | | | | |
+
+There is no audio.cpp build for Windows or Linux on Arm. There, recordings keep the route through the
+investigation model's audio projector (data.md 14.5), and the Recordings menu offers only that route
+and Off (ui.md 11.3).
+
+**Install** (`Hearing.Runtime`): `exe = {root}/runtime/audio-v0.9.7-{kind}/audiocpp_server[.exe]`. If it
+exists, use it. Otherwise download the asset to `{root}/runtime/downloads/{asset}` with the resumable
+download (2.5), reporting `Downloading audio.cpp · {pct}% of {MB:N0} MB`; then report `Unpacking
+audio.cpp`, unpack (zip, or gzip tar) into `{folder}-{guid}`, take the folder that holds
+`audiocpp_server[.exe]` (the archive root on Windows), move it to the final folder, and delete the
+staging folder and the archive. An archive that fails to unpack is deleted.
+
+**Launch** (`Hearing.Ready(model)`), one speech model at a time:
+1. If the server is running with this model, return. Otherwise stop it.
+2. No build → `audio.cpp has no build for {Windows|macOS|Linux} {arch}.` The header (3) must say
+   `IsSpeech`, else `This file is not a speech model audio.cpp can run.`
+3. State `Loading`. Free loopback port as in 1.6. Arguments, in this order
+   (`AudioRuntimes.Args(build, port, model, family)`):
+   `--host 127.0.0.1 --port {port} --backend {backend} --no-ui --model {path} --family {family}
+   --model-id speech --task asr --mode offline --max-loaded-models 1`.
+   Working directory = the runtime folder. stdout and stderr go to the speech console (400 lines,
+   cleared at each launch), apart from the llama.cpp console.
+4. Report `Loading {speech model name}`. Poll `GET /health` every 300 ms for at most 5 minutes; a 2xx
+   reply means `Ready`. Timeout → `The speech model did not load within five minutes.`; exit →
+   `audio.cpp exited ({code}). {last console line containing "error" (ci), else "Check the speech model
+   and available memory."}`. Any failure stops the server and returns to `Idle`.
+
+The server has no key: it listens on 127.0.0.1 only and lives only while a recording is read.
+
+**Transcribe(wav)**: `POST /v1/audio/transcriptions`, multipart form with `model` = `speech` and `file`
+= the WAV bytes (file name `piece.wav`, type `audio/wav`). A non-2xx reply throws `Transcription
+failed: {body}`. Otherwise the JSON `text`, trimmed (`""` when missing).
+
+**Stop**: as 1.8 (kill the process tree, wait up to 5 s, state `Idle`). The reader stops the server
+as soon as a recording has been written out (data.md 14.5), so its memory comes back at once.
+
 ---
 
 ## 2. Hugging Face
@@ -283,28 +343,245 @@ Cancellation leaves the `.part` file for the next attempt. UI: `Paused. Resume p
 
 UI transfer note: `{Bytes(done)} of {Bytes(total)}`, plus `  ·  {Bytes(speed)}/s  ·  {eta} left` when speed > 0. Speed is an exponential moving average, recomputed when more than 800 ms has passed: `speed = speed == 0 ? rate : speed*.6 + rate*.4`. The first nonzero `done` (bytes resumed from disk) is the baseline and does not count as speed. ETA format: `{h}h {m}m` if 1 hour or more, `{m}m {s}s` if 1 minute or more, else `{s}s`. Finished: toast `Download verified`.
 
-### 2.6 Folders scanned for local weights (`Models.Scan(imports)`)
+### 2.6 Finding models already on this computer (`Stores.cs`, `Finder.cs`)
 
-Sources, concatenated in this order, then filtered to existing files and de-duplicated with a **case-insensitive** path comparison:
-1. **Library:** `{root}/models`, recursive, `*.gguf`.
-2. **Hugging Face cache:** `HF_HUB_CACHE` if set, else `{HF_HOME}/hub`, where `HF_HOME` = env `HF_HOME` or `{user home}/.cache/huggingface`. Recursive `*.gguf`. On Linux and macOS, cache snapshot files are symlinks into `blobs/`: follow them.
-3. **Imports:** setting `imports` (newline-separated paths) plus the settings `model` and `embedding` (non-empty ones).
+Models are used where they are. Nothing here writes to, copies or moves a model file or anything in
+another app's folder; the only file written is `{root}/models-found.json`.
 
-Library and cache are filtered by `IsEntry`: not a projector, not a helper, and either not a split shard or shard `00001`. The shard test is `-(\d{5})-of-\d{5}\.gguf$` (ci) on the full path. The recursive walk skips inaccessible folders and files with the System attribute. Name matching on `*.gguf` is case-insensitive (Windows).
+#### 2.6.1 Places
 
-For each candidate:
-- `Shards(path)`: if the path matches `^(.*)-00001-of-(\d{5})\.gguf$` (ci), list `{prefix}-{i:00000}-of-{N}.gguf` for i = 1..N; otherwise just the path. If any shard is missing, skip the candidate.
-- `Managed` = the full path starts with `{full path of root/models}{separator}` (ci).
-- `Publisher`: if the path matches `models--([^\\/]+?)--([^\\/]+)`, it is group 1; else "". For managed files it is overridden by the first path segment relative to the library, split on `_`, element 0 (e.g. `bartowski_Qwen3-8B-GGUF` → `bartowski`).
-- `Origin`: `Downloaded` (managed), `Hugging Face cache` (hub regex matched), else `Imported`.
-- `Title` = `LocalModel.Clean(path)` = the file name without extension, with a trailing `-\d{5}-of-\d{5}` removed.
-- `Quant` = `Gguf.Quant(Title)`.
-- `Bytes` = sum of the shard lengths, following symlinks to their final target.
-- `Info` = `Gguf.Read(path)` (first shard).
-- `Projectors` = `ProjectorsFor(path)`: files `*.gguf` in the same directory (not recursive) whose name contains `mmproj` (ci), sorted (Windows uses the default culture string order; use a case-insensitive ordinal sort, which agrees for normal ASCII names).
-- IO and permission errors skip the file.
+A place is `Place(Kind, Path, Auto, Why)`. Kinds, in display and reading order: `Ollama`, `LMStudio`,
+`HuggingFace`, `Unsloth`, `Library` (Red String's downloads, `{root}/models`), `Folder` (added by
+hand), `Imported` (single files the editor chose). Names: `Ollama`, `LM Studio`, `Hugging Face`,
+`Unsloth`, `Red String`, the path (Folder), `Files you chose`. Origins (the row's second line,
+ui.md 11.9): `Ollama`, `LM Studio`, `Hugging Face cache`, `Unsloth`, `Downloaded`, `Added folder`,
+`Imported`.
 
-`LocalModel.IsEmbedding` = `Info?.IsEmbedding == true`.
+`Env(name)` = the variable trimmed of spaces and of `"` / `'`; empty counts as unset.
+
+**`Known(env, home)`** lists, in this order, then keeps those whose folder exists (an Ollama place must
+also pass `IsOllama`), dropping repeats (2.6.6):
+1. Ollama: `Env(OLLAMA_MODELS)` (why `OLLAMA_MODELS`); `{home}/.ollama/models` (`default`). Linux
+   only, then: `/usr/share/ollama/.ollama/models`, `/var/lib/ollama/.ollama/models`,
+   `/var/lib/ollama/models`, `/var/lib/ollama` (`system`).
+2. LM Studio: for each LM Studio home (below), its downloads folder from settings (`LM Studio
+   settings`), else `{lmhome}/models` (`default`).
+3. Hugging Face: `Env(HF_HUB_CACHE)`, `Env(HUGGINGFACE_HUB_CACHE)`, `Env(HF_HOME)/hub`,
+   `Env(XDG_CACHE_HOME)/huggingface/hub`, `{home}/.cache/huggingface/hub` (`default`), then
+   `Env(LLAMA_CACHE)` (llama.cpp's `-hf` downloads use the hub layout). Why = the variable name.
+4. Unsloth Studio: studio = `Env(UNSLOTH_STUDIO_HOME)` ?? `Env(STUDIO_HOME)` ?? `Env(UNSLOTH_HOME)/studio`
+   ?? `{home}/.unsloth/studio`; places `{studio}/exports`, `{studio}/outputs`,
+   `{studio}/cache/huggingface/hub` (why `Unsloth Studio`).
+
+LM Studio homes, in order, those that exist, without repeats: the first line of
+`{home}/.lmstudio-home-pointer` (trimmed, BOM removed, when non-empty); `{home}/.cache/lm-studio`;
+`{home}/.lmstudio`. Its downloads folder: `{lmhome}/settings.json` (BOM allowed) key
+`downloadsFolder`, a non-empty string, trimmed; unreadable or invalid JSON counts as none.
+
+`IsOllama(dir)` = `{dir}/blobs` exists and `{dir}/manifests` or `{dir}/manifests-v2` exists.
+`IsHub(dir)` = `dir` has a subfolder named `models--*`.
+
+#### 2.6.2 Reading a place (`Stores.Read(place, dirs, budget)`)
+
+Returns `StoreFile(Path, Title, Publisher, Projectors, Kind)` items. Every folder read is recorded in
+`dirs` with its last-write time in Unix milliseconds (0 when unreadable), so a later look can tell
+whether the place changed. A missing folder gives nothing.
+
+| Kind | How |
+|---|---|
+| Ollama | manifests (2.6.3) |
+| HuggingFace | hub (below) |
+| Unsloth, when `IsHub` | hub, every model kind Unsloth |
+| LMStudio, Library | files, depth 6, publisher = the first folder below the place (Library: that folder's name up to the first `_`) |
+| Unsloth, otherwise | files, depth 6, no publisher |
+| Folder | files, depth 6 (`FolderDepth`), no publisher |
+
+**Files**: every `*.gguf` (ci) at most `depth` folders below the place (the place itself is depth 0),
+skipping folders named `.unsloth_gguf_convert_*` and files with the System attribute; filtered by
+`IsEntry` (2.6 of the old scan: not a projector or helper, not a later shard); sorted by full path,
+ordinal ignoring case. Title = `LocalModel.Clean(path)`; Projectors = `ProjectorsFor(path)` (2.6.7).
+A budget, when given, stops the walk at its limit; the place is then `slow`.
+
+**Hub**: record the hub folder; for each subfolder matching `^models--([^\\/]+?)--(.+)$`, sorted
+(ordinal, ignoring case), record it, and walk `{repo}/snapshots` to depth 5 for `IsEntry` files, each
+sorted by path. Publisher = group 1 (the org). Kind = Unsloth when the org is `unsloth` (ci) or the
+place is an Unsloth place, else HuggingFace. On Linux and macOS snapshot files are links into
+`blobs/`: sizes and stamps follow the link.
+
+#### 2.6.3 Ollama
+
+`models` is the place path. For each tree `manifests-v2`, then `manifests`, if it exists, record it,
+and walk `{tree}/{host}/{namespace}/{model}/{tag}` (folders at each level sorted ordinal ignoring
+case, recording each folder; tag files sorted the same). The host folder name is URL-unescaped
+(`%3A` → `:`). Name = (`""` when the host is `registry.ollama.ai` or `ollama.com`, else `{host}/`) +
+(`""` when the namespace is `library`, else `{namespace}/`) + `{model}:{tag}`. Publisher = the
+namespace, or `""` for `library`.
+
+`Manifest(models, file)` gives the weight blob and projectors, or nothing:
+1. Parse the file as a JSON object; unreadable → nothing.
+2. If `mediaType` is `application/vnd.ollama.manifest.list.v2+json`: take the first entry of
+   `manifests` whose `format` is `gguf` or whose `runner` is `llamacpp` or `ggml`. Use it directly
+   when it has `layers`, else parse the blob its `digest` names. None → nothing.
+3. `format` = `safetensors` → nothing. Any layer of type `application/vnd.ollama.image.tensor` →
+   nothing. The layers of type `application/vnd.ollama.image.model` must be exactly one (split
+   weights are skipped).
+4. If `config.digest` names a readable JSON blob: a non-empty `remote_host` or `remote_model` (a
+   cloud model) or `model_format` = `safetensors` → nothing.
+5. The weight's digest with `:` → `-` must match `^sha256-[0-9a-f]{64}$`; the blob is
+   `{models}/blobs/{digest}` and must start with the bytes `GGUF`.
+6. Projectors = the blobs of layers of type `application/vnd.ollama.image.projector` that exist.
+
+All named models are sorted by name (ordinal ignoring case); a name already listed, or a blob
+already listed, is skipped (the same weights tagged twice show once). The StoreFile's Path is the
+blob, Title the name.
+
+Ollama's desktop app can also keep a models folder in its own SQLite settings; that is not read. Such
+a folder is found by the drive sweep instead.
+
+#### 2.6.4 Drive sweep (`Stores.Sweep(root, depth = 4, budget)`)
+
+Roots, read in this order: Windows: each ready fixed drive (`DriveInfo`, `DriveType.Fixed`), then the
+user's home folder. macOS: home, then each folder in `/Volumes` that is not a link to `/`. Linux:
+home, then the mount points under `/media/{user}`, `/run/media/{user}` and `/mnt`. Roots the editor
+added as whole drives (ui.md 11.9.2) are swept too.
+
+Visit(dir, level), starting at (root, 0), stopping when the budget runs out (sweep `Complete` false):
+1. Count the folder; report the count every 200 folders.
+2. `IsOllama(dir)` → place Ollama; `IsHub(dir)` → place HuggingFace; folder named `.unsloth` →
+   places Unsloth for `studio/exports` and `studio/outputs` that exist; folder named `.lmstudio`,
+   `lm-studio`, `lmstudio` or `LM Studio` with a `models` subfolder → place LMStudio (its settings'
+   downloads folder, else `models`). Why = `found in {root}`. Do not go further in.
+3. Else, if `level > 0` and the folder holds `IsEntry` `*.gguf` files: a suggestion
+   `Suggestion(dir, files, bytes)`. Do not go further in.
+4. Else, if `level < depth`, visit each subfolder (sorted ordinal ignoring case) that is not a link /
+   reparse point and not a System folder, whose name is not in Skipped (ci) and that does not start
+   with `.` unless it is in HiddenAllowed.
+
+Skipped: `Windows`, `Program Files`, `Program Files (x86)`, `ProgramData`, `$Recycle.Bin`,
+`$WinREAgent`, `System Volume Information`, `Recovery`, `PerfLogs`, `AppData`, `node_modules`,
+`__pycache__`, `site-packages`, `venv`, `Library`, `System`, `Applications`, `private`, `proc`,
+`sys`, `dev`, `run`, `snap`, `boot`, `etc`, `usr`, `bin`, `sbin`, `lib`, `lib32`, `lib64`, `var`,
+`tmp`, `lost+found`. HiddenAllowed: `.ollama`, `.lmstudio`, `.cache`, `.unsloth`, `huggingface`,
+`hub`, `lm-studio`.
+
+A sweep has a 15-second budget (`SlowAfter`) unless the editor chose **Keep looking**. A complete
+sweep is reused for 24 hours (`SweepAgain`); **Look again** sweeps everything again.
+
+#### 2.6.5 The plan (`Stores.Plan(library, known, swept, added, hidden)`)
+
+Automatic places = known then swept places, without those whose path is in `hidden`. In order: the
+automatic places of each kind Ollama, LMStudio, HuggingFace, Unsloth; then `Place(Library,
+{root}/models, true, "Red String downloads")`; then each added folder (trimmed, non-empty) as
+`Place(Folder, path, false, "added")`. Repeats are dropped (2.6.6).
+
+Suggestions shown are the sweeps' suggestions whose path is not inside a planned place, not in
+`places-dismissed`, and not already added.
+
+#### 2.6.6 Paths
+
+Paths are compared after `GetFullPath` and dropping a trailing separator; case-insensitive on Windows
+and macOS, exact on Linux (the Windows code compares ignoring case). A path listed twice keeps its
+first entry.
+
+#### 2.6.7 Looking (`ModelFinder.Look(plan, imports, patient)`)
+
+For each planned place in order, reporting `LookProgress(Current, Done, Total, Folders)`:
+1. Folder missing → report `missing` (a place on a drive that is not connected keeps its last
+   results hidden, not forgotten).
+2. Read again only when there is no entry for it, its kind changed, its last read was not `ok`, or it
+   changed: any recorded folder's stamp differs, or any listed file is gone or differs in size or
+   last-write time from its remembered header. Otherwise use the remembered files. Added folders (not
+   in `patient`) read with a 15-second budget; running out leaves the place `slow`.
+3. For each file not yet seen in an earlier place: read its header (2.6.8), skip files whose header
+   is `IsAudio` but not `IsSpeech` (audio.cpp's voice and sound models), skip split weights with a
+   missing shard, and add `LocalModel(Path, Title, Publisher, Origin, Quant = Gguf.Quant(Title),
+   Bytes, Managed = Library place, Info, Projectors, Place = place path)`. Origin comes from the
+   file's own kind (an `unsloth` repo in a Hugging Face cache shows as Unsloth). Bytes = the file
+   size (the sum of the shards when split), following links.
+4. `PlaceReport(place, state, models, new, bytes, reread)`; `new` counts files not listed in any
+   place before this look (none on the very first look).
+
+Then the imports (setting `imports` plus the `model` and `embedding` paths, non-empty, without
+repeats) that exist and were not seen, as place `Imported`. Places no longer planned and headers of
+files no longer listed are forgotten; the result is written to `models-found.json` and remembered
+(2.6.9).
+
+`Remembered(plan)` gives at once, from the file alone, the models of the planned places whose files
+still exist, so the Library shows before a look finishes.
+
+#### 2.6.8 Headers and `models-found.json`
+
+Headers are kept by path with the file's size and last-write time (Unix ms); a header is read again
+(3) only when either differs. The file, written to `{path}.tmp` then moved over (compact JSON):
+
+```json
+{"version":1,
+ "places":[{"place":{"kind":"Ollama","path":"…","auto":true,"why":"default"},"state":"ok","checked":"<UTC ISO O>",
+   "dirs":{"<folder>":<unix ms>},
+   "files":[{"path":"…","title":"…","publisher":"…","projectors":["…"],"kind":"Ollama"}]}],
+ "headers":{"<path>":{"size":<n>,"stamp":<unix ms>,"gguf":{"architecture":"…","name":"…","sizeLabel":"…","contextLength":0,"layers":0,"embedding":0,"heads":0,"kvHeads":0,"hasPooling":false,"hasChatTemplate":false,"family":""}|null}},
+ "sweeps":[{"root":"…","checked":"<UTC ISO O>","complete":true,"folders":<n>,"places":[<place>],"suggestions":[{"path":"…","files":<n>,"bytes":<n>}]}]}
+```
+
+A missing, unreadable or other-version file means nothing is known yet.
+
+#### 2.6.9 Names and projectors from the last look
+
+`Models.Remember(models)` keeps the last look's models by path. `Models.Name(path)` = its Title
+(Ollama's `qwen3:14b`), else `LocalModel.Clean(path)`; every place that shows a model's name uses it.
+`ProjectorsFor(path)` = the remembered projectors when there are any (Ollama's projector layers),
+else the `*.gguf` files in the same folder whose name contains `mmproj` (ci), sorted ordinal ignoring
+case. `Models.SpeechModels()` = remembered models with `IsSpeech` whose file exists.
+
+`Shards(path)`: if the path matches `^(.*)-00001-of-(\d{5})\.gguf$` (ci), list
+`{prefix}-{i:00000}-of-{N}.gguf` for i = 1..N; otherwise just the path. `IsEntry(path)` = not a
+projector, not a helper, and either not a shard or shard `00001` (`-(\d{5})-of-\d{5}\.gguf$`, ci).
+`LocalModel.Clean(path)` = the file name without extension, with a trailing `-\d{5}-of-\d{5}` removed.
+
+### 2.7 Speech models (`Speech.cs`)
+
+A speech model is a GGUF whose header (3) has `general.architecture` = `audiocpp` and whose
+`audiocpp.model_spec.family` is one of these 41 speech-to-text families (`Speech.Families`):
+`audio8_asr`, `audio_flamingo`, `canary_asr`, `citrinet_asr`, `cohere_asr`, `confucius4_r2t2`,
+`crisperwhisper`, `edda_asr`, `firered_audio`, `fluid_speech`, `fun_asr_nano`, `gigaam_asr`,
+`granite5asr`, `granite_speech5`, `haas_asr`, `higgs_audio_stt`, `hviske_asr`, `hviske_asr_v6`,
+`index_echo`, `kroko_asr`, `lfm2_audio`, `lfm3_audio`, `ming3_audio`, `moonshine_asr`,
+`moss_transcribe_diarize`, `nemo_conformer_ctc`, `nemotron_asr`, `nemotron_transcribe`,
+`niagara_asr`, `owsm`, `owsm_ctc`, `parakeet_tdt`, `phonon2_asr`, `qwen3_asr`, `sense_asr`,
+`underdog_bark3`, `vibeasr`, `vibevoice_asr`, `vibevoice_asr_streaming`, `voxtral_realtime`,
+`whistle_asr`. Other `audiocpp` files (voices, sound) are left out of the Library.
+
+**Picks**, in this order, from `audio-cpp/audio.cpp-gguf` at revision
+`680397a54fcb7164b8bbcbb6c124b15f225f0806`, installed like any weight (2.4):
+
+| Name | File in the repo | Bytes | sha256 | Family | Languages | Licence |
+|---|---|---|---|---|---|---|
+| `Parakeet TDT 0.6B v3` | `Parakeet-TDT-0.6B-v3-GGUF/parakeet-tdt-0.6b-v3-q8_0.gguf` | 915735472 | `50d4acd0c99b71cd16a8521c3ffc14aa95fc7363b85df8e7cb5dae0c6c5c1b06` | `parakeet_tdt` | `25 European languages` | CC-BY-4.0 |
+| `Qwen3-ASR 1.7B` | `Qwen3-ASR-1.7B-GGUF/qwen3-asr-1.7b-q8_0.gguf` | 2473017600 | `3bc2462eca3a3a8f56abcd860d0943ffdc0546547dde55a9d08589607d6f3936` | `qwen3_asr` | `52 languages` | Apache-2.0 |
+| `Moonshine Tiny` | `Moonshine-Streaming-GGUF/moonshine-streaming-tiny-q8_0.gguf` | 60409088 | `0f795f14924dbfe40d2ee0e220382c9b23cd9e89064c6ffb97e236d81f1d7020` | `moonshine_asr` | `English` | MIT |
+
+`PickFor(path)` = the pick whose file name equals the path's file name (ci). `Speech.Name(path)` = the
+pick's name, else `Models.Name(path)`.
+
+`Rank(paths)`: picks first in pick order, then the rest; ties by file name, then path (ordinal,
+ignoring case for the file name).
+
+**`Choose(setting, speechModels, runtimeAvailable, hearing)` → (Route, Path)**, where setting is the
+`speech` setting, runtimeAvailable = `AudioRuntimes.Pick` is not null for this machine (it downloads
+on first use), and hearing = the investigation model exists and has an active projector:
+
+| setting | Result |
+|---|---|
+| `off` | (`none`, "") |
+| `model` | (`model`, "") if hearing, else (`none`, "") |
+| `""` (Automatic) | (`audio.cpp`, `Rank(speechModels)[0]`) if runtimeAvailable and any speech model; else as `model` |
+| a path | (`audio.cpp`, path) if runtimeAvailable; else as `model` |
+
+**`Pair(tier, gpuMemory)`**: Qwen3-ASR 1.7B for tier `best` when gpuMemory ≥ 12 GiB (`RoomyGpu`), else
+Parakeet TDT 0.6B v3. A speech model already found wins over the pair (ui.md 11.8).
+
+`Memory(fileBytes)` = fileBytes + fileBytes / 4 (integer division): what the speech model takes while
+transcribing, shown in the memory meter (ui.md 11.2).
 
 ---
 
@@ -339,10 +616,12 @@ Result (`arch = text["general.architecture"] ?? ""`, `N(k) = number["{arch}.{k}"
 | KvHeads | `{arch}.attention.head_count_kv` |
 | HasPooling | the key `{arch}.pooling_type` exists as a number |
 | HasChatTemplate | the key `tokenizer.chat_template` exists as a string |
+| Family | `audiocpp.model_spec.family` (string, `""` when missing) |
 
 Only scalar values are read. If head_count is stored as an array (per-layer), it is 0.
 
 - `IsEmbedding = HasPooling || Architecture contains "bert" (ci)`.
+- `IsAudio = Architecture == "audiocpp"`; `IsSpeech = IsAudio && Family in Speech.Families` (2.7).
 - `KvBytes(context)`: 0 if Layers, Embedding or Heads ≤ 0; else `kv = KvHeads > 0 ? KvHeads : Heads`; result `2 * 2 * Layers * context * (Embedding / Heads) * kv`, all 64-bit integer math (integer division).
 
 ### 3.3 Quant from a file name (`Gguf.Quant`)
@@ -635,6 +914,11 @@ The JSON schema sent with it is in the fixture (`request.schemaText`, compact, i
 | `model` | path of the investigation (chat) model |
 | `embedding` | path of the embedding model ("" = off/default) |
 | `imports` | newline-separated imported GGUF paths |
+| `places` | newline-separated folders the editor added to look in (2.6.5) |
+| `places-hidden` | newline-separated automatic place paths the editor hid |
+| `places-dismissed` | newline-separated suggested folders the editor answered **Not now** |
+| `places-drives` | newline-separated whole drives the editor added to sweep (2.6.4) |
+| `speech` | how recordings are read (2.7 Choose): `""` Automatic, `model`, `off`, or a speech model path |
 | `context` | context size integer (default 8192) |
 | `gpu-layers` | integer or "" (null = automatic) |
 | `projector:{model path}` | `auto` (default; first `mmproj` sibling), `""` (off), or a projector path |

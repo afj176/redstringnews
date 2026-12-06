@@ -157,6 +157,8 @@ the crash logger.
 | `media/` | Pictures and exhibits | Content-addressed files (see 1.3). |
 | `snapshots/` | Snapshots | `{articleId}-{yyyyMMddHHmmss}{ext}` copies of cited web pages (UTC time; see section 13). |
 | `models/` | Model downloads | `models/{owner}_{repo}/{revision-sha}/{file}.gguf`. During download: `{target}.{first 12 chars of lfs sha256}.part`. |
+| `models-found.json` | Model finder (models.md 2.6.8) | Places read, folder stamps, files found, GGUF headers and drive sweeps, so the Library shows at once and only what changed is read again. Written to `models-found.json.tmp`, then moved over. Not backed up. |
+| `runtime/audio-v0.9.7-{cpu\|vulkan\|metal}/` | audio.cpp speech runtime (models.md 1.11) | `audiocpp_server[.exe]` beside its libraries and `model_specs/`. Archives go to `runtime/downloads/{asset}` while downloading; `runtime/audio-v0.9.7-{kind}-{guid}` while unpacking. |
 | `runtime/` | llama.cpp runtime | `runtime/{build}-{backend}[-{toolkit}]/llama-server.exe` (Windows build `b12716`; folder e.g. `b12716-vulkan`, `b12716-cuda-12.4`; toolkit `13.5` gets no suffix). `runtime/downloads/{zip}` holds archives while downloading. A staging folder `runtime/{folder}-{guid}` exists while unpacking. macOS/Linux use their own build names (models spec), under the same `runtime/` folder. |
 | `records/` | Sanctions lookups | `sdn.csv`, `alt.csv` (OFAC exports cached; refreshed when older than 7 days). |
 | `before-restore-yyyyMMdd-HHmmss/` | Backup.ApplyPending | What was in the root before a restore (local time in the name). |
@@ -1562,21 +1564,30 @@ Windows implementation (`windows/RedString/Readers.cs`, **Windows-only APIs**):
   * `RecognizeAsync`, lines joined with `\n`.
 * **PdfPage:** `Windows.Data.Pdf`. Render the page at width
   `clamp(pageWidth × 2.8, 1200, OcrEngine.MaxImageDimension)` px, then recognise.
-* **Speech:**
-  1. Requires the `model` file (`Transcribing needs a model. Choose one on the Models page.`)
-     and a projector (`Transcribing needs a model that hears audio, with its projector. Choose one on the Models page; recordings can be brought in again afterwards.`).
+* **Speech** (`Speech(models, hearing, model, setting, path)`):
+  1. Route = `Speech.Choose(setting, Models.SpeechModels(), AudioRuntimes.Pick(…) != null,
+     hearing)` (models.md 2.7), where setting is the `speech` setting and hearing = the `model` file
+     exists and a projector is active. Route `none`:
+     * setting `off` → `Recordings are turned off. Choose a speech model under Recordings on the Models page.`;
+     * no `model` file → `Transcribing needs a model. Choose one on the Models page.`;
+     * else `Transcribing needs a model that hears audio, with its projector. Choose one on the Models page; recordings can be brought in again afterwards.`
+
+     Route `audio.cpp` with a path that does not exist → `The speech model for recordings is missing. Choose another under Recordings on the Models page.`
   2. Report `Converting the recording`. `MediaTranscoder` converts to WAV PCM 16 kHz, mono,
      16-bit at `{temp}/rsn-{guid:N}.wav`. If it cannot, throw
      `Windows cannot read the sound in this file ({reason}).`
-  3. Take the `data` chunk. Split it into 30-second pieces (30 × 32000 bytes). For each piece:
+  3. Route `audio.cpp`: `hearing.Ready(speech model)` (models.md 1.11). Route `model`:
+     `models.Ready(model)`.
+  4. Take the `data` chunk. Split it into 30-second pieces (30 × 32000 bytes). For each piece:
      * report `Transcribing {i} of {n}`;
      * skip the piece if its RMS is < 120. The RMS samples one 16-bit LE value every 64 bytes
        (every 32nd sample);
-     * otherwise send it as a standalone WAV (44-byte header, PCM 16 kHz mono 16-bit) to the
-       model's `Describe("audio/wav", bytes)`;
+     * otherwise make it a standalone WAV (44-byte header, PCM 16 kHz mono 16-bit) and send it to
+       `hearing.Transcribe(bytes)` (audio.cpp) or the model's `Describe("audio/wav", bytes)`;
      * append `[{mm}:{ss}] {text.Trim()}` + ⏎ (mm = total minutes 2-digit, ss = seconds
        2-digit, offset = i × 30 s).
-  4. Delete the temp WAV.
+  5. Delete the temp WAV. Route `audio.cpp`: stop the speech server, success or failure, so its
+     memory comes back at once.
 
 macOS and Linux supply the same three callbacks:
 

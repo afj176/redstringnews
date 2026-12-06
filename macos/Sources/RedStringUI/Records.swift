@@ -461,14 +461,18 @@ public struct LocalModel: Hashable, Sendable, Identifiable {
     public var path: String, title: String, publisher: String, origin: String, architecture: String
     public var sizeLabel: String, quant: String, bytes: Int64, maxContext: Int64, chatTemplate: Bool
     public var embedding: Bool, readable: Bool, projector: Bool, managed: Bool, kvBytesPerToken: Double
+    /// A speech model for audio.cpp (models.md 2.7), its audio.cpp family, and the path of the place it was found in
+    /// ("" for files chosen one by one).
+    public var speech: Bool, family: String, place: String
     public var id: String { path }
     public init(path: String, title: String, publisher: String, origin: String, architecture: String, sizeLabel: String,
                 quant: String, bytes: Int64, maxContext: Int64, chatTemplate: Bool, embedding: Bool, readable: Bool,
-                projector: Bool, managed: Bool, kvBytesPerToken: Double = 0) {
+                projector: Bool, managed: Bool, kvBytesPerToken: Double = 0, speech: Bool = false, family: String = "", place: String = "") {
         self.path = path; self.title = title; self.publisher = publisher; self.origin = origin
         self.architecture = architecture; self.sizeLabel = sizeLabel; self.quant = quant; self.bytes = bytes
         self.maxContext = maxContext; self.chatTemplate = chatTemplate; self.embedding = embedding
         self.readable = readable; self.projector = projector; self.managed = managed; self.kvBytesPerToken = kvBytesPerToken
+        self.speech = speech; self.family = family; self.place = place
     }
 }
 

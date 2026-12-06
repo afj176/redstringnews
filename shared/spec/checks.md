@@ -24,7 +24,7 @@ Contents
    every database connection and deletes that folder recursively.
 2. **Other temporary paths**, all in the system temp dir, all deleted when the check that made them
    ends (success or failure): `rsn-pack-<32 hex>.zip` (check 37), `rsn-domain-pack-<32 hex>/`
-   (the pack checks of 3c), `rsn-files-<32 hex>/`,
+   (the pack checks of 3c), `rsn-stores-<32 hex>/` (3f), `rsn-files-<32 hex>/`,
    `rsn-restore-<32 hex>/`, `rsn-backup-<32 hex>.zip` (checks 48-51). `Backup.Create` itself also
    uses and deletes `rsn-backup-<32 hex>.sqlite3` and `<backup>.partial`.
 3. **Output.** For every check that passes, print exactly `PASS <name>` followed by a newline to
@@ -34,7 +34,7 @@ Contents
 4. **Order.** Checks run and print in the order of section 3. Checks 1-57 always run first; then the
    pattern checks of section 3a, the breaker checks of 3b and the ten checks of 3c; then any
    live modes requested on the command line (section 4), in the fixed order given there; then
-   check 58 (`Persistent archive`), 58a, and the ten source checks of 3d last. `--trial`, `--advisor`, and `--pictures … --rest-wikidata`
+   check 58 (`Persistent archive`), 58a, the ten source checks of 3d, the score checks of 3e, and the six model store checks of 3f last. `--trial`, `--advisor`, and `--pictures … --rest-wikidata`
    end the run early, so check 58 is not run in those modes.
 5. **First failure stops the run.** When an assertion is false the runner stops at once (no later
    check runs), writes the failing check's name to standard error, cleans up (rule 1) and exits
@@ -1235,11 +1235,9 @@ The embedded atlas: more than 10,000 outlets, each site starting `http` and each
 more than 150 countries; `Home("us")` is the country entry `United States`; topic keys in order
 `local-government,contracts,courts,environment,health,labor,elections,education,policing,housing,business,technology,transport,energy`.
 
----
-
 ### 3e. Score checks (`scores.md`)
 
-Run after §59, last. `now` = `2026-06-15T12:00:00Z`, offset zero. `A(id, feed, date, title)` is an
+Run after §59. `now` = `2026-06-15T12:00:00Z`, offset zero. `A(id, feed, date, title)` is an
 `Article(id, title, "https://f{feed}.example/{id}", "", date)` with `Feed = feed`;
 `F(id, kind, name)` is a `Feed(id, "https://f{id}.example/rss", true, "Ready")` with that `Kind`
 and `Name`. `R(...)` renders a record as `{Feed}:{Stories}/{round(Own×100)}/{First}/{Held}/{CopiedFrom}`
@@ -1351,6 +1349,134 @@ only.
 `Board agenda|https://county.example/agenda|RSN-014 relied on it`,
 `state.example|https://www.state.example/procurement|RSN-014 relied on it`,
 `A|https://a.example/1|RSN-014 relied on it`; all `watch`, checked.
+
+### 3f. Model store and speech checks (`models.md` 1.11, 2.6, 2.7)
+
+After 3e, six checks of finding the models already on a computer and of routing recordings, all
+offline, on a folder tree built from **`shared/fixtures/checks/stores.json`**.
+
+**Setup.** `tmp` = `<system temp dir>/rsn-stores-<32 hex>`, deleted when the section ends (success
+or failure). `slash` = `tmp` with `\` replaced by `/`. For each item of `files`, in order:
+- `dir`: create that folder;
+- `gguf`: create the file (and its folders) with `GgufBytes(kv)`;
+- `text`: write the text with `{tmp}` replaced by `slash`, as UTF-8 without a BOM (a leading U+FEFF
+  in the text is written as its UTF-8 bytes).
+
+Then set the last-write time of every file and every folder below `tmp`, and of `tmp` itself, to
+`stamp` (2026-01-01T00:00:00Z). `env` = the fixture's `env` with `{tmp}` filled in; `home` =
+`tmp/home`.
+
+`GgufBytes(kv)`, little-endian: `GGUF`, u32 3, u64 0 (tensors), u64 count of pairs; per pair: u64
+byte length and the UTF-8 key; then a string value as u32 8, u64 length, bytes; a number as u32 4
+and a u32. The writer must produce the same bytes everywhere, because model sizes are checked.
+
+`Rel(path)` = path relative to `tmp`, with `/` separators. `Places(list)` = each place as `{Kind}
+{Rel(Path)}`, plus ` ({Why})` unless Why starts with `found in `, joined by ` | `; Kind is the enum
+name (`Ollama`, `LMStudio`, `HuggingFace`, `Unsloth`, `Library`, `Folder`, `Imported`).
+`Blob(c)` = `home/.ollama/models/blobs/sha256-` + 64 × c.
+
+Sorting "ordinal ignoring case" is .NET `OrdinalIgnoreCase`: compare UTF-16 code units after
+upper-casing each (so `_` sorts after letters). Use that comparison wherever 2.6 sorts.
+
+### 61.1 `Model stores are read where each app keeps them`
+
+`known = Known(env, home, [])` (no system Ollama folders); `library = tmp/rsn/models`;
+`plan = Plan(library, known, [], [tmp/added, "  ", slash + "/hf/hub"], [])`;
+`hidden = Plan(library, known, [], [], [slash + "/lmdl/"])`.
+
+- `Places(plan)` is `Ollama home/.ollama/models (default) | LMStudio lmdl (LM Studio settings) | HuggingFace hf/hub (HF_HOME) | Unsloth home/.unsloth/studio/exports (Unsloth Studio) | Library rsn/models (Red String downloads) | Folder added (added)`.
+  (`OLLAMA_MODELS` is blank, so unset; the LM Studio home comes from the pointer file and its
+  downloads folder from `settings.json`, which starts with a BOM; `LLAMA_CACHE` does not exist; the
+  added `hf/hub` repeats an automatic place.)
+- `Places(hidden)` is the same without the LMStudio place and the Folder.
+- The names start `Ollama,LM Studio,Hugging Face,Unsloth,Red String,`; Auto is true for the first
+  five and false for the Folder.
+
+### 61.2 `Ollama names come from its manifests and point at the weights`
+
+`ollama = Ollama(tmp/home/.ollama/models, dirs)` with an empty `dirs`.
+
+- Each as `{Title} {Rel(Path)} [{Publisher}] {Rel of each projector joined by ","}` (trailing
+  spaces trimmed), joined by ` | `: `gemma:4b {Blob('0')} [] | llava:7b {Blob('a')} [] {Blob('b')} | localhost:11434/team/qwen:8b {Blob('e')} [team]`.
+  (`gemma:4b` is a manifest list whose GGUF child is a blob; `llava:latest` repeats `llava:7b`'s
+  weights; `cloudy` is a cloud model; `acme/split` has two weight layers; `st` is safetensors;
+  `notgguf` points at a blob that is not GGUF.)
+- 14 folders were recorded in `dirs`; every item's kind is Ollama.
+
+### 61.3 `Speech models are told apart by their header`
+
+Read the headers of the fixture's Parakeet file, its Kokoro file and `single/picked-Q5_K_M.gguf`.
+
+- Parakeet: IsAudio, IsSpeech, Family `parakeet_tdt`, not IsEmbedding.
+- Kokoro: IsAudio, not IsSpeech, Family `kokoro_tts`.
+- picked: not IsAudio, not IsSpeech, Family `""`, HasChatTemplate, ContextLength 4096.
+- `Speech.Families` has 41 names.
+- `Rank(["x/zeta.gguf", "y/moonshine-streaming-tiny-q8_0.gguf", "w/Alpha.gguf", "z/parakeet-tdt-0.6b-v3-q8_0.gguf"])` joined by spaces is `z/parakeet-tdt-0.6b-v3-q8_0.gguf y/moonshine-streaming-tiny-q8_0.gguf w/Alpha.gguf x/zeta.gguf`.
+- `Speech.Name("/m/QWEN3-ASR-1.7B-Q8_0.gguf")` is `Qwen3-ASR 1.7B`.
+
+### 61.4 `A second look only rereads what changed`
+
+`cache = tmp/rsn/models-found.json`; `finder = ModelFinder(cache)`, `Load()`; `imports` =
+[`tmp/single/picked-Q5_K_M.gguf`, `tmp/nothing.gguf`, `slash + "/lmdl/lmstudio-community/gemma-3-4b-it-GGUF/gemma-3-4b-it-Q4_K_M.gguf"`];
+`first = Look(plan, imports, patient = [])`. `Rows(list)` = each model as `{Origin}: {Title}
+[{Publisher}] {Quant} {Bytes} {projector count}` + ` speech` when IsSpeech, joined by ` | `.
+
+- `Rows(first)` is `Ollama: gemma:4b []  164 0 | Ollama: llava:7b []  199 1 | Ollama: localhost:11434/team/qwen:8b [team]  162 0 | LM Studio: gemma-3-4b-it-Q4_K_M [lmstudio-community] Q4_K_M 164 1 | Hugging Face cache: parakeet-tdt-0.6b-v3-q8_0 [audio-cpp] Q8_0 130 0 speech | Hugging Face cache: Phi-4-Q4_K_M [bartowski] Q4_K_M 171 0 | Unsloth: Qwen3-4B-Q4_K_M [unsloth] Q4_K_M 162 0 | Unsloth: my_model.Q8_0 [] Q8_0 162 0 | Added folder: old-model-Q4_0 [] Q4_0 105 0 | Imported: picked-Q5_K_M [] Q5_K_M 166 0`
+  (two spaces where an Ollama name has no quant; the Kokoro voice model, the incomplete `Gone`
+  split, the helper `imatrix_…`, the `.unsloth_gguf_convert_1` folder and the projector files are
+  left out; the imported LM Studio file is already listed under LM Studio, with `/` and `\`
+  mixed in its path).
+- PlacesRead 6, HeadersRead 12, New 0; the reports' `{State}/{Models}/{New}` joined by spaces are
+  `ok/3/0 ok/1/0 ok/3/0 ok/1/0 ok/0/0 ok/1/0`.
+- `again = ModelFinder(cache)`, `Load()`: `Rows(again.Remembered(plan, imports))` equals `Rows(first)`;
+  `again.Look(...)` gives the same rows with PlacesRead 0, HeadersRead 0, New 0.
+- Write `tmp/added/notes/new-model-Q6_K.gguf` with the same `gguf` keys as `single/picked-Q5_K_M.gguf`
+  (now, so its folder's last-write time changes); `third = again.Look(...)`: PlacesRead 1,
+  HeadersRead 1, New is [`added/notes/new-model-Q6_K.gguf`] (by Rel), 11 models, the ninth (index 8)
+  titled `new-model-Q6_K`.
+- `Models.Name(ollama[0].Path)` is `gemma:4b`; `ProjectorsFor(ollama[1].Path)` is [`Blob('b')`];
+  `SpeechModels()` is [the Parakeet file].
+
+### 61.5 `Drive sweeps find stores and skip system folders`
+
+`swept = Sweep(tmp/drive, 4)`, no budget.
+
+- Complete; 13 folders counted.
+- `Places(swept.Places)` is `LMStudio drive/backup/.lmstudio/models | HuggingFace drive/stuff/hub | Ollama drive/tools/store`.
+- Suggestions as `{Rel(Path)} {Files} {Bytes}` joined by ` | `: `drive/a/b/c/d 1 162 | drive/Work/models 1 166`
+  (`Windows`, `node_modules` and `.secret` are skipped; `a/b/c/d/e` is too deep; `Work/models`
+  counts its weight, not its projector, and is not entered further).
+- `Places(Plan(library, known, swept.Places, [], []))` is `Ollama home/.ollama/models (default) | Ollama drive/tools/store | LMStudio lmdl (LM Studio settings) | LMStudio drive/backup/.lmstudio/models | HuggingFace hf/hub (HF_HOME) | HuggingFace drive/stuff/hub | Unsloth home/.unsloth/studio/exports (Unsloth Studio) | Library rsn/models (Red String downloads)`.
+
+### 61.6 `Recordings go to audio.cpp when a speech model is there`
+
+`found` = [`/m/moonshine-streaming-tiny-q8_0.gguf`, `/m/parakeet-tdt-0.6b-v3-q8_0.gguf`].
+`Route(r)` = `{Route} {Path}`, or Route alone when Path is empty.
+
+- `Choose` with (setting, models, runtimeAvailable, hearing) = (`""`, found, true, true), (`""`,
+  found, false, true), (`""`, [], true, false), (`model`, found, true, true), (`model`, found, true,
+  false), (`off`, found, true, true), (`/x/mine.gguf`, found, true, false), (`/x/mine.gguf`, found,
+  false, true), as Route joined by ` | `: `audio.cpp /m/parakeet-tdt-0.6b-v3-q8_0.gguf | model | none | model | none | none | audio.cpp /x/mine.gguf | model`.
+- `Pair` names for (`best`, 12 GiB), (`best`, 12 GiB − 1), (`balanced`, 24 GiB), (`quick`, 0),
+  joined by `, `: `Qwen3-ASR 1.7B, Parakeet TDT 0.6B v3, Parakeet TDT 0.6B v3, Parakeet TDT 0.6B v3`.
+- `AudioRuntimes.Pick` as `{Asset} {Bytes} {first 8 of Sha} {Folder} {Backend}` (or `none`):
+  - windows x64 cpu → `audio-v0.9.7-bin-windows-x64-cpu-portable.zip 38205663 d6eb194a audio-v0.9.7-cpu cpu`;
+  - windows x64 cuda, and vulkan → `audio-v0.9.7-bin-windows-x64-vulkan-portable.zip 55515226 8adbafdc audio-v0.9.7-vulkan vulkan`;
+  - windows arm64 cpu → `none`;
+  - linux x64 cpu → `audio-v0.9.7-bin-ubuntu-x64-cpu-portable.tar.gz 73750946 32b0e038 audio-v0.9.7-cpu cpu`;
+  - linux x64 cuda → `audio-v0.9.7-bin-ubuntu-x64-vulkan-portable.tar.gz 87567326 31b238ae audio-v0.9.7-vulkan vulkan`;
+  - linux arm64 vulkan → `none`;
+  - macos arm64 metal → `audio-v0.9.7-bin-macos-arm64-metal.tar.gz 42090031 10a56675 audio-v0.9.7-metal metal`;
+  - macos x64 cpu → `audio-v0.9.7-bin-macos-x64-metal.tar.gz 44567786 0f9a802e audio-v0.9.7-metal cpu`.
+- `Args(Pick(linux, x64, vulkan), 8123, "/m/p.gguf", "parakeet_tdt")` joined by spaces is
+  `--host 127.0.0.1 --port 8123 --backend vulkan --no-ui --model /m/p.gguf --family parakeet_tdt --model-id speech --task asr --mode offline --max-loaded-models 1`.
+- The macOS arm64 build's Url is `https://github.com/0xShug0/audio.cpp/releases/download/v0.9.7/audio-v0.9.7-bin-macos-arm64-metal.tar.gz`.
+- `Speech.Memory(915735472)` is 1144669340. Parakeet's weight is one part of 915735472 bytes with
+  sha256 `50d4acd0c99b71cd16a8521c3ffc14aa95fc7363b85df8e7cb5dae0c6c5c1b06`, revision
+  `680397a54fcb7164b8bbcbb6c124b15f225f0806`.
+
+
+---
 
 ## 4. Optional live modes
 

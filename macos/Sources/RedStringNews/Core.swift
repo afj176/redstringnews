@@ -53,6 +53,67 @@ private final class FirstPiece: @unchecked Sendable {
     var milliseconds: Double { lock.lock(); defer { lock.unlock() }; return at.map { Double($0 - started) / 1e6 } ?? 0 }
 }
 
+// MARK: records of the model finder (models.md 2.6, ui.md 11.9)
+
+/// A folder that holds models (Stores.cs Place). Kind is the enum name: Ollama, LMStudio,
+/// HuggingFace, Unsloth, Library, Folder or Imported.
+struct ModelPlace: Hashable {
+    var kind: String, path: String, auto: Bool, why: String, name: String
+}
+
+/// How reading one place went (PlaceReport). State: ok, slow or missing.
+struct PlaceRead: Hashable {
+    var place: ModelPlace, state: String, models: Int, new: Int, bytes: Int64, reread: Bool
+}
+
+/// Where a look has got to (LookProgress).
+struct LookStep: Hashable {
+    var current: String, done: Int, total: Int, folders: Int
+}
+
+/// A folder of GGUF files that belongs to no app, seen while sweeping a drive.
+struct FolderSuggestion: Hashable {
+    var path: String, files: Int, bytes: Int64
+}
+
+/// A speech model the app offers to download (SpeechPick).
+struct SpeechChoice: Hashable {
+    var name: String, file: String, bytes: Int64, languages: String
+}
+
+/// What a look reports while it runs, on the main thread.
+enum LookEvent {
+    /// What earlier looks found, shown at once.
+    case remembered([LocalModel], [ModelPlace])
+    /// The places to read now that the drives are swept, what the sweeps suggested, and the roots that ran out of time.
+    case planned([ModelPlace], [FolderSuggestion], [String])
+    case progress(LookStep, PlaceRead?)
+}
+
+/// Stops a look from another thread.
+final class LookCancel: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stopped = false
+    func cancel() { lock.lock(); stopped = true; lock.unlock() }
+    var isCancelled: Bool { lock.lock(); defer { lock.unlock() }; return stopped }
+}
+
+private func modelPlace(_ p: NewsroomKit.Place) -> ModelPlace {
+    ModelPlace(kind: p.kind.rawValue, path: p.path, auto: p.auto, why: p.why, name: p.name)
+}
+
+private func placeRead(_ r: NewsroomKit.PlaceReport) -> PlaceRead {
+    PlaceRead(place: modelPlace(r.place), state: r.state, models: r.models, new: r.new, bytes: r.bytes, reread: r.reread)
+}
+
+private func lookStep(_ p: NewsroomKit.LookProgress) -> LookStep {
+    LookStep(current: p.current, done: p.done, total: p.total, folders: p.folders)
+}
+
+private func speechChoice(_ p: NewsroomKit.SpeechPick) -> SpeechChoice {
+    SpeechChoice(name: p.name, file: p.file, bytes: p.bytes, languages: p.languages)
+}
+
 @MainActor
 final class Core {
     let root: String
@@ -67,6 +128,10 @@ final class Core {
     private var fallbackSettings: [String: String] = [:]
     /// The chat engine (`models` in DeskWindow.cs): llama-server for the chosen model.
     let engine: NewsroomKit.Models
+    /// The speech engine (`hearing` in DeskWindow.cs): audio.cpp for recordings (models.md 1.11).
+    let hearing: NewsroomKit.Hearing
+    /// Finds the models already on this Mac and remembers them in `models-found.json` (models.md 2.6).
+    let finder: NewsroomKit.ModelFinder
     /// The search-by-meaning model (its own llama-server), given to the desk.
     private let embedder: NewsroomKit.LlamaEmbedder
     /// The last library scan, with full headers (for deleting, cautions and trial results).
@@ -82,6 +147,8 @@ final class Core {
     init(root: String) {
         self.root = root
         engine = NewsroomKit.Models(root)
+        hearing = NewsroomKit.Hearing(root)
+        finder = NewsroomKit.ModelFinder((root as NSString).appendingPathComponent("models-found.json"))
         embedder = NewsroomKit.LlamaEmbedder(root: root)
         NewsroomKit.Models.register()
         do {
@@ -93,6 +160,9 @@ final class Core {
         desk?.embedder = embedder
         applySecContact()
         engine.changed = { [weak self] in
+            onMain { self?.onEngineChanged?() }
+        }
+        hearing.changed = { [weak self] in
             onMain { self?.onEngineChanged?() }
         }
     }
@@ -218,8 +288,10 @@ final class Core {
 
     func dispose() {
         engine.changed = nil
+        hearing.changed = nil
         stopEngine()
         engine.dispose()
+        hearing.dispose()
         embedder.dispose()
         desk?.embedder = nil
         desk?.close()
@@ -652,11 +724,13 @@ final class Core {
         return results.map { Brought(path: $0.path, source: $0.source, note: $0.note, added: $0.added) }
     }
 
-    /// The readers WindowsReaders.For(models, model) gives on Windows: the system's text
-    /// recognition for pictures and scanned pages, and the loaded model for recordings.
+    /// The readers WindowsReaders.For(models, hearing, model, speech) gives on Windows: the system's
+    /// text recognition for pictures and scanned pages, and audio.cpp or the loaded model for
+    /// recordings (data.md 14.5).
     private func macReaders(_ desk: NewsroomKit.Desk) -> NewsroomKit.Readers {
         #if os(macOS) && canImport(Vision) && canImport(PDFKit) && canImport(AVFoundation)
-        var readers = NewsroomKit.ModelReaders.readers(engine, model: { (try? desk.setting("model")) ?? "" })
+        var readers = NewsroomKit.ModelReaders.readers(engine, hearing: hearing, model: { (try? desk.setting("model")) ?? "" },
+                                                       setting: { (try? desk.setting("speech")) ?? "" })
         let missing = str("readers.ocrMissing")
         // No recognition languages means macOS has no text recognition to offer (the Windows
         // app's "text recognition is not installed").
@@ -905,19 +979,174 @@ final class Core {
         return LocalModel(path: m.path, title: m.title, publisher: m.publisher, origin: m.origin, architecture: info?.architecture ?? "",
                           sizeLabel: info?.sizeLabel ?? "", quant: m.quant, bytes: m.bytes, maxContext: info?.contextLength ?? 0,
                           chatTemplate: info?.hasChatTemplate ?? false, embedding: m.isEmbedding, readable: info != nil,
-                          projector: !m.projectors.isEmpty, managed: m.managed, kvBytesPerToken: Double(info?.kvBytes(1) ?? 0))
+                          projector: !m.projectors.isEmpty, managed: m.managed, kvBytesPerToken: Double(info?.kvBytes(1) ?? 0),
+                          speech: m.isSpeech, family: info?.family ?? "", place: m.place)
     }
 
-    /// ScanLibrary: models.Scan over the imports plus the chosen model and embedding paths, off
-    /// the main thread. `rescan` is kept for the callers; every call reads the disk again.
-    func library(_ rescan: Bool) async throws -> [LocalModel] {
-        var imports = setting("imports").split(separator: "\n", omittingEmptySubsequences: true).map(String.init)
-        imports += [setting("model"), setting("embedding")]
-        let paths = imports.filter { !$0.isEmpty }
-        let library = engine
-        let found = await Task.detached(priority: .userInitiated) { library.scan(paths) }.value
+    // MARK: finding models (models.md 2.6, ui.md 11.9.1)
+
+    /// A setting's lines, trimmed, without empty ones.
+    func lines(_ key: String) -> [String] {
+        setting(key).split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+
+    /// Saves lines without repeats (ignoring case).
+    func setLines(_ key: String, _ lines: [String]) {
+        set(key, NewsroomKit.PathOrder.distinct(lines).joined(separator: "\n"))
+    }
+
+    /// The files the finder reads one by one: `imports` plus the chosen model, embedding and speech model.
+    func modelImports() -> [String] {
+        (lines("imports") + [setting("model"), setting("embedding"), setting("speech")])
+            .filter { !$0.isEmpty && $0 != "off" && $0 != "model" }
+    }
+
+    /// The models of the last look, kept with full headers, as the interface lists them.
+    func adopt(_ found: [NewsroomKit.LocalModel]) -> [LocalModel] {
         scanned = found
         return found.map(ui)
+    }
+
+    /// Models.Name(path): its store's name (Ollama's `qwen3:14b`), else the file name.
+    func modelName(_ path: String) -> String { NewsroomKit.Models.name(path) }
+
+    // MARK: recordings (Recordings.cs, models.md 1.11 and 2.7)
+
+    /// Whether audio.cpp has a build for this Mac.
+    var audioRuns: Bool { NewsroomKit.AudioRuntimes.current != nil }
+
+    /// Speech models found in the last look, in the order Automatic tries them.
+    func speechModels() -> [String] { NewsroomKit.Speech.rank(NewsroomKit.Models.speechModels()) }
+
+    /// Speech.Name: the pick's name, else the store's.
+    func speechName(_ path: String) -> String { NewsroomKit.Speech.name(path) }
+
+    /// How recordings are read right now (Speech.Choose).
+    func speechRoute() -> (route: String, path: String) {
+        let model = setting("model")
+        var directory: ObjCBool = false
+        let exists = !model.isEmpty && FileManager.default.fileExists(atPath: model, isDirectory: &directory) && !directory.boolValue
+        return NewsroomKit.Speech.choose(setting("speech"), NewsroomKit.Models.speechModels(), runtimeAvailable: audioRuns,
+                                         hearing: exists && !engine.projector.isEmpty)
+    }
+
+    /// Memory the speech model takes while a recording is written out, or 0.
+    func recordingsMemory() -> Int64 {
+        let r = speechRoute()
+        guard r.route == "audio.cpp" else { return 0 }
+        let bytes = fileBytes(r.path)
+        return bytes > 0 ? NewsroomKit.Speech.memory(bytes) : 0
+    }
+
+    /// A short name for chips: the first word of the speech model's name.
+    func shortSpeech(_ path: String) -> String {
+        String(speechName(path).split(whereSeparator: { $0 == " " || $0 == "-" }).first ?? "")
+    }
+
+    /// The runtime line's speech part: which audio.cpp build runs recordings.
+    func recordingsRuntime() -> String {
+        guard speechRoute().route == "audio.cpp", let build = NewsroomKit.AudioRuntimes.current else { return "" }
+        return " · recordings on audio.cpp \(NewsroomKit.AudioRuntimes.version) with \(NewsroomKit.AudioRuntimes.label(build))"
+            + (hearing.runtimeInstalled ? "" : " · \(Fmt.n0(Int(build.bytes / 1_000_000))) MB download on first recording")
+    }
+
+    /// Whether a file's header says it is a speech model audio.cpp can run.
+    func isSpeechFile(_ path: String) -> Bool { NewsroomKit.Gguf.read(path)?.isSpeech == true }
+
+    /// The audio.cpp console's recent output.
+    func hearingConsole() -> [String] { hearing.console() }
+
+    /// Stops the speech server.
+    func stopHearing() { hearing.stop() }
+
+    /// The repository speech models download from (Speech.Repo).
+    var speechRepo: String { NewsroomKit.Speech.repo }
+
+    /// The speech picks (Speech.Picks), in order.
+    var speechPicks: [SpeechChoice] { NewsroomKit.Speech.picks.map(speechChoice) }
+
+    /// The pick a file is, by its file name (Speech.PickFor).
+    func speechPickFor(_ path: String) -> SpeechChoice? { NewsroomKit.Speech.pickFor(path).map(speechChoice) }
+
+    /// A speech pick as a download (registered so `install` finds it).
+    func speechWeight(_ pick: SpeechChoice) -> Weight {
+        let w = (NewsroomKit.Speech.picks.first { $0.file == pick.file } ?? NewsroomKit.Speech.parakeet).weight
+        hubWeights[NewsroomKit.Speech.repo + "|" + w.name] = w
+        return Weight(name: w.name, quant: w.quant, bytes: w.bytes, parts: w.parts.count)
+    }
+
+    /// The speech pick a Recommended tier pairs with its chat model (Speech.Pair), and whether it is Qwen3-ASR.
+    func speechPair(_ tier: String) -> (pick: SpeechChoice, multilingual: Bool) {
+        let p = NewsroomKit.Speech.pair(tier, advisorGpu ? NewsroomKit.Machine.current.gpuMemory : 0)
+        return (speechChoice(p), p == NewsroomKit.Speech.qwen3Asr)
+    }
+
+    /// Speech.Memory(bytes): what a speech model takes while transcribing.
+    func speechMemory(_ bytes: Int64) -> Int64 { NewsroomKit.Speech.memory(bytes) }
+
+    // MARK: finding models: the look (Places.cs ScanLibrary)
+
+    /// Stores.Known for this Mac (no system Ollama folders).
+    func knownPlaces() -> [ModelPlace] {
+        let env = ProcessInfo.processInfo.environment
+        return NewsroomKit.Stores.known(env: { env[$0] }, home: NewsroomKit.Stores.home, system: []).map(modelPlace)
+    }
+
+    /// The home folder, then each `/Volumes/*` that is not a link to `/`, then the drives the editor added.
+    func sweepRoots() -> [String] { NewsroomKit.Stores.sweepRoots(home: NewsroomKit.Stores.home, drives: lines("places-drives")) }
+
+    var homeFolder: String { NewsroomKit.Stores.home }
+
+    /// Stores.Norm: the full path without a trailing separator.
+    func normPath(_ path: String) -> String { NewsroomKit.Stores.norm(path) }
+
+    /// The folded form two paths share when they are the same ignoring case.
+    func pathKey(_ path: String) -> String { NewsroomKit.PathOrder.key(path) }
+
+    /// Sorts texts ordinal ignoring case, as .NET does.
+    func pathLess(_ a: String, _ b: String) -> Bool { NewsroomKit.PathOrder.less(a, b) }
+
+    /// One look (ui.md 11.9.1): what earlier looks found at once, then the sweeps of `sweepRoots`
+    /// (forced by `force`), then every planned place read again where it changed. Events arrive
+    /// on the main thread; the result is the models found and the paths first seen in this look.
+    func look(force: Bool, patient: [String], cancel: LookCancel, event: @escaping @MainActor (LookEvent) -> Void) async throws
+        -> (models: [LocalModel], new: [String]) {
+        let imports = modelImports()
+        let finder = self.finder
+        let library = engine.library
+        let added = lines("places")
+        let hidden = lines("places-hidden")
+        let dismissed = Set(lines("places-dismissed").map(NewsroomKit.PathOrder.key))
+        let roots = sweepRoots()
+        let env = ProcessInfo.processInfo.environment
+        let home = NewsroomKit.Stores.home
+        @Sendable func plan(_ swept: [NewsroomKit.Place]) -> [NewsroomKit.Place] {
+            NewsroomKit.Stores.plan(library, NewsroomKit.Stores.known(env: { env[$0] }, home: home, system: []), swept, added, hidden)
+        }
+        @Sendable func inside(_ path: String, _ folder: String) -> Bool {
+            let p = NewsroomKit.PathOrder.key(NewsroomKit.Stores.norm(path)), f = NewsroomKit.PathOrder.key(NewsroomKit.Stores.norm(folder))
+            return p == f || p.hasPrefix(f == "/" ? "/" : f + "/")
+        }
+        let found: [NewsroomKit.LocalModel] = try await Task.detached(priority: .userInitiated) {
+            if !finder.loaded { finder.load() }
+            let first = plan(finder.cachedPlaces())
+            let remembered = finder.remembered(first, imports)
+            await MainActor.run { event(.remembered(self.adopt(remembered), first.map(modelPlace))) }
+            let sweeps = try finder.sweeps(roots, force: force, patient: patient, progress: { p in
+                onMain { event(.progress(lookStep(p), nil)) }
+            }, cancelled: { cancel.isCancelled })
+            let planned = plan(sweeps.flatMap(\.places))
+            let suggestions = sweeps.flatMap(\.suggestions)
+                .filter { x in !planned.contains { inside(x.path, $0.path) } }
+                .filter { !dismissed.contains(NewsroomKit.PathOrder.key($0.path)) }
+                .map { FolderSuggestion(path: $0.path, files: $0.files, bytes: $0.bytes) }
+            let slow = sweeps.filter { !$0.complete }.map(\.root)
+            onMain { event(.planned(planned.map(modelPlace), suggestions, slow)) }
+            return try finder.look(planned, imports, patient: patient, progress: { p, report in
+                onMain { event(.progress(lookStep(p), report.map(placeRead))) }
+            }, cancelled: { cancel.isCancelled })
+        }.value
+        return (adopt(found), finder.new)
     }
 
     /// The scanned entry for a path, else its GGUF header read now; nil when the file is gone.
@@ -1103,7 +1332,7 @@ final class Core {
         let picks = NewsroomKit.Advisor.pick(m.gpuMemory, m.ram, gpu: advisorGpu)
         return ["quick", "balanced", "best"].compactMap { key in
             guard let f = picks[key] else { return nil }
-            let installed = scanned.first { !$0.isEmbedding && Core.matches($0.path, f) }?.path ?? ""
+            let installed = scanned.first { !$0.isEmbedding && !$0.isSpeech && Core.matches($0.path, f) }?.path ?? ""
             var pick = TierPick(key: key, family: f.name, quant: NewsroomKit.Advisor.quantFor(f.billions),
                                 estimate: NewsroomKit.Advisor.estimate(f), installedPath: installed, search: f.search)
             if let found = resolvedPicks[f.search] {
