@@ -54,7 +54,7 @@ final class PieceStop: @unchecked Sendable {
 /// One part of a long job, such as one source in a wire refresh.
 public final class Piece: @unchecked Sendable {
     private let gate: PiecesGate
-    private var stop: PieceStop?
+    private var stopper: PieceStop?
     private var stopAskedValue = false
     private var again = false
     private var stateValue = Step.waiting
@@ -106,7 +106,7 @@ public final class Piece: @unchecked Sendable {
             stateValue = .stopped
             noteValue = "Skipped"
         } else {
-            fire = stop
+            fire = stopper
         }
         gate.lock.unlock()
         fire?.fire()
@@ -141,7 +141,7 @@ public final class Piece: @unchecked Sendable {
             return false
         }
         again = false
-        stop = source
+        stopper = source
         stateValue = .running
         noteValue = ""
         gate.lock.unlock()
@@ -151,7 +151,7 @@ public final class Piece: @unchecked Sendable {
 
     func end(_ state: Step, _ note: String) {
         gate.lock.lock()
-        stop = nil
+        stopper = nil
         stateValue = state
         noteValue = note
         gate.lock.unlock()
@@ -236,7 +236,7 @@ public final class Pieces: @unchecked Sendable {
         body: @escaping @Sendable (T) async throws -> String,
         failed: (T, Error) throws -> String,
         when: ((Error) -> Bool)? = nil,
-        isolation: isolated (any Actor)? = #isolation
+        isolation: isolated (any _Concurrency.Actor)? = #isolation
     ) async throws {
         let owner = current ?? Pieces()
         let pieces = items.map { owner.add(name($0)) }
