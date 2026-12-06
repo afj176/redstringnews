@@ -203,7 +203,7 @@ From `DeskWindow` constructor (Windows), which every app must follow:
    section 1 batch, migrations, `UPDATE runs SET state='Interrupted' WHERE state='Working'`,
    `RecheckPictures()`, `OpenMemory()` (section 3 + load sqlite-vec + back-fill passages),
    `OpenHoldings()` (section 4), `UpgradePictureReaders(onMac)` (section 3; true only on macOS), then
-   feed seeding if `feeds-seeded` is empty.
+   feed seeding if `feeds-seeded` is empty, otherwise the one-time US swap (section 5.2) if `feeds-us` is empty.
 5. Read settings `sec-contact`, `context` (int, default 8192), `gpu-layers` (int or null),
    `projector:{model}`.
 6. After the window shows:
@@ -227,7 +227,8 @@ Table `settings(name TEXT PRIMARY KEY, value TEXT)`.
 
 | Key | Allowed values | Default / when missing | Meaning, where used |
 |---|---|---|---|
-| `feeds-seeded` | `yes` | missing → seed the 4 default feeds on next open, then set `yes` | Desk constructor. |
+| `feeds-seeded` | `yes` | missing → seed the 4 default feeds on next open, then set `yes` (and `feeds-us`) | Desk constructor. |
+| `feeds-us` | `yes` | missing in a seeded newsroom → run the one-time US swap (section 5.2), then set `yes` | Desk constructor. |
 | `model` | absolute path of a chat GGUF, or `""` | none selected | The investigation model. Every use checks `File.Exists`. A missing file means "no model": `Choose a model on the Models page first.` Set by Use/Import. Cleared when that model is removed, deleted or forgotten. |
 | `embedding` | absolute path of an embedding GGUF, or `""` | `""` → the default embedding model is downloaded and installed on first use, and this key is set to its path | Search by meaning (section 10). `Turn off` sets `""`, which means auto-install again on the next use. The Investigator only offers the `semantic` tool when `File.Exists(embedding)`. |
 | `vector-model` | `v3|{file name}|{file size in bytes}` | missing → vector tables are rebuilt on next embed | Stamp of the model the vector tables were built for (section 10). |
@@ -368,10 +369,21 @@ means run the chunker (section 8) for that article.
 
 Default feeds, inserted in this order when `feeds-seeded` is empty:
 
-1. `https://feeds.bbci.co.uk/news/world/rss.xml`
-2. `https://www.theguardian.com/world/rss`
+1. `https://feeds.npr.org/1001/rss.xml`
+2. `https://www.pbs.org/newshour/feeds/rss/headlines`
 3. `https://www.propublica.org/feeds/propublica/main`
 4. `https://www.icij.org/feed/`
+
+Fresh seeding also sets `feeds-us` = `yes`. In a newsroom where `feeds-seeded` is set and `feeds-us`
+is empty (seeded when the defaults were UK world feeds), on open, once: for each pair below in order,
+`DELETE FROM feeds WHERE url=?` with the old URL, and when a row was deleted, `AddFeed` the new one.
+Then set `feeds-us` = `yes`. An old default the person had removed is not replaced; stored articles
+are untouched.
+
+| Old (UK) | New (US) |
+|---|---|
+| `https://feeds.bbci.co.uk/news/world/rss.xml` | `https://feeds.npr.org/1001/rss.xml` |
+| `https://www.theguardian.com/world/rss` | `https://www.pbs.org/newshour/feeds/rss/headlines` |
 
 ### 5.3 Articles
 

@@ -365,22 +365,43 @@ public final class Desk: @unchecked Sendable {
             try openMemory()
             try openHoldings()
             try upgradePictureReaders(onMac: true)
-            if try setting("feeds-seeded") != "" { return }
+            if try setting("feeds-seeded") != "" {
+                try swapUkDefaults()
+                return
+            }
             for url in Desk.defaultFeeds { try addFeed(url) }
             try set("feeds-seeded", "yes")
+            try set("feeds-us", "yes")
         } catch {
             close()
             throw error
         }
     }
 
-    /// The four feeds a new newsroom starts with, in order.
+    /// The four feeds a new newsroom starts with, in order: American by default.
     public static let defaultFeeds = [
-        "https://feeds.bbci.co.uk/news/world/rss.xml",
-        "https://www.theguardian.com/world/rss",
+        "https://feeds.npr.org/1001/rss.xml",
+        "https://www.pbs.org/newshour/feeds/rss/headlines",
         "https://www.propublica.org/feeds/propublica/main",
         "https://www.icij.org/feed/",
     ]
+
+    /// The UK world feeds older newsrooms were seeded with, and the US feed that takes each one's place.
+    static let ukSwaps = [
+        ("https://feeds.bbci.co.uk/news/world/rss.xml", "https://feeds.npr.org/1001/rss.xml"),
+        ("https://www.theguardian.com/world/rss", "https://www.pbs.org/newshour/feeds/rss/headlines"),
+    ]
+
+    /// Once, in a newsroom seeded before the defaults were American: each old UK default still
+    /// there is replaced by its US one. One the person removed stays removed, and the stories
+    /// already stored are kept.
+    func swapUkDefaults() throws {
+        if try setting("feeds-us") != "" { return }
+        for (old, fresh) in Desk.ukSwaps where try exec("DELETE FROM feeds WHERE url=?", old) > 0 {
+            try addFeed(fresh)
+        }
+        try set("feeds-us", "yes")
+    }
 
     /// Closes the database (`Dispose`). The desk cannot be used afterwards.
     public func close() {

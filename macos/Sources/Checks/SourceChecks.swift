@@ -149,7 +149,7 @@ func sourceChecks() throws {
         try desk.watchSeen(watch!, "line one\nline two")
         let all = try desk.feeds()
         let mine = all.first { $0.id == courier }!
-        let bbc = all.first { $0.url == "https://feeds.bbci.co.uk/news/world/rss.xml" }!
+        let bbc = all.first { $0.url == "https://feeds.npr.org/1001/rss.xml" }!
         let read = Sources.readMeta(#"{"scope":"wire","n":3,"x":"y"}"#)
         try check(courier != nil && search != nil && again == nil
                   && mine.kind == "feed" && mine.name == "Northbrook Courier" && mine.enabled && mine.status == "Ready"
@@ -160,7 +160,7 @@ func sourceChecks() throws {
                   && bbc.meta.isEmpty
                   && all.first { $0.id == watch }!.seen == "line one\nline two"
                   && Desk.sourceName(mine) == "Northbrook Courier"
-                  && Desk.sourceName(bbc) == "bbci.co.uk"
+                  && Desk.sourceName(bbc) == "npr.org"
                   && Sources.writeMeta(["why": "its own site", "owner": "", "scope": "local", "atlas": "Q10", "place": "Zürich"])
                   == #"{"scope":"local","place":"Zürich","why":"its own site","atlas":"Q10"}"#
                   && read.count == 2 && read["scope"] == "wire"
@@ -173,7 +173,7 @@ func sourceChecks() throws {
                   && desk.isYours("https://northbrook.example/agendas/")
                   && desk.followsHost("courier.example")
                   && desk.followsHost("WWW.courier.example")
-                  && desk.followsHost("bbci.co.uk")
+                  && desk.followsHost("npr.org")
                   && !desk.followsHost("northbrook.example")
                   && !desk.followsHost("api.gdeltproject.org"),
                   "Sources keep their kind, name and details")

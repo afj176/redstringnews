@@ -36,12 +36,12 @@ These are .NET behaviours the other apps must reproduce, because they change wha
 
 ### 1.1 Default feeds
 
-Seeded once, the first time a desk is opened, in this order, then the setting `feeds-seeded` is set to `yes` so deleted defaults never come back. Feeds have no names: the interface shows the host.
+Seeded once, the first time a desk is opened, in this order, then the setting `feeds-seeded` is set to `yes` so deleted defaults never come back. The defaults are American (NPR, PBS NewsHour, ProPublica, ICIJ); anyone elsewhere adds their own and removes these. A newsroom seeded with the older UK defaults has them swapped once (`data.md` 5.2, setting `feeds-us`). Feeds have no names: the interface shows the host.
 
 | # | URL |
 |---|---|
-| 1 | `https://feeds.bbci.co.uk/news/world/rss.xml` |
-| 2 | `https://www.theguardian.com/world/rss` |
+| 1 | `https://feeds.npr.org/1001/rss.xml` |
+| 2 | `https://www.pbs.org/newshour/feeds/rss/headlines` |
 | 3 | `https://www.propublica.org/feeds/propublica/main` |
 | 4 | `https://www.icij.org/feed/` |
 
@@ -1049,6 +1049,7 @@ For each case in `Review` (newest first): parties = subjects and objects of fact
 | Key | Meaning |
 |---|---|
 | `feeds-seeded` | `yes` once the default feeds were added |
+| `feeds-us` | `yes` once the old UK defaults were swapped for US ones (or a newsroom was seeded with US ones) |
 | `automatic` | `yes` → refresh the wire every 30 minutes |
 | `commission` | `yes` → run Discovery after an automatic refresh |
 | `commission-day` | local date of the last automatic investigation |

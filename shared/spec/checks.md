@@ -63,7 +63,7 @@ Contents
 The checks share **one desk** opened at the data root, and each builds on what earlier ones stored.
 Ports must perform every step in the order given, including steps between checks that print nothing,
 or later checks will see different data. Opening a desk on an empty folder also seeds the four
-default feeds (`https://feeds.bbci.co.uk/news/world/rss.xml`, `https://www.theguardian.com/world/rss`,
+default feeds (`https://feeds.npr.org/1001/rss.xml`, `https://www.pbs.org/newshour/feeds/rss/headlines`,
 `https://www.propublica.org/feeds/propublica/main`, `https://www.icij.org/feed/`) and sets the
 setting `feeds-seeded` = `yes`.
 
@@ -1183,10 +1183,10 @@ On a new desk in a new temporary folder (deleted afterwards; it starts with the 
 `again` = `AddSource("https://courier.example/feed", "feed", "Again", {})`; `WatchSeen(watch, "line one\nline two")`.
 
 - `courier`, `search` are ids, `again` is none. The courier row: kind `feed`, name `Northbrook Courier`, enabled, status `Ready`, 4 meta keys with `site` = `https://www.courier.example/`, `Added` parses as a date. The BBC default row: kind `feed`, name, added and seen empty, no meta. The watch row's `Seen` is `line one\nline two`.
-- `SourceName`: `Northbrook Courier`; the BBC row → `bbci.co.uk`.
+- `SourceName`: `Northbrook Courier`; the NPR row → `npr.org`.
 - `WriteMeta({why: its own site, owner: "", scope: local, atlas: Q10, place: Zürich})` is `{"scope":"local","place":"Zürich","why":"its own site","atlas":"Q10"}` (non-ASCII written as is); `ReadMeta("{\"scope\":\"wire\",\"n\":3,\"x\":\"y\"}")` has 2 keys with scope `wire`; `ReadMeta("not json")` is empty.
 - `IsYours`: true for `https://courier.example/feed`, `http://www.courier.example/feed/`, the same GDELT search, `https://northbrook.example/agendas/`; false for `https://courier.example/other` and `Gdelt("\"Glenview\"")`.
-- `FollowsHost`: true for `courier.example`, `WWW.courier.example`, `bbci.co.uk`; false for `northbrook.example` (a watch) and `api.gdeltproject.org` (a search).
+- `FollowsHost`: true for `courier.example`, `WWW.courier.example`, `npr.org`; false for `northbrook.example` (a watch) and `api.gdeltproject.org` (a search).
 
 ### 59.7 `The wire's mix shows what is thin`
 
