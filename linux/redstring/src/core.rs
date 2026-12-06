@@ -146,13 +146,8 @@ impl CaseFile {
     }
 }
 
-#[derive(Clone, Debug, Default)]
-pub struct Feed {
-    pub id: i64,
-    pub url: String,
-    pub enabled: bool,
-    pub status: String,
-}
+/// A followed source (sources.md 1.1).
+pub use newsroom::desk::Feed;
 
 #[derive(Clone, Debug, Default)]
 pub struct Run {
@@ -815,7 +810,31 @@ pub fn search_articles(scope: &[Article], query: &str, limit: usize) -> Vec<Arti
 }
 
 pub fn feeds() -> Vec<Feed> {
-    read(|d| d.feeds()).into_iter().map(|f| Feed { id: f.id, url: f.url, enabled: f.enabled, status: f.status }).collect()
+    read(|d| d.feeds())
+}
+
+// ---- sources (sources.md) -------------------------------------------------------------
+
+/// What a lookup needs from the desk (followed sources, recent titles), read here first.
+pub fn sources_view() -> Res<newsroom::sources::DeskView> {
+    with_desk(newsroom::sources::DeskView::of)
+}
+
+/// Sources.Follow: adds the checked rows; the new source ids and whether a story was added.
+pub fn sources_follow(rows: &[newsroom::sources::Candidate]) -> Res<(Vec<i64>, bool)> {
+    with_desk(|d| newsroom::sources::follow(d, rows))
+}
+
+/// Sources.Backfill on a desk of its own: refresh the new sources and read their last 30 days.
+pub fn sources_backfill(ids: &[i64], report: Report, cancel: &Cancel) -> Res<i64> {
+    cancel.check()?;
+    let d = worker_desk()?;
+    newsroom::sources::backfill(&d, ids, &|s| report(s), &cancel.0).map(|n| n as i64).map_err(err)
+}
+
+/// Research.Resting(host).
+pub fn research_resting(host: &str) -> bool {
+    newsroom::research::resting(host)
 }
 
 pub fn feed_enabled(id: i64, on: bool) {

@@ -96,6 +96,6 @@ impl Chat for Scripted {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .pop_front()
-            .ok_or_else(|| Error::Http("Inference failed: the scripted model has no more replies.".into()))
+            .ok_or_else(|| Error::http("Inference failed: the scripted model has no more replies."))
     }
 }

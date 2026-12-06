@@ -60,7 +60,7 @@ A separate client from research (no address guard):
 
 ### 1.3 Refresh
 
-`Refresh(desk, progress)`:
+`Refresh(desk, progress, only = all)`: sources of every kind are refreshed by kind as `sources.md` 4.7 extends below (documents skipped, records and searches through the research client, watched pages diffed); `only`, when given, limits it to those source ids.
 
 1. For each feed with `enabled`, in feed-ID order:
    - progress `"Reading " + host` (host of the feed URL).
@@ -193,14 +193,19 @@ Test vectors: 127.0.0.1, 192.168.1.10, 10.2.3.4, 169.254.169.254, ::1, fd00::1 a
 
 Every other host is unthrottled. Mechanism: one global lock for all paced hosts. Holding the lock, wait until `lastCall[host] + interval` (if in the future), then set `lastCall[host] = now` and release. Because the lock is held while waiting, paced requests to different hosts are also serialised. Exact host match (so `query.wikidata.org`, `api.www.documentcloud.org` are unthrottled).
 
+`api.gdeltproject.org` also goes one request at a time (a lock of its own, held from before the wait
+until the answer is read or fails), and when its answer is in, `lastCall[host] = now` again, so its
+interval counts from the previous answer: GDELT answers can take over 15 seconds and it refuses a
+request sent less than 5 seconds after the last answer.
+
 ### 2.4 Sending, retries and back-off (`Send`)
 
 For attempt = 0, 1, 2, ...:
 
-1. Build the request. If the host is **resting** (2.5), throw `HttpRequestException("{host} asked us to slow down. It will be tried again after {until}.")`, `{until}` = local short time.
+1. Build the request. If the host is **resting** (2.5), throw `HttpRequestException("{host} asked us to slow down. It will be tried again after {until}.")` carrying status 429, `{until}` = local short time.
 2. Apply the SEC contact header, wait for pacing, send, read the whole body.
 3. If `attempt < 2` and the status is 429 or ≥ 500: wait `Retry-After` (delta seconds, or HTTP date minus now); without one, 6.5 s when the host contains `gdelt`, otherwise `2 + attempt × 3` s (2 s, then 5 s). Clamp the wait to 1–12 s. Retry.
-4. Any other non-2xx (including the third 429/5xx): if it is 429, rest the host for `Retry-After` (as above; default 2 minutes) clamped to **60–600 s**. Throw `HttpRequestException("{host} answered {status}.")` (numeric status, e.g. `answered 403.`).
+4. Any other non-2xx (including the third 429/5xx): if it is 429, rest the host for `Retry-After` (as above; default 2 minutes) clamped to **60–600 s**. Throw `HttpRequestException("{host} answered {status}.")` (numeric status, e.g. `answered 403.`) carrying that status, so callers can tell a refusal from no answer (`sources.md` 4.3).
 5. 2xx: return the response.
 
 So a request is tried at most three times. A timeout is not retried and surfaces as a cancellation-type error, not as an HTTP error (Windows `TaskCanceledException`); code paths below that catch only HTTP errors do **not** catch a timeout.

@@ -267,6 +267,33 @@ try
             var page = await Research.Open(args[Array.IndexOf(args, "--open") + 1], ct);
             Console.WriteLine($"{page.Title} | {page.Url} | {page.Body.Length} chars | {page.Body[..Math.Min(300, page.Body.Length)]}");
         }
+        if (args.Contains("--sources") || args.Contains("--propose"))
+        {
+            // checks.md §4: look a paste up, or propose a wire for a place, live.
+            static void Print(Sources.Lookup l)
+            {
+                Console.WriteLine($"== {l.Header}");
+                foreach (var c in l.Rows)
+                    Console.WriteLine(
+                        $"[{(c.Checked ? "x" : " ")}] {c.State,-8} {c.Kind,-7} {c.Name} · {c.Detail} · {c.Metric} · {c.Why} · {c.Url}"
+                    );
+            }
+            var lookup = new Sources.Lookup();
+            lookup.Changed = () => { };
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            if (args.Contains("--sources"))
+                await Sources.Resolve(db, args[Array.IndexOf(args, "--sources") + 1], lookup, ["en"], ct);
+            else
+            {
+                var at = Array.IndexOf(args, "--propose");
+                var place = Atlas.FindPlaces(args[at + 1]).First();
+                var topics = Atlas.Topics.Where(t => args[at + 2].Split(',').Contains(t.Key)).ToList();
+                Console.WriteLine($"Beat: {Atlas.Show(place)} · {string.Join(", ", topics.Select(t => t.Label))}");
+                await Sources.Propose(db, new([place], topics, ["en"]), lookup, [], ct);
+            }
+            Print(lookup);
+            Console.WriteLine($"{watch.Elapsed.TotalSeconds:0.0}s");
+        }
         if (args.Contains("--research"))
         {
             async Task Try(string name, Func<Task<bool>> probe)
@@ -513,6 +540,7 @@ try
             "Picture reader settings read the same on every system"
         );
     }
+    SourceChecks();
 }
 catch (CheckFailed failed)
 {
@@ -542,6 +570,283 @@ static void Reject(Action a)
         return;
     }
     throw new CheckFailed("Expected rejection");
+}
+
+// checks.md §59: finding, checking and following sources (sources.md), offline.
+static void SourceChecks()
+{
+    static string Rows(IEnumerable<Found> links) => string.Join(" | ", links.Select(l => $"{l.Url} {l.Title}".TrimEnd()));
+
+    // 59.1
+    var url = Sources.Classify("  https://example.com/feed ");
+    var bare = Sources.Classify("example.com");
+    var many = Sources.Classify("a.example/x, b.example\na.example/x");
+    var name = Sources.Classify("Northbrook   Water Authority");
+    var opml = Sources.Classify("<?xml version=\"1.0\"?><opml version=\"2.0\"></opml>");
+    var corp = Sources.Classify("Acme Corp.");
+    Reject(() => Sources.Classify("   "));
+    Check(
+        url is { Kind: PasteKind.Url, Values: ["https://example.com/feed"] }
+            && bare is { Kind: PasteKind.Url, Values: ["https://example.com"] }
+            && many.Kind == PasteKind.Many
+            && string.Join(" ", many.Values) == "https://a.example/x https://b.example"
+            && name is { Kind: PasteKind.Name, Values: ["Northbrook Water Authority"] }
+            && opml.Kind == PasteKind.Opml
+            && corp.Kind == PasteKind.Name,
+        "Pastes are told apart"
+    );
+
+    // 59.2
+    var home = """
+        <html><head><link rel="alternate" type="application/rss+xml" title="News" href="/feed/">
+        <link rel="alternate" type="application/rss+xml" href="/comments/feed/"><link rel="stylesheet" href="/s.css">
+        <LINK REL="Alternate" TYPE="application/atom+xml" HREF="https://www.example.org/atom.xml"></head>
+        <body><a href="https://rss.example.org/rss.xml">RSS</a><a href="/about">About</a>
+        <a href="https://other.example/feed">Theirs</a><a href='/news/?feed=rss2'>Posts</a><a href="/feed/">Again</a></body></html>
+        """;
+    var feeds = Sources.FeedLinks(home, "https://www.example.org/news");
+    Check(
+        Rows(feeds)
+                == "https://www.example.org/feed/ News | https://www.example.org/atom.xml | https://rss.example.org/rss.xml | https://www.example.org/news/?feed=rss2"
+            && string.Join(" ", Sources.Guesses("https://www.example.org/news?x=1"))
+                == "https://www.example.org/feed https://www.example.org/rss https://www.example.org/feed.xml https://www.example.org/rss.xml https://www.example.org/atom.xml https://www.example.org/index.xml https://www.example.org/feeds/posts/default https://www.example.org/?feed=rss2",
+        "Feeds are found on a page and where they usually are"
+    );
+
+    // 59.3
+    var story = """
+        <html lang="en-GB"><head><title>Ignored | Site</title><meta property="og:title" content="Council &amp; the water deal">
+        <meta property="og:site_name" content="Northbrook Courier"><meta property="article:published_time" content="2026-03-04T05:00:00-05:00"></head>
+        <body><article><p>The council voted on Tuesday to award the water contract to Kestrel.</p></article>
+        <a href="/agendas">Meeting agendas</a><a href="/minutes/2026#top">Minutes</a><a href="/sports">Sports</a>
+        <a href="https://other.example/agendas">Theirs</a><a href="/story/1">Council</a></body></html>
+        """;
+    var facts = Sources.Facts(story, "https://www.example.org/story/1");
+    var village = Sources.Facts("<html><head><title> Northbrook  Village </title></head><body><p>Welcome</p></body></html>", "https://www.example.org/");
+    var courts = Atlas.Topics.Where(t => t.Key == "courts").ToList();
+    var town = """<a href="/court/calendar">Calendar</a><a href="/sports">Sports</a><a href="/court/calendar">Again</a><a href="/news">Press room</a>""";
+    Check(
+        facts.Title == "Council & the water deal"
+            && facts.Site == "Northbrook Courier"
+            && facts.Published.StartsWith("2026-03-04T10:00:00")
+            && facts.Words == 12
+            && facts.IsArticle
+            && facts.Language == "en"
+            && Rows(facts.Watch) == "https://www.example.org/agendas Meeting agendas | https://www.example.org/minutes/2026 Minutes"
+            && village is { Title: "Northbrook Village", Site: "example.org", IsArticle: false, Language: "", Published: "" }
+            && Rows(Sources.WatchLinks(town, "https://town.example/", Sources.WatchWords([]))) == "https://town.example/news Press room"
+            && Rows(Sources.WatchLinks(town, "https://town.example/", Sources.WatchWords(courts)))
+                == "https://town.example/court/calendar Calendar | https://town.example/news Press room",
+        "Pages are read for what they are and what to watch"
+    );
+
+    // 59.4
+    var rss = """
+        <rss version="2.0"><channel><title>Northbrook &lt;b&gt;Courier&lt;/b&gt;</title><link>https://courier.example/</link><language>en-us</language>
+        <item><title>Council approves water contract</title><link>https://courier.example/a</link><pubDate>Tue, 03 Mar 2026 10:00:00 GMT</pubDate></item>
+        <item><title>School board meets</title><link>/b</link><pubDate>Sun, 01 Mar 2026 10:00:00 GMT</pubDate></item>
+        <item><title>Undated note</title><link>https://courier.example/c</link></item>
+        </channel></rss>
+        """;
+    var now = new DateTime(2026, 3, 5, 0, 0, 0, DateTimeKind.Utc);
+    var described = Sources.Describe(rss, "https://courier.example/feed", now);
+    var atom = Sources.Describe(
+        """<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="fr-FR"><title>Le Fil</title><link rel="self" href="/atom.xml"/><link href="/"/><entry><title>Un</title><link href="https://fil.example/1"/><updated>2026-03-04T00:00:00Z</updated></entry></feed>""",
+        "https://fil.example/atom.xml",
+        now
+    );
+    Check(
+        described.Title == "Northbrook Courier"
+            && described.Site == "https://courier.example/"
+            && described.Language == "en"
+            && described.Items.Count == 3
+            && described.Items[1].Url == "https://courier.example/b"
+            && described.Dated == 2
+            && described.Newest == new DateTime(2026, 3, 3, 10, 0, 0, DateTimeKind.Utc)
+            && described.Oldest == new DateTime(2026, 3, 1, 10, 0, 0, DateTimeKind.Utc)
+            && described.PerDay == 1
+            && !described.Stale
+            && Sources.Describe(rss, "https://courier.example/feed", now.AddDays(60)).Stale
+            && atom is { Title: "Le Fil", Site: "https://fil.example/", Language: "fr", Dated: 1, PerDay: 0 }
+            && Sources.Cadence(1) == "~1 a day"
+            && Sources.Cadence(2.5) == "~2 a day"
+            && Sources.Cadence(0.5) == "~4 a week"
+            && Sources.Cadence(0.1) == "now and then"
+            && Sources.Cadence(0) == ""
+            && Sources.Plainly("evanstonil - RSS", "https://city.example/rss.xml") == null
+            && Sources.Plainly(" City Feed ", "https://city.example/") == null
+            && Sources.Plainly("city.example", "https://city.example/rss") == null
+            && Sources.Plainly("  ", "https://city.example/rss") == null
+            && Sources.Plainly(" Feedback and News ", "https://city.example/rss") == "Feedback and News"
+            && Sources.Patience("https://API.gdeltproject.org/api/v2/doc/doc?query=x") == 90 && Sources.Patience("https://city.example/rss") == 12,
+        "Feeds are described: name, site, language and how often"
+    );
+
+    // 59.5
+    var copy = Sources.Copies(
+        ["Council approves new water contract with Kestrel", "School board meets Tuesday night downtown", "Hi there"],
+        [("Mayor resigns after budget dispute", "Gazette"), ("Council approves new water contract for Kestrel firm", "Courier")]
+    );
+    var list = Sources.Opml(
+        """<opml version="2.0"><body><outline text="News"><outline text="Courier" xmlUrl="https://courier.example/feed"/><outline title="Gazette" text="g" xmlUrl=" https://gazette.example/rss "/><outline text="Dup" xmlUrl="https://courier.example/feed"/><outline text="Bad" xmlUrl="ftp://x.example/f"/></outline></body></opml>"""
+    );
+    Reject(() => Sources.Opml("<html><body></body></html>"));
+    Reject(() => Sources.Opml("not a list"));
+    Check(
+        copy == new Copying(0.5, 2, "Courier")
+            && Sources.Copies(["Hi"], []) == new Copying(0, 0, "")
+            && string.Join("|", Sources.Changed("a\nb\n c ", "b\nc\nd\n\n d\ne")) == "d|e"
+            && Rows(list) == "https://courier.example/feed Courier | https://gazette.example/rss Gazette"
+            && Wire.ChangeUrl("https://x.example/a?b=1", new DateTime(2026, 3, 5, 14, 7, 0, DateTimeKind.Utc)) == "https://x.example/a?b=1&rsn-change=202603051407"
+            && Wire.ChangeUrl("https://x.example/a", new DateTime(2026, 3, 5, 14, 7, 0, DateTimeKind.Utc)) == "https://x.example/a?rsn-change=202603051407",
+        "Copies, changes and feed lists are read"
+    );
+
+    // 59.6 and 59.7, on a desk of their own.
+    var root = Path.Combine(Path.GetTempPath(), "rsn-sources-" + Guid.NewGuid().ToString("N"));
+    try
+    {
+        using var desk = new Desk(root);
+        var courier = desk.AddSource(
+            " https://courier.example/feed ",
+            "feed",
+            " Northbrook Courier ",
+            new Dictionary<string, string> { ["site"] = "https://www.courier.example/", ["country"] = "US", ["place"] = "Northbrook", ["scope"] = "local", ["owner"] = "" }
+        );
+        var search = desk.AddSource(Sources.Gdelt("\"Northbrook\""), "search", "News mentioning Northbrook", new Dictionary<string, string> { ["scope"] = "search" });
+        var watch = desk.AddSource("https://www.northbrook.example/agendas", "watch", "Northbrook: Agendas", new Dictionary<string, string> { ["scope"] = "watch" });
+        var again = desk.AddSource("https://courier.example/feed", "feed", "Again", new Dictionary<string, string>());
+        desk.WatchSeen(watch!.Value, "line one\nline two");
+        var rows = desk.Feeds();
+        var mine = rows.Single(f => f.Id == courier);
+        var bbc = rows.Single(f => f.Url == "https://feeds.bbci.co.uk/news/world/rss.xml");
+        Check(
+            courier != null && search != null && again == null
+                && mine is { Kind: "feed", Name: "Northbrook Courier", Enabled: true, Status: "Ready" }
+                && mine.Meta.Count == 4
+                && mine.Meta["site"] == "https://www.courier.example/"
+                && DateTime.TryParse(mine.Added, out _)
+                && bbc is { Kind: "feed", Name: "", Added: "", Seen: "" }
+                && bbc.Meta.Count == 0
+                && rows.Single(f => f.Id == watch).Seen == "line one\nline two"
+                && Desk.SourceName(mine) == "Northbrook Courier"
+                && Desk.SourceName(bbc) == "bbci.co.uk"
+                && Sources.WriteMeta(new Dictionary<string, string> { ["why"] = "its own site", ["owner"] = "", ["scope"] = "local", ["atlas"] = "Q10", ["place"] = "Zürich" })
+                    == """{"scope":"local","place":"Zürich","why":"its own site","atlas":"Q10"}"""
+                && Sources.ReadMeta("""{"scope":"wire","n":3,"x":"y"}""") is { Count: 2 } m && m["scope"] == "wire"
+                && Sources.ReadMeta("not json").Count == 0
+                && desk.IsYours("https://courier.example/feed")
+                && desk.IsYours("http://www.courier.example/feed/")
+                && !desk.IsYours("https://courier.example/other")
+                && desk.IsYours(Sources.Gdelt("\"Northbrook\""))
+                && !desk.IsYours(Sources.Gdelt("\"Glenview\""))
+                && desk.IsYours("https://northbrook.example/agendas/")
+                && desk.FollowsHost("courier.example")
+                && desk.FollowsHost("WWW.courier.example")
+                && desk.FollowsHost("bbci.co.uk")
+                && !desk.FollowsHost("northbrook.example")
+                && !desk.FollowsHost("api.gdeltproject.org"),
+            "Sources keep their kind, name and details"
+        );
+        desk.FeedEnabled(bbc.Id, false);
+        var mix = Sources.Mix(desk.Feeds());
+        Check(
+            string.Join(", ", mix.Select(p => Sources.Legend(p.Part, p.Count))) == "1 local, 0 regional, 3 national and world, 0 wire, 1 records and searches, 1 watches and documents"
+                && Sources.Thin(mix) == "regional"
+                && Sources.Thin(Sources.Parts.Select(p => (p, 1))) == ""
+                && Sources.Thin(Sources.Parts.Select(p => (p, 0))) == "local",
+            "The wire's mix shows what is thin"
+        );
+    }
+    finally
+    {
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        Directory.Delete(root, true);
+    }
+
+    // 59.8
+    var (outlets, countries) = Atlas.Read(
+        """
+        id	name	site	lat	lon	place	country	languages	kind	owner	links
+        Q10	Northbrook Courier	https://courier.example/	42.1275	-87.8290	Northbrook	US	en	paper	Courier Group	2	published	https://courier.example/rss
+        Q11	Northbrook Online	https://nbonline.example/	42.13	-87.83	Northbrook	US		online		0
+        Q12	WNBK Radio	https://wnbk.example/	42.12	-87.84	Northbrook	US	en	broadcast		1
+        Q13	Glenview Gazette	https://gazette.example/	42.07	-87.79	Glenview	US	en	paper	courier group	1
+        Q14	Milwaukee Journal	https://journal.example/	43.0389	-87.9065	Milwaukee	US	en	paper		12
+        Q15	Le Quotidien	https://quotidien.example/	48.85	2.35	Paris	FR	fr	paper		60
+        Q16	National Daily	https://national.example/			Capital	US	en	paper		30
+        Q17	Small National	https://small.example/				US	en	paper		5
+        Q18	US Wire	https://wire.example/				US	en	wire		20
+        Q19	Semanal	https://semanal.example/	42.128	-87.829	Northbrook	US	es	paper		3
+        Q20	Short row	https://short.example/
+        Q21	Headquartered Here	https://hq.example/	42.1275	-87.8290	Northbrook	US	en	online		9	headquarters	not a feed
+        Q22	Northbrook Movies	https://movies.example/	42.1275	-87.8290	Northbrook	US	en	channel		1	published	
+        """.Replace("\r", ""),
+        "iso\tname\nDE\tGermany\nFR\tFrance\nUS\tUnited States\n"
+    );
+    var places = Atlas.MakePlaces(outlets, countries);
+    var northbrook = places.Single(p => p.Name == "Northbrook");
+    var picks = Atlas.Propose(outlets, [northbrook], ["en"]);
+    var anyLanguage = Atlas.Propose(outlets, [northbrook], []);
+    var france = Atlas.Propose(outlets, [places.Single(p => p.Name == "France")], ["fr"]);
+    var milwaukee = Atlas.Distance(42.1275, -87.829, 43.0389, -87.9065);
+    Check(
+        outlets.Count == 12
+            && outlets[0] is { Located: "published", Feed: "https://courier.example/rss", Covers: true }
+            && outlets[1] is { Located: "", Feed: "", Covers: true }
+            && outlets[10] is { Feed: "", Covers: false }
+            && !outlets[11].Covers
+            && outlets[1].Languages.Length == 0
+            && outlets[6].Lat == null
+            && northbrook is { Country: "US", Lat: 42.1275, Lon: -87.829, Outlets: 6 }
+            && string.Join(" | ", places.Select(p => $"{p.Name} {p.Country} {p.Outlets}")) == "Northbrook US 6 | Glenview US 1 | Milwaukee US 1 | Paris FR 1 | France FR 1 | United States US 11"
+            && string.Join(" ", Atlas.FindPlaces(places, "north").Select(p => p.Name)) == "Northbrook"
+            && string.Join(" ", Atlas.FindPlaces(places, "an").Select(p => p.Name)) == "France"
+            && string.Join(" ", Atlas.FindPlaces(places, "  ").Select(p => p.Name)) == ""
+            && milwaukee > 100 && milwaukee < 103
+            && string.Join(" ", picks.Select(p => $"{p.Outlet.Id}:{p.Scope}")) == "Q10:local Q11:local Q12:local Q14:regional Q16:national Q21:national Q18:wire"
+            && picks[3].Distance > 100 && picks[4].Distance == null && picks[5].Distance == null
+            && string.Join(" ", anyLanguage.Select(p => p.Outlet.Id)) == "Q10 Q19 Q11 Q12 Q14 Q16 Q21 Q18"
+            && string.Join(" ", france.Select(p => $"{p.Outlet.Id}:{p.Scope}")) == "Q15:national"
+            && Atlas.OwnSite("https://news.example/") && Atlas.OwnSite("https://www.bbc.co.uk/radiokent/")
+            && !Atlas.OwnSite("https://archive.example/papers/19132") && !Atlas.OwnSite("http://lists.example/ethnic.HTM")
+            && !Atlas.OwnSite("https://news.example/?id=4") && !Atlas.OwnSite("not a url"),
+        "The atlas proposes local, regional, national and wire outlets"
+    );
+
+    // 59.9
+    var beat = Atlas.Topics.Where(t => t.Key is "contracts" or "courts").ToList();
+    var plans = Sources.Plans([northbrook], beat);
+    var london = Sources.Plans([new Area("London", "GB", 51.5072, -0.1276)], courts);
+    var named = Sources.NamePlans("Kestrel Holdings", "0001234567", "");
+    var contact = Sources.NamePlans("Kestrel", "", "desk@example.org");
+    Check(
+        string.Join(" | ", plans.Select(p => $"{p.Kind} {p.Name}")) == "search News mentioning Northbrook | records Federal Register: General Services Administration | records Federal Register: Small Business Administration | records Federal Register: Justice Department | records Court opinions mentioning Northbrook"
+            && plans[0].Url == "https://api.gdeltproject.org/api/v2/doc/doc?mode=artlist&format=rss&maxrecords=50&sort=datedesc&timespan=1w&query=%22Northbrook%22%20%28contract%20OR%20procurement%20OR%20bid%20OR%20tender%20OR%20no-bid%20OR%20court%29"
+            && plans[1].Url == "https://www.federalregister.gov/api/v1/documents.rss?conditions%5Bagencies%5D%5B%5D=general-services-administration"
+            && plans[4].Url == "https://www.courtlistener.com/feed/search/?type=o&q=%22Northbrook%22"
+            && plans[0].Scope == "search" && plans[1].Scope == "records" && plans[0].Why == "worldwide news search"
+            && string.Join(" | ", london.Select(p => p.Name)) == "News mentioning London | GOV.UK: Courts"
+            && london[1].Url == "https://www.gov.uk/search/news-and-communications.atom?keywords=courts"
+            && Sources.Plans([places.Single(p => p.Name == "United States")], []).Single().Url.EndsWith("query=%22United%20States%22")
+            && string.Join(" | ", named.Select(p => p.Name)) == "News mentioning Kestrel Holdings | Federal Register mentions of Kestrel Holdings | Court opinions mentioning Kestrel Holdings | SEC filings by Kestrel Holdings"
+            && named[1].Url == "https://www.federalregister.gov/api/v1/documents.rss?conditions%5Bterm%5D=%22Kestrel%20Holdings%22"
+            && named[3] is { Needs: true, Why: "Add an SEC contact in Settings to follow filings" }
+            && named[3].Url == "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001234567&type=&dateb=&owner=include&count=40&output=atom"
+            && contact.Count == 3
+            && contact[2].Url == "https://www.courtlistener.com/feed/search/?type=o&q=Kestrel",
+        "Records and searches are planned for a beat and a name"
+    );
+
+    // 59.10
+    Check(
+        Atlas.Outlets.Count > 10000
+            && Atlas.Outlets.All(o => o.Site.StartsWith("http") && o.Kind is "paper" or "online" or "broadcast" or "channel" or "wire" or "magazine")
+            && Atlas.Countries.Count > 150
+            && Atlas.Home("us") is { Name: "United States", IsCountry: true }
+            && string.Join(",", Atlas.Topics.Select(t => t.Key)) == "local-government,contracts,courts,environment,health,labor,elections,education,policing,housing,business,technology,transport,energy",
+        "The atlas ships with the app"
+    );
 }
 static async Task Memory(Desk db, Article src)
 {

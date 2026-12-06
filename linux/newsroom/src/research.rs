@@ -415,7 +415,7 @@ fn failure(e: reqwest::Error, url: &Url, p: &Profile) -> Error {
     while let Some(err) = source {
         if let Some(r) = err.downcast_ref::<Refused>() {
             let port = if host_of(url).trim_matches(['[', ']']) == r.0 { url.port_or_known_default().unwrap_or(0) } else { 443 };
-            return Error::Http(format!("{r} ({}:{port})", r.0));
+            return Error::http(format!("{r} ({}:{port})", r.0));
         }
         innermost = err.to_string();
         source = err.source();
@@ -424,9 +424,9 @@ fn failure(e: reqwest::Error, url: &Url, p: &Profile) -> Error {
         return Error::Timeout(format!("The request was canceled due to the configured HttpClient.Timeout of {} seconds elapsing.", p.timeout));
     }
     if e.is_connect() {
-        return Error::Http(format!("{innermost} ({}:{})", host_of(url), url.port_or_known_default().unwrap_or(0)));
+        return Error::http(format!("{innermost} ({}:{})", host_of(url), url.port_or_known_default().unwrap_or(0)));
     }
-    Error::Http(innermost)
+    Error::http(innermost)
 }
 
 /// Sends one request with a client and reads the whole body (size-capped).
@@ -437,7 +437,7 @@ pub(crate) fn execute(client: &reqwest::blocking::Client, p: &Profile, req: &Req
         if let Some(ip) = literal(&req.url) {
             if !public(ip) {
                 let h = host_of(&req.url).trim_matches(['[', ']']).to_string();
-                return Err(Error::Http(format!("{} ({h}:{})", Refused(h.clone()), req.url.port_or_known_default().unwrap_or(0))));
+                return Err(Error::http(format!("{} ({h}:{})", Refused(h.clone()), req.url.port_or_known_default().unwrap_or(0))));
             }
         }
     }
@@ -469,7 +469,7 @@ pub(crate) fn execute(client: &reqwest::blocking::Client, p: &Profile, req: &Req
         if inner || e.kind() == std::io::ErrorKind::TimedOut {
             Error::Timeout(format!("The request was canceled due to the configured HttpClient.Timeout of {} seconds elapsing.", p.timeout))
         } else {
-            Error::Http(format!("Error while copying content to a stream. {e}"))
+            Error::http(format!("Error while copying content to a stream. {e}"))
         }
     })?;
     if bytes.len() > p.max {
@@ -480,7 +480,7 @@ pub(crate) fn execute(client: &reqwest::blocking::Client, p: &Profile, req: &Req
 }
 
 fn too_big(p: &Profile) -> Error {
-    Error::Http(format!("Cannot write more bytes to the buffer than the configured maximum buffer size: {}.", p.max))
+    Error::http(format!("Cannot write more bytes to the buffer than the configured maximum buffer size: {}.", p.max))
 }
 
 /// `Retry-After` as seconds: delta seconds, or an HTTP date minus now.
@@ -510,6 +510,9 @@ pub const SPACING: [(&str, f64); 10] = [
 ];
 
 static PACE: LazyLock<Mutex<HashMap<String, Instant>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// GDELT goes one request at a time (`research.md` 2.3).
+static SINGLE: Mutex<()> = Mutex::new(());
 
 /// Waits until the host may be asked again. One lock for every paced host, held while waiting.
 fn wait(host: &str, cancel: &Cancel) -> Result<()> {
@@ -552,21 +555,30 @@ pub fn sec_contact() -> String {
 
 /// Sends a request through the research client with retries and back-off (`Send`).
 pub(crate) fn send(req: &Request, cancel: &Cancel) -> Result<Answer> {
-    let client = RESEARCH_CLIENT.as_ref().map_err(|e| Error::Http(e.clone()))?;
+    let client = RESEARCH_CLIENT.as_ref().map_err(|e| Error::http(e.clone()))?;
     let mut attempt = 0u32;
     loop {
         let host = host_of(&req.url);
         if resting(&host) {
             let until = RESTING.lock().unwrap_or_else(|e| e.into_inner()).get(&host).copied().unwrap_or_else(chrono::Utc::now);
-            return Err(Error::Http(format!("{host} asked us to slow down. It will be tried again after {}.", short_time(until.with_timezone(&chrono::Local)))));
+            return Err(Error::Http(format!("{host} asked us to slow down. It will be tried again after {}.", short_time(until.with_timezone(&chrono::Local))), Some(429)));
         }
         let contact = sec_contact();
         let mut message = Request { url: req.url.clone(), body: req.body.clone(), headers: req.headers.clone() };
         if !contact.is_empty() && host.ends_with("sec.gov") {
             message.headers.push(("User-Agent", format!("RedStringNews/1.0 {contact}")));
         }
-        wait(&host, cancel)?;
-        let res = execute(client, &RESEARCH, &message, cancel)?;
+        // GDELT counts its interval from the previous answer, and answers can take many
+        // seconds: one request at a time, and the interval starts when the answer is in.
+        let res = if host == "api.gdeltproject.org" {
+            let _alone = SINGLE.lock().unwrap_or_else(|e| e.into_inner());
+            let res = wait(&host, cancel).and_then(|_| execute(client, &RESEARCH, &message, cancel));
+            PACE.lock().unwrap_or_else(|e| e.into_inner()).insert(host.clone(), Instant::now());
+            res?
+        } else {
+            wait(&host, cancel)?;
+            execute(client, &RESEARCH, &message, cancel)?
+        };
         if attempt < 2 && (res.status == 429 || res.status >= 500) {
             let after = res.retry_after.unwrap_or(if host.contains("gdelt") { 6.5 } else { 2.0 + attempt as f64 * 3.0 });
             sleep(Duration::from_secs_f64(after.clamp(1.0, 12.0)), cancel)?;
@@ -578,7 +590,7 @@ pub(crate) fn send(req: &Request, cancel: &Cancel) -> Result<Answer> {
                 let asked = res.retry_after.unwrap_or(120.0);
                 rest(&host, Duration::from_secs_f64(asked.clamp(60.0, 600.0)));
             }
-            return Err(Error::Http(format!("{host} answered {}.", res.status)));
+            return Err(Error::Http(format!("{host} answered {}.", res.status), Some(res.status)));
         }
         return Ok(res);
     }
@@ -701,7 +713,7 @@ fn search(query: &str, brave_key: &str, cancel: &Cancel) -> Result<Vec<WebHit>> 
                     return Ok(hits);
                 }
             }
-            Err(Error::Http(_)) => {}
+            Err(Error::Http(..)) => {}
             Err(other) => return Err(other),
         }
     }
@@ -720,11 +732,11 @@ fn search(query: &str, brave_key: &str, cancel: &Cancel) -> Result<Vec<WebHit>> 
                 rest(host, Duration::from_secs(30 * 60));
                 refused = Some("DuckDuckGo asked for a human check.".into());
             }
-            Err(Error::Http(m)) => refused = Some(m),
+            Err(Error::Http(m, _)) => refused = Some(m),
             Err(other) => return Err(other),
         }
     }
-    Err(Error::Http(format!(
+    Err(Error::http(format!(
         "{} Searching again later should work, or add a Brave Search key under Source wire → Web research.",
         refused.unwrap_or_else(|| "Web search failed.".into())
     )))
@@ -870,7 +882,7 @@ pub fn open(address: &str, cancel: &Cancel) -> Result<Page> {
     }
     let refused = match send(&Request::get(url.clone()), cancel) {
         Ok(res) => return read(&res, &url),
-        Err(Error::Http(m)) if re!("answered (401|403|429|451)|slow down").is_match(&m) => m,
+        Err(Error::Http(m, _)) if re!("answered (401|403|429|451)|slow down").is_match(&m) => m,
         Err(other) => return Err(other),
     };
     // Many publishers turn away anything that is not a browser. The Wayback Machine's copy of
@@ -879,7 +891,7 @@ pub fn open(address: &str, cancel: &Cancel) -> Result<Page> {
     let attempt = uri(&copy).and_then(|u| send(&Request::get(u), cancel)).and_then(|res| read(&res, &url));
     match attempt {
         Ok(page) => Ok(Page { title: format!("{} (Wayback Machine copy)", page.title), url: url.as_str().to_string(), ..page }),
-        Err(Error::Http(_) | Error::InvalidData(_)) if !cancel.is_cancelled() => Err(Error::Http(format!("{refused} No archived copy could be read either."))),
+        Err(Error::Http(..) | Error::InvalidData(_)) if !cancel.is_cancelled() => Err(Error::http(format!("{refused} No archived copy could be read either."))),
         Err(other) => Err(other),
     }
 }
@@ -921,7 +933,7 @@ fn document(url: &Url, cancel: &Cancel) -> Result<Option<Page>> {
         Ok(None)
     })();
     match attempt {
-        Err(Error::Http(_) | Error::InvalidData(_)) if !cancel.is_cancelled() => Ok(None),
+        Err(Error::Http(..) | Error::InvalidData(_)) if !cancel.is_cancelled() => Ok(None),
         other => other,
     }
 }
@@ -1301,7 +1313,7 @@ pub fn archive(address: &str, cancel: &Cancel) -> Result<String> {
 // ---- Pictures -------------------------------------------------------------------------------
 
 fn picture_problem(e: &Error) -> bool {
-    matches!(e, Error::Http(_) | Error::InvalidData(_) | Error::Timeout(_)) || is_json_error(e)
+    matches!(e, Error::Http(..) | Error::InvalidData(_) | Error::Timeout(_)) || is_json_error(e)
 }
 
 /// Freely licensed candidate pictures of a subject: Wikidata's own image first, then Wikimedia
@@ -1323,7 +1335,7 @@ pub fn pictures(subject: &str, kind: &str, context: &str, cancel: &Cancel, mut p
     let first = (|| -> Result<Vec<Picture>> {
         let entity = match match_entity(subject, context, cancel) {
             Ok(x) => x,
-            Err(Error::Http(busy)) if !cancel.is_cancelled() => {
+            Err(Error::Http(busy, _)) if !cancel.is_cancelled() => {
                 if let Some(list) = problems.as_deref_mut() {
                     list.push(busy);
                 }
@@ -1515,7 +1527,7 @@ pub fn lead_image(source: &Article, cancel: &Cancel) -> Result<Option<Picture>> 
 /// Saves a picture under `media/` by content hash. Only real image files are kept.
 pub fn download(picture: &Picture, root: &std::path::Path, cancel: &Cancel) -> Result<String> {
     let got = match bytes(&picture.thumb, cancel) {
-        Err(Error::Http(_)) if !picture.url.is_empty() && picture.url != picture.thumb => bytes(&picture.url, cancel)?,
+        Err(Error::Http(..)) if !picture.url.is_empty() && picture.url != picture.thumb => bytes(&picture.url, cancel)?,
         other => other?,
     };
     let ext = sniff(&got).ok_or_else(|| Error::InvalidData("That address did not return a picture.".into()))?;

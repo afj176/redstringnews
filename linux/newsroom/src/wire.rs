@@ -17,11 +17,11 @@ static CLIENT: LazyLock<std::result::Result<reqwest::blocking::Client, String>> 
 
 /// `HttpClient.GetStringAsync` with the wire client.
 fn get_string(url: &str, cancel: &Cancel) -> Result<String> {
-    let client = CLIENT.as_ref().map_err(|e| Error::Http(e.clone()))?;
+    let client = CLIENT.as_ref().map_err(|e| Error::http(e.clone()))?;
     let res = research::execute(client, &WIRE, &Request::get(research::uri(url)?), cancel)?;
     if !res.success() {
         let reason = reqwest::StatusCode::from_u16(res.status).ok().and_then(|s| s.canonical_reason()).unwrap_or("");
-        return Err(Error::Http(format!("Response status code does not indicate success: {} ({reason}).", res.status)));
+        return Err(Error::http(format!("Response status code does not indicate success: {} ({reason}).", res.status)));
     }
     Ok(res.text())
 }
@@ -35,16 +35,37 @@ pub fn extract(url: &str, cancel: &Cancel) -> Result<String> {
     Ok(body)
 }
 
-/// Reads every enabled feed into the desk. Returns how many new stories were stored.
+/// Reads every enabled source into the desk. Returns how many new stories were stored.
 pub fn refresh(desk: &Desk, progress: &dyn Fn(&str), cancel: &Cancel) -> Result<usize> {
+    refresh_only(desk, progress, cancel, None)
+}
+
+/// Reads the enabled sources, by kind (`sources.md` 4.7); `only`, when given, limits it to those
+/// source ids. Documents are skipped; records and searches go through the research client;
+/// watched pages are compared with what was seen last time.
+pub fn refresh_only(desk: &Desk, progress: &dyn Fn(&str), cancel: &Cancel, only: Option<&[i64]>) -> Result<usize> {
     let mut count = 0;
     let mut ok = 0;
     let mut errors: Vec<String> = Vec::new();
-    for feed in desk.feeds()?.into_iter().filter(|f| f.enabled) {
+    for feed in desk.feeds()?.into_iter().filter(|f| f.enabled && f.kind != "doc" && only.is_none_or(|o| o.contains(&f.id))) {
         cancel.check()?;
         progress(&format!("Reading {}", Desk::web_url(&feed.url)?.host_str().unwrap_or("")));
+        if feed.kind == "watch" {
+            match watch(desk, &feed, cancel) {
+                Ok(n) => {
+                    count += n;
+                    ok += 1;
+                }
+                Err(e) if !cancel.is_cancelled() => {
+                    desk.feed_status(feed.id, &e.to_string())?;
+                    errors.push(e.to_string());
+                }
+                Err(e) => return Err(e),
+            }
+            continue;
+        }
         let attempt = (|| -> Result<usize> {
-            let xml = get_string(&feed.url, cancel)?;
+            let xml = if feed.kind == "records" || feed.kind == "search" { crate::sources::fetch(&feed.url, cancel)?.text } else { get_string(&feed.url, cancel)? };
             let rows = parse(&xml, &feed.url)?;
             let mut added = 0;
             for a in rows {
@@ -71,6 +92,41 @@ pub fn refresh(desk: &Desk, progress: &dyn Fn(&str), cancel: &Cancel) -> Result<
         return Err(Error::Io(std::io::Error::other(format!("Feed refresh failed. {}", errors[0]))));
     }
     Ok(count)
+}
+
+/// A watched page: what is new on it since last time becomes a story (`sources.md` 4.7).
+fn watch(desk: &Desk, feed: &crate::desk::Feed, cancel: &Cancel) -> Result<usize> {
+    let body = research::open(&feed.url, cancel)?.body;
+    let time = research::short_time(chrono::Local::now());
+    if feed.seen.is_empty() {
+        desk.watch_seen(feed.id, &body)?;
+        desk.feed_status(feed.id, &format!("Watching since {time}"))?;
+        return Ok(0);
+    }
+    let cut = text::left16(&body, 18000);
+    let lines = crate::sources::changed(&feed.seen, &cut);
+    if cut != feed.seen {
+        desk.watch_seen(feed.id, &cut)?;
+    }
+    if lines.is_empty() {
+        desk.feed_status(feed.id, &format!("{time} · nothing new"))?;
+        return Ok(0);
+    }
+    let now = chrono::Utc::now();
+    let added = desk.add_article(
+        &format!("{}: {}", Desk::source_name(feed), crate::sources::short(&lines[0], 90)),
+        &change_url(&feed.url, now),
+        &text::left16(&lines.join("\n"), 18000),
+        &crate::iso(now),
+    )?;
+    desk.feed_status(feed.id, &format!("{time} · changed"))?;
+    Ok(if added { 1 } else { 0 })
+}
+
+/// The page address with `rsn-change={yyyyMMddHHmm UTC}` added, so each change is its own story.
+pub fn change_url(url: &str, utc: chrono::DateTime<chrono::Utc>) -> String {
+    let has_query = url::Url::parse(url).map(|u| u.query().is_some_and(|q| !q.is_empty())).unwrap_or(false);
+    format!("{url}{}rsn-change={}", if has_query { "&" } else { "?" }, utc.format("%Y%m%d%H%M"))
 }
 
 /// Parses an RSS 0.9x/2.0, RSS 1.0 (RDF) or Atom feed into stories (ids 0).

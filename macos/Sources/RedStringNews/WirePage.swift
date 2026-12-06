@@ -3,15 +3,56 @@ import AppKit
 import RedStringUI
 import SwiftUI
 
-/// Kept while the app runs: query, publisher, shown limit.
+/// Kept while the app runs: query, publisher, shown limit, and the Sources tab.
 @MainActor
 final class WireState: ObservableObject {
     @Published var query = ""
     @Published var publisher = ""
     @Published var limit = 30
+    let sources = SourcesState()
 }
 
+/// Source wire: Stories | Sources (sources.md §5.1; windows/RedString/SourcesTab.cs WirePage).
 struct WirePage: View {
+    @EnvironmentObject var app: AppModel
+
+    var body: some View {
+        let feeds = app.core.feeds()
+        let s = app.wire.sources
+        if s.tab.isEmpty { s.tab = app.core.setting("sources-setup") == "done" ? "stories" : "sources" }
+        let following = feeds.filter { $0.kind != "doc" }.count
+        return Sheet {
+            PageTitle(str("wire.title"),
+                      "\(following) source\(following == 1 ? "" : "s") you follow · \(researchSources.count) research sources built in") {
+                Act("Settings") { app.wireSettings() }
+                Job(app, str("desk.refreshWire"), icon: .refresh, primary: true) { try await app.refreshWire() }
+            }
+            SelectorBar(items: [("Stories", nil), ("Sources", nil)], selected: s.tab == "sources" ? 1 : 0) { i in
+                let key = i == 1 ? "sources" : "stories"
+                if key != s.tab {
+                    s.tab = key
+                    prepare()
+                    app.draw()
+                }
+            }
+            if s.tab == "sources" {
+                SourcesTab(s: s, feeds: feeds)
+            } else {
+                StoriesTab()
+            }
+        }
+        .onAppear { prepare() }
+    }
+
+    /// The first run opens the proposal on the Sources tab until the wire has been set up.
+    func prepare() {
+        let s = app.wire.sources
+        if s.tab == "sources" && app.core.setting("sources-setup") != "done" && !s.beatOpen { s.openBeat("", app.core) }
+    }
+}
+
+/// StoriesTab(): the count, the search and publisher filter, and the stories.
+struct StoriesTab: View {
     @EnvironmentObject var app: AppModel
 
     var body: some View {
@@ -19,21 +60,9 @@ struct WirePage: View {
         var counts: [String: Int] = [:]
         for a in articles { counts[a.domain, default: 0] += 1 }
         let publishers = counts.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
-        return Sheet {
-            PageTitle(str("wire.title"), str("wire.subtitle", ["stories": Fmt.n0(articles.count), "publishers": publishers.count])) {
-                Job(app, str("desk.refreshWire"), icon: .refresh, primary: true) { try await app.refreshWire() }
-            }
-            MainSide(340) {
-                WireList(state: app.wire, articles: articles, publishers: publishers)
-            } side: {
-                Col(16) {
-                    FeedsCard()
-                    WhileOpenCard()
-                    MemorySettingsCard()
-                    ResearchCard()
-                    AddStoryCard()
-                }
-            }
+        return Col(12) {
+            Txt(str("wire.subtitle", ["stories": Fmt.n0(articles.count), "publishers": publishers.count]), 13, Th.muted)
+            WireList(state: app.wire, articles: articles, publishers: publishers)
         }
     }
 }
@@ -106,69 +135,13 @@ struct StoryCard: View {
     }
 }
 
-// MARK: side cards
+// MARK: settings (the old side cards, now in the Wire settings dialog)
 
-struct FeedsCard: View {
-    @EnvironmentObject var app: AppModel
-    @State private var address = ""
-    var body: some View {
-        let feeds = app.core.feeds()
-        return Card {
-            Col(10) {
-                SectionTitle(str("wire.feeds.title")) { Count(feeds.filter(\.enabled).count) }
-                ForEach(feeds) { f in
-                    let host = Fmt.feedHost(f.url)
-                    let ok = f.status == "Ready" || f.status.contains("new")
-                    Split {
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(verbatim: host).font(Fonts.ui(14)).foregroundColor(Th.ink).lineLimit(1).help(f.url)
-                            Text(verbatim: ok ? f.status : str("wire.feeds.failed", ["status": f.status]))
-                                .font(Fonts.ui(12)).foregroundColor(ok ? Th.muted : Th.red).lineLimit(2)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    } right: {
-                        HStack(spacing: 2) {
-                            RToggle(nil, isOn: f.enabled, stateText: .none, accessibleName: host) { on in
-                                app.core.feedEnabled(f.id, on)
-                                app.draw()
-                            }
-                            IconButton(.delete, str("wire.feeds.remove.accessibleName", ["host": host])) {
-                                Task {
-                                    if await app.confirm(str("wire.feeds.remove.confirm.title"), str("wire.feeds.remove.confirm.body", ["url": f.url]),
-                                                         str("wire.feeds.remove.confirm.yes")) {
-                                        app.core.removeFeed(f.id)
-                                        app.draw()
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                Split(gap: 8) {
-                    Field(text: $address, placeholder: str("wire.feeds.address.placeholder"),
-                          accessibleName: str("wire.feeds.address.accessibleName"), onSubmit: add)
-                } right: {
-                    Act(str("wire.feeds.add"), action: add)
-                }
-            }
-        }
-    }
-
-    func add() {
-        app.attempt {
-            try app.core.addFeed(address)
-            address = ""
-            app.draw()
-            app.report(str("wire.feeds.added"))
-        }
-    }
-}
-
-struct WhileOpenCard: View {
+struct WhileOpenSection: View {
     @EnvironmentObject var app: AppModel
     var body: some View {
         let core = app.core
-        return Card {
+        return Group {
             Col(10) {
                 SectionTitle(str("wire.whileOpen.title"))
                 RToggle(str("wire.whileOpen.automatic"), isOn: core.setting("automatic") == "yes") { on in
@@ -195,11 +168,11 @@ struct WhileOpenCard: View {
     }
 }
 
-struct MemorySettingsCard: View {
+struct MemorySection: View {
     @EnvironmentObject var app: AppModel
     var body: some View {
         let h = app.core.holdings()
-        return Card {
+        return Group {
             Col(10) {
                 SectionTitle(str("memorySettings.title"))
                 Txt(str("memorySettings.body"), 13, Th.muted)
@@ -237,11 +210,11 @@ struct MemorySettingsCard: View {
     }
 }
 
-struct ResearchCard: View {
+struct ResearchSection: View {
     @EnvironmentObject var app: AppModel
     var body: some View {
         let core = app.core
-        return Card {
+        return Group {
             Col(10) {
                 SectionTitle(str("research.title"))
                 Txt(str("research.body"), 13, Th.muted)
@@ -308,29 +281,5 @@ struct KeyField: View {
 
     func apply() {
         if setting == "sec-contact" { app.core.applySecContact() }
-    }
-}
-
-struct AddStoryCard: View {
-    @EnvironmentObject var app: AppModel
-    @State private var url = ""
-    @State private var headline = ""
-    var body: some View {
-        Card {
-            Col(10) {
-                SectionTitle(str("wire.intake.title"))
-                Field(header: str("wire.intake.url.header"), text: $url, placeholder: str("wire.intake.url.placeholder"))
-                Field(header: str("wire.intake.headline.header"), text: $headline)
-                Job(app, str("wire.intake.retrieve")) {
-                    let title = headline.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if title.isEmpty { throw CoreError.message(str("wire.intake.error.noHeadline")) }
-                    app.report(str("wire.intake.report.retrieving"))
-                    let body = try await app.core.extract(url)
-                    let added = try app.core.addArticle(title: title, url: url, body: body, date: Fmt.isoNow())
-                    if app.section == .wire { app.draw() }
-                    app.report(added ? str("wire.intake.report.added") : str("wire.intake.report.duplicate"))
-                }
-            }
-        }
     }
 }

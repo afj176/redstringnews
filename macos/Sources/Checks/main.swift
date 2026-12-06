@@ -45,7 +45,7 @@ func remove(_ path: String) {
     try? FileManager.default.removeItem(atPath: path)
 }
 
-let liveFlags = ["--pictures", "--records", "--open", "--research", "--online", "--machine", "--embedding", "--model", "--trial", "--advisor", "--followup-case", "--media"]
+let liveFlags = ["--pictures", "--records", "--open", "--sources", "--propose", "--research", "--online", "--machine", "--embedding", "--model", "--trial", "--advisor", "--followup-case", "--media"]
 let root = tempPath("redstring-check-" + DotnetText.guidD())
 var db: Desk? = nil
 var status: Int32 = 0
@@ -543,6 +543,7 @@ var status: Int32 = 0
     }
     if CommandLine.arguments.contains("--records") { await ResearchLive.records(root) }
     if CommandLine.arguments.contains("--open") { try await ResearchLive.open() }
+    if CommandLine.arguments.contains("--sources") || CommandLine.arguments.contains("--propose") { try await sourcesLive(desk) }
     if CommandLine.arguments.contains("--research") { await ResearchLive.research(root, check) }
     if CommandLine.arguments.contains("--online") { try await ResearchLive.online(desk, check) }
     if CommandLine.arguments.contains("--machine") { try await ModelsLive.machine() }
@@ -584,6 +585,7 @@ var status: Int32 = 0
                 && upgraded.setting("projector-format") == "2",
               "Picture reader settings read the same on every system")
     upgraded.close()
+    try sourceChecks()
 }
 
 do {

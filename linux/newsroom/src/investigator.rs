@@ -393,10 +393,10 @@ impl<'a> Investigator<'a> {
     fn web_search(&mut self, query: &str, cancel: &Cancel) -> Result<String> {
         match research::web(query, &self.desk.setting("brave-key")?, cancel) {
             Ok(found) => Ok(self.listing(found)),
-            Err(Error::Http(refused)) if !cancel.is_cancelled() => {
+            Err(Error::Http(refused, _)) if !cancel.is_cancelled() => {
                 let mut found = match research::news(query, cancel) {
                     Ok(n) => n,
-                    Err(Error::Http(_)) => Vec::new(),
+                    Err(Error::Http(..)) => Vec::new(),
                     Err(e) => return Err(e),
                 };
                 let mut wiki = research::encyclopedia(query, cancel)?;
@@ -558,7 +558,7 @@ impl<'a> Investigator<'a> {
             "web" => self.web_search(arg, cancel),
             "news" => match research::news(arg, cancel) {
                 Ok(found) => Ok(self.listing(found)),
-                Err(Error::Http(busy)) if !cancel.is_cancelled() => {
+                Err(Error::Http(busy, _)) if !cancel.is_cancelled() => {
                     Ok(format!("The news index is unavailable ({busy}) Web results instead:\n{}", self.web_search(&format!("{arg} news"), cancel)?))
                 }
                 Err(e) => Err(e),
@@ -772,7 +772,7 @@ impl<'a> Investigator<'a> {
         if let Some(v) = self.desk.vectors() {
             match v.catch_up(self.desk, log, cancel, usize::MAX) {
                 Ok(_) => {}
-                Err(e @ (Error::Http(_) | Error::Io(_) | Error::InvalidOperation(_))) if !cancel.is_cancelled() => log(&format!("{failure}{e}")),
+                Err(e @ (Error::Http(..) | Error::Io(_) | Error::InvalidOperation(_))) if !cancel.is_cancelled() => log(&format!("{failure}{e}")),
                 Err(e) => return Err(e),
             }
         }
@@ -799,7 +799,7 @@ impl<'a> Investigator<'a> {
             log(&format!("Reading source {} of {} for facts", i + 1, sources.len()));
             match facts::read(desk, &*self.models, src, model, cancel) {
                 Ok(n) => learned += n,
-                Err(e @ (Error::Http(_) | Error::InvalidData(_) | Error::Other(_) | Error::Io(_))) if !cancel.is_cancelled() => {
+                Err(e @ (Error::Http(..) | Error::InvalidData(_) | Error::Other(_) | Error::Io(_))) if !cancel.is_cancelled() => {
                     log(&format!("Could not read that source for facts: {e}"))
                 }
                 Err(e) => return Err(e),
@@ -813,7 +813,7 @@ impl<'a> Investigator<'a> {
         match crate::harvest::run(desk, &*self.models, &sources, log, cancel) {
             Ok(kept) if kept > 0 => log(&format!("{kept} scheme{} harvested from the public record.", plural(kept))),
             Ok(_) => {}
-            Err(e @ (Error::Http(_) | Error::InvalidData(_) | Error::Other(_) | Error::Io(_))) if !cancel.is_cancelled() => log(&format!("Schemes could not be read: {e}")),
+            Err(e @ (Error::Http(..) | Error::InvalidData(_) | Error::Other(_) | Error::Io(_))) if !cancel.is_cancelled() => log(&format!("Schemes could not be read: {e}")),
             Err(e) => return Err(e),
         }
         log("Looking for connections");
@@ -837,7 +837,7 @@ impl<'a> Investigator<'a> {
         match desk.brainstorm_case(case_id, &*self.models, cancel) {
             Ok(steps) if steps > 0 => log(&format!("{steps} brainstormed idea{} to check.", plural(steps))),
             Ok(_) => {}
-            Err(e @ (Error::Http(_) | Error::InvalidData(_) | Error::Other(_) | Error::Io(_))) if !cancel.is_cancelled() => {
+            Err(e @ (Error::Http(..) | Error::InvalidData(_) | Error::Other(_) | Error::Io(_))) if !cancel.is_cancelled() => {
                 log(&format!("Ideas could not be brainstormed: {e}"))
             }
             Err(e) => return Err(e),
@@ -846,14 +846,14 @@ impl<'a> Investigator<'a> {
         match desk.doubt(case_id, &*self.models, cancel) {
             Ok(doubts) if doubts > 0 => log(&format!("{doubts} doubt{} about the hypotheses to check.", plural(doubts))),
             Ok(_) => {}
-            Err(e @ (Error::Http(_) | Error::InvalidData(_) | Error::Other(_) | Error::Io(_))) if !cancel.is_cancelled() => {
+            Err(e @ (Error::Http(..) | Error::InvalidData(_) | Error::Other(_) | Error::Io(_))) if !cancel.is_cancelled() => {
                 log(&format!("The sceptic could not be asked: {e}"))
             }
             Err(e) => return Err(e),
         }
         match self.missing_pieces(case_id, log, cancel) {
             Ok(()) => {}
-            Err(e @ (Error::Http(_) | Error::InvalidData(_) | Error::Other(_) | Error::Io(_))) if !cancel.is_cancelled() => {
+            Err(e @ (Error::Http(..) | Error::InvalidData(_) | Error::Other(_) | Error::Io(_))) if !cancel.is_cancelled() => {
                 log(&format!("Follow-ups could not be worked out: {e}"))
             }
             Err(e) => return Err(e),
@@ -904,7 +904,7 @@ impl<'a> Investigator<'a> {
             log(&format!("Reading report {} of {} for facts", i + 1, unread.len()));
             match facts::read(desk, &*self.models, a, model, cancel) {
                 Ok(n) => learned += n,
-                Err(Error::Http(_) | Error::InvalidData(_) | Error::Other(_) | Error::Io(_)) if !cancel.is_cancelled() => {}
+                Err(Error::Http(..) | Error::InvalidData(_) | Error::Other(_) | Error::Io(_)) if !cancel.is_cancelled() => {}
                 Err(e) => return Err(e),
             }
         }
@@ -922,7 +922,7 @@ impl<'a> Investigator<'a> {
                 self.corpus = desk.shareable()?;
                 found.into_iter().take(5).collect()
             }
-            Err(Error::Http(_) | Error::Io(_) | Error::InvalidOperation(_)) if !cancel.is_cancelled() => wire::search(&self.corpus, topic, 5),
+            Err(Error::Http(..) | Error::Io(_) | Error::InvalidOperation(_)) if !cancel.is_cancelled() => wire::search(&self.corpus, topic, 5),
             Err(e) => return Err(e),
         };
         if seeds.is_empty() {
@@ -1177,7 +1177,7 @@ impl<'a> Investigator<'a> {
                             pinned = true;
                             break;
                         }
-                        Err(Error::Http(_) | Error::InvalidData(_)) if !cancel.is_cancelled() => {}
+                        Err(Error::Http(..) | Error::InvalidData(_)) if !cancel.is_cancelled() => {}
                         Err(e) => return Err(e),
                     }
                 }

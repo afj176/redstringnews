@@ -10,6 +10,7 @@ pub mod memory;
 pub mod memory2;
 pub mod models;
 pub mod packs;
+pub mod sources;
 pub mod subjects;
 pub mod wire;
 

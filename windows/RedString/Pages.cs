@@ -300,7 +300,8 @@ public sealed partial class DeskWindow
     string wirePublisher = "";
     int wireLimit = 30;
 
-    UIElement WirePage()
+    /// <summary>The Stories tab of the source wire: what the sources brought in.</summary>
+    UIElement StoriesTab()
     {
         var rows = desk.Articles();
         var exhibits = desk.Exhibits();
@@ -370,13 +371,11 @@ public sealed partial class DeskWindow
             Fill();
         };
         Fill();
-        return Sheet(
-            PageTitle(
-                "Source wire",
-                $"{rows.Count:N0} stories from {publishers.Length} publishers",
-                Job("Refresh wire", Refresh, true, "")
-            ),
-            MainSide(Column(12, Split(query, publisher), list), WireSide(), 340)
+        return Column(
+            12,
+            Text($"{rows.Count:N0} stories from {publishers.Length} publishers", 13, Muted),
+            Split(query, publisher),
+            list
         );
     }
 
@@ -404,132 +403,6 @@ public sealed partial class DeskWindow
         if (media > 0)
             head.Children.Add(MediaControls(a, exhibits));
         return Card(head, 14);
-    }
-
-    FrameworkElement WireSide()
-    {
-        var feedBox = new TextBox { PlaceholderText = "RSS or Atom address" };
-        AutomationProperties.SetName(feedBox, "RSS or Atom address");
-        void AddFeed() =>
-            Try(() =>
-            {
-                desk.AddFeed(feedBox.Text);
-                Draw();
-                Report("Feed added.");
-            });
-        feedBox.KeyDown += (_, e) =>
-        {
-            if (e.Key == Windows.System.VirtualKey.Enter)
-                AddFeed();
-        };
-        var feeds = Column(10, SectionTitle("Feeds", Count(desk.Feeds().Count(f => f.Enabled))));
-        foreach (var f in desk.Feeds())
-        {
-            var host = new Uri(f.Url).Host.Replace("www.", "").Replace("feeds.", "");
-            bool ok = f.Status == "Ready" || f.Status.Contains("new");
-            var toggle = new ToggleSwitch
-            {
-                IsOn = f.Enabled,
-                OnContent = null,
-                OffContent = null,
-                MinWidth = 0,
-            };
-            AutomationProperties.SetName(toggle, host);
-            toggle.Toggled += (_, _) => desk.FeedEnabled(f.Id, toggle.IsOn);
-            var name = Text(host, 14).Clamp(1);
-            ToolTipService.SetToolTip(name, f.Url);
-            feeds.Children.Add(
-                Split(
-                    Column(
-                        1,
-                        name,
-                        Text(ok ? f.Status : "Failed: " + f.Status, 12, ok ? Muted : Red).Clamp(2)
-                    ),
-                    Row(
-                        2,
-                        toggle,
-                        IconButton(
-                            "",
-                            "Remove " + host,
-                            async () =>
-                            {
-                                if (
-                                    await Confirm(
-                                        "Remove this feed?",
-                                        f.Url + "\n\nStories already collected are kept.",
-                                        "Remove"
-                                    )
-                                )
-                                {
-                                    desk.RemoveFeed(f.Id);
-                                    Draw();
-                                }
-                            }
-                        )
-                    )
-                )
-            );
-        }
-        feeds.Children.Add(Split(feedBox, Act("Add", AddFeed), 8));
-
-        var automatic = new ToggleSwitch
-        {
-            Header = "Refresh every 30 minutes",
-            IsOn = desk.Setting("automatic") == "yes",
-        };
-        var commission = new ToggleSwitch
-        {
-            Header = "Grade leads and commission up to one case a day",
-            IsOn = desk.Setting("commission") == "yes",
-        };
-        automatic.Toggled += (_, _) =>
-        {
-            desk.Set("automatic", automatic.IsOn ? "yes" : "no");
-            if (!automatic.IsOn)
-                commission.IsOn = false;
-        };
-        commission.Toggled += (_, _) =>
-        {
-            desk.Set("commission", commission.IsOn ? "yes" : "no");
-            if (commission.IsOn)
-                automatic.IsOn = true;
-        };
-
-        var url = new TextBox { Header = "Article URL", PlaceholderText = "https://…" };
-        var title = new TextBox { Header = "Headline" };
-        var intake = Column(
-            10,
-            SectionTitle("Add one story"),
-            url,
-            title,
-            Job(
-                "Retrieve",
-                async ct =>
-                {
-                    if (string.IsNullOrWhiteSpace(title.Text))
-                        throw new ArgumentException("Enter a headline.");
-                    Report("Retrieving article…");
-                    var body = await Wire.Extract(url.Text, ct);
-                    var added = desk.AddArticle(
-                        title.Text.Trim(),
-                        url.Text,
-                        body,
-                        DateTime.UtcNow.ToString("O")
-                    );
-                    if (section == WireSection)
-                        Draw();
-                    Report(added ? "Article added." : "That article is already on the wire.");
-                }
-            )
-        );
-        return Column(
-            16,
-            Card(feeds),
-            Card(Column(10, SectionTitle("While the app is open"), automatic, commission, TraySettings())),
-            Card(LibrarySettings()),
-            Card(ResearchSettings()),
-            Card(intake)
-        );
     }
 
     /// <summary>How deep investigations go, and an optional search key.</summary>

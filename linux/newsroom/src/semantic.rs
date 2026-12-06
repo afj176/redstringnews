@@ -166,7 +166,7 @@ pub fn search(desk: &Desk, query: &str, progress: &dyn Fn(&str), cancel: &Cancel
         let attempt = v.catch_up(desk, progress, cancel, 4000).and_then(|_| v.query(desk, query, progress, cancel));
         match attempt {
             Ok(q) => vector = q,
-            Err(e @ (Error::Http(_) | Error::Io(_) | Error::InvalidOperation(_) | Error::Timeout(_))) if !cancel.is_cancelled() => {
+            Err(e @ (Error::Http(..) | Error::Io(_) | Error::InvalidOperation(_) | Error::Timeout(_))) if !cancel.is_cancelled() => {
                 progress(&format!("Search by meaning is unavailable, so this search uses words only: {e}"));
             }
             Err(e) => return Err(e),

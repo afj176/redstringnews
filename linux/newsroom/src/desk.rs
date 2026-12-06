@@ -313,13 +313,37 @@ impl CaseMeta {
     }
 }
 
-/// A news feed the wire reads.
+/// A source the wire reads (`sources.md` 1.1): a feed, a records feed, a search, a watched page
+/// or a kept document.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Feed {
     pub id: i64,
     pub url: String,
     pub enabled: bool,
     pub status: String,
+    /// `feed`, `records`, `search`, `watch` or `doc`.
+    pub kind: String,
+    pub name: String,
+    pub meta: std::collections::HashMap<String, String>,
+    pub added: String,
+    pub seen: String,
+}
+
+impl Feed {
+    /// A plain feed with no name, meta or history.
+    pub fn new(id: i64, url: &str, enabled: bool, status: &str) -> Feed {
+        Feed {
+            id,
+            url: url.into(),
+            enabled,
+            status: status.into(),
+            kind: "feed".into(),
+            name: String::new(),
+            meta: Default::default(),
+            added: String::new(),
+            seen: String::new(),
+        }
+    }
 }
 
 /// An investigation's log.
@@ -462,6 +486,13 @@ impl Desk {
         }
         if desk.read("SELECT name FROM pragma_table_info('runs') WHERE name='date'", &[], |_| Ok(1))?.is_empty() {
             desk.exec("ALTER TABLE runs ADD COLUMN date TEXT DEFAULT ''", &[])?;
+        }
+        for (column, definition) in
+            [("kind", "TEXT DEFAULT 'feed'"), ("name", "TEXT DEFAULT ''"), ("meta", "TEXT DEFAULT '{}'"), ("added", "TEXT DEFAULT ''"), ("seen", "TEXT DEFAULT ''")]
+        {
+            if desk.read("SELECT name FROM pragma_table_info('feeds') WHERE name=$p0", &[&column], |_| Ok(1))?.is_empty() {
+                desk.exec(&format!("ALTER TABLE feeds ADD COLUMN {column} {definition}"), &[])?;
+            }
         }
         // A run still marked Working belongs to a process that is gone.
         desk.exec("UPDATE runs SET state='Interrupted' WHERE state='Working'", &[])?;
@@ -673,7 +704,60 @@ impl Desk {
     }
 
     pub fn feeds(&self) -> Result<Vec<Feed>> {
-        self.read("SELECT * FROM feeds ORDER BY id", &[], |r| Ok(Feed { id: r.get(0)?, url: r.get(1)?, enabled: r.get(2)?, status: r.get(3)? }))
+        self.read("SELECT id,url,enabled,status,kind,name,meta,added,seen FROM feeds ORDER BY id", &[], |r| {
+            let text = |i: usize, fallback: &str| -> rusqlite::Result<String> { Ok(r.get::<_, Option<String>>(i)?.unwrap_or_else(|| fallback.to_string())) };
+            Ok(Feed {
+                id: r.get(0)?,
+                url: r.get(1)?,
+                enabled: r.get(2)?,
+                status: r.get(3)?,
+                kind: text(4, "feed")?,
+                name: text(5, "")?,
+                meta: crate::sources::read_meta(&text(6, "{}")?),
+                added: text(7, "")?,
+                seen: text(8, "")?,
+            })
+        })
+    }
+
+    /// Follows a source of any kind (`sources.md` 1.3). Returns its id when it is new.
+    pub fn add_source(&self, url: &str, kind: &str, name: &str, meta: &std::collections::HashMap<String, String>) -> Result<Option<i64>> {
+        let address = Desk::web_url(url.trim())?.to_string();
+        let added = self.exec(
+            "INSERT OR IGNORE INTO feeds(url,kind,name,meta,added) VALUES($p0,$p1,$p2,$p3,$p4)",
+            &[&address, &kind, &name.trim(), &crate::sources::write_meta(meta), &crate::iso_now()],
+        )? > 0;
+        if !added {
+            return Ok(None);
+        }
+        Ok(self.read("SELECT id FROM feeds WHERE url=$p0", &[&address], |r| r.get::<_, i64>(0))?.into_iter().next())
+    }
+
+    /// The text last seen on a watched page (at most 18000 characters).
+    pub fn watch_seen(&self, id: i64, text: &str) -> Result<()> {
+        let cut = text::left16(text, 18000);
+        self.exec("UPDATE feeds SET seen=$p1 WHERE id=$p0", &[&id, &cut])?;
+        Ok(())
+    }
+
+    /// `Name` when not blank, else the host without `www.` and `feeds.`.
+    pub fn source_name(f: &Feed) -> String {
+        crate::sources::source_name(f)
+    }
+
+    /// True when the desk already follows this address (`sources.md` 1.3).
+    pub fn is_yours(&self, url: &str) -> Result<bool> {
+        Ok(crate::sources::Followed::new(self.feeds()?).is_yours(url))
+    }
+
+    /// True when some feed is on this host or names it as its site.
+    pub fn follows_host(&self, host: &str) -> Result<bool> {
+        Ok(crate::sources::Followed::new(self.feeds()?).follows_host(host))
+    }
+
+    /// The newest stories' titles and addresses, without their text.
+    pub fn recent_titles(&self, n: i64) -> Result<Vec<(String, String)>> {
+        self.read("SELECT title,url FROM articles ORDER BY date DESC,id DESC LIMIT $p0", &[&n], |r| Ok((r.get(0)?, r.get(1)?)))
     }
 
     pub fn remove_feed(&self, id: i64) -> Result<()> {

@@ -285,7 +285,7 @@ fn web() -> Result<&'static Client> {
             .build()
             .map_err(|e| e.to_string())
     });
-    WEB.as_ref().map_err(|e| Error::Http(e.clone()))
+    WEB.as_ref().map_err(|e| Error::http(e.clone()))
 }
 
 /// The download client: as [`web`], with a 60-second stall timeout on every read (the blocking
@@ -303,7 +303,7 @@ fn downloads() -> Result<&'static Client> {
             .build()
             .map_err(|e| e.to_string())
     });
-    DOWNLOADS.as_ref().map_err(|e| Error::Http(e.clone()))
+    DOWNLOADS.as_ref().map_err(|e| Error::http(e.clone()))
 }
 
 /// The client for the local server: no proxy, no redirects, no timeout.
@@ -321,11 +321,11 @@ fn local() -> Client {
 
 /// `HttpRequestException` for a status that is not a success, worded as .NET words it.
 fn status_error(code: u16, reason: &str) -> Error {
-    Error::Http(format!("Response status code does not indicate success: {code} ({reason})."))
+    Error::http(format!("Response status code does not indicate success: {code} ({reason})."))
 }
 
 fn http_error(e: reqwest::Error) -> Error {
-    if e.is_timeout() { Error::Timeout(e.to_string()) } else { Error::Http(e.to_string()) }
+    if e.is_timeout() { Error::Timeout(e.to_string()) } else { Error::http(e.to_string()) }
 }
 
 /// The reply when its status is a success, otherwise the .NET-worded status error.

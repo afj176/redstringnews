@@ -223,9 +223,9 @@ public final class Investigator: @unchecked Sendable {
     func webSearch(_ query: String) async throws -> String {
         do {
             return listing(try await Research.web(query, try desk.setting("brave-key")))
-        } catch NewsroomError.http(let refused) where !Task.isCancelled {
+        } catch NewsroomError.http(let refused, _) where !Task.isCancelled {
             var found: [WebHit] = []
-            do { found += try await Research.news(query) } catch NewsroomError.http(_) {}
+            do { found += try await Research.news(query) } catch NewsroomError.http {}
             found.insert(contentsOf: try await Research.encyclopedia(query), at: 0)
             return "Web search is unavailable right now (\(refused)) Results from Wikipedia and the news index instead:\n" + listing(found)
         }
@@ -328,7 +328,7 @@ public final class Investigator: @unchecked Sendable {
         case "news":
             do {
                 return listing(try await Research.news(arg))
-            } catch NewsroomError.http(let busy) where !Task.isCancelled {
+            } catch NewsroomError.http(let busy, _) where !Task.isCancelled {
                 // GDELT throttles hard; the open web is the next best index of coverage.
                 return "The news index is unavailable (\(busy)) Web results instead:\n" + (try await webSearch(arg + " news"))
             }
