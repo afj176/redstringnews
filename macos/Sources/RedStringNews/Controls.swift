@@ -427,6 +427,8 @@ struct Combo: View {
     var tooltip: String? = nil
     /// Shown in the placeholder colour while nothing is chosen (WinUI PlaceholderText).
     var placeholder: String? = nil
+    /// The border colour when it is not the usual one (amber: not the recommended setting, ui.md 11.3).
+    var border: Color? = nil
     var onSelect: (Int) -> Void
     @State private var open = false
     @State private var hover = false
@@ -451,7 +453,7 @@ struct Combo: View {
                 .frame(minHeight: 32, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 4).fill(!enabled ? Th.c("components.button.normal.disabled.bg")
                                                                    : hover ? Th.c("components.comboBox.hover.bg") : Th.c("components.comboBox.rest.bg")))
-                .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Th.c("components.comboBox.rest.border"), lineWidth: 1))
+                .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(border ?? Th.c("components.comboBox.rest.border"), lineWidth: 1))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

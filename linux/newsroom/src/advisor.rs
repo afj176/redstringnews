@@ -185,10 +185,43 @@ pub enum Fit {
     TooLarge,
 }
 
-/// Weights, context cache and working buffers. Without a header the cache is taken as a
-/// twelfth of the weights.
-pub fn needed(bytes: i64, info: Option<&Gguf>, context: i32) -> i64 {
-    bytes + info.map_or(bytes / 12, |i| i.kv_bytes(context as i64)) + (700i64 << 20)
+/// The context windows a model can be given, in tokens.
+pub const CONTEXTS: [i32; 6] = [4096, 8192, 16384, 32768, 65536, 131072];
+
+/// Memory a model needs (`models.md` 6.9): its weights, a 16-bit KV cache for the context (a
+/// twelfth of the weights when the header does not say), 700 MiB of working buffers, and the
+/// picture reader (projector) when one is on.
+pub fn needed(weights: i64, info: Option<&Gguf>, context: i32, projector: i64) -> i64 {
+    weights + info.map_or(weights / 12, |i| i.kv_bytes(context as i64)) + (700i64 << 20) + projector
+}
+
+/// The settings recommended for a model on this computer: context, GPU layers (None:
+/// automatic) and whether its picture reader is on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Setup {
+    pub context: i32,
+    pub gpu_layers: Option<i32>,
+    pub pictures: bool,
+}
+
+/// Recommends settings for a model (`models.md` 6.9). `gpu` is true when it runs on a graphics
+/// card with memory of its own. The budget is 90% of that memory, or half the system memory
+/// without one. Pictures are on when the model has a picture reader and both fit at 8,192
+/// tokens; the context is the longest that fits the budget, up to the model's limit and 65,536
+/// tokens (16,384 on the processor, which reads long prompts slowly); all layers go to the
+/// graphics card when the whole model fits there, else llama.cpp decides.
+pub fn tune(weights: i64, info: Option<&Gguf>, projector: i64, gpu: bool, gpu_memory: i64, ram: i64) -> Setup {
+    let budget = if gpu { (gpu_memory as f64 * 0.9) as i64 } else { (ram as f64 * 0.5) as i64 };
+    let mut cap: i64 = if gpu { 65536 } else { 16384 };
+    if let Some(i) = info.filter(|i| i.context_length > 0) {
+        cap = cap.min(i.context_length);
+    }
+    let pictures = projector > 0 && needed(weights, info, 8192, projector) <= budget;
+    let extra = if pictures { projector } else { 0 };
+    let fits: Vec<i32> = CONTEXTS.iter().copied().filter(|&c| c as i64 <= cap && needed(weights, info, c, extra) <= budget).collect();
+    let context = fits.iter().copied().max().unwrap_or(CONTEXTS[0]);
+    let gpu_layers = if gpu && !fits.is_empty() { Some(999) } else { None };
+    Setup { context, gpu_layers, pictures }
 }
 
 /// Whether a model of that size fits this computer on that backend.
@@ -235,6 +268,31 @@ mod tests {
         assert_eq!(n(pick(80 * gb, 128 * gb, true)), ("Qwen3 8B", "Qwen3 32B", "Llama 3.3 70B"));
         assert_eq!(n(pick(0, 16 * gb, false)), ("Qwen3 4B", "Qwen3 4B", "Qwen3 8B"));
         assert_eq!(n(pick(0, 32 * gb, false)), ("Qwen3 4B", "Qwen3 8B", "Qwen3 14B"));
+    }
+
+    #[test]
+    fn tunes() {
+        let gb = 1i64 << 30;
+        let g = |arch: &str, label: &str, ctx: i64, layers: i64, emb: i64| Gguf {
+            architecture: arch.into(),
+            size_label: label.into(),
+            context_length: ctx,
+            layers,
+            embedding: emb,
+            heads: 32,
+            kv_heads: 8,
+            has_chat_template: true,
+            ..Default::default()
+        };
+        let mistral = g("llama", "24B", 131072, 40, 5120);
+        let qwen = g("qwen3", "8B", 40960, 36, 4096);
+        let s = |context, gpu_layers, pictures| Setup { context, gpu_layers, pictures };
+        assert_eq!(tune(14_300_000_000, Some(&mistral), 900_000_000, true, 24 * gb, 64 * gb), s(32768, Some(999), true));
+        assert_eq!(tune(14_300_000_000, Some(&mistral), 900_000_000, false, 0, 16 * gb), s(4096, None, false));
+        assert_eq!(tune(5_400_000_000, Some(&qwen), 0, true, 8 * gb, 32 * gb), s(8192, Some(999), false));
+        assert_eq!(tune(5_400_000_000, Some(&qwen), 0, false, 0, 32 * gb), s(16384, None, false));
+        assert_eq!(tune(5_400_000_000, None, 0, true, 24 * gb, 64 * gb), s(65536, Some(999), false));
+        assert_eq!(needed(1 << 30, None, 8192, 1 << 20), (1 << 30) + (1 << 30) / 12 + (700 << 20) + (1 << 20));
     }
 
     #[test]

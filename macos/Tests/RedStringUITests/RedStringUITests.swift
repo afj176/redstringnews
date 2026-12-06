@@ -81,4 +81,19 @@ final class RedStringUITests: XCTestCase {
         XCTAssertEqual(Texts.investigationMatch(50), "50+ stories on the wire match, and the investigation also searches the web and public records.")
         XCTAssertEqual(YearChart.bars(counts: [2020: 2, 2022: 4], currentYear: 2026).map(\.height), [27, 2, 54])
     }
+
+    func testRecommendedSettings() {
+        let s = ModelFit.segments(size: 40, needed: 70, total: 100, reader: 10)
+        XCTAssertEqual(s.weights, 0.4, accuracy: 1e-9)
+        XCTAssertEqual(s.working, 0.2, accuracy: 1e-9)
+        XCTAssertEqual(s.pictures, 0.1, accuracy: 1e-9)
+        let full = ModelFit.segments(size: 90, needed: 130, total: 100, reader: 20)
+        XCTAssertEqual(full.weights + full.working + full.pictures, 1, accuracy: 1e-9)
+        XCTAssertEqual(ModelFit.segments(size: 40, needed: 70, total: 100).pictures, 0)
+        XCTAssertEqual(str("inference.recommended"), "Recommended for this Mac")
+        XCTAssertEqual(str("setup.title"), "Set up for this Mac")
+        XCTAssertEqual(str("setup.done"), "Set up for this Mac.")
+        XCTAssertEqual(str("setup.need", ["needed": "6.0 GB", "total": "16.0 GB", "place": "GPU memory", "pictures": str("models.meter.pictures")]),
+                       "About 6.0 GB of 16.0 GB GPU memory, with pictures.")
+    }
 }

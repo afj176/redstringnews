@@ -76,7 +76,43 @@ public static class Advisor
         return picks;
     }
 
-    static readonly Regex unsuitable = new(@"coder|code|vl\b|vision|embed|abliterat|uncensor|merge|distill|-math|reward|guard|base\b|qat|imatrix-test", RegexOptions.IgnoreCase);
+    /// <summary>The context windows a model can be given, in tokens.</summary>
+    public static readonly int[] Contexts = [4096, 8192, 16384, 32768, 65536, 131072];
+
+    /// <summary>
+    /// Memory a model needs (models.md 6.9): its weights, a 16-bit KV cache for the context (a
+    /// twelfth of the weights when the header does not say), 700 MiB of working buffers, and the
+    /// picture reader (projector) when one is on.
+    /// </summary>
+    public static long Needed(long weights, Gguf? info, int context, long projector = 0) =>
+        weights + (info?.KvBytes(context) ?? weights / 12) + (700L << 20) + projector;
+
+    /// <summary>The settings recommended for a model on this computer: context, GPU layers (null: automatic) and whether its picture reader is on.</summary>
+    public sealed record Setup(int Context, int? GpuLayers, bool Pictures);
+
+    /// <summary>
+    /// Recommends settings for a model (models.md 6.9). <paramref name="gpu"/> is true when it runs
+    /// on a graphics card with memory of its own. The budget is 90% of that memory, or half the
+    /// system memory without one. Pictures are on when the model has a picture reader and both fit
+    /// at 8,192 tokens; the context is the longest that fits the budget, up to the model's limit and
+    /// 65,536 tokens (16,384 on the processor, which reads long prompts slowly); all layers go to
+    /// the graphics card when the whole model fits there, else llama.cpp decides.
+    /// </summary>
+    public static Setup Tune(long weights, Gguf? info, long projector, bool gpu, long gpuMemory, long ram)
+    {
+        var budget = gpu ? (long)(gpuMemory * .9) : (long)(ram * .5);
+        long cap = gpu ? 65536 : 16384;
+        if (info is { ContextLength: > 0 })
+            cap = Math.Min(cap, info.ContextLength);
+        bool pictures = projector > 0 && Needed(weights, info, 8192, projector) <= budget;
+        var extra = pictures ? projector : 0;
+        var fits = Contexts.Where(c => c <= cap && Needed(weights, info, c, extra) <= budget).ToArray();
+        var context = fits.Length > 0 ? fits.Max() : Contexts[0];
+        int? layers = gpu && fits.Length > 0 ? 999 : null;
+        return new(context, layers, pictures);
+    }
+
+    static readonly Regex unsuitable =new(@"coder|code|vl\b|vision|embed|abliterat|uncensor|merge|distill|-math|reward|guard|base\b|qat|imatrix-test", RegexOptions.IgnoreCase);
 
     /// <summary>Finds a trusted repository for a family and the right file in it, or null.</summary>
     public static async Task<(string Repo, Weight Weight)?> Resolve(Family f, CancellationToken ct)

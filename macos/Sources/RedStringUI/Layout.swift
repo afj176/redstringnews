@@ -123,12 +123,15 @@ public enum ModelFit {
         }
     }
 
-    /// The meter's segments: weights and working share of total.
-    public static func segments(size: Int64, needed: Double, total: Double) -> (weights: Double, working: Double) {
-        guard total > 0 else { return (0, 0) }
+    /// The meter's segments: weights, working and picture-reader shares of total (ui.md 11.2).
+    /// `reader` is the size of the active projector file, or 0.
+    public static func segments(size: Int64, needed: Double, total: Double, reader: Int64 = 0)
+        -> (weights: Double, working: Double, pictures: Double) {
+        guard total > 0 else { return (0, 0, 0) }
         let w = min(1, Double(size) / total)
-        let k = max(0, min(1 - w, (needed - Double(size)) / total))
-        return (w, k)
+        let k = max(0, min(1 - w, (needed - Double(size) - Double(reader)) / total))
+        let p = max(0, min(1 - w - k, Double(reader) / total))
+        return (w, k, p)
     }
 
     public static let contexts = [4096, 8192, 16384, 32768, 65536, 131072]

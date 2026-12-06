@@ -572,6 +572,26 @@ The UI resolves each tier's family once, in the background, with a **40 s** time
 - `Matches(path, family)`: the lowercased file name with `_`→`-` contains `family.Search` lowercased, and the remainder (with that removed) does not match `coder|vl|embed`. Installed = the first non-embedding library model that matches.
 - Footer: `Picks are general instruction-following models from publishers whose conversions are widely used. Sizes include a 16,000-token context. Your own results on the test story below count for more than any list.`
 
+### 6.9 Memory needed and recommended settings (`Advisor.Needed`, `Advisor.Tune`)
+
+`Contexts = [4096, 8192, 16384, 32768, 65536, 131072]`.
+
+`Needed(weights, info, context, projector = 0) = weights + (info?.KvBytes(context) ?? weights / 12) + 700 MiB + projector`
+(projector = the picture reader's file size when one is on, else 0). `Hardware.Needed` and the memory meter use it.
+
+`Tune(weights, info, projector, gpu, gpuMemory, ram) → Setup(Context, GpuLayers?, Pictures)`:
+1. `budget = gpu ? (long)(gpuMemory * .9) : (long)(ram * .5)`. `gpu` is true only when models run on a graphics
+   card with memory of its own (backend not `cpu`, GPU memory > 0, not shared memory).
+2. `cap = gpu ? 65536 : 16384`; if the header's ContextLength > 0, `cap = min(cap, ContextLength)`.
+3. `pictures = projector > 0 && Needed(weights, info, 8192, projector) <= budget`. `projector` is the size of the
+   first sibling projector (section 9.3), or 0 when there is none.
+4. `fits` = the Contexts `c <= cap` with `Needed(weights, info, c, pictures ? projector : 0) <= budget`.
+5. `Context = max(fits)`, or 4096 when none fit. `GpuLayers = gpu && fits is not empty ? 999 : null` (null = Automatic).
+
+The recommended projector setting is `auto` when Pictures is true or the model has no sibling projector, else `""`
+(Off). A setting differs from the recommendation when: the context differs; on a GPU backend, the GPU layers
+differ; or the resolved projector path differs from the first sibling (when Pictures) or `""`.
+
 ---
 
 ## 7. Embedding engine (`Semantic.cs`, model side)

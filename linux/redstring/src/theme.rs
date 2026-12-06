@@ -783,7 +783,7 @@ pub fn animations_enabled() -> bool {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum G {
     PreviewLink, Megaphone, Library, Folder, Package, Processing, Diagnostic, Add, Cancel, More,
-    Video, Pin, Stop, Link, ZoomOut, Search, Attach, Back, Refresh, Lock, FavoriteStar, Checkbox,
+    Video, Pin, Stop, Link, ZoomOut, Search, Attach, Back, Refresh, Lock, FavoriteStar, FavoriteStarFill, Checkbox,
     CheckMark, Delete, Save, Play, MapPin, Globe, UpdateRestore, Contact, Unlock, Calendar, RedEye,
     Bank, FolderOpen, Download, ZoomIn, Document, OpenInNewWindow, Rename, Import, Characters, Cut,
     Copy, Font, Audio, OpenFile, SyncFolder, FitPage, CheckList, ChevronDown, ChevronUp, Edit,
@@ -814,6 +814,7 @@ fn icon_names(g: G) -> &'static [&'static str] {
         Refresh => &["rsn-refresh-symbolic", "view-refresh-symbolic"],
         Lock => &["rsn-lock-symbolic", "changes-prevent-symbolic"],
         FavoriteStar => &["non-starred-symbolic", "starred-symbolic"],
+        FavoriteStarFill => &["starred-symbolic", "non-starred-symbolic"],
         Checkbox => &["checkbox-checked-symbolic"],
         CheckMark => &["object-select-symbolic"],
         Delete => &["user-trash-symbolic"],

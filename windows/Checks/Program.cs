@@ -716,6 +716,15 @@ static void Holdings(Desk db, long caseId, Article tip, Article other)
             && big["balanced"].Billions >= 20 && Advisor.Estimate(big["best"]) <= 24 * gb
             && cpu["best"].Billions <= 15 && cpu["quick"].Billions <= cpu["balanced"].Billions,
         "Model picks fit the PC and differ by tier");
+    var mistral = new Gguf("llama", "", "24B", 131072, 40, 5120, 32, 8, false, true);
+    var qwen = new Gguf("qwen3", "", "8B", 40960, 36, 4096, 32, 8, false, true);
+    Check(Advisor.Tune(14_300_000_000, mistral, 900_000_000, true, 24 * gb, 64 * gb) == new Advisor.Setup(32768, 999, true)
+            && Advisor.Tune(14_300_000_000, mistral, 900_000_000, false, 0, 16 * gb) == new Advisor.Setup(4096, null, false)
+            && Advisor.Tune(5_400_000_000, qwen, 0, true, 8 * gb, 32 * gb) == new Advisor.Setup(8192, 999, false)
+            && Advisor.Tune(5_400_000_000, qwen, 0, false, 0, 32 * gb) == new Advisor.Setup(16384, null, false)
+            && Advisor.Tune(5_400_000_000, null, 0, true, 24 * gb, 64 * gb) == new Advisor.Setup(65536, 999, false)
+            && Advisor.Needed(1L << 30, null, 8192, 1L << 20) == (1L << 30) + (1L << 30) / 12 + (700L << 20) + (1L << 20),
+        "Settings are recommended for the model and the PC");
     Check(Advisor.Caution("Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf", null).Contains("code") && Advisor.Caution("Qwen3-14B-Q4_K_M.gguf", null) == "",
         "A model tuned for code is pointed out");
     BroughtIn(db).GetAwaiter().GetResult();

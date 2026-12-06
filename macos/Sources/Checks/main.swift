@@ -359,6 +359,20 @@ var status: Int32 = 0
               && big["balanced"]!.billions >= 20 && Advisor.estimate(big["best"]!) <= 24 * gb
               && small["best"]!.billions <= 15 && small["quick"]!.billions <= small["balanced"]!.billions,
               "Model picks fit the PC and differ by tier")
+    let mistral = Gguf(architecture: "llama", name: "", sizeLabel: "24B", contextLength: 131072, layers: 40, embedding: 5120,
+                       heads: 32, kvHeads: 8, hasPooling: false, hasChatTemplate: true)
+    let qwen = Gguf(architecture: "qwen3", name: "", sizeLabel: "8B", contextLength: 40960, layers: 36, embedding: 4096,
+                    heads: 32, kvHeads: 8, hasPooling: false, hasChatTemplate: true)
+    let tuned: [Bool] = [
+        Advisor.tune(weights: 14_300_000_000, info: mistral, projector: 900_000_000, gpu: true, gpuMemory: 24 * gb, ram: 64 * gb) == Advisor.Setup(32768, 999, true),
+        Advisor.tune(weights: 14_300_000_000, info: mistral, projector: 900_000_000, gpu: false, gpuMemory: 0, ram: 16 * gb) == Advisor.Setup(4096, nil, false),
+        Advisor.tune(weights: 5_400_000_000, info: qwen, projector: 0, gpu: true, gpuMemory: 8 * gb, ram: 32 * gb) == Advisor.Setup(8192, 999, false),
+        Advisor.tune(weights: 5_400_000_000, info: qwen, projector: 0, gpu: false, gpuMemory: 0, ram: 32 * gb) == Advisor.Setup(16384, nil, false),
+        Advisor.tune(weights: 5_400_000_000, info: nil, projector: 0, gpu: true, gpuMemory: 24 * gb, ram: 64 * gb) == Advisor.Setup(65536, 999, false),
+    ]
+    let neededBytes: Int64 = gb + gb / 12 + (700 << 20) + (1 << 20)
+    try check(!tuned.contains(false) && Advisor.needed(weights: gb, info: nil, context: 8192, projector: 1 << 20) == neededBytes,
+              "Settings are recommended for the model and the PC")
     try check(Advisor.caution("Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf", nil).contains("code") && Advisor.caution("Qwen3-14B-Q4_K_M.gguf", nil) == "",
               "A model tuned for code is pointed out")
 

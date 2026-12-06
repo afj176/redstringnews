@@ -1652,7 +1652,8 @@ left-aligned:
   an instruction-tuned model.`; if an embedding model: Text 13 red `This is an embedding model. It can't
   write; choose a chat model instead.`
 - Model not (yet) in the library: Text 13 muted `Reading model details…` while scanning, else the path.
-- Inference settings (11.3); if `Models.GpuProblem` is set: Text 13 amber with it.
+- Set-up note (11.3.1) for a chat model in the library; inference settings (11.3); if `Models.GpuProblem`
+  is set: Text 13 amber with it.
 - Primary action (disabled while any work or bench runs): engine Ready → Act **Unload** (U+E71A) →
   `models.Stop()`; else Job `Load model` / `Loading…` (primary, U+E768) → `models.Ready(model, Report)`
   → report `Model loaded in {s:0.0} s.`
@@ -1661,11 +1662,13 @@ left-aligned:
 
 Column(5), max width 560, left-aligned. Bar: height 8, radius 4, track `edge`, min width 460; three
 segments by star width: weights = min(1, size/total) in the verdict tone; working = min(1 − weights,
-(needed − size)/total) in the tone at 45% opacity; rest transparent. total = GPU memory (GPU backend)
-or RAM. Then Split of Text 12.5 soft `About {Bytes(needed)} of {Bytes(total)} GPU memory|system memory
-at {context:N0} tokens` and Label(verdict, tone).
+(needed − size − reader)/total) in the tone at 45% opacity; pictures = min(1 − weights − working,
+reader/total) in blue; rest transparent. reader = the size of the active projector file, or 0. total =
+GPU memory (GPU backend) or RAM. Then Split of Text 12.5 soft `About {Bytes(needed)} of {Bytes(total)}
+GPU memory|system memory at {context:N0} tokens` + `, with pictures` when reader > 0, and
+Label(verdict, tone).
 
-Needed = size + KV cache for the context (or size/12 if unknown) + 700 MiB. Verdict (`Hardware.Judge`):
+Needed = `Advisor.Needed(size, info, context, reader)` (models.md 6.9). Verdict (`Hardware.Judge`):
 limit = 0.8 × RAM + (GPU backend and not shared memory ? 0.9 × GPU memory : 0); needed > limit → red
 `Too large`; CPU backend → blue `Runs on CPU`; needed < 0.94 × GPU memory → green `Fits on GPU`; else
 amber `GPU + RAM`. Fit chip: filled chip with the verdict, tooltip `Estimated {Bytes} in memory at a
@@ -1687,6 +1690,33 @@ Column(8): Flow(12) of three combos, then Text 12.5 muted runtime line.
   model was unloaded and will reload on next use.` (if it was loaded) or `Saved.`; redraw.
 - Runtime line: `Runs on the CPU` or `Runs on {GPU names} with {CUDA|Vulkan}` + ` · llama.cpp {build}` +
   ` · {MB:N0} MB download on first load` when the runtime is not installed.
+- Recommendation marks, for a chat model in the library (s = `Advisor.Tune`, models.md 6.9): each combo
+  sits in Column(6) over a mark line. Matching: Row(6) of a star (U+E735, 12, green) and Text 12.5 green
+  `Recommended for this PC|Mac|computer`. Not matching: the combo's border turns amber, and Row(4) of
+  Text 12.5 muted `Recommended: {value} ·` and a red 12.5 link `Use it`, which Retunes that one setting,
+  sets `tuned:{model}` to `own`, and redraws. Values: `{n:N0} tokens`; the offload option name;
+  `Automatic · {file}` or `Off`. GPU offload has no mark on the CPU backend. Vision / audio, when the
+  model has no sibling projector and its setting resolves to none: Text 12.5 muted `This model has no
+  picture reader` in place of a mark. Changing any of the three combos sets `tuned:{model}` to `own`.
+
+#### 11.3.1 Set-up note
+
+Nothing for embedding models or when no setting differs from the recommendation. When `tuned:{model}`
+is `own`: Split of Row(6)(Text 13.5 amber `Custom settings`, Text 13 muted `· {fields} changed`) and Act
+**Back to recommended**. fields = the differing names joined with `, `, in order `context window`, `GPU
+offload`, `vision / audio`. Otherwise a banner: Border background #241C12, border #6B4A1E 1 px, radius 8,
+padding 16,12, max width 720, left-aligned; Split(gap 20) of
+- Column(8): Row(8)(star U+E735 15 amber, Head `Set up for this PC|Mac|computer` 18); Flow(6) of soft chips
+  `{Context:N0}-token context`, then `Runs on the processor` (CPU backend) | `All layers on the GPU`
+  (GpuLayers 999) | `Automatic GPU offload`, then a blue `Reads pictures` chip when Pictures; Text 12.5 soft
+  `About {Bytes(Needed(size, info, Context, reader))} of {Bytes(total)} GPU memory|system memory` +
+  `, with pictures` when Pictures + `.`;
+- Column(8) 200 wide: Act **Use these and load** (primary, U+E768): UseRecommended, redraw, then load the
+  model as the Load button does; Act **Choose my own**: sets `tuned:{model}` to `own` and redraws.
+
+UseRecommended: needs nothing running (busy toast); stops the engine; saves `context`, `gpu-layers`
+(GPU backend only) and `projector:{model}` (`auto` when Pictures or no sibling projector, else `""`);
+applies them; sets `tuned:{model}` to `recommended`; reports `Set up for this PC|Mac|computer.`
 
 ### 11.4 Hardware strip (meters)
 

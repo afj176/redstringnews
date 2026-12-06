@@ -543,6 +543,37 @@ fn checks(root: &Path, args: &[String]) -> Run<()> {
         )?;
     }
 
+    // 46a.
+    {
+        use newsroom::advisor::{needed, tune, Setup};
+        use newsroom::gguf::Gguf;
+        let gb = 1i64 << 30;
+        let gguf = |architecture: &str, size_label: &str, context_length, layers, embedding, heads, kv_heads| Gguf {
+            architecture: architecture.into(),
+            name: String::new(),
+            size_label: size_label.into(),
+            context_length,
+            layers,
+            embedding,
+            heads,
+            kv_heads,
+            has_pooling: false,
+            has_chat_template: true,
+        };
+        let mistral = gguf("llama", "24B", 131072, 40, 5120, 32, 8);
+        let qwen = gguf("qwen3", "8B", 40960, 36, 4096, 32, 8);
+        let setup = |context, gpu_layers, pictures| Setup { context, gpu_layers, pictures };
+        pass(
+            "Settings are recommended for the model and the PC",
+            tune(14_300_000_000, Some(&mistral), 900_000_000, true, 24 * gb, 64 * gb) == setup(32768, Some(999), true)
+                && tune(14_300_000_000, Some(&mistral), 900_000_000, false, 0, 16 * gb) == setup(4096, None, false)
+                && tune(5_400_000_000, Some(&qwen), 0, true, 8 * gb, 32 * gb) == setup(8192, Some(999), false)
+                && tune(5_400_000_000, Some(&qwen), 0, false, 0, 32 * gb) == setup(16384, None, false)
+                && tune(5_400_000_000, None, 0, true, 24 * gb, 64 * gb) == setup(65536, Some(999), false)
+                && needed(1 << 30, None, 8192, 1 << 20) == (1i64 << 30) + (1i64 << 30) / 12 + (700i64 << 20) + (1i64 << 20),
+        )?;
+    }
+
     // 47.
     pass(
         "A model tuned for code is pointed out",

@@ -96,6 +96,48 @@ public enum Advisor {
     /// The order Windows lists the picks in (its dictionary's insertion order).
     public static let pickOrder = ["best", "balanced", "quick"]
 
+    /// The context windows a model can be given, in tokens.
+    public static let contexts = [4096, 8192, 16384, 32768, 65536, 131072]
+
+    /// Memory a model needs (models.md 6.9): its weights, a 16-bit KV cache for the context (a
+    /// twelfth of the weights when the header does not say), 700 MiB of working buffers, and the
+    /// picture reader (projector) when one is on.
+    public static func needed(weights: Int64, info: Gguf?, context: Int, projector: Int64 = 0) -> Int64 {
+        weights + (info.map { $0.kvBytes(Int64(context)) } ?? weights / 12) + (700 << 20) + projector
+    }
+
+    /// The settings recommended for a model on this computer: context, GPU layers (nil: automatic)
+    /// and whether its picture reader is on.
+    public struct Setup: Sendable, Equatable {
+        public let context: Int
+        public let gpuLayers: Int?
+        public let pictures: Bool
+
+        public init(_ context: Int, _ gpuLayers: Int?, _ pictures: Bool) {
+            self.context = context
+            self.gpuLayers = gpuLayers
+            self.pictures = pictures
+        }
+    }
+
+    /// Recommends settings for a model (models.md 6.9). `gpu` is true when it runs on a graphics
+    /// chip whose memory is the budget. The budget is 90% of that memory, or half the system
+    /// memory without one. Pictures are on when the model has a picture reader and both fit at
+    /// 8,192 tokens; the context is the longest that fits the budget, up to the model's limit and
+    /// 65,536 tokens (16,384 on the processor, which reads long prompts slowly); all layers go to
+    /// the graphics chip when the whole model fits there, else llama.cpp decides.
+    public static func tune(weights: Int64, info: Gguf?, projector: Int64, gpu: Bool, gpuMemory: Int64, ram: Int64) -> Setup {
+        let budget = gpu ? GgufReader.truncate(Double(gpuMemory) * 0.9) : GgufReader.truncate(Double(ram) * 0.5)
+        var cap: Int64 = gpu ? 65536 : 16384
+        if let info, info.contextLength > 0 { cap = min(cap, info.contextLength) }
+        let pictures = projector > 0 && needed(weights: weights, info: info, context: 8192, projector: projector) <= budget
+        let extra = pictures ? projector : 0
+        let fits = contexts.filter { Int64($0) <= cap && needed(weights: weights, info: info, context: $0, projector: extra) <= budget }
+        let context = fits.max() ?? contexts[0]
+        let layers: Int? = gpu && !fits.isEmpty ? 999 : nil
+        return Setup(context, layers, pictures)
+    }
+
     static let unsuitable = Rx(#"coder|code|vl\b|vision|embed|abliterat|uncensor|merge|distill|-math|reward|guard|base\b|qat|imatrix-test"#, ignoreCase: true)
 
     /// Finds a trusted repository for a family and the right file in it, or nil.
