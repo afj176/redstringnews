@@ -145,7 +145,7 @@ public sealed partial class Desk : IDisposable
         RecheckPictures();
         OpenMemory();
         OpenHoldings();
-        UpgradePictureReaders(madeOnMac: false);
+        UpgradePictureReaders(onMac: false);
         if (Setting("feeds-seeded") != "")
             return;
         foreach (
@@ -195,17 +195,33 @@ public sealed partial class Desk : IDisposable
 
     /// <summary>
     /// Brings picture reader settings to one form, once per desk (data.md 3): <c>auto</c>, <c>""</c>
-    /// for off, or a path. Desks from before 0.12.1 on a Mac stored automatic as <c>""</c> and off as
-    /// <c>off</c>; only the Mac rewrites <c>""</c>, since on other systems it already meant off.
+    /// for off, or a path. Before 0.12.1 a Mac stored automatic as <c>""</c> and off as <c>off</c>,
+    /// while other systems stored off as <c>""</c>. Each setting's name holds its model's path, which
+    /// says which system wrote it, so a desk carried between systems is read as each one meant it.
     /// </summary>
-    public void UpgradePictureReaders(bool madeOnMac)
+    public void UpgradePictureReaders(bool onMac)
     {
         if (Setting("projector-format") != "")
             return;
-        if (madeOnMac)
-            Exec("UPDATE settings SET value='auto' WHERE name LIKE 'projector:%' AND value=''");
+        foreach (var name in Read("SELECT name FROM settings WHERE name LIKE 'projector:%' AND value=''", r => r.GetString(0)))
+            if (WrittenOnMac(name["projector:".Length..], onMac))
+                Set(name, "auto");
         Exec("UPDATE settings SET value='' WHERE name LIKE 'projector:%' AND value='off'");
         Set("projector-format", "2");
+    }
+
+    /// <summary>
+    /// Whether a model path was written by a Mac: never a drive or network path; always a path
+    /// under /Users/ or /Volumes/ or with a /Library/ folder; and on a Mac, any other absolute path
+    /// outside the Linux places /home/, /mnt/ and /media/.
+    /// </summary>
+    public static bool WrittenOnMac(string path, bool onMac)
+    {
+        if (path.Length >= 2 && (path[1] == ':' || path.StartsWith(@"\\")))
+            return false;
+        if (path.StartsWith("/Users/") || path.StartsWith("/Volumes/") || path.Contains("/Library/"))
+            return true;
+        return onMac && path.StartsWith('/') && !path.StartsWith("/home/") && !path.StartsWith("/mnt/") && !path.StartsWith("/media/");
     }
 
     public string Setting(string name, string fallback = "") =>

@@ -468,7 +468,7 @@ impl Desk {
         desk.recheck_pictures()?;
         desk.open_memory()?;
         desk.open_holdings()?;
-        desk.upgrade_picture_readers(false)?;
+        desk.upgrade_picture_readers(cfg!(target_os = "macos"))?;
         if !desk.setting("feeds-seeded")?.is_empty() {
             return Ok(desk);
         }
@@ -553,14 +553,18 @@ impl Desk {
 
     /// The stored value, or "" when there is no row.
     /// Brings picture reader settings to one form, once per desk (data.md 3): `auto`, `""` for
-    /// off, or a path. Desks from before 0.12.1 on a Mac stored automatic as `""` and off as `off`;
-    /// only the Mac rewrites `""`, since on other systems it already meant off.
-    pub fn upgrade_picture_readers(&self, made_on_mac: bool) -> Result<()> {
+    /// off, or a path. Before 0.12.1 a Mac stored automatic as `""` and off as `off`, while other
+    /// systems stored off as `""`. Each setting's name holds its model's path, which says which
+    /// system wrote it, so a desk carried between systems is read as each one meant it.
+    pub fn upgrade_picture_readers(&self, on_mac: bool) -> Result<()> {
         if !self.setting("projector-format")?.is_empty() {
             return Ok(());
         }
-        if made_on_mac {
-            self.exec("UPDATE settings SET value='auto' WHERE name LIKE 'projector:%' AND value=''", &[])?;
+        let blank = self.read("SELECT name FROM settings WHERE name LIKE 'projector:%' AND value=''", &[], |r| r.get::<_, String>(0))?;
+        for name in blank {
+            if written_on_mac(&name["projector:".len()..], on_mac) {
+                self.set(&name, "auto")?;
+            }
         }
         self.exec("UPDATE settings SET value='' WHERE name LIKE 'projector:%' AND value='off'", &[])?;
         self.set("projector-format", "2")
@@ -1099,4 +1103,18 @@ pub fn ranked(candidates: &[Picture], kind: &str, subject: &str, context: &str) 
 /// `Research.Best`: the first of [`ranked`], or `None`.
 pub fn best(candidates: &[Picture], kind: &str, subject: &str, context: &str) -> Option<Picture> {
     ranked(candidates, kind, subject, context).into_iter().next()
+}
+
+/// Whether a model path was written by a Mac: never a drive or network path; always a path under
+/// /Users/ or /Volumes/ or with a /Library/ folder; and on a Mac, any other absolute path outside the
+/// Linux places /home/, /mnt/ and /media/.
+pub fn written_on_mac(path: &str, on_mac: bool) -> bool {
+    let b = path.as_bytes();
+    if b.len() >= 2 && (b[1] == b':' || path.starts_with("\\\\")) {
+        return false;
+    }
+    if path.starts_with("/Users/") || path.starts_with("/Volumes/") || path.contains("/Library/") {
+        return true;
+    }
+    on_mac && path.starts_with('/') && !path.starts_with("/home/") && !path.starts_with("/mnt/") && !path.starts_with("/media/")
 }

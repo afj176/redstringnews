@@ -1095,9 +1095,14 @@ Operations: close the check desk; open a new desk at the same data root.
 
 ### 58a. `Picture reader settings read the same on every system`
 
-Operations: on the reopened desk set `projector:old.gguf` = `off`, `projector:picked.gguf` = `/models/mmproj-picked.gguf`, and `projector-format` = `"`; close it; open a new desk at the same data root.
+Operations: on the reopened desk set `projector:old.gguf` = `off`, `projector:picked.gguf` = `/models/mmproj-picked.gguf`,
+`projector:/Users/ana/Library/Application Support/RedStringNews/models/a.gguf` = `""`,
+`projector:C:\Users\ana\models\b.gguf` = `""`, `projector:/home/ana/.local/share/RedStringNews/models/c.gguf` = `""`,
+and `projector-format` = `""`; close it; open a new desk at the same data root.
 
-- `Setting("projector:old.gguf", "auto") == ""`; `projector:picked.gguf` is unchanged; `projector-format == "2"`.
+- `Setting("projector:old.gguf", "auto") == ""`; `projector:picked.gguf` is unchanged.
+- The `/Users/…` setting is `auto`; the `C:\…` and `/home/…` settings are still `""`.
+- `projector-format == "2"`.
 
 ---
 

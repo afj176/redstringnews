@@ -319,7 +319,7 @@ public final class Desk: @unchecked Sendable {
             _ = try recheckPictures()
             try openMemory()
             try openHoldings()
-            try upgradePictureReaders(madeOnMac: true)
+            try upgradePictureReaders(onMac: true)
             if try setting("feeds-seeded") != "" { return }
             for url in Desk.defaultFeeds { try addFeed(url) }
             try set("feeds-seeded", "yes")
@@ -431,19 +431,31 @@ public final class Desk: @unchecked Sendable {
 
     // ---- Settings -----------------------------------------------------------------------
 
-    /// A setting, or `fallback` when there is no row.
-    /// Brings picture reader settings to one form, once per desk (data.md 3): `auto`, `""` for off,
-    /// or a path. Desks from before 0.12.1 on a Mac stored automatic as `""` and off as `off`; only the
-    /// Mac rewrites `""`, since on other systems it already meant off.
-    public func upgradePictureReaders(madeOnMac: Bool) throws {
+    /// Brings picture reader settings to one form, once per desk (data.md 3): `auto`, `""` for off, or
+    /// a path. Before 0.12.1 a Mac stored automatic as `""` and off as `off`, while other systems stored
+    /// off as `""`. Each setting's name holds its model's path, which says which system wrote it, so a
+    /// desk carried between systems is read as each one meant it.
+    public func upgradePictureReaders(onMac: Bool) throws {
         guard try setting("projector-format").isEmpty else { return }
-        if madeOnMac {
-            try exec("UPDATE settings SET value='auto' WHERE name LIKE 'projector:%' AND value=''")
+        let blank: [String] = try read("SELECT name FROM settings WHERE name LIKE 'projector:%' AND value=''", map: { $0.string(0) })
+        for name in blank where Desk.writtenOnMac(String(name.dropFirst("projector:".count)), onMac: onMac) {
+            try set(name, "auto")
         }
         try exec("UPDATE settings SET value='' WHERE name LIKE 'projector:%' AND value='off'")
         try set("projector-format", "2")
     }
 
+    /// Whether a model path was written by a Mac: never a drive or network path; always a path under
+    /// /Users/ or /Volumes/ or with a /Library/ folder; and on a Mac, any other absolute path outside
+    /// the Linux places /home/, /mnt/ and /media/.
+    public static func writtenOnMac(_ path: String, onMac: Bool) -> Bool {
+        let chars = Array(path)
+        if chars.count >= 2 && (chars[1] == ":" || path.hasPrefix("\\\\")) { return false }
+        if path.hasPrefix("/Users/") || path.hasPrefix("/Volumes/") || path.contains("/Library/") { return true }
+        return onMac && path.hasPrefix("/") && !path.hasPrefix("/home/") && !path.hasPrefix("/mnt/") && !path.hasPrefix("/media/")
+    }
+
+    /// A setting, or `fallback` when there is no row.
     public func setting(_ name: String, _ fallback: String = "") throws -> String {
         try read("SELECT value FROM settings WHERE name=$p0", name) { $0.string(0) }.first ?? fallback
     }
