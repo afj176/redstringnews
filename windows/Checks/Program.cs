@@ -496,6 +496,9 @@ try
         );
         reopened.Set("projector:old.gguf", "off");
         reopened.Set("projector:picked.gguf", "/models/mmproj-picked.gguf");
+        reopened.Set("projector:/Users/ana/Library/Application Support/RedStringNews/models/a.gguf", "");
+        reopened.Set(@"projector:C:\Users\ana\models\b.gguf", "");
+        reopened.Set("projector:/home/ana/.local/share/RedStringNews/models/c.gguf", "");
         reopened.Set("projector-format", "");
     }
     using (var upgraded = new Desk(root))
@@ -503,6 +506,9 @@ try
         Check(
             upgraded.Setting("projector:old.gguf", "auto") == ""
                 && upgraded.Setting("projector:picked.gguf") == "/models/mmproj-picked.gguf"
+                && upgraded.Setting("projector:/Users/ana/Library/Application Support/RedStringNews/models/a.gguf") == "auto"
+                && upgraded.Setting(@"projector:C:\Users\ana\models\b.gguf", "auto") == ""
+                && upgraded.Setting("projector:/home/ana/.local/share/RedStringNews/models/c.gguf", "auto") == ""
                 && upgraded.Setting("projector-format") == "2",
             "Picture reader settings read the same on every system"
         );

@@ -690,6 +690,9 @@ fn checks(root: &Path, args: &[String]) -> Run<()> {
     pass("Persistent archive", db.cases()?.iter().any(|c| c.status == "Published" && c.notes == "Reviewed copies"))?;
     db.set("projector:old.gguf", "off")?;
     db.set("projector:picked.gguf", "/models/mmproj-picked.gguf")?;
+    db.set("projector:/Users/ana/Library/Application Support/RedStringNews/models/a.gguf", "")?;
+    db.set("projector:C:\\Users\\ana\\models\\b.gguf", "")?;
+    db.set("projector:/home/ana/.local/share/RedStringNews/models/c.gguf", "")?;
     db.set("projector-format", "")?;
     drop(db);
     let upgraded = Desk::open(root)?;
@@ -697,6 +700,9 @@ fn checks(root: &Path, args: &[String]) -> Run<()> {
         "Picture reader settings read the same on every system",
         upgraded.setting_or("projector:old.gguf", "auto")?.is_empty()
             && upgraded.setting("projector:picked.gguf")? == "/models/mmproj-picked.gguf"
+            && upgraded.setting("projector:/Users/ana/Library/Application Support/RedStringNews/models/a.gguf")? == "auto"
+            && upgraded.setting_or("projector:C:\\Users\\ana\\models\\b.gguf", "auto")?.is_empty()
+            && upgraded.setting_or("projector:/home/ana/.local/share/RedStringNews/models/c.gguf", "auto")?.is_empty()
             && upgraded.setting("projector-format")? == "2",
     )?;
     drop(upgraded);
