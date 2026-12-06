@@ -124,6 +124,8 @@ final class AppModel: ObservableObject {
     let live = LiveModel()
     let toasts = ToastModel()
     let dialogs = DialogModel()
+    /// The activity bar and drawer (§4.5): jobs in line, finished jobs, the work job's pieces.
+    let drawer = DrawerModel()
 
     @Published var section: Section = .desk
     @Published var selectedCase: Int64 = 0
@@ -213,24 +215,54 @@ final class AppModel: ObservableObject {
         return true
     }
 
-    /// One long operation at a time. Pages stay usable while it runs.
-    func work(_ run: @escaping @MainActor () async throws -> Void) {
-        guard available() else { return }
+    /// One long operation at a time. Pages stay usable while it runs. Asked for while another runs,
+    /// it waits its turn in the activity drawer (§4.7); a job that opens a dialog passes `wait`
+    /// false and is refused instead.
+    func work(title: String = "", wait: Bool = true, _ run: @escaping @MainActor () async throws -> Void) {
+        if active != nil || benchRunning || !drawer.line.isEmpty {
+            guard wait else {
+                _ = available()
+                return
+            }
+            drawer.line.append(QueuedJob(id: drawer.nextId(), title: title, run: run))
+            drawActivity()
+            return
+        }
+        startWork(title, run)
+    }
+
+    /// Starts a job at once: its pieces become current for its flow of work (ui.md 4.5.3).
+    func startWork(_ title: String, _ run: @escaping @MainActor () async throws -> Void) {
         activeCancelled = false
         live.activity = []
         live.running = true
+        let pieces = Pieces()
+        pieces.onChange = { [weak self] in
+            Task { @MainActor in self?.activityChanged() }
+        }
+        drawer.workTitle = title
+        drawer.workStart = Date()
+        drawer.workPieces = pieces
+        defer { drawActivity() }
         active = Task { @MainActor [weak self] in
+            var outcome = Step.done
             do {
-                try await run()
+                try await Pieces.$current.withValue(pieces) {
+                    try await run()
+                }
             } catch {
-                guard let self else { return }
-                if self.activeCancelled || error is CancellationError {
+                if let self, self.activeCancelled || error is CancellationError {
                     self.report(str("shell.work.stopped"))
+                    outcome = .stopped
                 } else {
-                    self.fail(error)
+                    self?.fail(error)
+                    outcome = .failed
                 }
             }
+            pieces.close()
+            pieces.onChange = nil
             guard let self else { return }
+            self.drawer.workPieces = nil
             if self.tray?.hidden == true {
                 self.tray?.systemNotify(str("shell.work.finishedBalloon.title"), self.live.status, .success)
                 self.tray?.updateTooltip(nil)
@@ -238,7 +270,14 @@ final class AppModel: ObservableObject {
             self.active = nil
             self.live.running = false
             if self.closing { self.core.dispose(); return }
+            let parts = pieces.all
+            let failed = parts.filter { $0.state == .failed }.count
+            if outcome == .done && failed > 0 { outcome = .failed }
+            let title = self.drawer.workTitle.isEmpty ? "Job" : self.drawer.workTitle
+            self.remember(title, failed > 0 && outcome != .stopped ? "\(self.live.status) · \(failed) of \(parts.count) need a look" : self.live.status,
+                          outcome, parts)
             self.refreshLive()
+            self.nextJob()
         }
     }
 
@@ -258,8 +297,15 @@ final class AppModel: ObservableObject {
         guard !closing else { return }
         live.status = text
         tray?.updateTooltip(live.running ? text : nil)
+        if active != nil && drawer.workTitle.isEmpty {
+            // A job with no title takes the first reported text as its title.
+            var t = Substring(text)
+            while let last = t.last, last == "." || last == "…" { t = t.dropLast() }
+            drawer.workTitle = String(t)
+        }
         live.activity.append(text)
         refreshLive()
+        drawActivity()
     }
 
     lazy var reporter: Report = { [weak self] s in self?.report(s) }
@@ -268,6 +314,7 @@ final class AppModel: ObservableObject {
         let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         guard !closing else { return }
         live.status = message
+        drawActivity()
         if core.isRuntimeTooOld(error) {
             // llama.cpp is too old for the model: find the update that can read it (updates.md 4.3).
             notify(str("shell.work.failed.title"), message, .error, action: ("Find an update", { [weak self] in
@@ -354,7 +401,7 @@ final class AppModel: ObservableObject {
 
     func tick() {
         guard active == nil, core.setting("automatic") == "yes" else { return }
-        work { [self] in
+        work(title: str("desk.refreshWire")) { [self] in
             let n = try await core.refreshWire(reporter)
             report(str("shell.timer.newArticles", ["n": n]))
             wire.sources.loadFinds(core)
@@ -368,6 +415,9 @@ final class AppModel: ObservableObject {
     func shutDown() {
         closing = true
         timer?.invalidate()
+        // Jobs in line never run once the window closes.
+        drawer.line.removeAll()
+        drawer.stopTimer()
         core.onEngineChanged = nil
         cancelWork()
         modelsState.cancelAll()

@@ -229,36 +229,36 @@ extension Wire {
     /// are compared with what was seen last. `only`, when given, limits it to those source ids.
     /// Returns how many articles were added.
     public static func refresh(_ desk: Desk, progress: @escaping @Sendable (String) -> Void, only: Set<Int64>? = nil) async throws -> Int {
-        var count = 0
-        var ok = 0
+        // Counts kept across the pieces, which run in their own tasks.
+        let tally = Locked((count: 0, ok: 0))
         var errors: [String] = []
-        for feed in try desk.feeds() where feed.enabled && feed.kind != "doc" && (only == nil || only!.contains(feed.id)) {
-            try Task.checkCancellation()
+        // Each source is a piece of the job: stopping one skips it and the rest carry on (ui.md 4.5.3).
+        let feeds = try desk.feeds().filter { $0.enabled && $0.kind != "doc" && (only == nil || only!.contains($0.id)) }
+        try await Pieces.each(feeds, name: { Desk.sourceName($0) }, body: { feed in
             progress("Reading " + (try Desk.webUrl(feed.url)).host)
-            do {
-                if feed.kind == "watch" {
-                    count += try await watch(desk, feed)
-                    ok += 1
-                    try desk.feedOk(feed.id)
-                    continue
-                }
+            let added: Int
+            if feed.kind == "watch" {
+                added = try await Wire.watch(desk, feed)
+            } else {
                 let xml = feed.kind == "records" || feed.kind == "search"
                     ? try await Research.fetchText(feed.url).text
-                    : try await getString(try Desk.webUrl(feed.url))
-                let rows = try parse(xml, feed.url)
-                var added = 0
-                for a in rows where try desk.addArticle(a.title, a.url, a.body, a.date, feed: feed.id, links: a.links) { added += 1 }
-                count += added
-                ok += 1
+                    : try await Wire.getString(try Desk.webUrl(feed.url))
+                var n = 0
+                for a in try Wire.parse(xml, feed.url) where try desk.addArticle(a.title, a.url, a.body, a.date, feed: feed.id, links: a.links) { n += 1 }
+                added = n
                 try desk.feedStatus(feed.id, "\(Http.shortTime(Date())) · \(added) new")
-                try desk.feedOk(feed.id)
-            } catch where !Task.isCancelled {
-                try desk.feedStatus(feed.id, errorMessage(error))
-                try desk.feedFailed(feed.id)
-                errors.append(errorMessage(error))
             }
-        }
+            tally.with { $0.count += added; $0.ok += 1 }
+            try desk.feedOk(feed.id)
+            return "\(added) new"
+        }, failed: { feed, error in
+            try desk.feedStatus(feed.id, errorMessage(error))
+            try desk.feedFailed(feed.id)
+            errors.append(errorMessage(error))
+            return errorMessage(error)
+        })
         await findMoves(desk, only)
+        let (count, ok) = tally.with { ($0.count, $0.ok) }
         if ok == 0 && !errors.isEmpty {
             throw NewsroomError.io("Feed refresh failed. " + errors[0])
         }

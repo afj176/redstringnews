@@ -589,6 +589,7 @@ var status: Int32 = 0
     try scoreChecks()
     try storeChecks()
     try updateChecks()
+    try await pieceChecks()
 }
 
 do {

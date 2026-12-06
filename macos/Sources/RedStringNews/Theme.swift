@@ -292,6 +292,9 @@ struct Icon: Hashable {
     static let unknown = Icon(name: "questionmark.circle")
     static let help = Icon(name: "questionmark")
     static let undo = Icon(name: "arrow.uturn.backward")
+    // Activity drawer states (ui.md 4.5): Windows Clock U+E823 and Warning U+E7BA.
+    static let clock = Icon(name: "clock")
+    static let warning = Icon(name: "exclamationmark.triangle")
 }
 
 func Glyph(_ icon: Icon, _ size: CGFloat = 14, _ color: Color? = nil) -> some View {

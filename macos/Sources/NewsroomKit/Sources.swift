@@ -1507,28 +1507,38 @@ public enum Sources {
 
     @MainActor
     public static func backfill(_ desk: Desk, _ ids: [Int64], _ progress: @escaping @Sendable (String) -> Void) async throws -> Int {
-        var added = try await Wire.refresh(desk, progress: progress, only: Set(ids))
+        let fresh = try await Wire.refresh(desk, progress: progress, only: Set(ids))
         let wanted = Set(ids)
         let rows = try desk.feeds().filter { wanted.contains($0.id) && ["feed", "records", "search"].contains($0.kind) }
         let since = Date().addingTimeInterval(-30 * 86400)
-        for (i, f) in rows.enumerated() {
-            try Task.checkCancellation()
-            progress("History for \(Desk.sourceName(f)) (\(i + 1) of \(rows.count))")
-            do {
-                let index = try await Research.jsonAt(
-                    "https://web.archive.org/cdx/search/cdx?url=\(e(f.url))&output=json&from=\(Clock.format(since, "yyyyMMdd", zone: Clock.utc))&filter=statuscode:200&collapse=digest&limit=6")
-                let stamps = (index.array ?? []).dropFirst().map { JSON.s(JSON.at($0, 1)) }.filter { !$0.isEmpty }
-                for stamp in stamps {
-                    let copy = try await Research.fetchText("https://web.archive.org/web/\(stamp)id_/\(f.url)")
-                    for a in try Wire.parse(copy.text, f.url) {
-                        if let d = Clock.parse(a.date)?.date(assume: .current), d >= since, try desk.addArticle(a.title, a.url, a.body, a.date, feed: f.id, links: a.links) {
-                            added += 1
-                        }
+        let total = rows.count
+        // Counts kept across the pieces, which run in their own tasks: (added, sources started).
+        let tally = Locked((added: fresh, at: 0))
+        // Each source is a piece (ui.md 4.5.3); HTTP, timeout, I/O, invalid-data, JSON and XML
+        // errors fail only that piece, any other error ends the job.
+        try await Pieces.each(rows, name: { "History: " + Desk.sourceName($0) }, body: { f in
+            let at = tally.with { t in t.at += 1; return t.at }
+            progress("History for \(Desk.sourceName(f)) (\(at) of \(total))")
+            let index = try await Research.jsonAt(
+                "https://web.archive.org/cdx/search/cdx?url=\(Sources.e(f.url))&output=json&from=\(Clock.format(since, "yyyyMMdd", zone: Clock.utc))&filter=statuscode:200&collapse=digest&limit=6")
+            let stamps = (index.array ?? []).dropFirst().map { JSON.s(JSON.at($0, 1)) }.filter { !$0.isEmpty }
+            var older = 0
+            for stamp in stamps {
+                let copy = try await Research.fetchText("https://web.archive.org/web/\(stamp)id_/\(f.url)")
+                for a in try Wire.parse(copy.text, f.url) {
+                    if let d = Clock.parse(a.date)?.date(assume: .current), d >= since, try desk.addArticle(a.title, a.url, a.body, a.date, feed: f.id, links: a.links) {
+                        older += 1
+                        tally.with { $0.added += 1 }
                     }
                 }
-            } catch let error where unanswered(orInvalid: error) || unreachable(error) {}
-        }
-        return added
+            }
+            return "\(older) older stories"
+        }, failed: { _, error in
+            errorMessage(error)
+        }, when: { error in
+            unanswered(orInvalid: error) || unreachable(error)
+        })
+        return tally.with { $0.added }
     }
 }
 
