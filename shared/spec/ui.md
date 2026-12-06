@@ -100,8 +100,9 @@ Contents
 - **Act(title, action, primary=false, icon?)**: button with padding `[12, 6, 12, 7]`. With an icon:
   Row(8) of glyph (size 13) and the title. Accessible name = title. Primary buttons are red
   (`tokens.components.button.primary`); others use `button.normal`.
-- **Job(title, work, primary, icon)**: an Act whose action runs `work` through the work model
-  (Section 4.7): one long operation at a time, with the spinner, status line and Cancel button.
+- **Job(title, work, primary, icon, wait = true)**: an Act whose action runs `work` through the work
+  model (Section 4.7) under the name `title`: one long operation at a time; asked for while another
+  runs, it waits its turn in the activity drawer (4.5).
 - **IconButton(glyph, name, action)**: glyph only (size 13), padding `[8, 7, 8, 7]`; tooltip and
   accessible name are `name`.
 - **Tile(content, name, action, rest?, hover?, border?)**: a full-width button that acts as a
@@ -247,7 +248,7 @@ Icons are drawn in the button's text colour unless a colour is given. Sizes are 
 | (o) model..  |                                                                             |
 |  LOADED·CUDA |                                                                             |
 +--------------+-----------------------------------------------------------------------------+
-| (spin) status text …                                                            [Cancel]   |  ≥34
+| ^ Refresh wire [##=#.]  Reading npr.org …                                    [Cancel all]  |  ≥36
 +--------------------------------------------------------------------------------------------+
    212 (66 compact)
 ```
@@ -327,13 +328,133 @@ Updates page itself is `updates.md` 4.2.
 
 Fills the body's second column; shows the current page. Toasts float over its top-right corner.
 
-### 4.5 Status bar
+### 4.5 Activity bar and drawer
 
-- Background `chrome`, 1px `edge` top border, padding `[20, 4, 12, 4]`, min height 34.
-- Split: left Row(10) of spinner (progress ring 14×14, accent, visible only while work runs) and
-  the status text (Text 12.5 `soft`, one line with ellipsis, max width = max(200, window width −
-  160)); right the **Cancel** button (padding `[10, 2, 10, 3]`, visible only while work runs).
-- Initial text `Ready`. Cancel requests cancellation of the running work.
+Everything long the app does shows here: the work job (4.7) and any job waiting behind it, the
+Try it test run, model downloads, and runtime and app updates, plus the last few that finished.
+Each can be stopped on its own; a job made of pieces (4.5.3) lists them, and each piece can be
+stopped on its own too.
+
+**Jobs.** The drawer lists, in this order:
+
+| Key | Title | Meta line | State | Share (0-1) | Stop |
+|---|---|---|---|---|---|
+| work job | its Job title, else the first status text with trailing `.`/`…` removed, else `Working` | `{status text} · {since}` | Running | pieces not waiting or running ÷ pieces, when it has pieces | cancel the job |
+| test run | `Test run` | `Writing a reply with the model in use` | Running | none | stop the run |
+| each download running or in line | `Download {model name}` | its progress note | Running, or Waiting while in line | bytes done ÷ total | pause it (in line: drop it) |
+| each update running | `Update {product}` | phase, else `{done} of {total}`, else `Starting` | Running | done ÷ total while downloading | pause it |
+| each job in line (4.7) | its title, else `Next job` | `Starts when the job before it ends` | Waiting | none | take it out of line |
+| finished (newest first, at most 8) | its title | `{last status} · {short time}` | Done, Failed or Stopped | none | none |
+
+`{since}`: `just started` under a minute, `{m} min` under an hour, else `{h} h {m} min`.
+A finished work job whose pieces include failed ones is Failed, its note
+`{status} · {f} of {n} need a look`. A download finishes Done `Downloaded and verified`, else
+its note; an update Done `Now using {build}` (app: `Downloaded, ready to install`), Stopped
+`Paused. It picks up where it stopped`, else its error. The test run finishes Done with its
+stats line, Stopped `Stopped`, else the status text.
+
+**Icons and words** for a state (job and piece alike):
+
+| State | Icon (Windows glyph) | Colour | Word (Label, upper) |
+|---|---|---|---|
+| Running | progress ring | accent | `Running` (red) |
+| Waiting | clock U+E823 | muted | `Waiting` |
+| Done | check U+E73E | green | `Done` |
+| Failed | warning U+E7BA | amber | `Needs a look` |
+| Stopped | stop U+E71A | muted | `Stopped` |
+
+#### 4.5.1 The bar (closed)
+
+- Background `chrome`, 1px `edge` top border, min height 36, padding `[8, 3, 12, 3]`.
+- A 2 px line along the top edge, full width: amber while a running job has a failed piece or a
+  job finished Failed since the drawer was last opened; else green for 60 s after the last job
+  finished with nothing left running (until the drawer is opened); else none.
+- Split: left a flat full-width toggle button (rest transparent, hover/pressed `surface`, no
+  border, padding `[8, 4, 8, 4]`, min height 30); right **Cancel all** (padding `[10, 2, 10, 3]`,
+  text `red`, border `#6A2A25`, hover border `red`), visible while anything runs or waits.
+- Toggle content: Grid [auto, `*`], column spacing 12. Left Row(14):
+  1. chevron glyph size 11 `soft`: U+E70E (up) when closed, U+E70D (down) when open;
+  2. for each running job, at most 3: Row(7) of its title (Text 12 `soft`, one line, max width
+     160; a download's title without `Download `) and its strip;
+  3. with none running: a green check (12) for the 60 s after all finished, else a muted clock
+     (12) when something waits, else a Dot `#5E5140` (7);
+  4. with failed pieces in a running job, or the amber line on: Row(4) of an amber warning glyph
+     (12) and the count of failed pieces (Text 12 amber; empty when none are running).
+  Right: one line (Text 12.5, no wrap, ellipsis): with jobs running `+{n} more · ` (over 3)
+  then `+{n} waiting · ` (if any) then the status text; with none, the status text, muted unless
+  the green moment is on.
+- **Strip** (110 × 10, column spacing 2, radius 2 blocks): up to 40 pieces, one equal block per
+  piece in its state colour (Done green, Running `#E8594F`, Failed amber, Stopped `raised`,
+  Waiting `edge`); over 40, five blocks weighted by the count in each state (Done, Failed,
+  Running, Stopped, Waiting); no pieces but a share: green block of the share and an `edge`
+  block of the rest; neither: a 12 × 12 progress ring.
+- Accessible name of the toggle: `Show activity: {status}` / `Hide activity: {status}`.
+- Click toggles the drawer.
+
+#### 4.5.2 The drawer (open)
+
+- Lies over the body row (sidebar and workspace) aligned to its bottom, directly above the bar;
+  the rest of the body is dimmed by `#080604` at alpha 140, and clicking the dim closes the drawer.
+  Toasts stay above it. Height fixed at min(460, 62% of the body height), not sized to its
+  content (a scroller sized to its content can loop when its scroll bar comes and goes).
+- Opens by sliding up from the bar over 180 ms (cubic ease out) while the dim fades in; closes
+  the reverse (ease in). With animations turned off in the OS, it appears and disappears at once.
+- Escape inside the drawer closes it and puts focus on the toggle.
+- Background `chrome`, 1px `edge` top border. Header: Split of Row(12)[Label `Activity`,
+  summary Text 13 `soft`] and **Clear finished** (visible when any finished entry exists; empties
+  the finished list), padding `[20, 12, 16, 10]`, 1px `edge` bottom border. Summary:
+  `{n} running · {n} waiting · {n} need a look` (parts that are zero left out), or
+  `Nothing running`.
+- Body: a vertical scroller, padding `[20, 0, 20, 12]`, of job rows; with none, Text 13.5 muted
+  `Nothing is running. Refreshes, downloads, updates and investigations show here while they work.`
+  with margin 18 above and below.
+- **Job row**: padding `[0, 10, 0, 10]`, 1px `raised` bottom border. Grid [20, `*`, auto, 32],
+  spacing 12: state icon (16); Column(2) of title (Text 14 SemiBold, ink, or muted when Done or
+  Stopped, one line), meta (Text 12.5 muted, one line) and, while running with a share, a
+  progress bar (width 420, margin top 6); the state word (Label 10.5 in its colour); and, while
+  running or waiting, a stop button.
+- **Pieces** below the row (margin left 32, padding left 14, 1px `edge` left border): all of them
+  while the job runs, only the failed ones once it has finished. Two equal columns, spacing 28,
+  rows 32 high, filled left to right. Each: Grid [14, auto, `*`, auto], spacing 10: state icon
+  (13), name (Text 13, one line, max width 220, muted when Done or Stopped), note (Text 12 muted,
+  one line, ellipsis), then Row(4) of **Retry** (a link, red, while the piece can be retried) and
+  a stop button (while it waits or runs).
+- **Stop button**: glyph U+E711 (size 11; 10 on pieces), padding 7, min 30 × 28, transparent,
+  hover `raised` with `edge` border, glyph muted (hover ink). Tooltip and accessible name
+  `Stop {title or piece name}`.
+- **Cancel all** stops every job: takes everything out of line, cancels the work job, the test
+  run, every download (in line too) and every running update.
+- Live: while anything runs or waits, or the drawer is open, the bar and drawer refresh every
+  400 ms and whenever a job or piece changes. The drawer is rebuilt only when the set of jobs,
+  their states or their pieces' states change; otherwise meta lines, progress bars and piece notes
+  update in place (keyboard focus stays put).
+
+#### 4.5.3 Pieces (engine side)
+
+`Pieces` holds the pieces of one job. The app makes one for each work job and sets it as the
+*current* pieces for that job's flow of work (Windows `AsyncLocal`; ports use their task-local or
+an explicit context). Engine code that does a list of things one by one runs them through
+`Pieces.Each(items, name, ct, body, failed, when = any)`:
+
+1. Each item becomes a piece named `name(item)`, state Waiting, added to the current pieces (with
+   none current, to a private set; behaviour is otherwise the same).
+2. Items run in order. A piece no longer Waiting when its turn comes (it was stopped) is skipped.
+   Otherwise it becomes Running with its own stop linked to `ct`, and `body(item, its token)` runs.
+   - returns a note → Done with that note;
+   - the piece was stopped (its token cancelled while `ct` was not) → Stopped, note `Stopped`;
+   - an error `when` accepts (and neither stop) → Failed; `failed(item, error)` records it and
+     returns the note;
+   - otherwise (`ct` cancelled, or an error `when` refuses) → Stopped (`ct` cancelled) or Failed
+     with the error message, and the error goes on up.
+3. After the last item, failed pieces put back in line by **Retry** run again, in order, and this
+   repeats until none are put back.
+4. A piece: `Stop()` on a Waiting piece makes it Stopped at once with note `Skipped`; on a Running
+   one it cancels its token. `Retry()` on a Failed piece of a job not yet closed makes it Waiting.
+   `Live` = Waiting or Running; `CanRetry` = Failed and not closed.
+5. When the work job ends the app closes its pieces: anything still live becomes Stopped
+   (`Stopped`) and nothing can be retried. Every change raises `Changed` (any thread).
+
+Users today: the wire refresh (`research.md` 1.3) and history (`sources.md` 4.6).
 
 ### 4.6 Toasts (InfoBar)
 
@@ -349,17 +470,24 @@ Fills the body's second column; shows the current page. Toasts float over its to
 
 ### 4.7 Work model (one long operation at a time)
 
-`Work(run)`:
+`Work(run, title = "", wait = true)`:
 
-1. If something is already running (a Work, or a Try it bench run): toast
-   **Something is already running** / `Let it finish, or cancel it first.` (Informational) and stop.
-2. Clear the live activity list; show Cancel and the spinner.
+1. If a Work or a Try it test run is going, or jobs are in line: with `wait`, the job joins the
+   end of the line (shown Waiting in the drawer) and starts when it reaches the front and nothing
+   holds the engine; taken out of line, or the window closing, it never runs. Without `wait` (jobs
+   that open a dialog: **New investigation**): toast **Something is already running** / `Let it
+   finish, or cancel it first.` (Informational) and stop.
+2. Clear the live activity list; remember the title and start time; make the job's pieces (4.5.3)
+   current; redraw the activity bar.
 3. Run. While it runs, `Report(text)` sets the status text, updates the tray tooltip and appends to
-   the activity list (shown on the Desk "Live run" card), then refreshes live parts of the page.
+   the activity list (shown on the Desk "Live run" card), then refreshes live parts of the page and
+   the activity bar. A job with no title takes the first reported text as its title.
 4. If cancelled: report `Stopped.`. On any other error: `Fail(error)`: status text = the innermost
    error message, toast **That didn't work** / `{message}` (Error, stays until closed).
-5. Finally: if hidden in the tray, system notification **Finished** / `{current status text}`
-   (Success) and reset the tray tooltip; hide Cancel and the spinner; refresh live parts.
+5. Finally: close the pieces; if hidden in the tray, system notification **Finished** /
+   `{current status text}` (Success) and reset the tray tooltip; add it to the finished jobs
+   (4.5); refresh live parts; start the next job in line. The test run's end also starts the next
+   job in line.
 
 Pages stay usable while work runs. `Try(action)` runs an immediate action and routes errors to
 `Fail`. `Open(url)` opens a URL (or `file:` URL) in the default handler; errors go to `Fail`.

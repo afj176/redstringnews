@@ -34,7 +34,7 @@ pub fn draw() -> gtk::Widget {
     let buttons = row(
         8,
         &[
-            job(&t("desk.newInvestigation"), true, Some(G::Add), new_investigation).upcast(),
+            shell::job_as(&t("desk.newInvestigation"), true, Some(G::Add), false, new_investigation).upcast(),
             job(&t("desk.refreshWire"), false, Some(G::Refresh), refresh_wire).upcast(),
         ],
     );

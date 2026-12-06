@@ -2,10 +2,11 @@
 import RedStringUI
 import SwiftUI
 
-/// Job(title, work, primary, icon): an Act whose action runs through the work model.
-func Job(_ app: AppModel, _ title: String, icon: Icon? = nil, primary: Bool = false, fill: Bool = false,
+/// Job(title, work, primary, icon, wait): an Act whose action runs through the work model under
+/// the name `title`; asked for while another runs, it waits its turn in the activity drawer.
+func Job(_ app: AppModel, _ title: String, icon: Icon? = nil, primary: Bool = false, fill: Bool = false, wait: Bool = true,
          _ run: @escaping @MainActor () async throws -> Void) -> Act {
-    Act(title, icon: icon, primary: primary, fill: fill) { app.work(run) }
+    Act(title, icon: icon, primary: primary, fill: fill) { app.work(title: title, wait: wait, run) }
 }
 
 extension AppModel {
@@ -31,9 +32,10 @@ extension AppModel {
                action: (str("investigation.notify.action"), { [weak self] in self?.toasts.close(); self?.openCase(id) }))
     }
 
-    /// Job "New investigation": the dialog opens while the work model runs.
+    /// Job "New investigation": the dialog opens while the work model runs, so it never waits in
+    /// line: asked for while something runs, it is refused (§4.7).
     func newInvestigation() {
-        work { [self] in
+        work(title: str("desk.newInvestigation"), wait: false) { [self] in
             let form = TextForm()
             let box = DialogBox(title: str("investigation.dialog.title"), primary: str("investigation.dialog.primary"),
                                 close: str("investigation.dialog.close"))

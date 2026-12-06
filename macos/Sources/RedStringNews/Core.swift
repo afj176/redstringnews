@@ -26,6 +26,11 @@ enum CoreError: LocalizedError {
 /// Progress reports from long operations.
 typealias Report = @MainActor (String) -> Void
 
+/// The pieces of a long job (ui.md 4.5.3): the activity drawer shows them and stops them.
+typealias Pieces = NewsroomKit.Pieces
+typealias Piece = NewsroomKit.Piece
+typealias Step = NewsroomKit.Step
+
 /// Runs on the main thread, in the order calls were made (unlike separate Tasks).
 private func onMain(_ body: @escaping @MainActor () -> Void) {
     DispatchQueue.main.async { MainActor.assumeIsolated { body() } }

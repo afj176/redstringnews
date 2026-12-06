@@ -18,6 +18,8 @@ final class Transfer: ObservableObject, Identifiable {
     @Published var note = str("transfer.starting")
     /// A speech model waiting for its chat model to finish (FetchBoth): not started yet.
     var waiting = false
+    /// Taken out of line in the activity drawer: it is not fetched after all.
+    var dropped = false
     /// The file the download became, once verified.
     var installed = ""
     var meter = SpeedMeter()
@@ -320,6 +322,8 @@ extension AppModel {
         t.resumedFrom = -1
         t.note = str("transfer.starting")
         refreshLive()
+        let title = "Download " + core.modelName(weight.name)
+        defer { activityChanged() }
         t.task = Task { @MainActor [self] in
             do {
                 let path = try await core.install(repo: repo, weight: weight, projector: projector) { done, total in
@@ -332,6 +336,7 @@ extension AppModel {
                 t.running = false
                 t.installed = path
                 m.transfers.removeAll { $0 === t }
+                remember(title, "Downloaded and verified", .done)
                 let info = core.modelInfo(path)
                 if info?.speech == true {
                     await scanLibrary(false)?.value
@@ -362,8 +367,10 @@ extension AppModel {
                 t.running = false
                 if error is CancellationError || Task.isCancelled {
                     t.note = str("transfer.paused")
+                    remember(title, t.note, .stopped)
                 } else {
                     t.note = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                    remember(title, t.note, .failed)
                     fail(error)
                 }
             }
@@ -386,7 +393,8 @@ extension AppModel {
             await t.task?.value
             m.transfers.removeAll { $0 === waiting }
             refreshLive()
-            if !t.installed.isEmpty {
+            activityChanged()
+            if !waiting.dropped && !t.installed.isEmpty {
                 fetch(core.speechRepo, speech, nil, useNow: core.setting("speech").isEmpty)
             }
         }
@@ -949,7 +957,9 @@ struct TryItPanel: View {
         m.reply = ""
         m.stats = ""
         app.refreshLive()
+        app.activityChanged()
         m.bench = Task { @MainActor in
+            var outcome = Step.done
             do {
                 let load = try await core.ready(model, app.reporter)
                 let reply = try await core.stream(system: system, prompt: prompt, temperature: temperature) { piece in
@@ -960,11 +970,21 @@ struct TryItPanel: View {
                     + (load > 1 ? str("tryIt.statsLoad", ["seconds": Fmt.fixed(load, 1)]) : "")
                 app.report(str("tryIt.finished"))
             } catch {
-                if error is CancellationError || Task.isCancelled { m.stats = str("tryIt.stopped") } else { app.fail(error) }
+                if error is CancellationError || Task.isCancelled {
+                    m.stats = str("tryIt.stopped")
+                    outcome = .stopped
+                } else {
+                    app.fail(error)
+                    outcome = .failed
+                }
             }
             m.benchRunning = false
             app.benchRunning = false
             app.refreshLive()
+            if !app.closing {
+                app.remember("Test run", outcome == .done ? m.stats : outcome == .stopped ? "Stopped" : app.live.status, outcome)
+                app.nextJob()
+            }
         }
     }
 }

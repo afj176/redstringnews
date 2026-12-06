@@ -478,7 +478,9 @@ The list's header shows `Proposed: {n} sources` (checked count) and the mix of t
    `https://web.archive.org/cdx/search/cdx?url={E(url)}&output=json&from={yyyyMMdd of now − 30 days}&filter=statuscode:200&collapse=digest&limit=6`;
    for each listed capture timestamp, fetch `https://web.archive.org/web/{timestamp}id_/{url}`,
    `Wire.Parse` it and `AddArticle` the items dated within the last 30 days. Progress
-   `History for {name} ({i} of {n})`. Errors skip that source.
+   `History for {name} ({i} of {n})`. Each source is a piece named `History: {name}`
+   (`ui.md` 4.5.3) with note `{n} older stories`. HTTP, timeout, I/O, invalid-data, JSON and
+   XML errors fail only that piece; any other error ends the job.
 3. Report `{n} stories from the last 30 days.`
 
 ### 4.7 Refresh by kind (extends `research.md` 1.3)

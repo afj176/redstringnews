@@ -2038,38 +2038,39 @@ pub fn backfill(desk: &Desk, ids: &[i64], progress: &dyn Fn(&str), cancel: &Canc
     let mut added = crate::wire::refresh_only(desk, progress, cancel, Some(ids))?;
     let rows: Vec<Feed> = desk.feeds()?.into_iter().filter(|f| ids.contains(&f.id) && matches!(f.kind.as_str(), "feed" | "records" | "search")).collect();
     let since = chrono::Utc::now() - chrono::Duration::days(30);
-    for (i, f) in rows.iter().enumerate() {
-        cancel.check()?;
-        progress(&format!("History for {} ({} of {})", source_name(f), i + 1, rows.len()));
-        let mut n = 0;
-        let attempt = (|| -> Result<()> {
+    let mut at = 0;
+    crate::pieces::each(
+        &rows,
+        |f| format!("History: {}", source_name(f)),
+        cancel,
+        |f, token| {
+            at += 1;
+            progress(&format!("History for {} ({} of {})", source_name(f), at, rows.len()));
+            let before = added;
             let index = json_at(
                 &format!(
                     "https://web.archive.org/cdx/search/cdx?url={}&output=json&from={}&filter=statuscode:200&collapse=digest&limit=6",
                     e(&f.url),
                     since.format("%Y%m%d")
                 ),
-                cancel,
+                token,
             )?;
             let stamps: Vec<String> =
                 research::items(&index).iter().skip(1).map(|r| r.as_array().and_then(|a| a.get(1)).map(research::s).unwrap_or_default()).filter(|s| !s.is_empty()).collect();
             for stamp in stamps {
-                let copy = fetch(&format!("https://web.archive.org/web/{stamp}id_/{}", f.url), cancel)?;
+                let copy = fetch(&format!("https://web.archive.org/web/{stamp}id_/{}", f.url), token)?;
                 for a in crate::wire::parse(&copy.text, &f.url)? {
                     let dated = chrono::DateTime::parse_from_rfc3339(&a.date).map(|d| d.with_timezone(&chrono::Utc) >= since).unwrap_or(false);
                     if dated && desk.add_article_from(&a.title, &a.url, &a.body, &a.date, f.id, &a.links)? {
-                        n += 1;
+                        added += 1;
                     }
                 }
             }
-            Ok(())
-        })();
-        added += n;
-        match attempt {
-            Ok(()) => {}
-            Err(e) if !cancel.is_cancelled() && (unanswered(&e) || matches!(e, Error::InvalidData(_) | Error::Other(_))) => {}
-            Err(e) => return Err(e),
-        }
-    }
+            Ok(format!("{} older stories", added - before))
+        },
+        |_, e| e.to_string(),
+        // HTTP, timeout, I/O, invalid-data, JSON and XML errors fail only that piece (sources.md 4.6).
+        |e| unanswered(e) || matches!(e, Error::InvalidData(_) | Error::Other(_)),
+    )?;
     Ok(added)
 }

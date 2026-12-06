@@ -24,6 +24,7 @@ use std::path::{Path, PathBuf};
 
 mod live_models;
 mod live_research;
+mod piece_checks;
 mod score_checks;
 mod source_checks;
 mod store_checks;
@@ -720,6 +721,7 @@ fn checks(root: &Path, args: &[String]) -> Run<()> {
     score_checks::score_checks()?;
     store_checks::store_checks()?;
     update_checks::update_checks()?;
+    piece_checks::piece_checks()?;
     Ok(())
 }
 

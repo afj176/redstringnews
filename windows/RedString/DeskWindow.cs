@@ -48,13 +48,6 @@ public sealed partial class DeskWindow : Window
         IsTabStop = false,
     };
     readonly TextBlock status = Text("Ready", 12.5, Soft).Clamp(1);
-    readonly ProgressRing spinner = new()
-    {
-        Width = 14,
-        Height = 14,
-        IsActive = false,
-    };
-    readonly Button cancel;
     readonly InfoBar toast = new()
     {
         HorizontalAlignment = HorizontalAlignment.Right,
@@ -130,9 +123,6 @@ public sealed partial class DeskWindow : Window
             presenter.PreferredMinimumWidth = (int)(760 * scale);
             presenter.PreferredMinimumHeight = (int)(560 * scale);
         }
-        cancel = Act("Cancel", () => active?.Cancel());
-        cancel.Visibility = Visibility.Collapsed;
-        cancel.Padding = new Thickness(10, 2, 10, 3);
 
         BuildShell();
         BuildLock();
@@ -171,7 +161,7 @@ public sealed partial class DeskWindow : Window
                         await Discovery.Sweep(desk, models, Report, ct);
                     if (section is DeskSection or LogSection)
                         Draw();
-                });
+                }, "Refresh wire");
         };
         timer.Start();
         Closed += (_, _) =>
@@ -179,6 +169,9 @@ public sealed partial class DeskWindow : Window
             closing = true;
             timer.Stop();
             updateTimer.Stop();
+            trayTimer.Stop();
+            foreach (var q in line)
+                q.Turn.TrySetResult(false);
             foreach (var job in updateJobs.Values)
                 job.Cancel.Cancel();
             models.Changed -= QueueRefresh;
@@ -287,23 +280,14 @@ public sealed partial class DeskWindow : Window
             Background = Chrome,
             BorderBrush = Edge,
             BorderThickness = new Thickness(0, 1, 0, 0),
-            Padding = new Thickness(20, 4, 12, 4),
-            MinHeight = 34,
+            MinHeight = 36,
         };
-        spinner.Visibility = Visibility.Collapsed;
-        foot.Children.Add(
-            Split(
-                Row(10, spinner, status),
-                cancel
-            )
-        );
-        status.VerticalAlignment = VerticalAlignment.Center;
+        BuildActivity(body, foot);
         Grid.SetRow(foot, 2);
         shell.Children.Add(foot);
 
         shell.SizeChanged += (_, e) =>
         {
-            status.MaxWidth = Math.Max(200, e.NewSize.Width - 160);
             bool compact = e.NewSize.Width < 1020;
             if (compact == railCompact)
                 return;
@@ -404,19 +388,43 @@ public sealed partial class DeskWindow : Window
         string title,
         Func<CancellationToken, Task> work,
         bool primary = false,
-        string? icon = null
-    ) => Act(title, async () => await Work(work), primary, icon);
+        string? icon = null,
+        bool wait = true
+    ) => Act(title, async () => await Work(work, title, wait), primary, icon);
 
-    /// <summary>One long operation at a time. Pages stay usable while it runs.</summary>
-    async Task Work(Func<CancellationToken, Task> run)
+    /// <summary>
+    /// One long operation at a time. Pages stay usable while it runs. Asked for while another
+    /// runs, it waits its turn in the activity drawer (ui.md 4.7); a job that opens a dialog
+    /// passes <paramref name="wait"/> false and is refused instead.
+    /// </summary>
+    async Task Work(Func<CancellationToken, Task> run, string title = "", bool wait = true)
     {
-        if (!Available())
-            return;
+        if (active != null || bench != null || line.Count > 0)
+        {
+            if (!wait)
+            {
+                Available();
+                return;
+            }
+            var turn = new Queued(title);
+            line.Add(turn);
+            DrawActivity(true);
+            // Taken out of line after its turn came: it never runs, and the next one goes.
+            if (!await turn.Turn.Task || closing || !line.Remove(turn))
+            {
+                Next();
+                return;
+            }
+        }
         active = new();
         activity.Clear();
-        cancel.Visibility = Visibility.Visible;
-        spinner.Visibility = Visibility.Visible;
-        spinner.IsActive = true;
+        workTitle = title;
+        workStart = DateTime.Now;
+        var pieces = workPieces = new Pieces();
+        pieces.Changed += ActivityChanged;
+        Pieces.Current = pieces;
+        var outcome = Step.Done;
+        DrawActivity(true);
         try
         {
             await run(active.Token);
@@ -424,13 +432,19 @@ public sealed partial class DeskWindow : Window
         catch (OperationCanceledException) when (active.IsCancellationRequested)
         {
             Report("Stopped.");
+            outcome = Step.Stopped;
         }
         catch (Exception e)
         {
             Fail(e);
+            outcome = Step.Failed;
         }
         finally
         {
+            Pieces.Current = null;
+            pieces.Close();
+            pieces.Changed -= ActivityChanged;
+            workPieces = null;
             active.Dispose();
             active = null;
             if (closing)
@@ -446,10 +460,18 @@ public sealed partial class DeskWindow : Window
                     Balloon("Finished", status.Text, InfoBarSeverity.Success);
                     TrayStatus("");
                 }
-                cancel.Visibility = Visibility.Collapsed;
-                spinner.Visibility = Visibility.Collapsed;
-                spinner.IsActive = false;
+                var parts = pieces.All;
+                int failed = parts.Count(p => p.State == Step.Failed);
+                if (outcome == Step.Done && failed > 0)
+                    outcome = Step.Failed;
+                Remember(
+                    workTitle.Length > 0 ? workTitle : "Job",
+                    failed > 0 && outcome != Step.Stopped ? $"{status.Text} · {failed} of {parts.Count} need a look" : status.Text,
+                    outcome,
+                    parts
+                );
                 live?.Invoke();
+                Next();
             }
         }
     }
@@ -502,6 +524,7 @@ public sealed partial class DeskWindow : Window
         }
         var message = e.GetBaseException().Message;
         status.Text = message;
+        DrawActivity();
         Notify("That didn't work", message, InfoBarSeverity.Error);
     }
 
@@ -518,9 +541,12 @@ public sealed partial class DeskWindow : Window
         TrayStatus(s);
         if (active != null)
         {
+            if (workTitle.Length == 0)
+                workTitle = s.TrimEnd('.', '…');
             activity.Add(s);
             live?.Invoke();
         }
+        DrawActivity();
     }
 
     void Notify(

@@ -1,4 +1,4 @@
-// Window and shell (spec/ui.md §4): title area, sidebar, workspace, status bar, toasts, lock
+// Window and shell (spec/ui.md §4): title area, sidebar, workspace, activity bar, toasts, lock
 // overlay and dialogs.
 import AppKit
 import RedStringUI
@@ -6,6 +6,8 @@ import SwiftUI
 
 struct RootView: View {
     @EnvironmentObject var app: AppModel
+    /// The activity bar's toggle: Escape in the drawer puts focus back on it.
+    @FocusState private var activityToggle: Bool
 
     var body: some View {
         GeometryReader { geo in
@@ -13,15 +15,29 @@ struct RootView: View {
                 TitleBar()
                 ZStack {
                     VStack(spacing: 0) {
-                        HStack(spacing: 0) {
-                            Sidebar()
-                            Workspace()
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                .overlay(alignment: .topTrailing) { ToastView(toasts: app.toasts) }
-                                .opacity(app.locked ? 0 : 1)
-                                .accessibilityHidden(app.locked)
+                        GeometryReader { area in
+                            ZStack(alignment: .bottom) {
+                                HStack(spacing: 0) {
+                                    Sidebar()
+                                    Workspace()
+                                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                        .opacity(app.locked ? 0 : 1)
+                                        .accessibilityHidden(app.locked)
+                                }
+                                // The activity drawer lies over the body row (sidebar and workspace).
+                                DrawerLayer(drawer: app.drawer, live: app.live, height: min(460, area.size.height * 0.62),
+                                            toggleFocus: $activityToggle)
+                                    .accessibilityHidden(app.locked)
+                            }
+                            .clipped()
+                            // Toasts stay above the drawer, over the workspace's top-right corner.
+                            .overlay(alignment: .topTrailing) {
+                                ToastView(toasts: app.toasts)
+                                    .opacity(app.locked ? 0 : 1)
+                                    .accessibilityHidden(app.locked)
+                            }
                         }
-                        StatusBar(live: app.live, windowWidth: geo.size.width)
+                        ActivityBar(drawer: app.drawer, live: app.live, toggleFocus: $activityToggle)
                     }
                     if app.locked { LockOverlay() }
                 }
@@ -206,30 +222,7 @@ struct Workspace: View {
     }
 }
 
-// MARK: status bar (§4.5)
-
-struct StatusBar: View {
-    @EnvironmentObject var app: AppModel
-    @ObservedObject var live: LiveModel
-    var windowWidth: CGFloat
-    var body: some View {
-        HStack(spacing: 12) {
-            HStack(spacing: 10) {
-                if live.running { Ring(size: 14) }
-                Text(verbatim: live.status).font(Fonts.ui(12.5)).foregroundColor(Th.soft).lineLimit(1).truncationMode(.tail).winLine(12.5)
-                    .frame(maxWidth: CGFloat(Layouts.statusTextMaxWidth(windowWidth: Double(windowWidth))), alignment: .leading)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if live.running {
-                Act(str("shell.cancel"), padding: EdgeInsets(top: 2, leading: 10, bottom: 3, trailing: 10)) { app.cancelWork() }
-            }
-        }
-        .padding(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 12))
-        .frame(minHeight: 34)
-        .background(Th.chrome)
-        .overlay(alignment: .top) { Rectangle().fill(Th.edge).frame(height: 1) }
-    }
-}
+// MARK: activity bar and drawer (§4.5): ActivityTray.swift
 
 // MARK: toasts (§4.6)
 

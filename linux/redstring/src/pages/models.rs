@@ -1031,6 +1031,7 @@ fn run_bench() {
     let Some(model) = model_file() else { return };
     let cancel = Cancel::new();
     *shell::app().bench.borrow_mut() = Some(cancel.clone());
+    crate::activity::changed();
     let (system, prompt, temp) = st(|s| {
         s.bench_text.clear();
         s.bench_stats.clear();
@@ -1079,6 +1080,11 @@ fn run_bench() {
             }
         };
         *shell::app().bench.borrow_mut() = None;
+        let outcome = match &result {
+            Ok(_) => newsroom::pieces::Step::Done,
+            Err(e) if cancel.is_cancelled() || e == core::CANCELLED => newsroom::pieces::Step::Stopped,
+            Err(_) => newsroom::pieces::Step::Failed,
+        };
         match result {
             Ok(s) => {
                 let mut line = tf(
@@ -1095,7 +1101,17 @@ fn run_bench() {
             Err(e) => shell::fail(&e),
         }
         st(|s| s.bench_loading = false);
+        if shell::app().closing.get() {
+            return;
+        }
         shell::live();
+        let note = match outcome {
+            newsroom::pieces::Step::Done => st(|s| s.bench_stats.clone()),
+            newsroom::pieces::Step::Stopped => "Stopped".to_string(),
+            _ => shell::status_text(),
+        };
+        crate::activity::remember("Test run", &note, outcome, vec![]);
+        crate::activity::next();
     });
 }
 
@@ -1167,6 +1183,8 @@ struct Transfer {
     use_now: bool,
     name: String,
     running: Cell<bool>,
+    /// In line behind another download; shows as waiting in the activity drawer.
+    waits: Cell<bool>,
     done: Cell<i64>,
     total: Cell<i64>,
     note: RefCell<String>,
@@ -1237,6 +1255,45 @@ pub fn cancel_all() {
             x.cancel.borrow().cancel();
         }
     });
+    // Downloads in line are dropped.
+    let waiting = TRANSFERS.with(|t| t.borrow().iter().any(|x| x.waits.get()));
+    if waiting {
+        TRANSFERS.with(|t| t.borrow_mut().retain(|x| !x.waits.get()));
+        shell::live();
+    }
+}
+
+/// Downloads running or in line, as the activity drawer lists them (ui.md 4.5).
+pub fn activity_entries() -> Vec<crate::activity::Entry> {
+    use newsroom::pieces::Step;
+    let list = TRANSFERS.with(|t| t.borrow().clone());
+    list.into_iter()
+        .filter(|x| x.running.get() || x.waits.get())
+        .map(|x| {
+            let running = x.running.get();
+            let total = x.total.get();
+            let share = (running && total > 0).then(|| (x.done.get() as f64 / total as f64).clamp(0.0, 1.0));
+            let t2 = x.clone();
+            crate::activity::Entry {
+                key: format!("dl:{}/{}", x.repo, x.bundle[0].name),
+                title: format!("Download {}", x.name),
+                meta: x.note.borrow().clone(),
+                state: if running { Step::Running } else { Step::Waiting },
+                share,
+                stop: Some(Rc::new(move || {
+                    // Running: pause it. In line: drop it.
+                    t2.cancel.borrow().cancel();
+                    if t2.waits.get() {
+                        let id = t2.id;
+                        TRANSFERS.with(|t| t.borrow_mut().retain(|x| x.id != id));
+                        shell::live();
+                        crate::activity::changed();
+                    }
+                })),
+                parts: vec![],
+            }
+        })
+        .collect()
 }
 
 fn queue_key() -> String {
@@ -1311,6 +1368,7 @@ fn new_transfer(repo: &str, bundle: Vec<Weight>, use_now: bool) -> Rc<Transfer> 
         use_now,
         name,
         running: Cell::new(false),
+        waits: Cell::new(false),
         done: Cell::new(0),
         note: RefCell::new(t("transfer.starting")),
         cancel: RefCell::new(Cancel::new()),
@@ -1330,6 +1388,7 @@ fn start(tr: Rc<Transfer>) {
     *tr.note.borrow_mut() = t("transfer.starting");
     shell::draw_rail();
     shell::live();
+    crate::activity::changed();
     let (repo, bundle, id) = (tr.repo.clone(), tr.bundle.clone(), tr.id);
     spawn(async move {
         let c = cancel.clone();
@@ -1347,6 +1406,12 @@ fn start(tr: Rc<Transfer>) {
         .unwrap_or_else(|| Err("The operation stopped unexpectedly.".into()));
         tr.running.set(false);
         let ok = r.is_ok();
+        let title = format!("Download {}", tr.name);
+        let outcome = match &r {
+            Ok(_) => newsroom::pieces::Step::Done,
+            Err(e) if cancel.is_cancelled() || e == core::CANCELLED => newsroom::pieces::Step::Stopped,
+            Err(_) => newsroom::pieces::Step::Failed,
+        };
         match r {
             Ok(path) if core::gguf_read(&path).is_some_and(|i| i.is_speech) => {
                 TRANSFERS.with(|t| t.borrow_mut().retain(|x| x.id != tr.id));
@@ -1386,6 +1451,10 @@ fn start(tr: Rc<Transfer>) {
                 *tr.note.borrow_mut() = e.clone();
                 shell::fail(&e);
             }
+        }
+        if !shell::app().closing.get() {
+            let note = if outcome == newsroom::pieces::Step::Done { "Downloaded and verified".to_string() } else { tr.note.borrow().clone() };
+            crate::activity::remember(&title, &note, outcome, vec![]);
         }
         let then = tr.then.borrow_mut().take();
         if let Some(f) = then {

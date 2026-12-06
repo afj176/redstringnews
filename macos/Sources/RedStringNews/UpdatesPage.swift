@@ -105,7 +105,9 @@ extension AppModel {
         u.jobs[kind] = job
         u.errors[kind] = nil
         refreshUpdates()
+        activityChanged()
         job.task = Task { @MainActor [self] in
+            var outcome = Step.done
             do {
                 let now = try await u.installRuntime(core, kind, build: target, progress: { done, total in
                     if done < 0 {
@@ -122,9 +124,17 @@ extension AppModel {
             } catch {
                 if !(error is CancellationError) && !Task.isCancelled {
                     u.errors[kind] = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                    outcome = .failed
+                } else {
+                    outcome = .stopped
                 }
             }
             u.jobs[kind] = nil
+            if !closing {
+                remember("Update " + ActivityText.product(kind),
+                         outcome == .done ? "Now using \(target)" : outcome == .stopped ? "Paused. It picks up where it stopped" : u.errors[kind] ?? "",
+                         outcome)
+            }
             refreshUpdates()
         }
     }
@@ -170,7 +180,9 @@ extension AppModel {
         u.jobs["app"] = job
         u.errors["app"] = nil
         refreshUpdates()
+        activityChanged()
         job.task = Task { @MainActor [self] in
+            var outcome = Step.done
             do {
                 _ = try await u.downloadApp(core) { done, total in
                     if job.firstDone < 0 { job.firstDone = done }
@@ -188,9 +200,17 @@ extension AppModel {
             } catch {
                 if !(error is CancellationError) && !Task.isCancelled {
                     u.errors["app"] = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                    outcome = .failed
+                } else {
+                    outcome = .stopped
                 }
             }
             u.jobs["app"] = nil
+            if !closing {
+                remember("Update " + ActivityText.product("app"),
+                         outcome == .done ? "Downloaded, ready to install" : outcome == .stopped ? "Paused. It picks up where it stopped" : u.errors["app"] ?? "",
+                         outcome)
+            }
             refreshUpdates()
         }
     }

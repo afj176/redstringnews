@@ -132,7 +132,7 @@ fn now_o() -> String {
 }
 
 /// Local short time, en-US `t` (`3:05 PM`).
-pub(crate) fn short_time(t: chrono::DateTime<chrono::Local>) -> String {
+pub fn short_time(t: chrono::DateTime<chrono::Local>) -> String {
     t.format("%-I:%M %p").to_string()
 }
 

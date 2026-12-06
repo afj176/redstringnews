@@ -17,6 +17,8 @@ public sealed partial class DeskWindow
         public CancellationTokenSource Cancel { get; } = new();
         public long Done;
         public bool Running = true;
+        /// <summary>In line behind another download; shows as waiting in the activity drawer.</summary>
+        public bool Waits;
         public string Note = "Starting";
         long mark;
         long markTime = Environment.TickCount64;
@@ -1115,6 +1117,9 @@ public sealed partial class DeskWindow
         transfers.Insert(0, transfer);
         DrawRail();
         live?.Invoke();
+        ActivityChanged();
+        var outcome = Step.Done;
+        var title = "Download " + Models.Name(weight.Name);
         try
         {
             var path = await models.Install(
@@ -1172,10 +1177,12 @@ public sealed partial class DeskWindow
         catch (OperationCanceledException)
         {
             transfer.Note = "Paused. Resume picks up where it stopped.";
+            outcome = Step.Stopped;
         }
         catch (Exception e)
         {
             transfer.Note = e.GetBaseException().Message;
+            outcome = Step.Failed;
             Fail(e);
         }
         finally
@@ -1185,6 +1192,7 @@ public sealed partial class DeskWindow
             {
                 DrawRail();
                 live?.Invoke();
+                Remember(title, outcome == Step.Done ? "Downloaded and verified" : transfer.Note, outcome);
             }
         }
     }
@@ -1486,6 +1494,8 @@ public sealed partial class DeskWindow
             if (!Available() || string.IsNullOrWhiteSpace(benchPrompt))
                 return;
             bench = new();
+            ActivityChanged();
+            var outcome = Step.Done;
             benchOutput = "";
             benchStats = "";
             var builder = new System.Text.StringBuilder();
@@ -1520,17 +1530,23 @@ public sealed partial class DeskWindow
             catch (OperationCanceledException) when (bench.IsCancellationRequested)
             {
                 benchStats = "Stopped";
+                outcome = Step.Stopped;
             }
             catch (Exception e)
             {
                 Fail(e);
+                outcome = Step.Failed;
             }
             finally
             {
                 bench.Dispose();
                 bench = null;
                 if (!closing)
+                {
                     live?.Invoke();
+                    Remember("Test run", outcome == Step.Done ? benchStats : outcome == Step.Stopped ? "Stopped" : status.Text, outcome);
+                    Next();
+                }
             }
         };
         Sync();
