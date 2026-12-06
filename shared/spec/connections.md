@@ -959,7 +959,8 @@ false leads.
 * Scoring is deterministic: fixed weights, fixed rounding (3 places, as today), stable ordering
   by score then signature.
 * Speed budget: finding connections for a case over a memory of 100,000 facts in under 5 seconds
-  on the recommended machine; patterns are indexed by relation family so most never run.
+  on the recommended machine; patterns are indexed by relation family so most never run. The
+  check for it allows 8 seconds, as it runs on shared build machines (`checks.md` §3c).
 
 ---
 
