@@ -594,20 +594,8 @@ public static class Sources
 
     static readonly Dictionary<string, string> LanguageNames = new()
     {
+        // English-only for now (sources.md §6): no other language is offered, proposed or translated.
         ["en"] = "English",
-        ["es"] = "Spanish",
-        ["fr"] = "French",
-        ["de"] = "German",
-        ["pt"] = "Portuguese",
-        ["it"] = "Italian",
-        ["nl"] = "Dutch",
-        ["ar"] = "Arabic",
-        ["zh"] = "Chinese",
-        ["ru"] = "Russian",
-        ["ja"] = "Japanese",
-        ["uk"] = "Ukrainian",
-        ["pl"] = "Polish",
-        ["tr"] = "Turkish",
     };
 
     public static string Language(string code) => LanguageNames.GetValueOrDefault(code, code);
@@ -735,8 +723,13 @@ public static class Sources
             Leave(c, "last story " + Ago(facts.Newest!.Value, DateTime.UtcNow));
             return;
         }
+        if (facts.Language.Length > 0 && facts.Language != "en")
+        {
+            Leave(c, "not in English");
+            return;
+        }
         c.State = "proposed";
-        c.Detail = Join(c.Detail, Cadence(facts.PerDay), Language(c.Meta.GetValueOrDefault("language", "")));
+        c.Detail = Join(c.Detail, Cadence(facts.PerDay));
         c.Metric = facts.Newest is { } n ? "newest " + Ago(n, DateTime.UtcNow) : "";
         c.Tone = "plain";
         c.Copy = Copies(c.Titles, others);
@@ -1305,14 +1298,13 @@ public static class Sources
         {
             return;
         }
-        // Only outlets that write in the beat's languages (GDELT names them in English).
-        var speaks = languages.Select(Language).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // Only outlets that write in English (GDELT names languages in English).
         var counts = new List<(string Domain, int N)>();
         foreach (var a in list["articles"]?.AsArray() ?? [])
         {
             var d = a?["domain"]?.ToString() ?? "";
             var language = a?["language"]?.ToString() ?? "";
-            if (d.Length == 0 || (speaks.Count > 0 && language.Length > 0 && !speaks.Contains(language)))
+            if (d.Length == 0 || (language.Length > 0 && !language.Equals("English", StringComparison.OrdinalIgnoreCase)))
                 continue;
             var i = counts.FindIndex(c => c.Domain == d);
             if (i < 0)
@@ -1403,7 +1395,7 @@ public static class Sources
         };
         var where = o.Place.Length > 0 ? o.Place : Atlas.Countries.GetValueOrDefault(o.Country, o.Country);
         var checkedDetail = c.Detail;
-        c.Detail = Join(p.Scope, where, Language(language));
+        c.Detail = Join(p.Scope, where);
         if (c.State == "proposed")
         {
             var cadence = Cadence(c.PerDay);

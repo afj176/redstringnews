@@ -689,22 +689,10 @@ pub fn name_plans(name: &str, cik: &str, sec_contact: &str) -> Vec<Plan> {
 
 // ---- Words shown in rows ----------------------------------------------------------------------
 
+/// English-only for now (sources.md §6): no other language is offered, proposed or translated.
 pub fn language(code: &str) -> String {
     match code {
         "en" => "English",
-        "es" => "Spanish",
-        "fr" => "French",
-        "de" => "German",
-        "pt" => "Portuguese",
-        "it" => "Italian",
-        "nl" => "Dutch",
-        "ar" => "Arabic",
-        "zh" => "Chinese",
-        "ru" => "Russian",
-        "ja" => "Japanese",
-        "uk" => "Ukrainian",
-        "pl" => "Polish",
-        "tr" => "Turkish",
         other => other,
     }
     .to_string()
@@ -1038,9 +1026,12 @@ pub fn judge(c: &mut Candidate, facts: &FeedFacts, others: &[(String, String)]) 
         leave(c, &format!("last story {}", ago(facts.newest.unwrap_or(now), now)));
         return;
     }
+    if !facts.language.is_empty() && facts.language != "en" {
+        leave(c, "not in English");
+        return;
+    }
     c.state = "proposed".into();
-    let lang = language(c.meta.get("language").map(String::as_str).unwrap_or(""));
-    c.detail = join(&[&c.detail, &cadence(facts.per_day), &lang]);
+    c.detail = join(&[&c.detail, &cadence(facts.per_day)]);
     c.metric = facts.newest.map(|n| format!("newest {}", ago(n, now))).unwrap_or_default();
     c.tone = "plain".into();
     let copy = copies(&c.titles, others);
@@ -1645,7 +1636,7 @@ fn own_site(view: &DeskView, site: &str, into: &Lookup, watches_on: bool, why: &
 }
 
 /// 4.4 Name 2b: the outlets GDELT saw covering a name in the last three months.
-fn coverage(view: &DeskView, name: &str, into: &Lookup, others: &[(String, String)], languages: &[String], cancel: &Cancel) -> Result<()> {
+fn coverage(view: &DeskView, name: &str, into: &Lookup, others: &[(String, String)], _languages: &[String], cancel: &Cancel) -> Result<()> {
     into.say("Asking GDELT who covered it…");
     let list = match json_at(
         &format!("https://api.gdeltproject.org/api/v2/doc/doc?mode=artlist&format=json&maxrecords=250&sort=datedesc&timespan=3m&query={}", e(&quoted(name))),
@@ -1655,13 +1646,12 @@ fn coverage(view: &DeskView, name: &str, into: &Lookup, others: &[(String, Strin
         Err(e) if !cancel.is_cancelled() && shrugged(&e) => return Ok(()),
         Err(e) => return Err(e),
     };
-    // Only outlets that write in the beat's languages (GDELT names them in English).
-    let speaks: HashSet<String> = languages.iter().map(|l| text::upper(&language(l))).collect();
+    // Only outlets that write in English (GDELT names languages in English).
     let mut counts: Vec<(String, usize)> = Vec::new();
     for a in research::items(&list["articles"]) {
         let d = research::s(&a["domain"]);
         let lang = research::s(&a["language"]);
-        if d.is_empty() || (!speaks.is_empty() && !lang.is_empty() && !speaks.contains(&text::upper(&lang))) {
+        if d.is_empty() || (!lang.is_empty() && text::upper(&lang) != "ENGLISH") {
             continue;
         }
         match counts.iter_mut().find(|c| c.0 == d) {
@@ -1757,7 +1747,7 @@ fn from_outlet(c: &mut Candidate, p: &Pick, languages: &[String]) {
     ]);
     let place = if o.place.is_empty() { atlas::countries().name_or(&o.country, &o.country).to_string() } else { o.place.clone() };
     let checked_detail = c.detail.clone();
-    c.detail = join(&[&p.scope, &place, &language(&lang)]);
+    c.detail = join(&[&p.scope, &place]);
     if c.state == "proposed" {
         let cad = cadence(c.per_day);
         if !cad.is_empty() {

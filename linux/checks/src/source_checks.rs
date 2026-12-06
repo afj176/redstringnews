@@ -100,6 +100,10 @@ pub fn source_checks() -> Run<()> {
         "https://fil.example/atom.xml",
         now,
     )?;
+    let mut courier_row = sources::Candidate { url: "https://courier.example/feed".into(), ..Default::default() };
+    sources::judge(&mut courier_row, &described, &[]);
+    let mut fil_row = sources::Candidate { url: "https://fil.example/atom.xml".into(), ..Default::default() };
+    sources::judge(&mut fil_row, &atom, &[]);
     pass(
         "Feeds are described: name, site, language and how often",
         described.title == "Northbrook Courier"
@@ -118,6 +122,12 @@ pub fn source_checks() -> Run<()> {
             && atom.language == "fr"
             && atom.dated == 1
             && atom.per_day == 0.0
+            && courier_row.state == "proposed"
+            && courier_row.name == "Northbrook Courier"
+            && courier_row.detail == "~1 a day"
+            && fil_row.state == "left"
+            && fil_row.name == "Le Fil"
+            && fil_row.detail == "not in English"
             && sources::cadence(1.0) == "~1 a day"
             && sources::cadence(2.5) == "~2 a day"
             && sources::cadence(0.5) == "~4 a week"

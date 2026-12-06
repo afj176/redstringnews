@@ -1162,6 +1162,7 @@ After 58a, ten checks of finding, checking and following sources, all offline. `
 
 - Title `Northbrook Courier`, Site `https://courier.example/`, Language `en`, 3 items (the second's URL `https://courier.example/b`), 2 dated, Newest 2026-03-03 10:00 UTC, Oldest 2026-03-01 10:00 UTC, PerDay 1, not stale; stale with `now` 60 days later.
 - The Atom feed `<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="fr-FR"><title>Le Fil</title><link rel="self" href="/atom.xml"/><link href="/"/><entry><title>Un</title><link href="https://fil.example/1"/><updated>2026-03-04T00:00:00Z</updated></entry></feed>` at `https://fil.example/atom.xml`: Title `Le Fil`, Site `https://fil.example/`, Language `fr`, 1 dated, PerDay 0.
+- `Judge` (no others) of a new candidate for each: the Courier is `proposed`, named `Northbrook Courier`, detail `~1 a day`; Le Fil is `left`, named `Le Fil`, detail `not in English`.
 - `Cadence`: 1 → `~1 a day`, 2.5 → `~2 a day`, 0.5 → `~4 a week`, 0.1 → `now and then`, 0 → empty.
 - `Plainly`: `evanstonil - RSS` (url `https://city.example/rss.xml`), ` City Feed `, `city.example` and `  ` (url `https://city.example/rss` for the last three, `https://city.example/` for ` City Feed `) are null; ` Feedback and News ` is `Feedback and News`.
 - `Patience`: `https://API.gdeltproject.org/api/v2/doc/doc?query=x` → 90, `https://city.example/rss` → 12.

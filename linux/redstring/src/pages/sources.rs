@@ -364,13 +364,9 @@ fn legend(mix: &[(&str, usize)]) -> gtk::Widget {
     pane::flow(12, &items).upcast()
 }
 
-fn languages_or_system() -> Vec<String> {
-    let (loaded, langs) = st(|s| (s.beat_loaded, s.languages.clone()));
-    if loaded {
-        return langs;
-    }
-    let saved: Vec<String> = core::setting("beat-languages").split(',').filter(|s| !s.is_empty()).map(String::from).collect();
-    if saved.is_empty() { system_languages().into_iter().take(2).collect() } else { saved }
+/// The wire is English-only for now (sources.md §1.4, §6).
+fn english() -> Vec<String> {
+    vec!["en".into()]
 }
 
 /// Starts a lookup on a thread of its own; returns the lookup and its stop token.
@@ -417,7 +413,7 @@ fn look() {
     if let Some(old) = st(|s| s.lookup_stop.take()) {
         old.cancel();
     }
-    let (l, stop) = start_lookup(text, languages_or_system());
+    let (l, stop) = start_lookup(text, english());
     if l.header().is_empty() {
         l.set_header(&if paste.kind == PasteKind::Name { format!("Looking up “{}”…", paste.values[0]) } else { "Looking it up…".into() });
     }
@@ -878,10 +874,6 @@ fn load_beat() {
     if topics.is_empty() {
         topics = vec!["local-government".into(), "contracts".into()];
     }
-    let mut languages = split_list(core::setting("beat-languages"));
-    if languages.is_empty() {
-        languages = system_languages().into_iter().take(2).collect();
-    }
     let mut places = st(|s| s.places.clone());
     if places.is_empty() {
         if let Ok(serde_json::Value::Array(a)) = serde_json::from_str::<serde_json::Value>(&core::setting_or("beat-places", "[]")) {
@@ -897,7 +889,7 @@ fn load_beat() {
     }
     st(|s| {
         s.topics = topics;
-        s.languages = languages;
+        s.languages = english();
         s.places = places;
     });
 }
@@ -915,27 +907,6 @@ fn system_region() -> String {
         }
     }
     String::new()
-}
-
-/// The system's interface languages, two letters each (`LANGUAGE`, then the locale).
-fn system_languages() -> Vec<String> {
-    let mut found: Vec<String> = Vec::new();
-    let mut tags: Vec<String> = std::env::var("LANGUAGE").map(|v| v.split(':').map(String::from).collect()).unwrap_or_default();
-    for var in ["LC_ALL", "LC_MESSAGES", "LANG"] {
-        if let Ok(v) = std::env::var(var) {
-            tags.push(v);
-        }
-    }
-    for t in tags {
-        let code: String = t.chars().take_while(|c| c.is_ascii_alphabetic()).collect::<String>().to_ascii_lowercase();
-        if code.len() >= 2 && code != "c" && code != "posix" && !found.contains(&code[..2].to_string()) {
-            found.push(code[..2].to_string());
-        }
-    }
-    if found.is_empty() {
-        found.push("en".into());
-    }
-    found
 }
 
 /// Re-runs the proposal after the answers have been still for a moment.
@@ -1155,34 +1126,6 @@ fn questions() -> gtk::Widget {
         }
     }
 
-    // Languages
-    col.append(&spaced(label("Languages", "muted", 11.0)));
-    let mut codes = system_languages();
-    for c in ["en", "es", "fr", "de", "pt", "ar", "zh"] {
-        if !codes.iter().any(|x| x == c) {
-            codes.push(c.into());
-        }
-    }
-    let chosen = st(|s| s.languages.clone());
-    let language_chips: Vec<gtk::Widget> = codes
-        .into_iter()
-        .map(|code| {
-            let on = chosen.contains(&code);
-            toggle_chip(&src::language(&code), on, move |on| {
-                st(|s| {
-                    if on {
-                        s.languages.push(code.clone());
-                    } else {
-                        s.languages.retain(|c| *c != code);
-                    }
-                });
-                propose(600);
-            })
-            .upcast()
-        })
-        .collect();
-    col.append(&pane::flow(8, &language_chips));
-
     // Or start from something you have
     col.append(&spaced(label("Or start from something you have", "muted", 11.0)));
     let paste = entry("Paste a site you trust, a story or a PDF", "Start from a site you trust");
@@ -1195,7 +1138,7 @@ fn questions() -> gtk::Widget {
     col.append(&paste);
     col.append(&text("What it is, the site it comes from and its neighbours join the list on the right.", 12.0, "muted"));
     col.append(&spaced(text(
-        "Places, topics and languages stay on this computer to choose outlets from the atlas. Checking a source asks that source directly; looking up your places asks Wikidata, and searches ask GDELT.",
+        "Places and topics stay on this computer to choose outlets from the atlas. Checking a source asks that source directly; looking up your places asks Wikidata, and searches ask GDELT.",
         12.0,
         "muted",
     )));
@@ -1356,10 +1299,9 @@ fn close_beat() {
 
 async fn start_wire(ctx: shell::Ctx, rows: Vec<Candidate>) -> Res<()> {
     use newsroom::dotnet_json::Json;
-    let (topics, languages, places) = st(|s| (s.topics.clone(), s.languages.clone(), s.places.clone()));
+    let (topics, places) = st(|s| (s.topics.clone(), s.places.clone()));
     let keys: Vec<String> = atlas::topics().iter().filter(|t| topics.contains(&t.key)).map(|t| t.key.clone()).collect();
     core::set_setting("beat-topics", &keys.join(","));
-    core::set_setting("beat-languages", &languages.join(","));
     let list: Vec<Json> = places.iter().map(|p| Json::object().with("Name", &p.name).with("Country", &p.country).with("Lat", p.lat).with("Lon", p.lon)).collect();
     core::set_setting("beat-places", &Json::from(list).to_compact());
     close_beat();

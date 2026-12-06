@@ -520,10 +520,8 @@ public enum Sources {
 
     // ---- Words shown in rows ---------------------------------------------------------------
 
-    static let languageNames: [String: String] = [
-        "en": "English", "es": "Spanish", "fr": "French", "de": "German", "pt": "Portuguese", "it": "Italian", "nl": "Dutch",
-        "ar": "Arabic", "zh": "Chinese", "ru": "Russian", "ja": "Japanese", "uk": "Ukrainian", "pl": "Polish", "tr": "Turkish",
-    ]
+    // English-only for now (sources.md §6): no other language is offered, proposed or translated.
+    static let languageNames: [String: String] = ["en": "English"]
 
     public static func language(_ code: String) -> String { languageNames[code] ?? code }
 
@@ -745,8 +743,12 @@ public enum Sources {
             leave(c, "last story " + ago(facts.newest!, Date()))
             return
         }
+        if !facts.language.isEmpty && facts.language != "en" {
+            leave(c, "not in English")
+            return
+        }
         c.state = "proposed"
-        c.detail = join(c.detail, cadence(facts.perDay), language(c.meta["language"] ?? ""))
+        c.detail = join(c.detail, cadence(facts.perDay))
         c.metric = facts.newest.map { "newest " + ago($0, Date()) } ?? ""
         c.tone = "plain"
         let copy = copies(c.titles, others)
@@ -1223,13 +1225,13 @@ public enum Sources {
         } catch let error where unreachable(error) {
             return
         }
-        // Only outlets that write in the beat's languages (GDELT names them in English).
-        let speaks = Set(languages.map { FoldedUnits(language($0)) })
+        // Only outlets that write in English (GDELT names languages in English).
+        let english = FoldedUnits("English")
         var counts: [(domain: String, n: Int)] = []
         for a in try JSON.arr(JSON.get(list, "articles")) {
             let d = JSON.s(JSON.get(a, "domain"))
             let lang = JSON.s(JSON.get(a, "language"))
-            if d.isEmpty || (!speaks.isEmpty && !lang.isEmpty && !speaks.contains(FoldedUnits(lang))) { continue }
+            if d.isEmpty || (!lang.isEmpty && FoldedUnits(lang) != english) { continue }
             if let i = counts.firstIndex(where: { DotnetText.ordinalEquals($0.domain, d) }) {
                 counts[i].n += 1
             } else {
@@ -1292,7 +1294,7 @@ public enum Sources {
         c.meta = ["scope": p.scope, "place": o.place, "country": o.country, "language": language, "owner": o.owner, "site": o.site, "atlas": o.id]
         let place = o.place.isEmpty ? (Atlas.countries[o.country] ?? o.country) : o.place
         let checkedDetail = c.detail
-        c.detail = join(p.scope, place, Sources.language(language))
+        c.detail = join(p.scope, place)
         if c.state == "proposed" {
             let every = Sources.cadence(c.perDay)
             if !every.isEmpty { c.detail = join(c.detail, every) }

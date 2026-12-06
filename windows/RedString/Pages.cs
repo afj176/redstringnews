@@ -510,7 +510,7 @@ public sealed partial class DeskWindow
         var current = int.TryParse(desk.Setting("research-steps"), out var n) ? n : Investigator.DefaultSteps;
         var depth = new ComboBox
         {
-            Header = "Research steps per investigation",
+            Header = "How far investigators dig",
             ItemsSource = new[] { "6 · quick", "12 · standard", "20 · thorough", "30 · exhaustive" },
             SelectedIndex = Math.Max(0, Array.IndexOf(depths, current)),
             HorizontalAlignment = HorizontalAlignment.Stretch,

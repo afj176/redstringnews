@@ -628,7 +628,7 @@ story" of earlier versions are now the Sources tab and its add box).
      for facts uses the investigation model on up to 25 unread reports at a time.`
 2. **Web research and public records** Column(10):
    - SectionTitle; Text 13 muted (research.body).
-   - Combo, header `Research steps per investigation`, full width: `6 · quick`, `12 · standard`,
+   - Combo, header `How far investigators dig`, full width: `6 · quick`, `12 · standard`,
      `20 · thorough`, `30 · exhaustive`; selected from setting `research-steps` (default 12; unknown
      values select the first). Change → set `research-steps` to 6/12/20/30.
    - Label `Optional upgrades` (soft, 12).
