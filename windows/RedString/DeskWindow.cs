@@ -586,11 +586,21 @@ public sealed partial class DeskWindow : Window
     {
         var stack = Column(18, children);
         stack.Padding = new Thickness(28, 24, 28, 36);
-        stack.MaxWidth = 1320;
         scroll = new ScrollViewer
         {
             Content = stack,
             HorizontalScrollMode = ScrollMode.Disabled,
+            // Measure the page at the window's width, never wider: a control that asks for more
+            // (a stretched ComboBox, a long toggle header) must not push the page off screen.
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        };
+        // Cap the page at 1320 wide by widening its side padding, not with MaxWidth: inside a
+        // ScrollViewer a capped, stretched page was drawn off center, past the right edge of a
+        // maximized window.
+        scroll.SizeChanged += (_, e) =>
+        {
+            var side = 28 + Math.Max(0, (e.NewSize.Width - 1320) / 2);
+            stack.Padding = new Thickness(side, 24, side, 36);
         };
         return scroll;
     }
