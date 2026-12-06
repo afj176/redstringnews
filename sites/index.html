@@ -4,16 +4,33 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Red String News: an investigative newsroom on your own computer</title>
-  <meta name="description" content="Red String News watches the wire, follows leads into public records, finds what connects the people, companies and money, and drafts stories where every claim cites its source. Native on Windows, macOS and Linux. The models run on your computer: no account, no key, nothing sent to an AI company.">
+  <meta name="description" content="A free investigative newsroom on your own computer. It watches the wire, digs into public records and drafts stories that cite every claim. No cloud AI.">
   <!-- The Pages workflow fills this in with owner/repository from GitHub. -->
   <meta name="repository" content="__REPOSITORY__">
   <link rel="canonical" href="https://redstringnews.com/">
-  <meta property="og:title" content="Red String News">
-  <meta property="og:description" content="Pull the thread. An investigative newsroom that runs on your own computer, native on Windows, macOS and Linux.">
+  <!-- What a shared link shows. The image is 1200 by 630, the size every network crops to. -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Red String News">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="Red String News: pull the thread">
+  <meta property="og:description" content="An investigative newsroom that runs on your own computer. Free, open source and native on Windows, macOS and Linux. Nothing is sent to an AI company.">
   <meta property="og:url" content="https://redstringnews.com/">
   <meta property="og:image" content="https://redstringnews.com/assets/social.jpg">
+  <meta property="og:image:secure_url" content="https://redstringnews.com/assets/social.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Red String News: case photos joined by red string beside a press camera and a capitol dome, in an engraved style">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Red String News: pull the thread">
+  <meta name="twitter:description" content="An investigative newsroom that runs on your own computer. Free, open source, native on Windows, macOS and Linux.">
+  <meta name="twitter:image" content="https://redstringnews.com/assets/social.jpg">
+  <meta name="twitter:image:alt" content="Red String News: case photos joined by red string beside a press camera and a capitol dome, in an engraved style">
   <meta name="theme-color" content="#14110D">
-  <link rel="icon" href="favicon.ico">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="icon" href="icon-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="manifest" href="site.webmanifest">
   <link rel="preload" href="fonts/barlow-condensed-700.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
@@ -34,6 +51,7 @@
       <span class="grow"></span>
       <a href="#how">How it works</a>
       <a href="#connections">Connections</a>
+      <a href="#desk">Around the desk</a>
       <a href="#native">Native everywhere</a>
       <a href="#private">Privacy</a>
       <a href="https://github.com/__REPOSITORY__">GitHub</a>
@@ -81,7 +99,7 @@
       <p class="hand">how a story comes together</p>
       <h2>From a tip to a sourced draft</h2>
       <ol class="cards four">
-        <li class="paper"><span class="pin" aria-hidden="true"></span><span class="tag">01 · The wire</span><h3>Watch the wire</h3><p>News feeds come in all day. Red String News grades each item and flags the ones worth a closer look.</p></li>
+        <li class="paper"><span class="pin" aria-hidden="true"></span><span class="tag">01 · The wire</span><h3>Watch the wire</h3><p>Name your beat and it builds a first wire from over 20,000 outlets. It grades every story, keeps a track record for each source and flags the ones worth a closer look.</p></li>
         <li class="paper"><span class="pin" aria-hidden="true"></span><span class="tag">02 · The legwork</span><h3>Follow the leads</h3><p>It reads into public records, filings and archives, and keeps a dated copy of every page it uses.</p></li>
         <li class="paper"><span class="pin" aria-hidden="true"></span><span class="tag">03 · The draft</span><h3>Cite everything</h3><p>Stories are drafted with every sentence tied to the source it came from, and checks you can tick off.</p></li>
         <li class="paper"><span class="pin" aria-hidden="true"></span><span class="tag">04 · The board</span><h3>Find the connections</h3><p>It looks for the shapes wrongdoing leaves in the record, tries to break each one, and pins what survives to the case board.</p></li>
@@ -116,6 +134,23 @@
         <span class="tape" aria-hidden="true"></span>
         <img src="assets/connections-1385.webp" srcset="assets/connections-800.webp 800w, assets/connections-1385.webp 1385w" sizes="(max-width: 900px) 92vw, 900px" width="1385" height="912" loading="lazy" alt="The Connections tab: filters by layer, pattern, party, years and confidence, and each possible link with its layer, sourced facts, strength and confidence">
         <figcaption>Thirteen leads in the sample case, weak ones hidden</figcaption>
+      </figure>
+    </section>
+
+    <section id="desk" class="wrap section">
+      <p class="hand">around the desk</p>
+      <h2>Sources that earn their place</h2>
+      <p class="lede narrow">Every source on the wire builds a record: how often it breaks a story first, and how often those scoops hold up once three sources or a public record confirm them. You get an alert when a feed changes hands, stops answering, goes quiet or proves right. It also finds the sources your sources cite. New newsrooms start with American outlets: NPR, PBS NewsHour, ProPublica and ICIJ. For now it reads English-language sources only.</p>
+      <ol class="cards four">
+        <li class="paper"><span class="pin" aria-hidden="true"></span><span class="tag">Models</span><h3>Use the models you have</h3><p>It finds models already on your computer in Ollama, LM Studio, Hugging Face and Unsloth folders, or downloads one for you. It tells you when a model needs a newer llama.cpp.</p></li>
+        <li class="paper"><span class="pin" aria-hidden="true"></span><span class="tag">Recordings</span><h3>Interviews into text</h3><p>Recordings are turned into text by audio.cpp on your computer, so a source's voice never leaves it.</p></li>
+        <li class="paper"><span class="pin" aria-hidden="true"></span><span class="tag">Updates</span><h3>Updates from inside</h3><p>Update llama.cpp, audio.cpp and Red String News itself from the Updates page. Nothing to download by hand.</p></li>
+        <li class="paper"><span class="pin" aria-hidden="true"></span><span class="tag">Activity</span><h3>See what's running</h3><p>The activity bar shows every running job. Open it to see each source being read, and stop one source or the whole job.</p></li>
+      </ol>
+      <figure class="polaroid wide-shot">
+        <span class="tape" aria-hidden="true"></span>
+        <img src="assets/wire-1385.webp" srcset="assets/wire-800.webp 800w, assets/wire-1385.webp 1385w" sizes="(max-width: 900px) 92vw, 900px" width="1385" height="912" loading="lazy" alt="The Source wire on first run: pick the topics and places you cover, and it proposes outlets, public records and news searches, checking each feed live">
+        <figcaption>A first wire, proposed for your beat and checked live</figcaption>
       </figure>
     </section>
 
