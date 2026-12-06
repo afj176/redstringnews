@@ -72,13 +72,14 @@ jobs:
           dotnet-version: 10.0.x
       - name: Checks
         run: dotnet run --project windows/Checks -c Release
-      - name: Build
-        run: dotnet publish windows/RedString/RedString.csproj -c Release -o out/RedStringNews -p:Version=${{ needs.version.outputs.version }}
-      - name: Package
+      - name: Inno Setup
         shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force dist | Out-Null
-          Compress-Archive -Path out/RedStringNews -DestinationPath dist/RedStringNews-windows-x64.zip
+        run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      # Produces dist/RedStringNews-windows-x64-setup.exe (the installer) and
+      # dist/RedStringNews-windows-x64.zip (the same app to unzip and run).
+      - name: Build
+        shell: pwsh
+        run: ./windows/package.ps1 -Version ${{ needs.version.outputs.version }} -Out dist
       - uses: actions/upload-artifact@v4
         with:
           name: windows

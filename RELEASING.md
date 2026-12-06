@@ -23,11 +23,13 @@ The file names never change between releases, so the website can always link to 
 
 | Platform | Files | Built by |
 |---|---|---|
-| Windows | `RedStringNews-windows-x64.zip` | `windows/` |
+| Windows | `RedStringNews-windows-x64-setup.exe` (installer), `RedStringNews-windows-x64.zip` | `windows/package.ps1 -Version <version> -Out <out-dir>` (needs Inno Setup 6) |
 | macOS | `RedStringNews-macos-universal.dmg` | `macos/build.sh <version> <out-dir>` |
 | Linux | `RedStringNews-linux-x86_64.AppImage`, `RedStringNews-linux-amd64.deb`, `RedStringNews-linux-x86_64.tar.gz` | `linux/build.sh <version> <out-dir>` |
 
 The macOS and Linux jobs skip themselves until their `build.sh` exists. While a file is missing from the latest release, the website shows that platform as "Coming soon".
+
+The Windows installer (`windows/installer/RedStringNews.iss`) installs for the current user without an administrator prompt, into `%LOCALAPPDATA%\Programs\Red String News`, with a Start menu entry and an uninstaller. A newer installer replaces an older version, and neither it nor the uninstaller touches the newsroom's data in `%LOCALAPPDATA%\RedStringNews`. The installer is not signed yet, so Windows SmartScreen warns the first time it runs; signing it needs a code-signing certificate.
 
 To sign and notarize the macOS build, add these repository secrets:
 
