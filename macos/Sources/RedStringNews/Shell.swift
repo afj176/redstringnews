@@ -164,7 +164,7 @@ struct EngineCard: View {
             : state == .loading ? (Th.amber, str("shell.engine.state.loading"))
             : !exists ? (Th.red, str("shell.engine.state.noModel"))
             : (Th.muted, str("shell.engine.state.standby"))
-        let title = exists ? Fmt.cleanModelName(model) : str("shell.engine.chooseModel")
+        let title = exists ? app.core.modelName(model) : str("shell.engine.chooseModel")
         let line = Fmt.upper(str("shell.engine.stateLine", ["state": word, "backend": Texts.backendLabel(app.core.backend)]))
         return Tile(str("shell.engine.accessibleName", ["title": title, "state": word]),
                     padding: EdgeInsets(top: 10, leading: 11, bottom: 10, trailing: 8),

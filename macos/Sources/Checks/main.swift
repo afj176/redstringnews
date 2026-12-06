@@ -586,6 +586,7 @@ var status: Int32 = 0
               "Picture reader settings read the same on every system")
     upgraded.close()
     try sourceChecks()
+    try storeChecks()
 }
 
 do {

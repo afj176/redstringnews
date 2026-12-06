@@ -25,6 +25,7 @@ use std::path::{Path, PathBuf};
 mod live_models;
 mod live_research;
 mod source_checks;
+mod store_checks;
 
 /// Set when a check was listed as TODO: the run then exits with status 2.
 static TODO_LEFT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -560,6 +561,7 @@ fn checks(root: &Path, args: &[String]) -> Run<()> {
             kv_heads,
             has_pooling: false,
             has_chat_template: true,
+            family: String::new(),
         };
         let mistral = gguf("llama", "24B", 131072, 40, 5120, 32, 8);
         let qwen = gguf("qwen3", "8B", 40960, 36, 4096, 32, 8);
@@ -711,6 +713,7 @@ fn checks(root: &Path, args: &[String]) -> Run<()> {
     )?;
     drop(upgraded);
     source_checks::source_checks()?;
+    store_checks::store_checks()?;
     Ok(())
 }
 

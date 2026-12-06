@@ -307,7 +307,7 @@ fn downloads() -> Result<&'static Client> {
 }
 
 /// The client for the local server: no proxy, no redirects, no timeout.
-fn local() -> Client {
+pub(crate) fn local() -> Client {
     Client::builder()
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
@@ -385,7 +385,7 @@ fn node_text(v: &serde_json::Value) -> String {
 type Spawn = (Command, mpsc::Sender<std::io::Result<Child>>);
 
 /// Starts a process from the one long-lived spawner thread, tied to the app.
-fn spawn(mut command: Command) -> std::io::Result<Child> {
+pub(crate) fn spawn(mut command: Command) -> std::io::Result<Child> {
     static SPAWNER: OnceLock<Mutex<mpsc::Sender<Spawn>>> = OnceLock::new();
     let parent = std::process::id() as libc::pid_t;
     // SAFETY: only async-signal-safe calls run between fork and exec.
@@ -423,7 +423,7 @@ fn spawn(mut command: Command) -> std::io::Result<Child> {
 
 /// A command for an executable in the runtime folder: working directory and library path set
 /// to the folder, no input.
-fn runtime_command(exe: &Path) -> Command {
+pub(crate) fn runtime_command(exe: &Path) -> Command {
     let dir = exe.parent().map(Path::to_path_buf).unwrap_or_default();
     let mut c = Command::new(exe);
     c.current_dir(&dir).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
@@ -437,13 +437,13 @@ fn runtime_command(exe: &Path) -> Command {
 }
 
 /// .NET `Process.ExitCode` on Unix: the code, or 128 + the signal that ended it.
-fn exit_code(status: std::process::ExitStatus) -> i32 {
+pub(crate) fn exit_code(status: std::process::ExitStatus) -> i32 {
     use std::os::unix::process::ExitStatusExt;
     status.code().unwrap_or_else(|| 128 + status.signal().unwrap_or(0))
 }
 
 /// Kills a child's whole process group.
-fn kill_group(pid: i32) {
+pub(crate) fn kill_group(pid: i32) {
     // SAFETY: plain signals to a process group and a process.
     unsafe {
         libc::kill(-pid, libc::SIGKILL);
@@ -499,6 +499,7 @@ impl Engine {
 }
 
 static NEXT_SERVER: AtomicU64 = AtomicU64::new(1);
+static KNOWN: LazyLock<Mutex<std::collections::HashMap<String, LocalModel>>> = LazyLock::new(|| Mutex::new(std::collections::HashMap::new()));
 static GPU_PROBLEM: Mutex<String> = Mutex::new(String::new());
 
 /// Why the GPU is not in use, when the runtime turned out not to support it ("" otherwise).
@@ -613,85 +614,44 @@ impl Models {
         runtimes::for_machine(Machine::current()).map(|p| p.iter().map(|x| x.bytes).sum()).unwrap_or(0)
     }
 
-    // ---- Scanning --------------------------------------------------------------------------
+    // ---- What the last look found (models.md 2.6.9) ----------------------------------------
 
-    /// GGUF files in the library (standalone weights and first shards).
-    pub fn installed(&self) -> Vec<String> {
-        let lib = self.library();
-        if !lib.is_dir() {
-            return Vec::new();
+    /// Keeps the last look's models, so names and projectors resolve from a path alone.
+    pub fn remember(models: &[LocalModel]) {
+        let mut known = KNOWN.lock().unwrap_or_else(|e| e.into_inner());
+        for m in models {
+            known.insert(m.path.clone(), m.clone());
         }
-        gguf_files(&lib, true).into_iter().filter(|p| is_entry(p)).collect()
     }
 
-    /// GGUF files in the Hugging Face cache (`HF_HUB_CACHE`, else `{HF_HOME}/hub`, where
-    /// `HF_HOME` defaults to `~/.cache/huggingface`). Snapshot symlinks are followed.
-    pub fn cached() -> Vec<String> {
-        let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
-        let hf_home = std::env::var_os("HF_HOME").map(PathBuf::from).unwrap_or_else(|| home.join(".cache").join("huggingface"));
-        let cache = std::env::var_os("HF_HUB_CACHE").map(PathBuf::from).unwrap_or_else(|| hf_home.join("hub"));
-        if !cache.is_dir() {
-            return Vec::new();
-        }
-        gguf_files(&cache, true).into_iter().filter(|p| is_entry(p) && Path::new(p).is_file()).collect()
+    /// Speech models found in the last look that are still on disk.
+    pub fn speech_models() -> Vec<String> {
+        let known = KNOWN.lock().unwrap_or_else(|e| e.into_inner());
+        let mut found: Vec<&LocalModel> = known.values().filter(|m| m.is_speech() && Path::new(&m.path).is_file()).collect();
+        found.sort_by(|a, b| a.path.cmp(&b.path));
+        found.into_iter().map(|m| m.path.clone()).collect()
     }
 
-    /// Projector files (`*mmproj*.gguf`) beside a model, sorted.
+    /// A model's name for people: its store's name for it (Ollama's `qwen3:14b`), else the file name.
+    pub fn name(path: &str) -> String {
+        match KNOWN.lock().unwrap_or_else(|e| e.into_inner()).get(path) {
+            Some(m) => m.title.clone(),
+            None => LocalModel::clean(path),
+        }
+    }
+
+    /// Projectors for a model: the ones its store names (an Ollama manifest), else the
+    /// `*mmproj*.gguf` files beside it, sorted ordinal ignoring case.
     pub fn projectors_for(model: &str) -> Vec<String> {
+        if let Some(m) = KNOWN.lock().unwrap_or_else(|e| e.into_inner()).get(model) {
+            if !m.projectors.is_empty() {
+                return m.projectors.clone();
+            }
+        }
         let Some(dir) = Path::new(model).parent().filter(|d| d.is_dir()) else { return Vec::new() };
         let mut found: Vec<String> = gguf_files(dir, false).into_iter().filter(|p| is_projector(p)).collect();
-        found.sort_by_key(|a| text::upper(a));
+        found.sort_by(|a, b| text::cmp_ignore_case(a, b));
         found
-    }
-
-    /// Usable weights on disk: the library, the Hugging Face cache and imported files. Reads
-    /// headers, so call it off the interface thread.
-    pub fn scan(&self, imports: &[String]) -> Vec<LocalModel> {
-        let library = format!("{}/", absolute(&self.library()).trim_end_matches('/'));
-        let mut seen = std::collections::HashSet::new();
-        let mut result = Vec::new();
-        let candidates = self.installed().into_iter().chain(Models::cached()).chain(imports.iter().cloned());
-        for path in candidates.filter(|p| Path::new(p).is_file()) {
-            if !seen.insert(text::upper(&path)) {
-                continue;
-            }
-            let shards = shards(&path);
-            if !shards.iter().all(|s| Path::new(s).is_file()) {
-                continue;
-            }
-            let full = absolute(Path::new(&path));
-            let managed = text::upper(&full).starts_with(&text::upper(&library));
-            let hub = re!(r"models--([^\\/]+?)--([^\\/]+)").captures(&path);
-            let mut publisher = hub.as_ref().map(|m| m[1].to_string()).unwrap_or_default();
-            if managed {
-                let relative = &full[library.len()..];
-                publisher = relative.split(['\\', '/']).next().unwrap_or("").split('_').next().unwrap_or("").to_string();
-            }
-            let mut total = 0i64;
-            let mut readable = true;
-            for s in &shards {
-                match std::fs::metadata(s) {
-                    Ok(m) => total += m.len() as i64,
-                    Err(_) => readable = false,
-                }
-            }
-            if !readable {
-                continue;
-            }
-            let title = LocalModel::clean(&path);
-            result.push(LocalModel {
-                quant: gguf::quant(&title),
-                title,
-                publisher,
-                origin: if managed { "Downloaded" } else if hub.is_some() { "Hugging Face cache" } else { "Imported" }.into(),
-                bytes: total,
-                managed,
-                info: gguf::read(&path),
-                projectors: Models::projectors_for(&path),
-                path,
-            });
-        }
-        result
     }
 
     /// Deletes a weight the app downloaded. Files outside the library are refused.
@@ -1392,7 +1352,7 @@ fn gguf_files(dir: &Path, recursive: bool) -> Vec<String> {
 }
 
 /// Every file and symlink under a folder (not following symlinked folders).
-fn walk(dir: &Path) -> Vec<PathBuf> {
+pub(crate) fn walk(dir: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     let mut stack = vec![dir.to_path_buf()];
     while let Some(d) = stack.pop() {
@@ -1410,7 +1370,7 @@ fn walk(dir: &Path) -> Vec<PathBuf> {
 }
 
 /// `Path.GetFullPath`: absolute and normalised, without resolving symlinks.
-fn absolute(path: &Path) -> String {
+pub(crate) fn absolute(path: &Path) -> String {
     let base = if path.is_absolute() { PathBuf::new() } else { std::env::current_dir().unwrap_or_default() };
     let mut parts: Vec<String> = Vec::new();
     for c in base.join(path).components() {
@@ -1475,7 +1435,7 @@ fn random_key() -> Result<String> {
 
 /// Unpacks a `.tar.gz` into a folder, keeping modes and symlinks. A damaged archive is
 /// [`Error::InvalidData`].
-fn untar(archive: &Path, into: &Path, cancel: &Cancel) -> Result<()> {
+pub(crate) fn untar(archive: &Path, into: &Path, cancel: &Cancel) -> Result<()> {
     cancel.check()?;
     std::fs::create_dir_all(into)?;
     let file = std::fs::File::open(archive)?;

@@ -1,7 +1,7 @@
 // The local model engine (windows/Newsroom/Models.cs, models.md 1-2): the llama.cpp runtime
 // (downloaded, verified and unpacked into `{root}/runtime`), llama-server launched with the
 // Windows flags, chat / stream / embeddings / describe requests, Hugging Face search, file
-// listing and resumable verified downloads, and the scan of local weights.
+// listing and resumable verified downloads, and the models found by the finder (Finder.swift).
 import Foundation
 #if canImport(FoundationNetworking)
 import FoundationNetworking
@@ -626,15 +626,14 @@ public final class Models: ChatModel, @unchecked Sendable {
     static let shardRx = Rx(#"-(\d{5})-of-\d{5}\.gguf$"#, ignoreCase: true)
     static let firstShardRx = Rx(#"^(.*)-00001-of-(\d{5})\.gguf$"#, ignoreCase: true)
     static let helperRx = Rx(#"^(imatrix|mtp)[-_.]"#, ignoreCase: true)
-    static let hubRx = Rx(#"models--([^\\/]+?)--([^\\/]+)"#)
 
-    static func isProjector(_ path: String) -> Bool { DotnetText.containsIgnoreCase(ModelPaths.fileName(path), "mmproj") }
+    public static func isProjector(_ path: String) -> Bool { DotnetText.containsIgnoreCase(ModelPaths.fileName(path), "mmproj") }
 
     /// Quantization matrices and draft heads ship beside weights but cannot run alone.
-    static func isHelper(_ path: String) -> Bool { helperRx.isMatch(ModelPaths.fileName(path)) }
+    public static func isHelper(_ path: String) -> Bool { helperRx.isMatch(ModelPaths.fileName(path)) }
 
     /// Standalone weights and the first shard of split weights.
-    static func isEntry(_ path: String) -> Bool {
+    public static func isEntry(_ path: String) -> Bool {
         if isProjector(path) || isHelper(path) { return false }
         guard let shard = shardRx.firstMatch(path) else { return true }
         return shard.group(1) == "00001"
@@ -647,73 +646,46 @@ public final class Models: ChatModel, @unchecked Sendable {
         return FileManager.default.fileExists(atPath: path, isDirectory: &directory) && !directory.boolValue
     }
 
-    /// `*.gguf` below a folder, skipping folders that cannot be read.
-    static func walk(_ folder: String) -> [String] {
-        files(under: folder).filter(isGguf)
-    }
-
-    public func installed() -> [String] {
-        FileManager.default.fileExists(atPath: library) ? Models.walk(library).filter(Models.isEntry) : []
-    }
-
-    /// GGUF files in the Hugging Face cache (`HF_HUB_CACHE`, else `$HF_HOME/hub`, else
-    /// `~/.cache/huggingface/hub`).
-    public static func cached() -> [String] {
-        let env = ProcessInfo.processInfo.environment
-        let hfHome = env["HF_HOME"] ?? ModelPaths.join(SystemInfo.home, ".cache", "huggingface")
-        let cache = env["HF_HUB_CACHE"] ?? ModelPaths.join(hfHome, "hub")
-        if !FileManager.default.fileExists(atPath: cache) { return [] }
-        return walk(cache).filter { isEntry($0) && fileExists($0) }
-    }
-
     /// Size of a file, following symbolic links to their final target.
-    static func length(_ path: String) -> Int64 {
+    public static func length(_ path: String) -> Int64 {
         let target = URL(fileURLWithPath: path).resolvingSymlinksInPath().path
         return ((try? FileManager.default.attributesOfItem(atPath: target))?[.size] as? NSNumber)?.int64Value ?? 0
     }
 
-    static func shards(_ path: String) -> [String] {
+    /// The files of split weights (`-00001-of-0000N`), or just the path.
+    public static func shards(_ path: String) -> [String] {
         guard let m = firstShardRx.firstMatch(path), let n = Int(m.group(2)) else { return [path] }
         return (1...max(1, n)).map { "\(m.group(1))-\(DotnetText.pad($0, 5))-of-\(m.group(2)).gguf" }
     }
 
-    /// Projector files (`*mmproj*.gguf`) in the same folder as a model, sorted.
-    public static func projectorsFor(_ model: String) -> [String] {
-        let dir = ModelPaths.directory(model)
-        guard !dir.isEmpty, let names = try? FileManager.default.contentsOfDirectory(atPath: dir) else { return [] }
-        return names.map { ModelPaths.join(dir, $0) }
-            .filter { isGguf($0) && fileExists($0) && isProjector($0) }
-            .sorted { a, b in
-                let x = DotnetText.upperInvariant(a), y = DotnetText.upperInvariant(b)
-                return x != y ? DotnetText.ordinalLess(x, y) : DotnetText.ordinalLess(a, b)
-            }
+    // ---- The last look's models (models.md 2.6.9) ---------------------------------------
+
+    private static let known = ModelLocked<[String: LocalModel]>([:])
+
+    /// Keeps the last look's models, so names and projectors resolve from a path alone.
+    public static func remember(_ models: [LocalModel]) {
+        var all = known.get()
+        for m in models { all[PathOrder.key(m.path)] = m }
+        known.set(all)
     }
 
-    /// Usable weights on disk: the library, the Hugging Face cache and imported files. Reads
-    /// headers, so call it off the main thread.
-    public func scan(_ imports: [String]) -> [LocalModel] {
-        let library = ModelPaths.full(self.library) + "/"
-        var seen = Set<String>()
-        var result: [LocalModel] = []
-        for path in installed() + Models.cached() + imports where Models.fileExists(path) {
-            if !seen.insert(DotnetText.upperInvariant(path)).inserted { continue }
-            let shards = Models.shards(path)
-            if !shards.allSatisfy(Models.fileExists) { continue }
-            let full = ModelPaths.full(path)
-            let managed = DotnetText.startsWithIgnoreCase(full, library)
-            let hub = Models.hubRx.firstMatch(path)
-            var publisher = hub?.group(1) ?? ""
-            if managed {
-                let relative = DotnetText.substring(full, from: DotnetText.length(library))
-                publisher = String(relative.split(separator: "/", omittingEmptySubsequences: false)[0].split(separator: "_", omittingEmptySubsequences: false)[0])
-            }
-            let title = LocalModel.clean(path)
-            result.append(LocalModel(path: path, title: title, publisher: publisher,
-                                     origin: managed ? "Downloaded" : hub != nil ? "Hugging Face cache" : "Imported",
-                                     quant: Gguf.quant(title), bytes: shards.reduce(0) { $0 + Models.length($1) }, managed: managed,
-                                     info: Gguf.read(path), projectors: Models.projectorsFor(path)))
-        }
-        return result
+    static func rememberedModel(_ path: String) -> LocalModel? { known.get()[PathOrder.key(path)] }
+
+    /// Speech models found in the last look that are still on disk.
+    public static func speechModels() -> [String] {
+        known.get().values.filter { $0.isSpeech && fileExists($0.path) }.map(\.path).sorted { DotnetText.ordinalLess($0, $1) }
+    }
+
+    /// A model's name for people: its store's name for it (Ollama's `qwen3:14b`), else the file name.
+    public static func name(_ path: String) -> String { rememberedModel(path)?.title ?? LocalModel.clean(path) }
+
+    /// Projectors for a model: the ones its store names (an Ollama manifest), else the files in the
+    /// same folder whose name contains mmproj, sorted ordinal ignoring case.
+    public static func projectorsFor(_ model: String) -> [String] {
+        if let m = rememberedModel(model), !m.projectors.isEmpty { return m.projectors }
+        let dir = ModelPaths.directory(model)
+        guard !dir.isEmpty, let names = try? FileManager.default.contentsOfDirectory(atPath: dir) else { return [] }
+        return PathOrder.sorted(names.map { ModelPaths.join(dir, $0) }.filter { isGguf($0) && fileExists($0) && isProjector($0) })
     }
 
     /// Deletes a weight the app downloaded. Files outside the library are refused.

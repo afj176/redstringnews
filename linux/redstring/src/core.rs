@@ -7,7 +7,7 @@
 
 #![allow(dead_code)]
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use std::sync::{Arc, Mutex, OnceLock};
@@ -397,6 +397,9 @@ pub struct GgufInfo {
     pub context_length: i64,
     pub has_template: bool,
     pub is_embedding: bool,
+    /// A speech model audio.cpp runs (models.md 1.11), and its family.
+    pub is_speech: bool,
+    pub family: String,
     pub readable: bool,
     /// The header itself, for the memory estimate and the recommended settings.
     pub gguf: newsroom::gguf::Gguf,
@@ -413,11 +416,17 @@ pub struct LocalModel {
     pub managed: bool,
     pub info: Option<GgufInfo>,
     pub projectors: Vec<String>,
+    /// The place it was found in ("" for files chosen one by one).
+    pub place: String,
 }
 
 impl LocalModel {
     pub fn is_embedding(&self) -> bool {
         self.info.as_ref().map(|i| i.is_embedding).unwrap_or(false)
+    }
+
+    pub fn is_speech(&self) -> bool {
+        self.info.as_ref().map(|i| i.is_speech).unwrap_or(false)
     }
 }
 
@@ -1392,7 +1401,10 @@ pub fn import_supported() -> Vec<String> {
 
 pub fn import_bring(paths: &[String], confidential: bool, report: Report, cancel: &Cancel) -> Res<Vec<Brought>> {
     let p: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
-    let readers = newsroom::imports::LinuxReaders::new();
+    // Read before the newsroom is held: the reader runs while it is.
+    let (model, speech, reader) = (setting("model"), setting("speech"), projector());
+    let mut readers = newsroom::imports::LinuxReaders::new();
+    readers.speech = Some(Box::new(move |path: &Path, progress: &dyn Fn(&str), cancel: &newsroom::Cancel| hear(&model, &speech, &reader, path, progress, cancel)));
     with_desk(|d| newsroom::imports::bring(d, &p, confidential, &readers, &|s: &str| report(s), &cancel.0))
         .map(|v| v.into_iter().map(|b| Brought { path: b.path, source: b.source, note: b.note, added: b.added }).collect())
 }
@@ -1787,10 +1799,17 @@ fn open_models(root: &Path) {
     let m = Models::new(root);
     m.on_changed(raise_changed);
     *MODELS.lock().unwrap_or_else(|e| e.into_inner()) = Some(m);
+    let h = sp::Hearing::new(root);
+    h.on_changed(raise_changed);
+    *HEARING_VIEW.lock().unwrap_or_else(|e| e.into_inner()) = Some(h.view());
+    *HEARING.lock().unwrap_or_else(|e| e.into_inner()) = Some(h);
+    *FINDER.lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
 fn close_models() {
     *MODELS.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    *HEARING.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    *HEARING_VIEW.lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
 pub fn engine_state() -> EngineState {
@@ -1923,6 +1942,8 @@ fn info_of(g: &newsroom::gguf::Gguf) -> GgufInfo {
         context_length: g.context_length,
         has_template: g.has_chat_template,
         is_embedding: g.is_embedding(),
+        is_speech: g.is_speech(),
+        family: g.family.clone(),
         readable: true,
         gguf: g.clone(),
     }
@@ -1939,6 +1960,7 @@ fn local_of(m: &newsroom::gguf::LocalModel) -> LocalModel {
         managed: m.managed,
         info: m.info.as_ref().map(info_of),
         projectors: m.projectors.clone(),
+        place: m.place.clone(),
     }
 }
 
@@ -1951,21 +1973,281 @@ pub fn set_imports(list: &[String]) {
     set_setting("imports", &list.join("\n"));
 }
 
-/// Models.Scan over imports plus the chosen model and embedding paths. Reads headers: call it
-/// off the interface thread.
-pub fn library_scan() -> Res<Vec<LocalModel>> {
-    let mut extra = imports();
-    for k in ["model", "embedding"] {
-        let v = setting(k);
-        if !v.is_empty() && !extra.contains(&v) {
-            extra.push(v);
-        }
+// ---- finding models (models.md 2.6, ui.md 11.9) ------------------------------------------
+
+pub use newsroom::finder::{LookProgress, PlaceReport};
+pub use newsroom::stores::{Place, PlaceKind, Suggestion};
+
+static FINDER: Mutex<Option<Arc<newsroom::finder::ModelFinder>>> = Mutex::new(None);
+
+/// The finder and its `models-found.json`.
+fn finder() -> Arc<newsroom::finder::ModelFinder> {
+    let mut g = FINDER.lock().unwrap_or_else(|e| e.into_inner());
+    g.get_or_insert_with(|| Arc::new(newsroom::finder::ModelFinder::new(root().join("models-found.json").to_string_lossy().to_string()))).clone()
+}
+
+/// A setting's lines, trimmed, empty ones left out.
+pub fn lines(key: &str) -> Vec<String> {
+    setting(key).split('\n').map(str::trim).filter(|l| !l.is_empty()).map(String::from).collect()
+}
+
+/// Saves lines, each once.
+pub fn set_lines(key: &str, list: &[String]) {
+    let mut seen = HashSet::new();
+    let v: Vec<String> = list.iter().filter(|l| seen.insert(l.to_string())).cloned().collect();
+    set_setting(key, &v.join("\n"));
+}
+
+/// The files chosen one by one, with the models in use.
+pub fn model_imports() -> Vec<String> {
+    let mut v = lines("imports");
+    for k in ["model", "embedding", "speech"] {
+        v.push(setting(k));
     }
-    // A scanner of its own, so a loading engine does not hold the scan up.
-    let found = Models::new(root()).scan(&extra);
+    v.into_iter().filter(|p| !p.is_empty() && p != "off" && p != "model").collect()
+}
+
+/// The home folder.
+pub fn home() -> String {
+    std::env::var("HOME").unwrap_or_default()
+}
+
+fn user() -> String {
+    std::env::var("USER").ok().filter(|u| !u.is_empty()).unwrap_or_else(|| Path::new(&home()).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default())
+}
+
+fn env(name: &str) -> Option<String> {
+    std::env::var(name).ok()
+}
+
+/// Stores.Known for this computer, with the system-wide Ollama folders.
+pub fn known_places() -> Vec<Place> {
+    newsroom::stores::known(&env, &home(), &newsroom::stores::SYSTEM_OLLAMA)
+}
+
+/// The places to read: the library, known places, swept places, added folders; less hidden ones.
+pub fn plan_places(swept: &[Place]) -> Vec<Place> {
+    let library = root().join("models").to_string_lossy().to_string();
+    newsroom::stores::plan(&library, &known_places(), swept, &lines("places"), &lines("places-hidden"))
+}
+
+/// Home, then the mounted drives, then the drives the editor added (models.md 2.6.4).
+pub fn sweep_roots() -> Vec<String> {
+    newsroom::stores::sweep_roots(&home(), &user(), &lines("places-drives"))
+}
+
+/// The roots swept without being added.
+pub fn automatic_roots() -> Vec<String> {
+    newsroom::stores::sweep_roots(&home(), &user(), &[])
+}
+
+/// Stores.Norm.
+pub fn norm_path(path: &str) -> String {
+    newsroom::stores::norm(path)
+}
+
+/// Whether `path` is `folder` or inside it.
+pub fn inside(path: &str, folder: &str) -> bool {
+    let p = path.trim_end_matches('/');
+    let f = folder.trim_end_matches('/');
+    p == f || p.starts_with(&format!("{f}/"))
+}
+
+/// The models found before, shown at once while a look runs (step 1 of 11.9.1).
+pub fn library_remembered() -> (Vec<Place>, Vec<LocalModel>) {
+    let f = finder();
+    if !f.loaded() {
+        f.load();
+    }
+    let plan = plan_places(&f.cached_places());
+    let found = f.remembered(&plan, &model_imports());
     let out = found.iter().map(local_of).collect();
     *LIBRARY.lock().unwrap_or_else(|e| e.into_inner()) = found;
-    Ok(out)
+    (plan, out)
+}
+
+/// What one look found.
+pub struct Look {
+    pub plan: Vec<Place>,
+    pub suggestions: Vec<Suggestion>,
+    pub slow_roots: Vec<String>,
+    pub models: Vec<LocalModel>,
+    pub new_paths: Vec<String>,
+}
+
+/// Steps 2 to 4 of 11.9.1: sweeps the roots, plans, and reads every place. `planned` runs once
+/// the plan is known; `progress` after each place. Reads the disk: call it off the interface
+/// thread.
+pub fn library_look(
+    force: bool,
+    patient: &HashSet<String>,
+    sweeping: &dyn Fn(LookProgress),
+    planned: &dyn Fn(&[Place], &[Suggestion], &[String]),
+    progress: &dyn Fn(LookProgress, Option<PlaceReport>),
+    cancel: &Cancel,
+) -> Res<Look> {
+    let f = finder();
+    if !f.loaded() {
+        f.load();
+    }
+    let imports = model_imports();
+    let sweeps = f.sweeps(&sweep_roots(), force, patient, Some(&|p| sweeping(p)), &cancel.0).map_err(err)?;
+    let swept: Vec<Place> = sweeps.iter().flat_map(|s| s.places.iter().cloned()).collect();
+    let plan = plan_places(&swept);
+    let dismissed = lines("places-dismissed");
+    let suggestions: Vec<Suggestion> = sweeps
+        .iter()
+        .flat_map(|s| s.suggestions.iter().cloned())
+        .filter(|x| !plan.iter().any(|p| inside(&x.path, &p.path)))
+        .filter(|x| !dismissed.contains(&x.path))
+        .collect();
+    let slow_roots: Vec<String> = sweeps.iter().filter(|s| !s.complete).map(|s| s.root.clone()).collect();
+    planned(&plan, &suggestions, &slow_roots);
+    let found = f.look(&plan, &imports, patient, Some(&|p, r: Option<&PlaceReport>| progress(p, r.cloned())), &cancel.0).map_err(err)?;
+    let models = found.iter().map(local_of).collect();
+    *LIBRARY.lock().unwrap_or_else(|e| e.into_inner()) = found;
+    Ok(Look { plan, suggestions, slow_roots, models, new_paths: f.new_paths() })
+}
+
+/// Models.Name: a model's name for people (its store title, else its cleaned file name).
+pub fn model_name(path: &str) -> String {
+    Models::name(path)
+}
+
+// ---- recordings (models.md 1.11, 2.7; data.md 14.5) -------------------------------------
+
+use newsroom::speech as sp;
+
+static HEARING: Mutex<Option<sp::Hearing>> = Mutex::new(None);
+static HEARING_VIEW: Mutex<Option<sp::HearingView>> = Mutex::new(None);
+
+pub use newsroom::speech::SpeechPick;
+
+/// The speech models found, as Automatic tries them.
+pub fn speech_models() -> Vec<String> {
+    sp::rank(&Models::speech_models())
+}
+
+/// Whether audio.cpp has a build for this computer.
+pub fn speech_runs() -> bool {
+    sp::current().is_some()
+}
+
+/// How recordings are read now: ("audio.cpp" | "model" | "none", speech model path).
+pub fn speech_route() -> (String, String) {
+    let model = setting("model");
+    let hears = !model.is_empty() && Path::new(&model).is_file() && !projector().is_empty();
+    sp::choose(&setting("speech"), &Models::speech_models(), speech_runs(), hears)
+}
+
+/// Memory the speech model takes while a recording is written out, or 0.
+pub fn recordings_memory() -> i64 {
+    match speech_route() {
+        (r, p) if r == "audio.cpp" => std::fs::metadata(&p).ok().filter(|m| m.is_file()).map(|m| sp::memory(m.len() as i64)).unwrap_or(0),
+        _ => 0,
+    }
+}
+
+/// Speech.Memory: what a speech model of this size takes while transcribing.
+pub fn speech_memory(bytes: i64) -> i64 {
+    sp::memory(bytes)
+}
+
+/// Speech.Name.
+pub fn speech_name(path: &str) -> String {
+    sp::name(path)
+}
+
+/// The audio.cpp build for this computer: (version, label, download bytes, installed).
+pub fn speech_build() -> Option<(String, String, i64, bool)> {
+    let b = sp::current()?;
+    let installed = HEARING_VIEW.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|v| v.runtime_installed()).unwrap_or(false);
+    Some((sp::VERSION.to_string(), b.label().to_string(), b.bytes, installed))
+}
+
+/// Stops the speech server, unless a recording is being written out right now.
+pub fn hearing_stop() {
+    if let Ok(mut g) = HEARING.try_lock() {
+        if let Some(h) = g.as_mut() {
+            h.stop();
+        }
+    }
+}
+
+/// audio.cpp's last output lines.
+pub fn hearing_console() -> Vec<String> {
+    HEARING_VIEW.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|v| v.console()).unwrap_or_default()
+}
+
+/// The speech model a Recommended tier pairs with.
+pub fn speech_pair(tier: &str, gpu_memory: i64) -> &'static SpeechPick {
+    sp::pair(tier, gpu_memory)
+}
+
+pub fn speech_picks() -> &'static [SpeechPick] {
+    &sp::PICKS
+}
+
+pub fn speech_pick_for(path: &str) -> Option<&'static SpeechPick> {
+    sp::pick_for(path)
+}
+
+/// Speech.Repo and a pick's weight, for the download queue.
+pub fn speech_weight(p: &SpeechPick) -> (String, Weight) {
+    (sp::REPO.to_string(), weight_of(p.weight()))
+}
+
+pub fn speech_repo() -> String {
+    sp::REPO.to_string()
+}
+
+/// Transcribes a recording (data.md 14.5): with the speech model on audio.cpp when there is one,
+/// else with the investigation model when its projector hears audio.
+fn hear(model: &str, setting_: &str, projector_: &str, path: &Path, progress: &dyn Fn(&str), cancel: &newsroom::Cancel) -> newsroom::Result<String> {
+    use newsroom::Error::InvalidOperation;
+    let hears = !model.is_empty() && Path::new(model).is_file() && !projector_.is_empty();
+    let (route, speech) = sp::choose(setting_, &Models::speech_models(), speech_runs(), hears);
+    if route == "none" {
+        if setting_ == "off" {
+            return Err(InvalidOperation("Recordings are turned off. Choose a speech model under Recordings on the Models page.".into()));
+        }
+        if model.is_empty() || !Path::new(model).is_file() {
+            return Err(InvalidOperation("Transcribing needs a model. Choose one on the Models page.".into()));
+        }
+        return Err(InvalidOperation("Transcribing needs a model that hears audio, with its projector. Choose one on the Models page; recordings can be brought in again afterwards.".into()));
+    }
+    if route == "audio.cpp" && !Path::new(&speech).is_file() {
+        return Err(InvalidOperation("The speech model for recordings is missing. Choose another under Recordings on the Models page.".into()));
+    }
+    if route == "audio.cpp" {
+        let mut g = HEARING.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(h) = g.as_mut() else { return Err(InvalidOperation("The models are not open.".into())) };
+        let cell = std::cell::RefCell::new(h);
+        let r = newsroom::imports::transcribe(
+            path,
+            &mut |p, c| cell.borrow_mut().ready(&speech, p, c),
+            &mut |wav, c| cell.borrow().transcribe(wav, c),
+            progress,
+            cancel,
+        );
+        // The speech model gives its memory back as soon as the recording is written out.
+        cell.borrow_mut().stop();
+        r
+    } else {
+        let mut g = MODELS.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(m) = g.as_mut() else { return Err(InvalidOperation("The models are not open.".into())) };
+        let cell = std::cell::RefCell::new(m);
+        let r = newsroom::imports::transcribe(
+            path,
+            &mut |p, c| cell.borrow_mut().ready(model, p, c, false),
+            &mut |wav, c| cell.borrow().describe("audio/wav", wav, c),
+            progress,
+            cancel,
+        );
+        let m = cell.into_inner();
+        *SEEN.lock().unwrap_or_else(|e| e.into_inner()) = (engine_of(m.state()), m.loaded_model(), m.console());
+        r
+    }
 }
 
 /// Reads a GGUF header; None when unreadable.

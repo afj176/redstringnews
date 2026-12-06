@@ -16,6 +16,10 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+mod places;
+mod recordings;
+use recordings::{recordings_runtime, recordings_setting, short_speech, use_for_recordings};
+
 const CONTEXTS: [i64; 6] = [4096, 8192, 16384, 32768, 65536, 131072];
 
 // ---- state -----------------------------------------------------------------------------
@@ -24,11 +28,32 @@ const CONTEXTS: [i64; 6] = [4096, 8192, 16384, 32768, 65536, 131072];
 struct St {
     tab: usize,
     library: Option<Vec<LocalModel>>,
-    scanning: bool,
-    scan_error: String,
+    library_error: String,
     filter: String,
     try_open: bool,
     console_open: bool,
+    /// The runtime output shows audio.cpp's lines rather than llama.cpp's.
+    console_speech: bool,
+    // Finding models (ui.md 11.9).
+    looking: Option<Cancel>,
+    look_again: bool,
+    look_now: Option<core::LookProgress>,
+    look_clock: Option<Instant>,
+    look_seconds: f64,
+    looked_at: String,
+    look_new: usize,
+    new_paths: HashSet<String>,
+    places: Vec<core::Place>,
+    seen_folders: Vec<core::Suggestion>,
+    reports: HashMap<String, core::PlaceReport>,
+    patient: HashSet<String>,
+    skipped_slow: HashSet<String>,
+    open_groups: HashSet<String>,
+    whole_groups: HashSet<String>,
+    open_places: HashSet<String>,
+    places_page: bool,
+    kind: String,
+    place_draft: String,
     system: Option<String>,
     prompt: Option<String>,
     temperature: Option<f64>,
@@ -50,7 +75,7 @@ struct St {
 }
 
 thread_local! {
-    static ST: RefCell<St> = RefCell::new(St { with_projector: true, ..Default::default() });
+    static ST: RefCell<St> = RefCell::new(St { with_projector: true, kind: "all".into(), ..Default::default() });
     static TRANSFERS: RefCell<Vec<Rc<Transfer>>> = const { RefCell::new(Vec::new()) };
     static UI: RefCell<Ui> = RefCell::new(Ui::default());
     static NEXT: Cell<u64> = const { Cell::new(1) };
@@ -74,6 +99,8 @@ struct Ui {
     console: Option<(gtk::Label, gtk::ScrolledWindow)>,
     console_text: String,
     details_key: String,
+    look: Option<(gtk::Label, gtk::Label, gtk::ProgressBar)>,
+    look_key: String,
 }
 
 fn redraw() {
@@ -151,8 +178,8 @@ pub fn set_tab(i: usize) {
 }
 
 pub fn draw() -> gtk::Widget {
-    if st(|s| s.library.is_none() && !s.scanning) {
-        scan();
+    if st(|s| s.library.is_none() && s.looking.is_none()) {
+        places::scan_library(false);
     }
     UI.with(|u| *u.borrow_mut() = Ui::default());
     let hero_slot = vbox(0);
@@ -205,6 +232,7 @@ fn live() {
     }
     update_bench();
     update_console();
+    places::live_look();
     if st(|s| s.tab) == 2 && st(|s| s.chosen.is_some()) {
         let dkey = format!("{}|{}", running_downloads(), st(|s| s.library.as_ref().map(|l| l.len()).unwrap_or(0)));
         let changed = UI.with(|u| {
@@ -255,7 +283,7 @@ fn hero() -> gtk::Widget {
     let state_row = row(8, &[dot(tone, 8).upcast(), label(&tf("models.hero.label", &[("state", &word)]), tone, 11.0).nowrap().upcast()]);
     let col = vbox(10);
     col.append(&state_row);
-    let title = if exists { fmt::clean_model_name(&model) } else { t("models.hero.pick") };
+    let title = if exists { core::model_name(&model) } else { t("models.hero.pick") };
     col.append(&head(&title, 34.0, "ink").lines(2));
     if !exists {
         col.append(&max_w(&text(&t("models.hero.intro"), 14.0, "soft"), 400));
@@ -292,7 +320,7 @@ fn hero() -> gtk::Widget {
             }
         }
         None => {
-            let s = if st(|s| s.scanning) { t("models.hero.readingDetails") } else { model.clone() };
+            let s = if st(|s| s.looking.is_some()) { t("models.hero.readingDetails") } else { model.clone() };
             col.append(&text(&s, 13.0, "muted"));
         }
     }
@@ -338,12 +366,17 @@ fn memory_meter(lm: &LocalModel) -> gtk::Widget {
     let weights = (lm.bytes as f64 / total as f64).min(1.0);
     let working = (1.0 - weights).min((needed - lm.bytes - reader) as f64 / total as f64).max(0.0);
     let pictures = (1.0 - weights - working).min(reader as f64 / total as f64).max(0.0);
-    let bar = segment_bar(8, 4.0, "edge", vec![(weights, hex(tone)), (working, with_alpha(tone, 0.45)), (pictures, hex("blue"))], None);
+    let recordings = core::recordings_memory();
+    let hearing = (1.0 - weights - working - pictures).min(recordings as f64 / total as f64).max(0.0);
+    let bar = segment_bar(8, 4.0, "edge", vec![(weights, hex(tone)), (working, with_alpha(tone, 0.45)), (pictures, hex("blue")), (hearing, hex("amber"))], None);
     bar.set_size_request(460, -1);
     let place = t(if gpu { "models.meter.placeGpu" } else { "models.meter.placeRam" });
     let mut line = tf("models.meter.text", &[("needed", &fmt::bytes(needed)), ("total", &fmt::bytes(total)), ("place", &place), ("context", &fmt::n0(ctx))]);
     if reader > 0 {
         line.push_str(&t("models.meter.pictures"));
+    }
+    if recordings > 0 {
+        line.push_str(&format!(", plus {} while transcribing", fmt::bytes(recordings)));
     }
     let line = text(&line, 12.5, "soft");
     let s = split(&line, &label(&verdict_text(v), tone, 11.0), 12);
@@ -481,6 +514,7 @@ fn inference(model: &str) -> gtk::Widget {
                 };
                 kids.push(column(6, &[proj_h.upcast(), mark(&proj, resolved == wanted, &value, use_projector)]).upcast());
             }
+            kids.push(recordings_setting());
             pane::flow(12, &kids)
         }
     };
@@ -494,6 +528,7 @@ fn inference(model: &str) -> gtk::Widget {
     if mb > 0 {
         line.push_str(&tf("inference.runtime.download", &[("mb", &fmt::n0(mb))]));
     }
+    line.push_str(&recordings_runtime());
     column(8, &[combos.upcast(), text(&line, 12.5, "muted").upcast()]).upcast()
 }
 
@@ -602,12 +637,20 @@ fn set_up_note(lm: &LocalModel) -> Option<gtk::Widget> {
     if s.pictures {
         chips.push(chip(&t("setup.pictures"), "blue", false).upcast());
     }
+    let (route, hears) = core::speech_route();
+    if route == "audio.cpp" {
+        chips.push(chip(&format!("Hears recordings · {}", short_speech(&hears)), "amber", false).upcast());
+    }
+    let recordings = core::recordings_memory();
     let reader = recommended_projector(&lm.path, &s);
     let need = core::needed(Some(lm), lm.bytes, s.context as i64, core::file_bytes(&reader));
     let m = core::machine();
     let total = if gpu { m.gpu_memory() } else { core::installed_ram().max(m.ram) }.max(1);
     let place = t(if gpu { "models.meter.placeGpu" } else { "models.meter.placeRam" });
-    let pictures = if s.pictures { t("models.meter.pictures") } else { String::new() };
+    let mut pictures = if s.pictures { t("models.meter.pictures") } else { String::new() };
+    if recordings > 0 {
+        pictures.push_str(&format!(", and {} more while transcribing", fmt::bytes(recordings)));
+    }
     let need_line = tf("setup.need", &[("needed", &fmt::bytes(need)), ("total", &fmt::bytes(total)), ("place", &place), ("pictures", &pictures)]);
     let left = column(
         8,
@@ -1041,7 +1084,7 @@ fn run_bench() {
 // ---- runtime output (11.6) -------------------------------------------------------------
 
 fn runtime_output() -> gtk::Widget {
-    let header = row(10, &[text(&t("runtimeOutput.title"), 14.5, "ink").upcast(), text(&t("runtimeOutput.hint"), 12.5, "muted").upcast()]);
+    let header = row(10, &[text(&t("runtimeOutput.title"), 14.5, "ink").upcast(), text("What llama.cpp and audio.cpp printed while loading and running", 12.5, "muted").upcast()]);
     let l = text_in("", Fam::Mono, 12.0, "soft", 400).sel();
     l.set_valign(gtk::Align::Start);
     let sw = gtk::ScrolledWindow::new();
@@ -1056,7 +1099,14 @@ fn runtime_output() -> gtk::Widget {
         u.console_text = "\u{1}".into();
     });
     update_console();
-    let body = vbox(0);
+    let body = vbox(8);
+    let which = selector(&[("llama.cpp".to_string(), None), ("audio.cpp".to_string(), None)], usize::from(st(|s| s.console_speech)), |i| {
+        st(|s| s.console_speech = i == 1);
+        UI.with(|u| u.borrow_mut().console_text = "\u{1}".into());
+        update_console();
+    });
+    pad(&which, 0, 12, 0, 0);
+    body.append(&which);
     pad(&sw, 0, 12, 0, 4);
     body.append(&sw);
     let open = st(|s| s.console_open);
@@ -1067,9 +1117,16 @@ fn runtime_output() -> gtk::Widget {
 
 fn update_console() {
     let Some((l, sw)) = UI.with(|u| u.borrow().console.clone()) else { return };
-    let lines = core::console_lines();
+    let speech = st(|s| s.console_speech);
+    let lines = if speech { core::hearing_console() } else { core::console_lines() };
     let n = lines.len();
-    let s = if n == 0 { t("runtimeOutput.empty") } else { lines[n.saturating_sub(200)..].join("\n") };
+    let s = if n > 0 {
+        lines[n.saturating_sub(200)..].join("\n")
+    } else if speech {
+        "Nothing yet. audio.cpp's output appears here while a recording is written out.".to_string()
+    } else {
+        t("runtimeOutput.empty")
+    };
     let changed = UI.with(|u| {
         let mut u = u.borrow_mut();
         if u.console_text == s { false } else { u.console_text = s.clone(); true }
@@ -1100,6 +1157,8 @@ struct Transfer {
     sample: Cell<Option<(Instant, i64)>>,
     speed: Cell<f64>,
     widgets: RefCell<Option<(gtk::ProgressBar, gtk::Label)>>,
+    /// Runs once when the download ends: true when it was installed.
+    then: RefCell<Option<Box<dyn FnOnce(bool)>>>,
 }
 
 impl Transfer {
@@ -1176,7 +1235,12 @@ fn fill_queue(slot: &gtk::Box) {
         let note = text("", 12.5, "muted");
         *tr.widgets.borrow_mut() = Some((bar.clone(), note.clone()));
         tr.show();
-        let left = column(6, &[head(&tr.name, 15.0, "ink").lines(1).upcast(), bar.upcast(), note.upcast()]);
+        let name: gtk::Widget = if tr.repo == core::speech_repo() {
+            row(8, &[head(&tr.name, 15.0, "ink").lines(1).upcast(), chip("For recordings", "amber", false).upcast()]).upcast()
+        } else {
+            head(&tr.name, 15.0, "ink").lines(1).upcast()
+        };
+        let left = column(6, &[name, bar.upcast(), note.upcast()]);
         let buttons: Vec<gtk::Widget> = if tr.running.get() {
             let t2 = tr.clone();
             vec![act(&t("transfer.pause"), false, None, move || t2.cancel.borrow().cancel()).upcast()]
@@ -1200,26 +1264,34 @@ fn fill_queue(slot: &gtk::Box) {
     }
 }
 
-/// Fetch(repo, weight, projector?, useNow).
-fn fetch(repo: &str, weight: &Weight, projector: Option<Weight>, use_now: bool) {
+/// Fetch(repo, weight, projector?, useNow): the transfer, or None when it is already running.
+fn fetch(repo: &str, weight: &Weight, projector: Option<Weight>, use_now: bool) -> Option<Rc<Transfer>> {
     let dup = TRANSFERS.with(|t| t.borrow().iter().any(|x| x.running.get() && x.repo == repo && x.bundle[0].name == weight.name));
     if dup {
-        return;
+        return None;
     }
     let mut bundle = vec![weight.clone()];
     bundle.extend(projector);
+    let tr = new_transfer(repo, bundle, use_now);
+    TRANSFERS.with(|t| t.borrow_mut().push(tr.clone()));
+    start(tr.clone());
+    Some(tr)
+}
+
+fn new_transfer(repo: &str, bundle: Vec<Weight>, use_now: bool) -> Rc<Transfer> {
     let id = NEXT.with(|n| {
         let v = n.get();
         n.set(v + 1);
         v
     });
-    let tr = Rc::new(Transfer {
+    let name = fmt::clean_model_name(bundle[0].name.rsplit('/').next().unwrap_or(""));
+    Rc::new(Transfer {
         id,
         repo: repo.to_string(),
         total: Cell::new(bundle.iter().map(|w| w.bytes()).sum()),
         bundle,
         use_now,
-        name: fmt::clean_model_name(&weight.name),
+        name,
         running: Cell::new(false),
         done: Cell::new(0),
         note: RefCell::new(t("transfer.starting")),
@@ -1227,9 +1299,8 @@ fn fetch(repo: &str, weight: &Weight, projector: Option<Weight>, use_now: bool) 
         sample: Cell::new(None),
         speed: Cell::new(0.0),
         widgets: RefCell::new(None),
-    });
-    TRANSFERS.with(|t| t.borrow_mut().push(tr.clone()));
-    start(tr);
+        then: RefCell::new(None),
+    })
 }
 
 fn start(tr: Rc<Transfer>) {
@@ -1257,7 +1328,19 @@ fn start(tr: Rc<Transfer>) {
         .await
         .unwrap_or_else(|| Err("The operation stopped unexpectedly.".into()));
         tr.running.set(false);
+        let ok = r.is_ok();
         match r {
+            Ok(path) if core::gguf_read(&path).is_some_and(|i| i.is_speech) => {
+                TRANSFERS.with(|t| t.borrow_mut().retain(|x| x.id != tr.id));
+                places::scan_library(false);
+                if tr.use_now {
+                    use_for_recordings(&path);
+                } else {
+                    let p = path.clone();
+                    let action: shell::ToastAction = ("Use for recordings".to_string(), Rc::new(move || use_for_recordings(&p)));
+                    shell::notify(&t("transfer.verified.title"), &core::speech_name(&path), Severity::Success, Some(action));
+                }
+            }
             Ok(path) => {
                 TRANSFERS.with(|t| t.borrow_mut().retain(|x| x.id != tr.id));
                 let embedding = core::gguf_read(&path).map(|i| i.is_embedding).unwrap_or(false);
@@ -1276,9 +1359,9 @@ fn start(tr: Rc<Transfer>) {
                             }
                         }),
                     );
-                    shell::notify(&t("transfer.verified.title"), &fmt::clean_model_name(&path), Severity::Success, Some(action));
+                    shell::notify(&t("transfer.verified.title"), &core::model_name(&path), Severity::Success, Some(action));
                 }
-                scan();
+                places::scan_library(false);
             }
             Err(e) if cancel.is_cancelled() || e == core::CANCELLED => *tr.note.borrow_mut() = t("transfer.paused"),
             Err(e) => {
@@ -1286,38 +1369,16 @@ fn start(tr: Rc<Transfer>) {
                 shell::fail(&e);
             }
         }
+        let then = tr.then.borrow_mut().take();
+        if let Some(f) = then {
+            f(ok);
+        }
         shell::draw_rail();
         shell::live();
     });
 }
 
 // ---- library operations (11.9) ---------------------------------------------------------
-
-/// Scans the library off the UI thread, then redraws.
-fn scan() {
-    if st(|s| std::mem::replace(&mut s.scanning, true)) {
-        return;
-    }
-    spawn(async move {
-        let r = shell::background(core::library_scan).await.unwrap_or_else(|| Err("The scan stopped unexpectedly.".into()));
-        st(|s| {
-            s.scanning = false;
-            match r {
-                Ok(l) => {
-                    s.library = Some(l);
-                    s.scan_error.clear();
-                }
-                Err(e) => {
-                    s.scan_error = e;
-                    if s.library.is_none() {
-                        s.library = Some(Vec::new());
-                    }
-                }
-            }
-        });
-        redraw();
-    });
-}
 
 /// UseModel(path).
 fn use_model(path: &str) {
@@ -1328,7 +1389,7 @@ fn use_model(path: &str) {
     core::models_stop();
     core::set_setting("model", path);
     core::set_projector(Some(core::projector_for(path)));
-    shell::notify(&t("models.used.title"), &fmt::clean_model_name(path), Severity::Success, None);
+    shell::notify(&t("models.used.title"), &core::model_name(path), Severity::Success, None);
     shell::draw_engine_card();
     redraw();
 }
@@ -1351,12 +1412,14 @@ fn import() {
                     list.push(path.clone());
                     core::set_imports(&list);
                 }
-                if info.is_embedding {
+                places::scan_library(false);
+                if info.is_speech {
+                    use_for_recordings(&path);
+                } else if info.is_embedding {
                     use_embedding(&path, &fmt::file_name(&path));
                 } else {
                     use_model(&path);
                 }
-                scan();
             }
             _ => shell::fail(&t("library.import.notGguf")),
         }
@@ -1381,14 +1444,14 @@ fn delete(m: LocalModel) {
         let path = m.path.clone();
         match shell::background(move || core::delete_model(&path)).await.unwrap_or_else(|| Err("The operation stopped unexpectedly.".into())) {
             Ok(freed) => {
-                for k in ["model", "embedding"] {
+                for k in ["model", "embedding", "speech"] {
                     if core::setting(k) == m.path {
                         core::set_setting(k, "");
                     }
                 }
                 shell::notify(&t("library.deleted.title"), &tf("library.deleted.body", &[("bytes", &fmt::bytes(freed))]), Severity::Success, None);
                 shell::draw_engine_card();
-                scan();
+                places::scan_library(false);
             }
             Err(e) => shell::fail(&e),
         }
@@ -1410,7 +1473,7 @@ fn forget(m: &LocalModel) {
     }
     let list: Vec<String> = core::imports().into_iter().filter(|p| *p != m.path).collect();
     core::set_imports(&list);
-    scan();
+    places::scan_library(false);
 }
 
 // ---- Recommended (11.8) ----------------------------------------------------------------
@@ -1488,7 +1551,7 @@ fn recommended_tab() -> gtk::Widget {
         &tf("advisor.bar.accessibleName", &[("current", &fmt::bytes(current_need)), ("balanced", &fmt::bytes(balanced.estimate)), ("usable", &fmt::bytes(usable))]),
     );
     let in_use = match &current {
-        Some(c) => tf("advisor.legend.inUse", &[("model", &fmt::clean_model_name(&c.path)), ("bytes", &fmt::bytes(current_need))]),
+        Some(c) => tf("advisor.legend.inUse", &[("model", &core::model_name(&c.path)), ("bytes", &fmt::bytes(current_need))]),
         None => t("advisor.legend.none"),
     };
     let legend = pane::flow(
@@ -1520,7 +1583,7 @@ fn recommended_tab() -> gtk::Widget {
     // 2. Caution
     if let Some(c) = &current {
         let caution = core::caution(c);
-        let name = fmt::clean_model_name(&c.path);
+        let name = core::model_name(&c.path);
         let share = current_need as f64 / usable_f;
         let sentence = if !caution.is_empty() {
             tf("advisor.caution", &[("model", &name), ("caution", &caution)])
@@ -1594,27 +1657,65 @@ fn tier_card(p: &Pick, lib: &[LocalModel], model: &str, usable: f64, _ctx: i64) 
         text(&t(fit_key), 12.0, "muted").upcast(),
         text(&strength, 14.0, "soft").upcast(),
     ];
-    let installed: Vec<&LocalModel> = lib.iter().filter(|l| !l.is_embedding() && core::pick_matches(&l.path, p)).collect();
+    let installed: Vec<&LocalModel> = lib.iter().filter(|l| !l.is_embedding() && !l.is_speech() && core::pick_matches(&l.path, p)).collect();
     let chosen = installed.iter().find(|l| l.path == model).or(installed.first()).cloned();
     if let Some(r) = chosen.and_then(|l| trial_for(&l.path)) {
         let s = tf("advisor.testResult", &[("found", &r.found.to_string()), ("total", &r.total.to_string()), ("invented", &r.invented.to_string())]);
         kids.push(text(&s, 12.5, if r.invented == 0 { "green" } else { "amber" }).upcast());
     }
+
+    // The speech model this pick works with (ui.md 11.8): one already found wins.
+    let heard = core::speech_models().into_iter().next();
+    let speech = core::setting("speech");
+    let runs = core::speech_runs();
+    let hearing_on = runs && speech != "off" && speech != "model";
+    let pair = if hearing_on && heard.is_none() { Some(core::speech_pair(&p.key, if self::usable().0 { core::machine().gpu_memory() } else { 0 })) } else { None };
+    if let (Some(h), true) = (&heard, hearing_on) {
+        let where_ = in_library(h).map(|m| m.origin).unwrap_or_default();
+        let detail = if where_.is_empty() { "on this computer".to_string() } else { format!("found in {}", recordings::origin_name(&where_)) };
+        kids.push(recordings::pair_line("\u{2713}", "green", &core::speech_name(h), &detail));
+    } else if let Some(pk) = pair {
+        let qwen = core::speech_picks().get(1) == Some(pk);
+        let detail = format!("{}{}", fmt::bytes(pk.bytes), if qwen { format!(" · {}", pk.languages) } else { String::new() });
+        kids.push(recordings::pair_line("+", "amber", pk.name, &detail));
+    }
     kids.push(spacer(2));
+    let in_use = chosen.is_some_and(|l| l.path == model);
     let button: gtk::Button = match (chosen, &resolved) {
-        (Some(l), _) if l.path == model => {
-            let b = act(&t("advisor.inUse"), false, None, || {});
-            b.set_sensitive(false);
-            b
+        (Some(_), _) if in_use => match pair {
+            Some(pk) => act(&format!("Download {} · {}", pk.name, fmt::bytes(pk.bytes)), false, Some(G::Download), move || {
+                let (repo, w) = core::speech_weight(pk);
+                fetch(&repo, &w, None, true);
+            }),
+            None => act(&t("advisor.inUse"), false, None, || {}),
+        },
+        (Some(l), _) if heard.is_some() && runs => {
+            let path = l.path.clone();
+            let h = heard.clone().unwrap_or_default();
+            act("Use both", balanced, Some(G::CheckMark), move || {
+                use_model(&path);
+                if core::setting("speech").is_empty() {
+                    core::set_setting("speech", &h);
+                }
+            })
         }
         (Some(l), _) => {
             let path = l.path.clone();
             act(&t("advisor.useIt"), balanced, Some(G::CheckMark), move || use_model(&path))
         }
+        (None, Some(Some(r))) if pair.is_some() => {
+            let r = r.clone();
+            let pk = pair.unwrap();
+            act(&format!("Download both · {}", fmt::bytes(r.weight.bytes() + pk.bytes)), balanced, Some(G::Download), move || {
+                recordings::fetch_both(&r.repo, &r.weight, pk, balanced)
+            })
+        }
         (None, Some(Some(r))) => {
             let r = r.clone();
             let title = t(if balanced { "advisor.downloadAndUse" } else { "advisor.download" });
-            act(&title, balanced, Some(G::Download), move || fetch(&r.repo, &r.weight, r.projector.clone(), balanced))
+            act(&title, balanced, Some(G::Download), move || {
+                fetch(&r.repo, &r.weight, r.projector.clone(), balanced);
+            })
         }
         _ => {
             let q = p.search.clone();
@@ -1624,7 +1725,7 @@ fn tier_card(p: &Pick, lib: &[LocalModel], model: &str, usable: f64, _ctx: i64) 
             })
         }
     };
-    if v == Verdict::TooLarge {
+    if v == Verdict::TooLarge || (in_use && pair.is_none()) {
         button.set_sensitive(false);
     }
     button.set_hexpand(true);
@@ -1663,7 +1764,7 @@ fn test_table(lib: &[LocalModel], model: &str) -> gtk::Widget {
         .collect();
     kids.push(pane::stars(&weights, 12, &heads).upcast());
     for (l, r) in chat {
-        let mut name = fmt::clean_model_name(&l.path);
+        let mut name = core::model_name(&l.path);
         if l.path == model {
             name.push_str(&t("advisor.table.inUseSuffix"));
         }
@@ -1715,7 +1816,7 @@ async fn run_trial(ctx: shell::Ctx, path: String) -> core::Res<()> {
     if lm.as_ref().is_some_and(|l| l.is_embedding()) {
         return Err(t("advisor.trial.error.embedding"));
     }
-    let name = fmt::clean_model_name(&path);
+    let name = core::model_name(&path);
     ctx.report(&tf("advisor.trial.loading", &[("model", &name)]));
     let old = core::projector();
     core::set_projector(None);
@@ -1768,89 +1869,29 @@ fn search_card(lib: &[LocalModel]) -> gtk::Widget {
 // ---- Library (11.9) --------------------------------------------------------------------
 
 fn library_tab() -> gtk::Widget {
-    let col = vbox(16);
-    let (lib, err) = st(|s| (s.library.clone(), s.scan_error.clone()));
-    if !err.is_empty() {
-        col.append(&text(&err, 13.0, "red"));
-    }
-    let Some(_) = lib else {
-        let c = card(&row(12, &[spinner(20).upcast(), text(&t("library.looking"), 14.0, "soft").upcast()]), 18);
-        col.append(&c);
-        return col.upcast();
-    };
-    let list = vbox(16);
-    let filter = entry(&t("library.filter.placeholder"), &t("library.filter.accessibleName"));
-    filter.set_text(&st(|s| s.filter.clone()));
-    filter.set_hexpand(true);
-    let l2 = list.clone();
-    filter.connect_changed(move |e| {
-        st(|s| s.filter = e.text().to_string());
-        fill_library(&l2);
-    });
-    let add = act(&t("library.addFile"), false, Some(G::Add), import);
-    let rescan = icon_button(G::Refresh, &t("library.rescan"), scan);
-    col.append(&split(&filter, &row(8, &[add.upcast(), rescan.upcast()]), 12));
-    fill_library(&list);
-    col.append(&list);
-    col.upcast()
+    places::library_tab()
 }
 
-fn fill_library(slot: &gtk::Box) {
-    clear_box(slot);
-    let lib = library();
-    let q = st(|s| s.filter.to_lowercase());
-    let model = model_setting();
-    let emb = core::setting("embedding");
-    let matches = |l: &LocalModel| {
-        q.is_empty()
-            || l.title.to_lowercase().contains(&q)
-            || l.publisher.to_lowercase().contains(&q)
-            || l.info.as_ref().is_some_and(|i| i.architecture.to_lowercase().contains(&q))
-    };
-    let mut chat: Vec<&LocalModel> = lib.iter().filter(|l| !l.is_embedding()).collect();
-    chat.sort_by_key(|l| (l.path != model, l.title.to_lowercase()));
-    let total: i64 = chat.iter().map(|l| l.bytes).sum();
-    let count_ = label(&tf("library.chat.count", &[("n", &chat.len().to_string()), ("bytes", &fmt::bytes(total))]), "muted", 11.0).nowrap();
-    slot.append(&section_title(&t("library.chat.title"), Some(count_.upcast())));
-    let shown: Vec<&&LocalModel> = chat.iter().filter(|l| matches(l)).collect();
-    if chat.is_empty() {
-        let b = act(&t("library.empty.action"), true, None, || {
-            st(|s| s.tab = 2);
-            redraw();
-        });
-        slot.append(&empty(G::Processing, &t("library.empty.title"), &t("library.empty.body"), &[b.upcast()]));
-    } else if shown.is_empty() {
-        slot.append(&text(&t("library.noChatMatch"), 14.0, "muted"));
-    } else {
-        let c = vbox(10);
-        for l in shown {
-            c.append(&model_row(l, l.path == model, false));
-        }
-        slot.append(&c);
-    }
-    let embs: Vec<&LocalModel> = lib.iter().filter(|l| l.is_embedding() && matches(l)).collect();
-    let n = lib.iter().filter(|l| l.is_embedding()).count();
-    slot.append(&section_title(&t("library.embedding.title"), Some(label(&n.to_string(), "muted", 11.0).nowrap().upcast())));
-    if embs.is_empty() {
-        slot.append(&text(&t("library.noEmbeddings"), 13.5, "muted"));
-    } else {
-        let c = vbox(10);
-        for l in embs {
-            c.append(&model_row(l, l.path == emb, true));
-        }
-        slot.append(&c);
-    }
-}
-
-fn model_row(l: &LocalModel, current: bool, embedding: bool) -> gtk::Widget {
+fn model_row(l: &LocalModel) -> gtk::Widget {
+    let embedding = l.is_embedding();
+    let speech = l.is_speech();
+    let current = core::setting(if speech { "speech" } else if embedding { "embedding" } else { "model" }) == l.path;
     let title = head(&l.title, 17.0, "ink").lines(2);
     title.set_tooltip_text(Some(&l.path));
     let mut chips: Vec<gtk::Widget> = Vec::new();
     if current {
-        chips.push(chip(&t("library.chip.inUse"), "red", true).upcast());
+        chips.push(chip(if speech { "For recordings".to_string() } else { t("library.chip.inUse") }.as_str(), "red", true).upcast());
+    }
+    if st(|s| s.new_paths.contains(&l.path)) {
+        chips.push(chip("New", "green", true).upcast());
+    }
+    if speech {
+        chips.push(chip("Speech · audio.cpp", "amber", false).upcast());
+    } else if embedding {
+        chips.push(chip("Search by meaning", "blue", false).upcast());
     }
     if let Some(i) = &l.info {
-        for s in [&i.architecture, &i.size_label] {
+        for s in [if speech { &i.family } else { &i.architecture }, &i.size_label] {
             if !s.is_empty() {
                 chips.push(chip(s, "soft", false).upcast());
             }
@@ -1864,21 +1905,35 @@ fn model_row(l: &LocalModel, current: bool, embedding: bool) -> gtk::Widget {
     }
     match &l.info {
         None => chips.push(chip(&t("library.chip.unreadable"), "amber", false).upcast()),
-        Some(i) if !i.has_template && !embedding => chips.push(chip(&t("library.chip.noTemplate"), "amber", false).upcast()),
+        Some(i) if !i.has_template && !embedding && !speech => chips.push(chip(&t("library.chip.noTemplate"), "amber", false).upcast()),
         _ => {}
     }
-    let origin = text(&tf("library.origin", &[("publisher", &l.publisher), ("origin", &l.origin)]), 12.5, "muted");
+    let origin = if l.publisher.is_empty() { l.origin.clone() } else { tf("library.origin", &[("publisher", &l.publisher), ("origin", &l.origin)]) };
+    let origin = text(&origin, 12.5, "muted");
     let left = column(6, &[title.upcast(), pane::flow(6, &chips).upcast(), origin.upcast()]);
 
     let size = head(&fmt::bytes(l.bytes), 16.0, "ink");
     size.set_halign(gtk::Align::End);
-    let fit = fit_chip(core::needed(Some(l), l.bytes, context(), core::file_bytes(&core::projector_for(&l.path))));
+    let need = if speech { core::speech_memory(l.bytes) } else { core::needed(Some(l), l.bytes, context(), core::file_bytes(&core::projector_for(&l.path))) };
+    let fit = fit_chip(need);
     fit.set_halign(gtk::Align::End);
     let sizes = column(5, &[size.upcast(), fit]);
     sizes.set_size_request(118, -1);
     let path = l.path.clone();
     let t2 = l.title.clone();
-    let button: gtk::Button = if current && embedding {
+    let button: gtk::Button = if speech {
+        if current {
+            act(&t("library.turnOff"), false, None, || {
+                core::set_setting("speech", "off");
+                redraw();
+            })
+        } else {
+            let p = path.clone();
+            let b = act("Use for recordings", false, None, move || use_for_recordings(&p));
+            set_name(&b, &tf("library.use.accessibleName", &[("action", "Use for recordings"), ("title", &l.title)]));
+            b
+        }
+    } else if current && embedding {
         act(&t("library.turnOff"), false, None, || {
             core::set_setting("embedding", "");
             redraw();
