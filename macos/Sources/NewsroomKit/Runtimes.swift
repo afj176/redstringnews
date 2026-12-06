@@ -41,8 +41,77 @@ public enum Runtimes {
         return found
     }
 
-    /// Folder for this machine's runtime. Older CUDA toolkits get their own.
-    public static func folder(_ m: Machine) -> String {
+    private static let activeValue = ModelLocked(build)
+
+    /// The build in use: the pinned one, or an update the user installed (updates.md 5.1).
+    public static var active: String {
+        get { activeValue.get() }
+        set { activeValue.set(newValue) }
+    }
+
+    /// Folder for this machine's runtime of the active build. Older CUDA toolkits get their own.
+    public static func folder(_ m: Machine) -> String { folder(m, active) }
+
+    public static func folder(_ m: Machine, _ build: String) -> String {
         "\(build)-\(m.backend)" + (m.toolkit == "" || m.toolkit == "13.5" ? "" : "-" + m.toolkit)
+    }
+
+    /// The pinned packages for this machine, as downloads.
+    public static func pinned(_ m: Machine) throws -> [Asset] {
+        try forMachine(m).map {
+            Asset($0.name, "https://github.com/ggml-org/llama.cpp/releases/download/\(build)/\($0.name)", $0.bytes, $0.sha)
+        }
+    }
+
+    /// Downloads a build's packages and unpacks them into runtime/{folder(build)} (models.md 1.4).
+    /// Archives sit at a stable path so an interrupted download resumes. Progress is (done, total);
+    /// done is -1 while unpacking. Returns the server's path.
+    public static func install(_ root: String, _ build: String, _ packages: [Asset],
+                               _ progress: @escaping @Sendable (Int64, Int64) -> Void) async throws -> String {
+        let fm = FileManager.default
+        let machine = Machine.current
+        let dir = ModelPaths.join(root, "runtime", folder(machine, build))
+        let exe = ModelPaths.join(dir, server)
+        if fm.fileExists(atPath: exe) { return exe }
+        let total = packages.reduce(0) { $0 + $1.bytes }
+        let archives = packages.map { ModelPaths.join(root, "runtime", "downloads", $0.name) }
+        var finished: Int64 = 0
+        for (i, p) in packages.enumerated() {
+            let before = finished
+            if !fm.fileExists(atPath: archives[i]) {
+                try await Models.download(p.url, archives[i], p.sha, p.bytes, { done in progress(before + done, total) })
+            }
+            finished += p.bytes
+        }
+        progress(-1, total)
+        let stage = dir + "-" + DotnetText.guidD()
+        try fm.createDirectory(atPath: stage, withIntermediateDirectories: true)
+        do {
+            defer { try? fm.removeItem(atPath: stage) }
+            let first = ModelPaths.join(stage, "package")
+            try await Models.unpack(archives[0], first)
+            let servers = Models.files(under: first).filter { ModelPaths.fileName($0) == server }
+            if servers.isEmpty { throw NewsroomError.invalidOperation("Sequence contains no elements") }
+            if servers.count > 1 { throw NewsroomError.invalidOperation("Sequence contains more than one matching element") }
+            let home = ModelPaths.directory(servers[0])
+            // Libraries that ship in a second archive must sit beside the executable.
+            for archive in archives.dropFirst() {
+                let extra = ModelPaths.join(stage, "extra")
+                try await Models.unpack(archive, extra)
+                for library in Models.files(under: extra) where library.hasSuffix(".dylib") || library.contains(".so") {
+                    let target = ModelPaths.join(home, ModelPaths.fileName(library))
+                    try? fm.removeItem(atPath: target)
+                    try fm.moveItem(atPath: library, toPath: target)
+                }
+            }
+            if !fm.fileExists(atPath: dir) { try fm.moveItem(atPath: home, toPath: dir) }
+        } catch let e as NewsroomError {
+            if case .invalidData = e {
+                for a in archives { try? fm.removeItem(atPath: a) }
+            }
+            throw e
+        }
+        for a in archives { try? fm.removeItem(atPath: a) }
+        return exe
     }
 }

@@ -147,7 +147,8 @@ public final class ModelFinder: @unchecked Sendable {
         .obj(("architecture", .string(g.architecture)), ("name", .string(g.name)), ("sizeLabel", .string(g.sizeLabel)),
              ("contextLength", .int(g.contextLength)), ("layers", .int(g.layers)), ("embedding", .int(g.embedding)),
              ("heads", .int(g.heads)), ("kvHeads", .int(g.kvHeads)), ("hasPooling", .bool(g.hasPooling)),
-             ("hasChatTemplate", .bool(g.hasChatTemplate)), ("family", .string(g.family)))
+             ("hasChatTemplate", .bool(g.hasChatTemplate)), ("family", .string(g.family)),
+             ("tokenizer", .string(g.tokenizer)), ("pretokenizer", .string(g.pretokenizer)))
     }
 
     static func loadGguf(_ n: JSONValue?) -> Gguf? {
@@ -155,7 +156,8 @@ public final class ModelFinder: @unchecked Sendable {
         return Gguf(architecture: o["architecture"]?.string ?? "", name: o["name"]?.string ?? "", sizeLabel: o["sizeLabel"]?.string ?? "",
                     contextLength: o["contextLength"]?.int ?? 0, layers: o["layers"]?.int ?? 0, embedding: o["embedding"]?.int ?? 0,
                     heads: o["heads"]?.int ?? 0, kvHeads: o["kvHeads"]?.int ?? 0, hasPooling: o["hasPooling"]?.bool ?? false,
-                    hasChatTemplate: o["hasChatTemplate"]?.bool ?? false, family: o["family"]?.string ?? "")
+                    hasChatTemplate: o["hasChatTemplate"]?.bool ?? false, family: o["family"]?.string ?? "",
+                    tokenizer: o["tokenizer"]?.string ?? "", pretokenizer: o["pretokenizer"]?.string ?? "")
     }
 
     static func save(_ p: Place) -> JSONValue {
@@ -182,7 +184,7 @@ public final class ModelFinder: @unchecked Sendable {
             swept.removeAll()
             guard let data = FileManager.default.contents(atPath: file),
                   let root = try? DotnetJSON.parse(bytes: [UInt8](data)), root.members != nil,
-                  root["version"]?.int == 1 else { return }
+                  root["version"]?.int == 2 else { return }
             for p in root["places"]?.array ?? [] {
                 guard let po = p["place"], po.members != nil else { continue }
                 let e = Entry(ModelFinder.loadPlace(po))
@@ -229,7 +231,7 @@ public final class ModelFinder: @unchecked Sendable {
                  ("folders", .int(Int64(s.folders))), ("places", .array(s.places.map(ModelFinder.save))),
                  ("suggestions", .array(s.suggestions.map { .obj(("path", .string($0.path)), ("files", .int(Int64($0.files))), ("bytes", .int($0.bytes))) })))
         }
-        let root = JSONValue.obj(("version", .int(1)), ("places", .array(placesJson)), ("headers", .object(headersJson)), ("sweeps", .array(sweepsJson)))
+        let root = JSONValue.obj(("version", .int(2)), ("places", .array(placesJson)), ("headers", .object(headersJson)), ("sweeps", .array(sweepsJson)))
         let fm = FileManager.default
         do {
             try fm.createDirectory(atPath: ModelPaths.directory(file), withIntermediateDirectories: true)

@@ -5,9 +5,12 @@ import RedStringUI
 import SwiftUI
 
 enum Section: String, CaseIterable, Identifiable {
-    case desk, wire, memory, cases, archive, models, log
+    /// `updates` is not in the rail's list: the rail tile, toasts and the Models page open it (updates.md 4.1).
+    case desk, wire, memory, cases, archive, models, log, updates
     var id: String { rawValue }
-    var title: String { str("shell.section." + rawValue) }
+    var title: String { self == .updates ? "Updates" : str("shell.section." + rawValue) }
+    /// The sections the rail lists.
+    static var rail: [Section] { allCases.filter { $0 != .updates } }
     var icon: Icon {
         switch self {
         case .desk: return .desk
@@ -17,6 +20,7 @@ enum Section: String, CaseIterable, Identifiable {
         case .archive: return .package
         case .models: return .chip
         case .log: return .diagnostic
+        case .updates: return .refresh
         }
     }
 }
@@ -141,6 +145,7 @@ final class AppModel: ObservableObject {
     let memory = MemoryState()
     let casesState = CaseViewState()
     let modelsState = ModelsState()
+    let updates = UpdatesState()
     var openRun: Int64 = 0
     /// Registered by a page for its moving parts; runs after Report, when work ends, on engine changes.
     var liveRefreshers: [String: () -> Void] = [:]
@@ -263,6 +268,16 @@ final class AppModel: ObservableObject {
         let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         guard !closing else { return }
         live.status = message
+        if core.isRuntimeTooOld(error) {
+            // llama.cpp is too old for the model: find the update that can read it (updates.md 4.3).
+            notify(str("shell.work.failed.title"), message, .error, action: ("Find an update", { [weak self] in
+                guard let self else { return }
+                self.toasts.close()
+                self.judgeModel(self.modelPath, again: true)
+                self.go(.models)
+            }))
+            return
+        }
         notify(str("shell.work.failed.title"), message, .error)
     }
 
@@ -356,6 +371,8 @@ final class AppModel: ObservableObject {
         core.onEngineChanged = nil
         cancelWork()
         modelsState.cancelAll()
+        updates.timer?.invalidate()
+        for job in updates.jobs.values { job.task?.cancel() }
         core.stopEngine()
         if active == nil { core.dispose() }
     }

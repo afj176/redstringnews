@@ -16,9 +16,14 @@ public struct Gguf: Sendable, Equatable {
     public let hasChatTemplate: Bool
     /// `audiocpp.model_spec.family` ("" when missing).
     public let family: String
+    /// `tokenizer.ggml.model` ("" when missing, updates.md 2.2).
+    public let tokenizer: String
+    /// `tokenizer.ggml.pre` ("" when missing).
+    public let pretokenizer: String
 
     public init(architecture: String, name: String, sizeLabel: String, contextLength: Int64, layers: Int64, embedding: Int64,
-                heads: Int64, kvHeads: Int64, hasPooling: Bool, hasChatTemplate: Bool, family: String = "") {
+                heads: Int64, kvHeads: Int64, hasPooling: Bool, hasChatTemplate: Bool, family: String = "",
+                tokenizer: String = "", pretokenizer: String = "") {
         self.architecture = architecture
         self.name = name
         self.sizeLabel = sizeLabel
@@ -30,6 +35,8 @@ public struct Gguf: Sendable, Equatable {
         self.hasPooling = hasPooling
         self.hasChatTemplate = hasChatTemplate
         self.family = family
+        self.tokenizer = tokenizer
+        self.pretokenizer = pretokenizer
     }
 
     public var isEmbedding: Bool { hasPooling || DotnetText.containsIgnoreCase(architecture, "bert") }
@@ -93,7 +100,8 @@ public struct Gguf: Sendable, Equatable {
                         contextLength: n("context_length"), layers: n("block_count"), embedding: n("embedding_length"),
                         heads: n("attention.head_count"), kvHeads: n("attention.head_count_kv"),
                         hasPooling: number[arch + ".pooling_type"] != nil, hasChatTemplate: text["tokenizer.chat_template"] != nil,
-                        family: text["audiocpp.model_spec.family"] ?? "")
+                        family: text["audiocpp.model_spec.family"] ?? "",
+                        tokenizer: text["tokenizer.ggml.model"] ?? "", pretokenizer: text["tokenizer.ggml.pre"] ?? "")
         } catch {
             return nil
         }
@@ -312,5 +320,124 @@ enum ModelPaths {
     static func full(_ path: String) -> String {
         let absolute = path.hasPrefix("/") ? path : join(FileManager.default.currentDirectoryPath, path)
         return URL(fileURLWithPath: absolute).standardizedFileURL.path
+    }
+}
+
+// ---- Peeking at weights that are not downloaded yet (updates.md 2.4) --------------------
+
+extension Gguf {
+    static let peekBytes = 8 * 1024 * 1024
+
+    /// The architecture and tokenizer from the start of a GGUF. Keys past the end of the bytes
+    /// read as "". Nil when fewer than 24 bytes or the magic is wrong.
+    public static func peek(_ bytes: [UInt8]) -> Header? {
+        if bytes.count < 24 { return nil }
+        let r = GgufBytes(bytes)
+        var text: [String: String] = [:]
+        do {
+            if try r.u32() != 0x4655_4747 { return nil }
+            _ = try r.u32()
+            _ = try r.u64()
+            let count = try r.u64()
+            var i: UInt64 = 0
+            while i < count && i < 100_000 {
+                let key = try r.string()
+                let type = try r.u32()
+                if type == 8 {
+                    text[key] = try r.string()
+                } else if type == 9 {
+                    try r.skipArray()
+                } else {
+                    let width = try GgufBytes.width(type)
+                    try r.skip(width)
+                }
+                if text["tokenizer.ggml.pre"] != nil { break }
+                i += 1
+            }
+        } catch {
+            // Stop quietly where the bytes run out; keep what was read.
+        }
+        return Header(text["general.architecture"] ?? "", text["tokenizer.ggml.model"] ?? "", text["tokenizer.ggml.pre"] ?? "")
+    }
+
+    /// Peek at weights online: the first 8 MiB of the file, by a range request (30 s).
+    public static func peek(url address: String) async throws -> Header? {
+        guard let url = URL(string: address) else { throw NewsroomError.argument("Select a Hugging Face repository.") }
+        let bytes: [UInt8] = try await modelTimeout(30) {
+            let (transfer, response) = try await ModelTransfer.start(
+                ModelTransfer.web(url, headers: ["Range": "bytes=0-\(Gguf.peekBytes - 1)"]))
+            defer { transfer.cancel() }
+            if !response.success { throw response.failure }
+            var body: [UInt8] = []
+            while body.count < Gguf.peekBytes, let piece = try await transfer.next() {
+                body += piece
+            }
+            return body.count > Gguf.peekBytes ? Array(body[0..<Gguf.peekBytes]) : body
+        }
+        return peek(bytes)
+    }
+}
+
+/// A little-endian reader over bytes in memory; reading past the end throws.
+final class GgufBytes {
+    struct End: Error {}
+
+    private let bytes: [UInt8]
+    private var at = 0
+
+    init(_ bytes: [UInt8]) { self.bytes = bytes }
+
+    /// Bytes a number of this GGUF type takes (throws for an unknown type).
+    static func width(_ type: UInt32) throws -> UInt64 {
+        switch type {
+        case 0, 1, 7: return 1
+        case 2, 3: return 2
+        case 4, 5, 6: return 4
+        case 10, 11, 12: return 8
+        default: throw End()
+        }
+    }
+
+    private func little(_ n: Int) throws -> UInt64 {
+        if bytes.count - at < n { throw End() }
+        var v: UInt64 = 0
+        for i in 0..<n { v |= UInt64(bytes[at + i]) << (8 * UInt64(i)) }
+        at += n
+        return v
+    }
+
+    func u32() throws -> UInt32 { UInt32(try little(4)) }
+    func u64() throws -> UInt64 { try little(8) }
+
+    func skip(_ n: UInt64) throws {
+        if UInt64(bytes.count - at) < n { throw End() }
+        at += Int(n)
+    }
+
+    /// A whole string; one cut off by the end of the bytes throws.
+    func string() throws -> String {
+        let length = try u64()
+        if length > 16 * 1024 * 1024 || UInt64(bytes.count - at) < length { throw End() }
+        let s = String(decoding: bytes[at..<(at + Int(length))], as: UTF8.self)
+        at += Int(length)
+        return s
+    }
+
+    func skipArray() throws {
+        let type = try u32()
+        let count = try u64()
+        if type == 8 {
+            var i: UInt64 = 0
+            while i < count {
+                _ = try string()
+                i += 1
+            }
+            return
+        }
+        if count == 0 { return }
+        let width = try GgufBytes.width(type)
+        let (total, overflow) = count.multipliedReportingOverflow(by: width)
+        if overflow { throw End() }
+        try skip(total)
     }
 }

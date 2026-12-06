@@ -129,19 +129,27 @@ public struct AudioBuild: Sendable, Equatable, Hashable {
     public let sha: String
     public let kind: String
     public let backend: String
+    /// The release tag: the pinned one, or an update the user installed.
+    public let tag: String
 
-    public init(_ asset: String, _ bytes: Int64, _ sha: String, _ kind: String, _ backend: String) {
+    public init(_ asset: String, _ bytes: Int64, _ sha: String, _ kind: String, _ backend: String, tag: String = AudioRuntimes.version) {
         self.asset = asset
         self.bytes = bytes
         self.sha = sha
         self.kind = kind
         self.backend = backend
+        self.tag = tag
     }
 
-    public var url: String { "https://github.com/0xShug0/audio.cpp/releases/download/\(AudioRuntimes.version)/\(asset)" }
+    /// The same build for another release (`with { Tag = … }` in C#).
+    public func with(tag: String, asset: String? = nil, bytes: Int64? = nil, sha: String? = nil) -> AudioBuild {
+        AudioBuild(asset ?? self.asset, bytes ?? self.bytes, sha ?? self.sha, kind, backend, tag: tag)
+    }
+
+    public var url: String { "https://github.com/0xShug0/audio.cpp/releases/download/\(tag)/\(asset)" }
 
     /// Folder under `{root}/runtime/`.
-    public var folder: String { "audio-\(AudioRuntimes.version)-\(kind)" }
+    public var folder: String { "audio-\(tag)-\(kind)" }
 }
 
 /// Pinned audio.cpp builds (models.md 1.11). The whole table is kept in every port.
@@ -169,9 +177,56 @@ public enum AudioRuntimes {
         }
     }
 
-    /// This Mac's build.
-    public static var current: AudioBuild? {
+    /// The pinned build for this Mac.
+    public static var pinned: AudioBuild? {
         pick("macos", Machine.arch, Models.gpuProblem.isEmpty ? Machine.current.backend : "cpu")
+    }
+
+    private static let activeValue = ModelLocked(version)
+
+    /// The build in use: the pinned tag, or an update the user installed (updates.md 5.1).
+    public static var active: String {
+        get { activeValue.get() }
+        set { activeValue.set(newValue) }
+    }
+
+    /// The build in use for this Mac. An installed update keeps the pinned build's kind.
+    public static var current: AudioBuild? {
+        guard let b = pinned else { return nil }
+        let a = active
+        return a != version ? b.with(tag: a, asset: b.asset.replacingOccurrences(of: version, with: a)) : b
+    }
+
+    /// Downloads and unpacks a build into runtime/{folder}. Progress is (done, total); done is -1
+    /// while unpacking. Returns the server's path.
+    public static func install(_ root: String, _ build: AudioBuild, _ url: String,
+                               _ progress: @escaping @Sendable (Int64, Int64) -> Void) async throws -> String {
+        let fm = FileManager.default
+        let exe = ModelPaths.join(root, "runtime", build.folder, server)
+        if fm.fileExists(atPath: exe) { return exe }
+        let dir = ModelPaths.directory(exe)
+        let archive = ModelPaths.join(root, "runtime", "downloads", build.asset)
+        if !fm.fileExists(atPath: archive) {
+            let bytes = build.bytes
+            try await Models.download(url, archive, build.sha, bytes) { done in progress(done, bytes) }
+        }
+        progress(-1, build.bytes)
+        let stage = dir + "-" + DotnetText.guidD()
+        try fm.createDirectory(atPath: stage, withIntermediateDirectories: true)
+        do {
+            defer { try? fm.removeItem(atPath: stage) }
+            try await Models.unpack(archive, stage)
+            let servers = Models.files(under: stage).filter { ModelPaths.fileName($0) == server }
+            if servers.isEmpty { throw NewsroomError.invalidOperation("Sequence contains no elements") }
+            if servers.count > 1 { throw NewsroomError.invalidOperation("Sequence contains more than one matching element") }
+            let home = ModelPaths.directory(servers[0])
+            if !fm.fileExists(atPath: dir) { try fm.moveItem(atPath: home, toPath: dir) }
+        } catch let e as NewsroomError {
+            if case .invalidData = e { try? fm.removeItem(atPath: archive) }
+            throw e
+        }
+        try? fm.removeItem(atPath: archive)
+        return exe
     }
 
     public static let server = "audiocpp_server"
@@ -264,38 +319,24 @@ public final class Hearing: @unchecked Sendable {
     }
 
     func runtime(_ build: AudioBuild, _ progress: @escaping @Sendable (String) -> Void) async throws -> String {
-        let fm = FileManager.default
         let exe = installation(build)
-        if fm.fileExists(atPath: exe) { return exe }
-        let dir = ModelPaths.directory(exe)
-        let archive = ModelPaths.join(root, "runtime", "downloads", build.asset)
-        if !fm.fileExists(atPath: archive) {
-            try await Models.download(build.url, archive, build.sha, build.bytes) { done in
-                progress("Downloading audio.cpp · \(done * 100 / build.bytes)% of \(ModelFormat.n0(build.bytes / 1_000_000)) MB")
-            }
+        if FileManager.default.fileExists(atPath: exe) { return exe }
+        // An update whose folder went missing falls back to the pinned build (updates.md 5.1).
+        AudioRuntimes.active = AudioRuntimes.version
+        guard let pinned = AudioRuntimes.pinned else {
+            throw NewsroomError.notSupported("audio.cpp has no build for macOS \(Machine.arch).")
         }
-        progress("Unpacking audio.cpp")
-        let stage = dir + "-" + DotnetText.guidD()
-        try fm.createDirectory(atPath: stage, withIntermediateDirectories: true)
-        do {
-            defer { try? fm.removeItem(atPath: stage) }
-            try await Models.unpack(archive, stage)
-            let servers = Models.files(under: stage).filter { ModelPaths.fileName($0) == AudioRuntimes.server }
-            if servers.isEmpty { throw NewsroomError.invalidOperation("Sequence contains no elements") }
-            if servers.count > 1 { throw NewsroomError.invalidOperation("Sequence contains more than one matching element") }
-            let home = ModelPaths.directory(servers[0])
-            if !fm.fileExists(atPath: dir) { try fm.moveItem(atPath: home, toPath: dir) }
-        } catch let e as NewsroomError {
-            if case .invalidData = e { try? fm.removeItem(atPath: archive) }
-            throw e
+        return try await AudioRuntimes.install(root, pinned, pinned.url) { done, total in
+            progress(done < 0
+                ? "Unpacking audio.cpp"
+                : "Downloading audio.cpp · \(done * 100 / max(1, total))% of \(ModelFormat.n0(total / 1_000_000)) MB")
         }
-        try? fm.removeItem(atPath: archive)
-        return exe
     }
 
     /// Starts the server with this speech model, downloading audio.cpp the first time.
     public func ready(_ model: String, progress: @escaping @Sendable (String) -> Void) async throws {
-        let current: Bool = locked { server?.isRunning == true && loaded == model }
+        let signature = model + "|" + AudioRuntimes.active
+        let current: Bool = locked { server?.isRunning == true && loaded == signature }
         if current { return }
         stop()
         guard let build = AudioRuntimes.current else {
@@ -348,7 +389,7 @@ public final class Hearing: @unchecked Sendable {
                 nil
             }
             if let health, health.0.success {
-                locked { loaded = model }
+                locked { loaded = model + "|" + AudioRuntimes.active }
                 enter(.ready, model)
                 return
             }

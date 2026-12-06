@@ -718,6 +718,9 @@ struct ModelRow: View {
                     }
                     ForEach([x.speech ? x.family : x.architecture, x.sizeLabel, x.quant].filter { !$0.isEmpty }, id: \.self) { Chip($0) }
                     if x.projector { Chip(str("library.chip.vision"), Th.blue) }
+                    if !x.speech, let block = app.updates.support(x.path).block {
+                        Chip(block.unsupported ? "Not supported yet" : "Needs newer llama.cpp", block.unsupported ? Th.red : Th.amber)
+                    }
                     if !x.readable {
                         Chip(str("library.chip.unreadable"), Th.amber)
                     } else if !x.chatTemplate && !x.embedding && !x.speech {
@@ -755,6 +758,14 @@ struct ModelRow: View {
                 Card { content }
             }
         }
+        .onAppear { judge() }
+        .onChange(of: x.path + "|" + core.llamaBuild) { _, _ in judge() }
+    }
+
+    /// Judges the model in the background, once per build (updates.md 4.3, the Library chip).
+    func judge() {
+        guard !model.speech, case .unknown = app.updates.support(model.path) else { return }
+        app.judgeModel(model.path)
     }
 
     func menu(_ x: LocalModel) -> [FlyoutItem] {

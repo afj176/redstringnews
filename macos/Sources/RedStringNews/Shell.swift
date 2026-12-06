@@ -100,11 +100,12 @@ struct Sidebar: View {
         VStack(spacing: 0) {
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(spacing: 2) {
-                    ForEach(Section.allCases) { s in
+                    ForEach(Section.rail) { s in
                         RailItem(section: s, chosen: app.section == s, compact: app.railCompact, count: count(s, cases)) { app.go(s) }
                     }
                 }
             }
+            UpdatesTile(updates: app.updates, compact: app.railCompact)
             EngineCard(live: app.live)
         }
         .padding(EdgeInsets(top: 14, leading: 10, bottom: 12, trailing: 10))
@@ -199,6 +200,7 @@ struct Workspace: View {
             case .archive: CasesPage(archive: true)
             case .models: ModelsPage(state: app.modelsState)
             case .log: LogPage()
+            case .updates: UpdatesPage(updates: app.updates)
             }
         }
     }

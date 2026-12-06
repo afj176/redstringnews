@@ -588,6 +588,7 @@ var status: Int32 = 0
     try sourceChecks()
     try scoreChecks()
     try storeChecks()
+    try updateChecks()
 }
 
 do {

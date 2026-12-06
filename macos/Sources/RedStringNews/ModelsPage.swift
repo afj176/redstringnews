@@ -462,6 +462,8 @@ struct ModelHero: View {
             : engine == .loading ? (str("models.hero.state.loading"), Th.amber)
             : exists ? (str("models.hero.state.standby"), Th.amber) : (str("models.hero.state.none"), Th.red)
         let busy = app.working || m.benchRunning
+        // A model the llama.cpp in use can't read is not loaded (updates.md 4.3).
+        let blocked = exists && app.updates.support(path).block != nil
         return Banner("processor.png", minHeight: exists ? 220 : 200) {
             Col(10) {
                 Row(8) {
@@ -486,6 +488,7 @@ struct ModelHero: View {
                         }
                         MemoryMeter(size: info.bytes, needed: needed, machine: core.machine, context: core.context, reader: reader,
                                     recordings: core.recordingsMemory())
+                        if !info.speech { HeroModelSupport(updates: app.updates, path: path, name: core.modelName(path)) }
                         if !info.chatTemplate { Txt(str("models.hero.noTemplate"), 13, Th.amber) }
                         if info.embedding { Txt(str("models.hero.embedding"), 13, Th.red) }
                     } else {
@@ -504,7 +507,7 @@ struct ModelHero: View {
                             }
                         }
                     }
-                    .disabled(busy)
+                    .disabled(busy || (blocked && engine != .ready))
                 }
             }
             .frame(maxWidth: 720, alignment: .leading)
@@ -1593,8 +1596,11 @@ struct HubDetails: View {
                             ModelFit.judge(needed: ModelFit.needed(size: $0.bytes, kvBytesPerToken: 0, context: core.context), machine: machine) == .gpu
                         }
                         let best = fits.max { $0.bytes < $1.bytes } ?? files.weights.first { $0.quant.uppercased() == "Q4_K_M" }
+                        // Can the llama.cpp in use read these weights? (updates.md 4.3)
+                        let blocked = app.updates.peekSupport(repo)?.block != nil
+                        DiscoverModelSupport(updates: app.updates, repo: repo, weight: files.weights[0].name)
                         ForEach(files.weights, id: \.name) { w in
-                            WeightCard(repo: repo, weight: w, best: w == best, projector: m.includeProjector ? projector : nil)
+                            WeightCard(repo: repo, weight: w, best: w == best, projector: m.includeProjector ? projector : nil, blocked: blocked)
                         }
                     }
                 }
@@ -1609,6 +1615,8 @@ struct WeightCard: View {
     var weight: Weight
     var best: Bool
     var projector: Weight?
+    /// llama.cpp in use can't read these weights: Download waits for the update.
+    var blocked = false
 
     var body: some View {
         let core = app.core
@@ -1640,7 +1648,8 @@ struct WeightCard: View {
                         Act(str("discover.download"), icon: .download, primary: best) {
                             app.fetch(repo, weight, projector, useNow: false)
                         }
-                        .disabled(verdict == .tooLarge)
+                        .disabled(verdict == .tooLarge || blocked)
+                        .help(blocked ? "Update llama.cpp first" : "")
                     }
                 }
                 .accessibilityLabel(str("discover.download.accessibleName", ["quant": weight.quant]))
