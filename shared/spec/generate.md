@@ -178,7 +178,7 @@ pattern (`checks.md` §3a). Section 3c adds, after the cap check:
   of `shape.unusual`; the last set is the shape finder, its first link's facts are 1, 2 and 3, and
   no link of any other set holds all three.
 * `An editor names a shape, and the library runs it first`: on the check desk's "Port berth" case.
-* `Connections among 100,000 facts are found in under 5 seconds`: the speed budget of
+* `Connections among 100,000 facts are found in under 8 seconds`: the speed budget of
   `connections.md` §11, on generated facts.
 
 The details are in `checks.md` §3c.
