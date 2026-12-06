@@ -121,6 +121,16 @@ fn library() -> Vec<LocalModel> {
     st(|s| s.library.clone()).unwrap_or_default()
 }
 
+/// The models of the last look (empty before the first).
+pub fn library_models() -> Vec<LocalModel> {
+    library()
+}
+
+/// What the hero shows depends on: the engine, the model, the work slot and update verdicts.
+fn hero_key() -> String {
+    format!("{:?}|{}|{}|{}|{}", core::engine_state(), model_setting(), shell::busy(), core::engine_model(), crate::pages::updates::stamp())
+}
+
 fn in_library(path: &str) -> Option<LocalModel> {
     library().into_iter().find(|m| m.path == path)
 }
@@ -211,7 +221,7 @@ pub fn draw() -> gtk::Widget {
 /// The page's refresher: the hero when its inputs changed; downloads, bench and console in
 /// place; Discover details when downloads or the library changed.
 fn live() {
-    let key = format!("{:?}|{}|{}|{}", core::engine_state(), model_setting(), shell::busy(), core::engine_model());
+    let key = hero_key();
     let hero = UI.with(|u| {
         let mut u = u.borrow_mut();
         if u.hero_key == key { None } else { u.hero_key = key.clone(); u.hero.clone() }
@@ -234,7 +244,7 @@ fn live() {
     update_console();
     places::live_look();
     if st(|s| s.tab) == 2 && st(|s| s.chosen.is_some()) {
-        let dkey = format!("{}|{}", running_downloads(), st(|s| s.library.as_ref().map(|l| l.len()).unwrap_or(0)));
+        let dkey = format!("{}|{}|{}", running_downloads(), st(|s| s.library.as_ref().map(|l| l.len()).unwrap_or(0)), crate::pages::updates::stamp());
         let changed = UI.with(|u| {
             let mut u = u.borrow_mut();
             let c = !u.details_key.is_empty() && u.details_key != dkey;
@@ -261,7 +271,7 @@ pub fn apply_settings() {
 fn fill_hero(slot: &gtk::Box) {
     clear_box(slot);
     UI.with(|u| {
-        u.borrow_mut().hero_key = format!("{:?}|{}|{}|{}", core::engine_state(), model_setting(), shell::busy(), core::engine_model())
+        u.borrow_mut().hero_key = hero_key()
     });
     slot.append(&hero());
 }
@@ -296,6 +306,7 @@ fn hero() -> gtk::Widget {
         let c = pane::clamp(&col, 720, false);
         return banner("processor.png", &c, 200).upcast();
     }
+    let mut blocked = false;
     match in_library(&model) {
         Some(lm) => {
             let info = lm.info.clone().unwrap_or_default();
@@ -309,6 +320,13 @@ fn hero() -> gtk::Widget {
             }
             col.append(&pane::flow(6, &chips));
             col.append(&memory_meter(&lm));
+            // A model the llama.cpp in use can't read (updates.md 4.3).
+            if !lm.is_speech() {
+                if let Some(card) = crate::pages::updates::hero_card(&lm) {
+                    col.append(&card);
+                    blocked = true;
+                }
+            }
             if lm.info.is_some() && !info.has_template {
                 col.append(&text(&t("models.hero.noTemplate"), 13.0, "amber"));
             }
@@ -346,7 +364,7 @@ fn hero() -> gtk::Widget {
             }
         })
     };
-    primary.set_sensitive(!shell::busy());
+    primary.set_sensitive(!shell::busy() && !(blocked && !ready));
     col.append(&primary);
     let c = pane::clamp(&col, 720, false);
     banner("processor.png", &c, 220).upcast()
@@ -1900,6 +1918,9 @@ fn model_row(l: &LocalModel) -> gtk::Widget {
     if !l.quant.is_empty() {
         chips.push(chip(&l.quant, "soft", false).upcast());
     }
+    if !speech {
+        chips.extend(crate::pages::updates::library_chip(l));
+    }
     if !l.projectors.is_empty() && !embedding {
         chips.push(chip(&t("library.chip.vision"), "blue", false).upcast());
     }
@@ -2083,7 +2104,7 @@ fn discover_tab() -> gtk::Widget {
         None => {}
     }
     let details = details();
-    UI.with(|u| u.borrow_mut().details_key = format!("{}|{}", running_downloads(), st(|s| s.library.as_ref().map(|l| l.len()).unwrap_or(0))));
+    UI.with(|u| u.borrow_mut().details_key = format!("{}|{}|{}", running_downloads(), st(|s| s.library.as_ref().map(|l| l.len()).unwrap_or(0)), crate::pages::updates::stamp()));
     let ms = pane::main_side(&left, &details, 540, true);
     column(14, &[search.upcast(), pane::flow(6, &quick).upcast(), ms.upcast()]).upcast()
 }
@@ -2122,6 +2143,11 @@ fn details() -> gtk::Widget {
         .cloned();
     if let Some(p) = &projector {
         col.append(&checkbox(&tf("discover.projector", &[("bytes", &fmt::bytes(p.bytes()))]), with_projector, |on| st(|s| s.with_projector = on)));
+    }
+    // Weights llama.cpp can't read are blocked until it is updated (updates.md 4.3).
+    let (blocked, notice) = crate::pages::updates::discover_check(&repo, &files.weights[0]);
+    if let Some(n) = notice {
+        col.append(&n);
     }
     let ctx = context();
     let fits = |w: &Weight| core::judge(core::needed(None, w.bytes(), ctx, 0));
@@ -2162,7 +2188,10 @@ fn details() -> gtk::Widget {
                 let p = if st(|s| s.with_projector) { p.clone() } else { None };
                 fetch(&r, &w2, p, false);
             });
-            b.set_sensitive(core::judge(needed) != Verdict::TooLarge);
+            b.set_sensitive(core::judge(needed) != Verdict::TooLarge && !blocked);
+            if blocked {
+                b.set_tooltip_text(Some("Update llama.cpp first"));
+            }
             set_name(&b, &tf("discover.download.accessibleName", &[("quant", &title)]));
             b
         };

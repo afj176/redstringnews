@@ -1900,7 +1900,7 @@ pub fn gpu_problem() -> String {
 }
 
 pub fn runtime_build() -> String {
-    Models::RUNTIME_BUILD.to_string()
+    Models::runtime_build()
 }
 
 /// MB to download on first load, or 0 when the runtime is installed.
@@ -2221,7 +2221,7 @@ pub fn speech_name(path: &str) -> String {
 pub fn speech_build() -> Option<(String, String, i64, bool)> {
     let b = sp::current()?;
     let installed = HEARING_VIEW.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|v| v.runtime_installed()).unwrap_or(false);
-    Some((sp::VERSION.to_string(), b.label().to_string(), b.bytes, installed))
+    Some((sp::active(), b.label().to_string(), b.bytes, installed))
 }
 
 /// Stops the speech server, unless a recording is being written out right now.
@@ -2625,4 +2625,110 @@ pub fn export_formats() -> Vec<(String, String)> {
 /// Every fact on file (for the year chart).
 pub fn all_facts() -> Vec<Fact> {
     read(|d| d.all_facts()).into_iter().map(fact_of).collect()
+}
+
+// ---- updates (updates.md) ----------------------------------------------------------------
+
+pub use newsroom::support::Header;
+pub use newsroom::updates::{Latest, Offer, Verdict as UpdateVerdict};
+use newsroom::updates as up;
+
+/// The settings the update engine reads and writes, through the open desk.
+struct DeskSettings;
+
+impl up::Settings for DeskSettings {
+    fn get(&self, key: &str) -> String {
+        setting(key)
+    }
+    fn put(&self, key: &str, value: &str) {
+        set_setting(key, value)
+    }
+}
+
+/// Updates.Activate: use the builds the settings name, when their folders are there (5.1).
+pub fn updates_activate() {
+    up::activate(&root(), &DeskSettings);
+}
+
+/// What the last check found (`updates.json`).
+pub fn updates_load() -> Latest {
+    up::load(&root())
+}
+
+/// Updates.Check: asks GitHub (blocking).
+pub fn updates_check(previous: &Latest, cancel: &Cancel) -> Res<Latest> {
+    up::check(&root(), previous, &cancel.0).map_err(err)
+}
+
+/// Updates.Judge (blocking).
+pub fn updates_judge(header: &Header, latest: &Latest, cancel: &Cancel) -> Res<UpdateVerdict> {
+    up::judge(&root(), header, latest, &cancel.0).map_err(err)
+}
+
+/// The header of a model in the library, for the compatibility check.
+pub fn header_of(m: &LocalModel) -> Option<Header> {
+    m.info.as_ref().filter(|i| !i.is_speech).map(|i| Header::of(&i.gguf))
+}
+
+/// Gguf.Peek(url) for the first part of a weight on Hugging Face (blocking).
+pub fn peek_weight(repo: &str, w: &Weight, cancel: &Cancel) -> Res<Option<Header>> {
+    let part = w.parts.first().map(|p| p.name.clone()).unwrap_or_default();
+    let url = format!("https://huggingface.co/{repo}/resolve/{}/{}", w.revision, part.split('/').map(nm::escape_data).collect::<Vec<_>>().join("/"));
+    newsroom::gguf::peek_url(&url, &cancel.0).map_err(err)
+}
+
+/// The build or version in use: the app's version, or the active llama.cpp / audio.cpp build.
+pub fn in_use(kind: &str) -> String {
+    match kind {
+        "app" => up::app_version(),
+        "llama" => nm::runtimes::active(),
+        _ => sp::active(),
+    }
+}
+
+/// The pinned build of a runtime.
+pub fn pinned_build(kind: &str) -> String {
+    if kind == "llama" { nm::runtimes::BUILD.to_string() } else { sp::VERSION.to_string() }
+}
+
+/// Updates.Previous.
+pub fn previous_build(kind: &str) -> String {
+    up::previous(&root(), &DeskSettings, kind)
+}
+
+/// Stops the engine a runtime switch affects; it reloads with the new build when next needed.
+fn stop_engine(kind: &str) {
+    if kind == "llama" {
+        models_stop();
+    } else {
+        hearing_stop();
+    }
+}
+
+/// Updates.InstallRuntime, then stops the engine that uses it (blocking).
+pub fn install_runtime(offer: &Offer, progress: &(dyn Fn(i64, i64) + Send + Sync), phase: &(dyn Fn(&str) + Send + Sync), cancel: &Cancel) -> Res<()> {
+    up::install_runtime(&root(), &DeskSettings, offer, &|d, t| progress(d, t), &|p| phase(p), &cancel.0).map_err(err)?;
+    stop_engine(&offer.kind);
+    Ok(())
+}
+
+/// Go back to the previous build (5.3; blocking: it waits for a load in progress).
+pub fn switch_runtime(kind: &str, build: &str) {
+    up::switch(&root(), &DeskSettings, kind, build);
+    stop_engine(kind);
+}
+
+/// Updates.DownloadApp (blocking).
+pub fn download_app(offer: &Offer, progress: &(dyn Fn(i64, i64) + Send + Sync), cancel: &Cancel) -> Res<String> {
+    up::download_app(&root(), offer, &|d, t| progress(d, t), &cancel.0).map(|p| p.to_string_lossy().into_owned()).map_err(err)
+}
+
+/// Updates.Downloaded.
+pub fn downloaded_app(offer: &Offer) -> Option<String> {
+    up::downloaded(&root(), offer).map(|p| p.to_string_lossy().into_owned())
+}
+
+/// Updates.StartInstall (blocking: the .deb waits for the package manager).
+pub fn start_install(package: &str) -> Res<()> {
+    up::start_install(&root(), Path::new(package)).map_err(err)
 }

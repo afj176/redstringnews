@@ -35,6 +35,7 @@ public sealed partial class DeskWindow : Window
     readonly BitmapImage darkroom = LoadArt("darkroom.png");
     readonly BitmapImage processor = LoadArt("processor.png");
     readonly Desk desk;
+    readonly string home;
     readonly Models models;
     readonly Hearing hearing;
     readonly Grid shell = new() { Background = Bg };
@@ -103,6 +104,8 @@ public sealed partial class DeskWindow : Window
         var restored = Backup.ApplyPending(root);
         var protectedNote = Protection.ApplyPending(root);
         desk = new(root);
+        home = root;
+        Updates.Activate(root, desk);
         Research.SecContact = desk.Setting("sec-contact");
         models = new(root)
         {
@@ -155,6 +158,7 @@ public sealed partial class DeskWindow : Window
             DispatcherQueue.TryEnqueue(() => Notify("Backup restored", $"What was here before is kept in {Path.GetFileName(restored)} in the newsroom folder."));
         if (protectedNote.Length > 0)
             DispatcherQueue.TryEnqueue(() => Notify("Encryption", protectedNote, protectedNote.Contains("could not") ? InfoBarSeverity.Warning : InfoBarSeverity.Success));
+        DispatcherQueue.TryEnqueue(StartUpdates);
         timer.Tick += async (_, _) =>
         {
             if (active == null && desk.Setting("automatic") == "yes")
@@ -174,6 +178,9 @@ public sealed partial class DeskWindow : Window
         {
             closing = true;
             timer.Stop();
+            updateTimer.Stop();
+            foreach (var job in updateJobs.Values)
+                job.Cancel.Cancel();
             models.Changed -= QueueRefresh;
             active?.Cancel();
             foreach (var t in transfers)
@@ -249,6 +256,9 @@ public sealed partial class DeskWindow : Window
         };
         sidebar.RowDefinitions.Add(new() { Height = new GridLength(1, GridUnitType.Star) });
         sidebar.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        sidebar.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        Grid.SetRow(updatesTile, 1);
+        sidebar.Children.Add(updatesTile);
         sidebar.Children.Add(
             new ScrollViewer
             {
@@ -263,7 +273,7 @@ public sealed partial class DeskWindow : Window
         );
         engineCard.Padding = new Thickness(11, 10, 8, 10);
         engineTitle.MaxWidth = engineState.MaxWidth = 144;
-        Grid.SetRow(engineCard, 1);
+        Grid.SetRow(engineCard, 2);
         sidebar.Children.Add(engineCard);
         body.Children.Add(sidebar);
 
@@ -385,6 +395,7 @@ public sealed partial class DeskWindow : Window
                 b.Focus(focus);
         }
         DrawEngine();
+        DrawUpdatesTile();
     }
 
     // ---- Work, status and messages -------------------------------------------------
@@ -484,6 +495,11 @@ public sealed partial class DeskWindow : Window
     {
         if (closing)
             return;
+        if (e.GetBaseException() is RuntimeTooOldException old)
+        {
+            TooOld(old);
+            return;
+        }
         var message = e.GetBaseException().Message;
         status.Text = message;
         Notify("That didn't work", message, InfoBarSeverity.Error);
@@ -582,6 +598,7 @@ public sealed partial class DeskWindow : Window
             ArchiveSection => ArchivePage(),
             ModelSection => ModelPage(),
             LogSection => LogPage(),
+            UpdatesSection => UpdatesPage(),
             _ => DeskPage(),
         };
         if (offset > 0 && scroll is ScrollViewer target)

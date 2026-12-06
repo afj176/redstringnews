@@ -320,6 +320,9 @@ Click → Models.
   `Metal`). Example: `LOADED · CUDA`.
 - Tooltip = title. Accessible name `Model engine: {title}, {state word}`.
 
+**Updates tile**: above the engine card when an update is ready or running (`updates.md` 4.1). The
+Updates page itself is `updates.md` 4.2.
+
 ### 4.4 Workspace
 
 Fills the body's second column; shows the current page. Toasts float over its top-right corner.
@@ -1643,6 +1646,8 @@ left-aligned:
 - Model not (yet) in the library: Text 13 muted `Reading model details…` while scanning, else the path.
 - Set-up note (11.3.1) for a chat model in the library; inference settings (11.3); if `Models.GpuProblem`
   is set: Text 13 amber with it.
+- A model the llama.cpp in use can't read gets the blocked card of `updates.md` 4.3 after the memory
+  meter, and Load stays disabled until llama.cpp is updated.
 - Primary action (disabled while any work or bench runs): engine Ready → Act **Unload** (U+E71A) →
   `models.Stop()`; else Job `Load model` / `Loading…` (primary, U+E768) → `models.Ready(model, Report)`
   → report `Model loaded in {s:0.0} s.`

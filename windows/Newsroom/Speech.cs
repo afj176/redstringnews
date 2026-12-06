@@ -125,13 +125,20 @@ public static class Speech
 }
 
 /// <summary>A pinned audio.cpp build for one system, processor and backend.</summary>
-public sealed record AudioBuild(string Asset, long Bytes, string Sha, string Kind, string Backend)
+public sealed record AudioBuild(
+    string Asset,
+    long Bytes,
+    string Sha,
+    string Kind,
+    string Backend,
+    string Tag = AudioRuntimes.Version
+)
 {
     public string Url =>
-        $"https://github.com/0xShug0/audio.cpp/releases/download/{AudioRuntimes.Version}/{Asset}";
+        $"https://github.com/0xShug0/audio.cpp/releases/download/{Tag}/{Asset}";
 
     /// <summary>Folder under {root}/runtime/.</summary>
-    public string Folder => $"audio-{AudioRuntimes.Version}-{Kind}";
+    public string Folder => $"audio-{Tag}-{Kind}";
 }
 
 /// <summary>Pinned audio.cpp builds (models.md 1.11). The whole table is kept in every port.</summary>
@@ -167,8 +174,70 @@ public static class AudioRuntimes
         };
     }
 
-    public static AudioBuild? Current =>
+    /// <summary>The pinned build for this machine.</summary>
+    public static AudioBuild? Pinned =>
         Pick("windows", Machine.Arch, Models.GpuProblem.Length > 0 ? "cpu" : Machine.Current.Backend);
+
+    /// <summary>The build in use: the pinned tag, or an update the user installed (updates.md 5.1).</summary>
+    public static string Active { get; set; } = Version;
+
+    /// <summary>The build in use for this machine. An installed update keeps the pinned build's kind.</summary>
+    public static AudioBuild? Current =>
+        Pinned is { } b && Active != Version
+            ? b with { Tag = Active, Asset = b.Asset.Replace(Version, Active) }
+            : Pinned;
+
+    /// <summary>Download and unpack a build into runtime/{Folder}. Returns the server path.</summary>
+    public static async Task<string> Install(
+        string root,
+        AudioBuild build,
+        string url,
+        Action<long, long> progress,
+        CancellationToken ct
+    )
+    {
+        var exe = Path.Combine(root, "runtime", build.Folder, Server);
+        if (File.Exists(exe))
+            return exe;
+        var dir = Path.GetDirectoryName(exe)!;
+        var archive = Path.Combine(root, "runtime", "downloads", build.Asset);
+        if (!File.Exists(archive))
+            await Models.Download(url, archive, build.Sha, build.Bytes, done => progress(done, build.Bytes), ct);
+        progress(-1, build.Bytes);
+        var stage = dir + "-" + Guid.NewGuid();
+        Directory.CreateDirectory(stage);
+        try
+        {
+            if (build.Asset.EndsWith(".zip"))
+                await Task.Run(() => ZipFile.ExtractToDirectory(archive, stage), ct);
+            else
+                await Task.Run(
+                    () =>
+                    {
+                        using var gz = new GZipStream(File.OpenRead(archive), CompressionMode.Decompress);
+                        TarFile.ExtractToDirectory(gz, stage, true);
+                    },
+                    ct
+                );
+            var home = Path.GetDirectoryName(
+                Directory.GetFiles(stage, Server, SearchOption.AllDirectories).Single()
+            )!;
+            if (!Directory.Exists(dir))
+                Directory.Move(home, dir);
+        }
+        catch (InvalidDataException)
+        {
+            File.Delete(archive);
+            throw;
+        }
+        finally
+        {
+            if (Directory.Exists(stage))
+                Directory.Delete(stage, true);
+        }
+        File.Delete(archive);
+        return exe;
+    }
 
     public const string Server = "audiocpp_server.exe";
 
@@ -253,54 +322,21 @@ public sealed class Hearing(string root) : IDisposable
         var exe = Installation(build)!;
         if (File.Exists(exe))
             return exe;
-        var dir = Path.GetDirectoryName(exe)!;
-        var archive = Path.Combine(root, "runtime", "downloads", build.Asset);
-        if (!File.Exists(archive))
-            await Models.Download(
-                build.Url,
-                archive,
-                build.Sha,
-                build.Bytes,
-                done =>
-                    progress(
-                        $"Downloading audio.cpp · {done * 100 / build.Bytes}% of {build.Bytes / 1_000_000:N0} MB"
-                    ),
-                ct
-            );
-        progress("Unpacking audio.cpp");
-        var stage = dir + "-" + Guid.NewGuid();
-        Directory.CreateDirectory(stage);
-        try
-        {
-            if (build.Asset.EndsWith(".zip"))
-                await Task.Run(() => ZipFile.ExtractToDirectory(archive, stage), ct);
-            else
-                await Task.Run(
-                    () =>
-                    {
-                        using var gz = new GZipStream(File.OpenRead(archive), CompressionMode.Decompress);
-                        TarFile.ExtractToDirectory(gz, stage, true);
-                    },
-                    ct
-                );
-            var home = Path.GetDirectoryName(
-                Directory.GetFiles(stage, AudioRuntimes.Server, SearchOption.AllDirectories).Single()
-            )!;
-            if (!Directory.Exists(dir))
-                Directory.Move(home, dir);
-        }
-        catch (InvalidDataException)
-        {
-            File.Delete(archive);
-            throw;
-        }
-        finally
-        {
-            if (Directory.Exists(stage))
-                Directory.Delete(stage, true);
-        }
-        File.Delete(archive);
-        return exe;
+        // An update whose folder went missing falls back to the pinned build (updates.md 5.1).
+        AudioRuntimes.Active = AudioRuntimes.Version;
+        var pinned = AudioRuntimes.Pinned!;
+        return await AudioRuntimes.Install(
+            root,
+            pinned,
+            pinned.Url,
+            (done, total) =>
+                progress(
+                    done < 0
+                        ? "Unpacking audio.cpp"
+                        : $"Downloading audio.cpp · {done * 100 / total}% of {total / 1_000_000:N0} MB"
+                ),
+            ct
+        );
     }
 
     /// <summary>Starts the server with this speech model, downloading audio.cpp the first time.</summary>
@@ -309,7 +345,7 @@ public sealed class Hearing(string root) : IDisposable
         await gate.WaitAsync(ct);
         try
         {
-            if (server is { HasExited: false } && loaded == model)
+            if (server is { HasExited: false } && loaded == model + "|" + AudioRuntimes.Active)
                 return;
             Stop();
             var build =
@@ -399,7 +435,7 @@ public sealed class Hearing(string root) : IDisposable
                     using var res = await local.GetAsync(endpoint + "/health", timeout.Token);
                     if (res.IsSuccessStatusCode)
                     {
-                        loaded = model;
+                        loaded = model + "|" + AudioRuntimes.Active;
                         Enter(EngineState.Ready, model);
                         return;
                     }

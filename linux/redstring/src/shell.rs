@@ -24,6 +24,8 @@ pub enum Section {
     Archive,
     Models,
     Log,
+    /// The Updates page (updates.md 4.2): not in the section list.
+    Updates,
 }
 
 pub const SECTIONS: [(Section, &str, G); 7] = [
@@ -376,6 +378,9 @@ pub fn draw_rail() {
 pub fn draw_engine_card() {
     let a = app();
     clear_box(&a.engine_slot);
+    if let Some(t) = crate::pages::updates::rail_tile(a.rail_compact.get()) {
+        a.engine_slot.append(&t);
+    }
     let model = core::setting("model");
     let exists = !model.is_empty() && std::path::Path::new(&model).exists();
     let st = core::engine_state();
@@ -773,7 +778,9 @@ pub fn fail(e: &str) {
         return;
     }
     a.status.set_text(e);
-    notify(&t("shell.work.failed.title"), e, Severity::Error, None);
+    // A model llama.cpp is too old for gets the way to an update (updates.md 4.3).
+    let action = newsroom::updates::too_old_need(e).map(|_| crate::pages::updates::too_old_action());
+    notify(&t("shell.work.failed.title"), e, Severity::Error, action);
 }
 
 /// Try(action): runs an immediate action and routes errors to Fail.
@@ -1273,6 +1280,7 @@ fn begin_closing() {
         c.cancel();
     }
     crate::pages::models::cancel_all();
+    crate::pages::updates::stop_all();
     if let Some(c) = a.bench.borrow().as_ref() {
         c.cancel();
     }
@@ -1327,6 +1335,8 @@ pub fn start(restored: String, note: String) {
             let sev = if note.contains("could not") { Severity::Warning } else { Severity::Success };
             notify(&t("shell.startup.encryption.title"), &note, sev, None);
         }
+        // After the first frame: offers from the last check, then a check when due (updates.md 3.8).
+        crate::pages::updates::start();
     });
     start_timer();
     core::on_models_changed(Box::new(queue_refresh));

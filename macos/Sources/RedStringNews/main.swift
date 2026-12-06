@@ -49,6 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let protectedNote = Core.applyPendingProtection(root: root)
         // 4–5. Desk and models.
         let core = Core(root: root)
+        core.activateRuntimes()
         core.context = Int(core.setting("context")) ?? 8192
         core.gpuLayers = Int(core.setting("gpu-layers"))
         core.projector = ModelsState.projectorSetting(core, core.setting("model"))
@@ -93,6 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 app.notify(str("shell.startup.restored.title"),
                            str("shell.startup.restored.body", ["fileName": (restored as NSString).lastPathComponent]))
             }
+            if !SnapshotMode.active { app.startUpdates() }
             if !protectedNote.isEmpty {
                 app.notify(str("shell.startup.encryption.title"), protectedNote,
                            protectedNote.contains("could not") ? .warning : .success)

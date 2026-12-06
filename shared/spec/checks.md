@@ -34,7 +34,7 @@ Contents
 4. **Order.** Checks run and print in the order of section 3. Checks 1-57 always run first; then the
    pattern checks of section 3a, the breaker checks of 3b and the ten checks of 3c; then any
    live modes requested on the command line (section 4), in the fixed order given there; then
-   check 58 (`Persistent archive`), 58a, the ten source checks of 3d, the score checks of 3e, and the six model store checks of 3f last. `--trial`, `--advisor`, and `--pictures … --rest-wikidata`
+   check 58 (`Persistent archive`), 58a, the ten source checks of 3d, the score checks of 3e, the six model store checks of 3f, and the five update checks of 3g last. `--trial`, `--advisor`, and `--pictures … --rest-wikidata`
    end the run early, so check 58 is not run in those modes.
 5. **First failure stops the run.** When an assertion is false the runner stops at once (no later
    check runs), writes the failing check's name to standard error, cleans up (rule 1) and exits
@@ -1475,6 +1475,64 @@ Read the headers of the fixture's Parakeet file, its Kokoro file and `single/pic
 - `Speech.Memory(915735472)` is 1144669340. Parakeet's weight is one part of 915735472 bytes with
   sha256 `50d4acd0c99b71cd16a8521c3ffc14aa95fc7363b85df8e7cb5dae0c6c5c1b06`, revision
   `680397a54fcb7164b8bbcbb6c124b15f225f0806`.
+
+### 3g. Update and compatibility checks (`updates.md`)
+
+After 3f, five offline checks on **`shared/fixtures/checks/updates.json`** (`fx`). No files are
+written. A Need prints as `{Kind} {Name}`; none prints as `ok`.
+
+### 62.1 `Versions compare by build and by release`
+
+- `BuildNumber` of `b12977`, `b0012`, `v1.1.1`, `b`, `B12`, joined by `,`: `12977,12,-1,-1,-1`.
+- `Version` of `v1.2`, `0.16.0-check`, ` V2 `, `1.2.3+abc`, `1.x`, `1.2.3.4`, `""`, `1..2`, each as
+  `{major}.{minor}.{patch}` or `none`, joined by `,`:
+  `1.2.0,0.16.0,2.0.0,1.2.3,none,none,none,none`.
+- `Newer` of (`v0.16.0`, `0.15.1`), (`1.0`, `1.0.0`), (`x`, `1`), (`0.15.10`, `0.15.9`), (`1`, `x`), as
+  `T`/`F`: `TFFTF`.
+
+### 62.2 `Support lists are read from llama.cpp's source`
+
+`s = Support.Parse(fx.arch, fx.vocab)`.
+
+- Architectures joined by `,`: `(unknown),gemma4,llama,qwen4exp`.
+- Tokenizers: `gpt2,llama,no_vocab,none`.
+- Pretokenizers: `default,llama-bpe,llama3,qwen2,qwen35`.
+- `Support.Parse(fx.arch, "")` and `Support.Parse("", fx.vocab)` are none.
+
+### 62.3 `Models that need a newer llama.cpp are told apart`
+
+With `s` from 62.2, each of `fx.headers` (Architecture, Tokenizer, Pretokenizer):
+
+- `Check(header, s)` joined by ` | `: `pre-tokenizer qwen4 | ok | ok | ok | ok | architecture mamba9 | tokenizer plamo9 | ok | ok`.
+- `Check(first header, none)` is none.
+- `FromConsole` of each of `fx.console` joined by ` | `: `pre-tokenizer qwen4 | architecture mamba9 | tokenizer plamo9 | ok`.
+- `Reason(fx.console[0])` is its second line; `Reason(fx.console[3])` is its first line;
+  `Reason([])` is none.
+
+### 62.4 `A cut-off header still names its tokenizer`
+
+`full = GgufBytes([["general.architecture", "qwen4exp"], ["tokenizer.ggml.model", "gpt2"],
+["tokenizer.ggml.pre", "qwen4"]])` (3f). A peek prints as `{Architecture}/{Tokenizer}/{Pretokenizer}`.
+
+- `Gguf.Peek(full)` is `qwen4exp/gpt2/qwen4`.
+- `Gguf.Peek(full without its last 3 bytes)` is `qwen4exp/gpt2/`.
+- `Gguf.Peek(first 40 bytes of full)` is `//`.
+- `Gguf.Peek(first 23 bytes)` is none; `full` with its first byte changed to `X` is none.
+
+### 62.5 `Updates are offered once, for this computer, with checksums`
+
+- `Updates.Packages(p, "b12716", fx.release)` for each `p` of `fx.pinned`: `none`, or each package
+  as `{Name}:{Bytes}:{first 8 of Sha}` joined by `,`; all joined by ` | `:
+  `llama-b12977-bin-win-cuda-13.5-x64.zip:234979953:1d39d900,cudart-llama-bin-win-cuda-13.5-x64.zip:426314199:c2bf4cc2 | none | llama-b12977-bin-ubuntu-x64.tar.gz:23818051:a0a13d30 | none`.
+  The first package's Url is `https://github.com/ggml-org/llama.cpp/releases/download/b12977/llama-b12977-bin-win-cuda-13.5-x64.zip`.
+- `Updates.Sums(fx.sums)`, sorted by name (ordinal), as `{name}={last 4 of hash}` joined by ` | `:
+  `RedStringNews-linux-x86_64.AppImage=1111 | RedStringNews-macos-universal.dmg=0000 | RedStringNews-windows-x64-setup.exe=a3b3`.
+- `Offered(kind, current, version, build, skipped)` for (llama, `b12716`, `v1.1.1`, `b12977`, `""`),
+  (llama, `b12977`, `v1.1.1`, `b12977`, `""`), (llama, `b12716`, `v1.1.1`, `b12977`, `v1.1.1`),
+  (audio, `v0.9.7`, `v0.9.8`, `v0.9.8`, `""`), (audio, `v0.9.7`, `v0.9.8`, `v0.9.8`, `v0.9.8`),
+  (app, `0.15.1`, `v0.16.0`, `v0.16.0`, `""`), (app, `0.16.0`, `v0.16.0`, `v0.16.0`, `""`),
+  (app, `1.0.0`, `v0.16.0`, `v0.16.0`, `""`), as `T`/`F`: `TFFTFTFF`.
+
 
 
 ---

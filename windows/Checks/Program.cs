@@ -543,6 +543,7 @@ try
     SourceChecks();
     ScoreChecks();
     StoreChecks();
+    UpdateChecks();
 }
 catch (CheckFailed failed)
 {
@@ -732,6 +733,94 @@ static void StoreChecks()
     {
         Directory.Delete(tmp, true);
     }
+}
+
+// checks.md 3g: model compatibility and updates (updates.md), offline.
+static void UpdateChecks()
+{
+    var fx = Fixture("checks/updates.json");
+    static string Yes(IEnumerable<bool> all) => string.Concat(all.Select(b => b ? "T" : "F"));
+    string Show(Need? n) => n?.ToString() ?? "ok";
+
+    Check(
+        string.Join(",", new[] { "b12977", "b0012", "v1.1.1", "b", "B12" }.Select(Updates.BuildNumber)) == "12977,12,-1,-1,-1"
+            && string.Join(
+                ",",
+                new[] { "v1.2", "0.16.0-check", " V2 ", "1.2.3+abc", "1.x", "1.2.3.4", "", "1..2" }
+                    .Select(Updates.Version)
+                    .Select(v => v is { } x ? $"{x.Major}.{x.Minor}.{x.Patch}" : "none")
+            ) == "1.2.0,0.16.0,2.0.0,1.2.3,none,none,none,none"
+            && Yes([
+                Updates.Newer("v0.16.0", "0.15.1"),
+                Updates.Newer("1.0", "1.0.0"),
+                Updates.Newer("x", "1"),
+                Updates.Newer("0.15.10", "0.15.9"),
+                Updates.Newer("1", "x"),
+            ]) == "TFFTF",
+        "Versions compare by build and by release"
+    );
+
+    var s = Support.Parse((string)fx["arch"]!, (string)fx["vocab"]!)!;
+    Check(
+        s != null
+            && string.Join(",", s.Architectures) == "(unknown),gemma4,llama,qwen4exp"
+            && string.Join(",", s.Tokenizers) == "gpt2,llama,no_vocab,none"
+            && string.Join(",", s.Pretokenizers) == "default,llama-bpe,llama3,qwen2,qwen35"
+            && Support.Parse((string)fx["arch"]!, "") == null
+            && Support.Parse("", (string)fx["vocab"]!) == null,
+        "Support lists are read from llama.cpp's source"
+    );
+
+    var headers = fx["headers"]!.AsArray().Select(h => new Header((string)h![0]!, (string)h[1]!, (string)h[2]!)).ToArray();
+    var consoles = fx["console"]!.AsArray().Select(c => c!.AsArray().Select(l => (string)l!).ToArray()).ToArray();
+    Check(
+        string.Join(" | ", headers.Select(h => Show(Support.Check(h, s)))) == "pre-tokenizer qwen4 | ok | ok | ok | ok | architecture mamba9 | tokenizer plamo9 | ok | ok"
+            && Support.Check(headers[0], null) == null
+            && string.Join(" | ", consoles.Select(c => Show(Support.FromConsole(c)))) == "pre-tokenizer qwen4 | architecture mamba9 | tokenizer plamo9 | ok"
+            && Support.Reason(consoles[0]) == consoles[0][1]
+            && Support.Reason(consoles[3]) == consoles[3][0]
+            && Support.Reason([]) == null,
+        "Models that need a newer llama.cpp are told apart"
+    );
+
+    var full = GgufBytes(
+        System.Text.Json.Nodes.JsonNode.Parse("""[["general.architecture", "qwen4exp"], ["tokenizer.ggml.model", "gpt2"], ["tokenizer.ggml.pre", "qwen4"]]""")!.AsArray()
+    );
+    var bad = (byte[])full.Clone();
+    bad[0] = (byte)'X';
+    Check(
+        Gguf.Peek(full)?.ToString() == "qwen4exp/gpt2/qwen4"
+            && Gguf.Peek(full[..^3])?.ToString() == "qwen4exp/gpt2/"
+            && Gguf.Peek(full[..40])?.ToString() == "//"
+            && Gguf.Peek(full[..23]) == null
+            && Gguf.Peek(bad) == null,
+        "A cut-off header still names its tokenizer"
+    );
+
+    var packages = fx["pinned"]!.AsArray()
+        .Select(p => Updates.Packages(p!.AsArray().Select(n => (string)n!).ToArray(), "b12716", fx["release"]!))
+        .ToArray();
+    var sums = Updates.Sums((string)fx["sums"]!);
+    Check(
+        string.Join(
+            " | ",
+            packages.Select(list => list == null ? "none" : string.Join(",", list.Select(a => $"{a.Name}:{a.Bytes}:{a.Sha[..8]}")))
+        ) == "llama-b12977-bin-win-cuda-13.5-x64.zip:234979953:1d39d900,cudart-llama-bin-win-cuda-13.5-x64.zip:426314199:c2bf4cc2 | none | llama-b12977-bin-ubuntu-x64.tar.gz:23818051:a0a13d30 | none"
+            && packages[0]![0].Url == "https://github.com/ggml-org/llama.cpp/releases/download/b12977/llama-b12977-bin-win-cuda-13.5-x64.zip"
+            && string.Join(" | ", sums.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key}={p.Value[^4..]}"))
+                == "RedStringNews-linux-x86_64.AppImage=1111 | RedStringNews-macos-universal.dmg=0000 | RedStringNews-windows-x64-setup.exe=a3b3"
+            && Yes([
+                Updates.Offered("llama", "b12716", "v1.1.1", "b12977", ""),
+                Updates.Offered("llama", "b12977", "v1.1.1", "b12977", ""),
+                Updates.Offered("llama", "b12716", "v1.1.1", "b12977", "v1.1.1"),
+                Updates.Offered("audio", "v0.9.7", "v0.9.8", "v0.9.8", ""),
+                Updates.Offered("audio", "v0.9.7", "v0.9.8", "v0.9.8", "v0.9.8"),
+                Updates.Offered("app", "0.15.1", "v0.16.0", "v0.16.0", ""),
+                Updates.Offered("app", "0.16.0", "v0.16.0", "v0.16.0", ""),
+                Updates.Offered("app", "1.0.0", "v0.16.0", "v0.16.0", ""),
+            ]) == "TFFTFTFF",
+        "Updates are offered once, for this computer, with checksums"
+    );
 }
 
 /// <summary>A GGUF v3 header with these keys and no tensors (checks.md 3f).</summary>

@@ -1046,7 +1046,7 @@ final class Core {
     /// The runtime line's speech part: which audio.cpp build runs recordings.
     func recordingsRuntime() -> String {
         guard speechRoute().route == "audio.cpp", let build = NewsroomKit.AudioRuntimes.current else { return "" }
-        return " · recordings on audio.cpp \(NewsroomKit.AudioRuntimes.version) with \(NewsroomKit.AudioRuntimes.label(build))"
+        return " · recordings on audio.cpp \(NewsroomKit.AudioRuntimes.active) with \(NewsroomKit.AudioRuntimes.label(build))"
             + (hearing.runtimeInstalled ? "" : " · \(Fmt.n0(Int(build.bytes / 1_000_000))) MB download on first recording")
     }
 
@@ -1302,6 +1302,8 @@ final class Core {
         for w in files.weights + files.projectors { hubWeights[repo + "|" + w.name] = w }
         return HubFiles(weights: files.weights.map(ui), projectors: files.projectors.map(ui))
     }
+    /// A weight seen on Discover, by repository and name.
+    func hubWeight(_ repo: String, _ name: String) -> NewsroomKit.Weight? { hubWeights[repo + "|" + name] }
     /// Library.cs Fetch: models.Install with the projector's file added to the weight's, so both
     /// land in one folder. Progress is (bytes done, bytes in all) on the main thread.
     func install(repo: String, weight: Weight, projector: Weight?, progress: @escaping @MainActor (Int64, Int64) -> Void) async throws -> String {

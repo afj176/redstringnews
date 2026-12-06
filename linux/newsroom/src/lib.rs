@@ -61,9 +61,11 @@ pub mod sources;
 pub mod speech;
 pub mod stores;
 pub mod stories;
+pub mod support;
 pub mod text;
 pub mod traces;
 pub mod trial;
+pub mod updates;
 pub mod views;
 pub mod wire;
 

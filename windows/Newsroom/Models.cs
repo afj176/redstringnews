@@ -34,7 +34,7 @@ public enum EngineState
 
 public sealed class Models(string root) : IDisposable
 {
-    public const string RuntimeBuild = Runtimes.Build;
+    public static string RuntimeBuild => Runtimes.Active;
     static readonly HttpClient web = CreateWeb();
 
     static HttpClient CreateWeb()
@@ -404,67 +404,21 @@ public sealed class Models(string root) : IDisposable
         var exe = Installation;
         if (File.Exists(exe))
             return exe;
-        var dir = Path.GetDirectoryName(exe)!;
-        var machine = Machine.Current;
-        var packages = Runtimes.For(machine);
-        var total = packages.Sum(p => p.Bytes);
-        // Archives sit at a stable path so an interrupted download resumes.
-        var zips = packages
-            .Select(p => Path.Combine(root, "runtime", "downloads", p.Name))
-            .ToArray();
-        long finished = 0;
-        for (int i = 0; i < packages.Length; i++)
-        {
-            var p = packages[i];
-            var before = finished;
-            if (!File.Exists(zips[i]))
-                await Download(
-                    $"https://github.com/ggml-org/llama.cpp/releases/download/{RuntimeBuild}/{p.Name}",
-                    zips[i],
-                    p.Sha,
-                    p.Bytes,
-                    done =>
-                        progress(
-                            $"Downloading the {Label(machine.Backend)} runtime · {(before + done) * 100 / total}% of {total / 1_000_000:N0} MB"
-                        ),
-                    ct
-                );
-            finished += p.Bytes;
-        }
-        progress($"Unpacking the {Label(machine.Backend)} runtime");
-        var stage = dir + "-" + Guid.NewGuid();
-        Directory.CreateDirectory(stage);
-        try
-        {
-            var first = Path.Combine(stage, "package");
-            await Task.Run(() => ZipFile.ExtractToDirectory(zips[0], first), ct);
-            var home = Path.GetDirectoryName(
-                Directory.GetFiles(first, Runtimes.Server, SearchOption.AllDirectories).Single()
-            )!;
-            // CUDA libraries ship in a second archive and must sit beside the executable.
-            foreach (var zip in zips.Skip(1))
-            {
-                var extra = Path.Combine(stage, "extra");
-                await Task.Run(() => ZipFile.ExtractToDirectory(zip, extra, true), ct);
-                foreach (var dll in Directory.GetFiles(extra, "*.dll", SearchOption.AllDirectories))
-                    File.Move(dll, Path.Combine(home, Path.GetFileName(dll)), true);
-            }
-            if (!Directory.Exists(dir))
-                Directory.Move(home, dir);
-        }
-        catch (InvalidDataException)
-        {
-            foreach (var zip in zips)
-                File.Delete(zip);
-            throw;
-        }
-        finally
-        {
-            Directory.Delete(stage, true);
-        }
-        foreach (var zip in zips)
-            File.Delete(zip);
-        return exe;
+        // An update whose folder went missing falls back to the pinned build (updates.md 5.1).
+        Runtimes.Active = Runtimes.Build;
+        var label = Label(Machine.Current.Backend);
+        return await Runtimes.Install(
+            root,
+            Runtimes.Build,
+            Runtimes.Pinned(Machine.Current),
+            (done, total) =>
+                progress(
+                    done < 0
+                        ? $"Unpacking the {label} runtime"
+                        : $"Downloading the {label} runtime · {done * 100 / total}% of {total / 1_000_000:N0} MB"
+                ),
+            ct
+        );
     }
 
     public static string Label(string backend) =>
@@ -534,7 +488,7 @@ public sealed class Models(string root) : IDisposable
         bool embeddings = false
     )
     {
-        var signature = string.Join('|', model, embeddings, Context, GpuLayers, Projector);
+        var signature = string.Join('|', model, embeddings, Context, GpuLayers, Projector, Runtimes.Active);
         if (server is { HasExited: false } && loaded == signature)
             return;
         Stop();
@@ -689,8 +643,10 @@ public sealed class Models(string root) : IDisposable
         {
             throw new TimeoutException("The model did not load within five minutes.");
         }
-        var reason = Console()
-            .LastOrDefault(l => l.Contains("error", StringComparison.OrdinalIgnoreCase));
+        var lines = Console();
+        if (Support.FromConsole(lines) is { } need)
+            throw new RuntimeTooOldException(need);
+        var reason = Support.Reason(lines);
         throw new IOException(
             $"The runtime exited ({process.ExitCode}). "
                 + (reason ?? "Check model compatibility and available memory.")

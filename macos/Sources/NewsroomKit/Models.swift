@@ -100,7 +100,8 @@ final class ModelLocked<T>: @unchecked Sendable {
 }
 
 public final class Models: ChatModel, @unchecked Sendable {
-    public static let runtimeBuild = Runtimes.build
+    /// The llama.cpp build in use (updates.md 5.1).
+    public static var runtimeBuild: String { Runtimes.active }
 
     let root: String
     private let lock = NSLock()
@@ -218,54 +219,14 @@ public final class Models: ChatModel, @unchecked Sendable {
         if fm.fileExists(atPath: Models.bundled) { return Models.bundled }
         let exe = installation
         if fm.fileExists(atPath: exe) { return exe }
-        let dir = ModelPaths.directory(exe)
-        let machine = Machine.current
-        let packages = try Runtimes.forMachine(machine)
-        let total = packages.reduce(0) { $0 + $1.bytes }
-        // Archives sit at a stable path so an interrupted download resumes.
-        let archives = packages.map { ModelPaths.join(root, "runtime", "downloads", $0.name) }
-        var finished: Int64 = 0
-        let label = Models.label(machine.backend)
-        for (i, p) in packages.enumerated() {
-            let before = finished
-            if !fm.fileExists(atPath: archives[i]) {
-                try await Models.download("https://github.com/ggml-org/llama.cpp/releases/download/\(Models.runtimeBuild)/\(p.name)",
-                                          archives[i], p.sha, p.bytes, { done in
-                                              progress("Downloading the \(label) runtime · \((before + done) * 100 / total)% of \(ModelFormat.n0(total / 1_000_000)) MB")
-                                          })
-            }
-            finished += p.bytes
+        // An update whose folder went missing falls back to the pinned build (updates.md 5.1).
+        Runtimes.active = Runtimes.build
+        let label = Models.label(Machine.current.backend)
+        return try await Runtimes.install(root, Runtimes.build, try Runtimes.pinned(Machine.current)) { done, total in
+            progress(done < 0
+                ? "Unpacking the \(label) runtime"
+                : "Downloading the \(label) runtime · \(done * 100 / max(1, total))% of \(ModelFormat.n0(total / 1_000_000)) MB")
         }
-        progress("Unpacking the \(label) runtime")
-        let stage = dir + "-" + DotnetText.guidD()
-        try fm.createDirectory(atPath: stage, withIntermediateDirectories: true)
-        do {
-            defer { try? fm.removeItem(atPath: stage) }
-            let first = ModelPaths.join(stage, "package")
-            try await Models.unpack(archives[0], first)
-            let servers = Models.files(under: first).filter { ModelPaths.fileName($0) == Runtimes.server }
-            if servers.isEmpty { throw NewsroomError.invalidOperation("Sequence contains no elements") }
-            if servers.count > 1 { throw NewsroomError.invalidOperation("Sequence contains more than one matching element") }
-            let home = ModelPaths.directory(servers[0])
-            // Libraries that ship in a second archive must sit beside the executable.
-            for archive in archives.dropFirst() {
-                let extra = ModelPaths.join(stage, "extra")
-                try await Models.unpack(archive, extra)
-                for library in Models.files(under: extra) where library.hasSuffix(".dylib") || library.contains(".so") {
-                    let target = ModelPaths.join(home, ModelPaths.fileName(library))
-                    try? fm.removeItem(atPath: target)
-                    try fm.moveItem(atPath: library, toPath: target)
-                }
-            }
-            if !fm.fileExists(atPath: dir) { try fm.moveItem(atPath: home, toPath: dir) }
-        } catch let e as NewsroomError {
-            if case .invalidData = e {
-                for a in archives { try? fm.removeItem(atPath: a) }
-            }
-            throw e
-        }
-        for a in archives { try? fm.removeItem(atPath: a) }
-        return exe
     }
 
     /// Unpacks a .tar.gz with the system's tar, which keeps executable bits and symbolic links.
@@ -322,7 +283,7 @@ public final class Models: ChatModel, @unchecked Sendable {
     /// with `embeddings` as an embedding model.
     public func ready(_ model: String, progress: @escaping @Sendable (String) -> Void, embeddings: Bool) async throws {
         let layers = gpuLayers.map { String($0) } ?? ""
-        let signature = [model, embeddings ? "True" : "False", String(context), layers, projector].joined(separator: "|")
+        let signature = [model, embeddings ? "True" : "False", String(context), layers, projector, Runtimes.active].joined(separator: "|")
         let current: Bool = locked { server?.isRunning == true && loaded == signature }
         if current { return }
         stop()
@@ -413,7 +374,9 @@ public final class Models: ChatModel, @unchecked Sendable {
             try await Task.sleep(nanoseconds: 300_000_000)
         }
         await process.waitForExit()
-        let reason = console().last { DotnetText.containsIgnoreCase($0, "error") }
+        let lines = console()
+        if let need = Support.fromConsole(lines) { throw RuntimeTooOld(need) }
+        let reason = Support.reason(lines)
         throw NewsroomError.io("The runtime exited (\(process.exitCode)). " + (reason ?? "Check model compatibility and available memory."))
     }
 

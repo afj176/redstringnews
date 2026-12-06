@@ -24,6 +24,10 @@ pub struct Gguf {
     pub has_chat_template: bool,
     /// `audiocpp.model_spec.family` ("" when missing).
     pub family: String,
+    /// `tokenizer.ggml.model` ("" when missing, `updates.md` 2.2).
+    pub tokenizer: String,
+    /// `tokenizer.ggml.pre` ("" when missing).
+    pub pretokenizer: String,
 }
 
 impl Gguf {
@@ -279,8 +283,77 @@ fn parse(path: &Path) -> Option<Gguf> {
         has_pooling: number.contains_key(&format!("{arch}.pooling_type")),
         has_chat_template: text_.contains_key("tokenizer.chat_template"),
         family: text_.get("audiocpp.model_spec.family").cloned().unwrap_or_default(),
+        tokenizer: text_.get("tokenizer.ggml.model").cloned().unwrap_or_default(),
+        pretokenizer: text_.get("tokenizer.ggml.pre").cloned().unwrap_or_default(),
         architecture: arch,
     })
+}
+
+/// The architecture and tokenizer from the start of a GGUF, for weights that are not downloaded
+/// yet (`Gguf.Peek(bytes)`, `updates.md` 2.4). Keys past the end of the bytes read as "". `None`
+/// when fewer than 24 bytes or the magic is wrong.
+pub fn peek(bytes: &[u8]) -> Option<crate::support::Header> {
+    if bytes.len() < 24 || u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) != 0x4655_4747 {
+        return None;
+    }
+    let mut r = Reader { r: std::io::Cursor::new(&bytes[4..]) };
+    let mut text_: HashMap<String, String> = HashMap::new();
+    // Stops quietly where the bytes run out, keeping what was read.
+    let _ = (|| -> Option<()> {
+        r.u32()?;
+        r.u64()?;
+        let count = r.u64()?;
+        let mut i = 0u64;
+        while i < count && i < 100_000 {
+            let key = r.string()?;
+            let kind = r.u32()?;
+            match kind {
+                8 => {
+                    let v = r.string()?;
+                    text_.insert(key, v);
+                }
+                9 => r.skip_array()?,
+                _ => {
+                    r.number(kind)?;
+                }
+            }
+            if text_.contains_key("tokenizer.ggml.pre") {
+                break;
+            }
+            i += 1;
+        }
+        Some(())
+    })();
+    let get = |k: &str| text_.get(k).cloned().unwrap_or_default();
+    Some(crate::support::Header { architecture: get("general.architecture"), tokenizer: get("tokenizer.ggml.model"), pretokenizer: get("tokenizer.ggml.pre") })
+}
+
+const PEEK_BYTES: usize = 8 * 1024 * 1024;
+
+/// Peeks at weights online (`Gguf.Peek(url)`): the first 8 MiB by a range request, 30 s.
+pub fn peek_url(url: &str, cancel: &crate::Cancel) -> crate::Result<Option<crate::support::Header>> {
+    let url = url.to_string();
+    let bytes = crate::models::cancellable(cancel, move || {
+        let reply = crate::models::web()?
+            .get(&url)
+            .header("Range", format!("bytes=0-{}", PEEK_BYTES - 1))
+            .timeout(std::time::Duration::from_secs(30))
+            .send()
+            .map_err(crate::models::http_error)?;
+        let mut reply = crate::models::success(reply)?;
+        let mut buffer = Vec::with_capacity(1 << 20);
+        let mut chunk = vec![0u8; 1 << 16];
+        while buffer.len() < PEEK_BYTES {
+            let n = reply.read(&mut chunk).map_err(|e| crate::Error::http(e.to_string()))?;
+            if n == 0 {
+                break;
+            }
+            let take = n.min(PEEK_BYTES - buffer.len());
+            buffer.extend_from_slice(&chunk[..take]);
+        }
+        Ok(buffer)
+    })?;
+    Ok(peek(&bytes))
 }
 
 /// A GGUF on disk, with split shards folded into one entry (C# record `LocalModel`).

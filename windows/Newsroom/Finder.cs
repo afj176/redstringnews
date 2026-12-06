@@ -60,6 +60,8 @@ public sealed class ModelFinder(string file)
             ["hasPooling"] = g.HasPooling,
             ["hasChatTemplate"] = g.HasChatTemplate,
             ["family"] = g.Family,
+            ["tokenizer"] = g.Tokenizer,
+            ["pretokenizer"] = g.Pretokenizer,
         };
 
     static Gguf? LoadGguf(JsonNode? n) =>
@@ -75,7 +77,9 @@ public sealed class ModelFinder(string file)
                 (long?)o["kvHeads"] ?? 0,
                 (bool?)o["hasPooling"] ?? false,
                 (bool?)o["hasChatTemplate"] ?? false,
-                (string?)o["family"] ?? ""
+                (string?)o["family"] ?? "",
+                (string?)o["tokenizer"] ?? "",
+                (string?)o["pretokenizer"] ?? ""
             )
             : null;
 
@@ -113,7 +117,7 @@ public sealed class ModelFinder(string file)
             swept.Clear();
             try
             {
-                if (!File.Exists(file) || JsonNode.Parse(File.ReadAllText(file)) is not JsonObject root || (int?)root["version"] != 1)
+                if (!File.Exists(file) || JsonNode.Parse(File.ReadAllText(file)) is not JsonObject root || (int?)root["version"] != 2)
                     return;
                 foreach (var p in root["places"] as JsonArray ?? [])
                 {
@@ -170,7 +174,7 @@ public sealed class ModelFinder(string file)
     {
         var root = new JsonObject
         {
-            ["version"] = 1,
+            ["version"] = 2,
             ["places"] = new JsonArray(
                 places.Values.Select(e => (JsonNode)new JsonObject
                 {

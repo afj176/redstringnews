@@ -13,7 +13,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 /// A GGUF v3 header with these keys and no tensors (checks.md 3f).
-fn gguf_bytes(kv: &[Value]) -> Vec<u8> {
+pub(super) fn gguf_bytes(kv: &[Value]) -> Vec<u8> {
     let mut b: Vec<u8> = Vec::new();
     fn s(b: &mut Vec<u8>, t: &str) {
         b.extend((t.len() as u64).to_le_bytes());

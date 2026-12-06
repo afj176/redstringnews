@@ -139,24 +139,26 @@ pub fn memory(file_bytes: i64) -> i64 {
 
 // ---- Builds -------------------------------------------------------------------------------
 
-/// A pinned audio.cpp build for one system, processor and backend.
+/// A pinned audio.cpp build for one system, processor and backend; `tag` is the release it
+/// comes from (an installed update keeps the pinned build's kind, `updates.md` 5.1).
 #[derive(Clone, Debug, PartialEq)]
 pub struct AudioBuild {
-    pub asset: &'static str,
+    pub asset: String,
     pub bytes: i64,
-    pub sha: &'static str,
+    pub sha: String,
     pub kind: &'static str,
     pub backend: &'static str,
+    pub tag: String,
 }
 
 impl AudioBuild {
     pub fn url(&self) -> String {
-        format!("https://github.com/0xShug0/audio.cpp/releases/download/{VERSION}/{}", self.asset)
+        format!("https://github.com/0xShug0/audio.cpp/releases/download/{}/{}", self.tag, self.asset)
     }
 
     /// Folder under `{root}/runtime/`.
     pub fn folder(&self) -> String {
-        format!("audio-{VERSION}-{}", self.kind)
+        format!("audio-{}-{}", self.tag, self.kind)
     }
 
     /// `CPU`, `Vulkan` or `Metal`.
@@ -174,36 +176,95 @@ pub const VERSION: &str = "v0.9.7";
 /// The audio.cpp server's file name on Linux.
 pub const SERVER: &str = "audiocpp_server";
 
-const fn build(asset: &'static str, bytes: i64, sha: &'static str, kind: &'static str, backend: &'static str) -> AudioBuild {
-    AudioBuild { asset, bytes, sha, kind, backend }
+fn build(asset: &str, bytes: i64, sha: &str, kind: &'static str, backend: &'static str) -> AudioBuild {
+    AudioBuild { asset: asset.into(), bytes, sha: sha.into(), kind, backend, tag: VERSION.into() }
 }
-
-// The whole table is kept on every system (checks.md 61.6 reads all of it).
-const WINDOWS_CPU: AudioBuild = build("audio-v0.9.7-bin-windows-x64-cpu-portable.zip", 38205663, "d6eb194ad9e009d962ac0274825bb042e12d9db82976ca992d6c27cbc6bd078f", "cpu", "cpu");
-const WINDOWS_VULKAN: AudioBuild = build("audio-v0.9.7-bin-windows-x64-vulkan-portable.zip", 55515226, "8adbafdc9156f6ed5b5e2d15c9e4ece773f5b21a532ff3e28f106b5e5222ae36", "vulkan", "vulkan");
-const LINUX_CPU: AudioBuild = build("audio-v0.9.7-bin-ubuntu-x64-cpu-portable.tar.gz", 73750946, "32b0e038296de3ebc4aff83d8b24d8cea4f620c9a7420cfacf1914895d7027f5", "cpu", "cpu");
-const LINUX_VULKAN: AudioBuild = build("audio-v0.9.7-bin-ubuntu-x64-vulkan-portable.tar.gz", 87567326, "31b238ae41289fd72829fd0bf83c0813eef9e4ba99dcb407baf64161875eb91a", "vulkan", "vulkan");
-const MAC_ARM: AudioBuild = build("audio-v0.9.7-bin-macos-arm64-metal.tar.gz", 42090031, "10a56675e169c68a3c61fbf87d9243e3cb549352e74babc919cdf93ab86f215f", "metal", "metal");
-const MAC_INTEL: AudioBuild = build("audio-v0.9.7-bin-macos-x64-metal.tar.gz", 44567786, "0f9a802e43ac100f62704e50858c2d1373b4e7d4803c0f1f7cbdc3485ae3779c", "metal", "cpu");
 
 /// The build for a system (`windows`, `linux`, `macos`), processor (`x64`, `arm64`) and the
 /// llama.cpp backend in use. CUDA machines take the Vulkan build. `None` where audio.cpp has no
-/// build: recordings then go to the investigation model.
+/// build: recordings then go to the investigation model. The whole table is kept on every
+/// system (checks.md 61.6 reads all of it).
 pub fn pick(os: &str, arch: &str, llama_backend: &str) -> Option<AudioBuild> {
     let gpu = llama_backend == "cuda" || llama_backend == "vulkan";
     match (os, arch) {
-        ("windows", "x64") => Some(if gpu { WINDOWS_VULKAN } else { WINDOWS_CPU }),
-        ("linux", "x64") => Some(if gpu { LINUX_VULKAN } else { LINUX_CPU }),
-        ("macos", "arm64") => Some(MAC_ARM),
-        ("macos", "x64") => Some(MAC_INTEL),
+        ("windows", "x64") if gpu => Some(build("audio-v0.9.7-bin-windows-x64-vulkan-portable.zip", 55515226, "8adbafdc9156f6ed5b5e2d15c9e4ece773f5b21a532ff3e28f106b5e5222ae36", "vulkan", "vulkan")),
+        ("windows", "x64") => Some(build("audio-v0.9.7-bin-windows-x64-cpu-portable.zip", 38205663, "d6eb194ad9e009d962ac0274825bb042e12d9db82976ca992d6c27cbc6bd078f", "cpu", "cpu")),
+        ("linux", "x64") if gpu => Some(build("audio-v0.9.7-bin-ubuntu-x64-vulkan-portable.tar.gz", 87567326, "31b238ae41289fd72829fd0bf83c0813eef9e4ba99dcb407baf64161875eb91a", "vulkan", "vulkan")),
+        ("linux", "x64") => Some(build("audio-v0.9.7-bin-ubuntu-x64-cpu-portable.tar.gz", 73750946, "32b0e038296de3ebc4aff83d8b24d8cea4f620c9a7420cfacf1914895d7027f5", "cpu", "cpu")),
+        ("macos", "arm64") => Some(build("audio-v0.9.7-bin-macos-arm64-metal.tar.gz", 42090031, "10a56675e169c68a3c61fbf87d9243e3cb549352e74babc919cdf93ab86f215f", "metal", "metal")),
+        ("macos", "x64") => Some(build("audio-v0.9.7-bin-macos-x64-metal.tar.gz", 44567786, "0f9a802e43ac100f62704e50858c2d1373b4e7d4803c0f1f7cbdc3485ae3779c", "metal", "cpu")),
         _ => None,
     }
 }
 
-/// The build for this computer.
-pub fn current() -> Option<AudioBuild> {
+/// The pinned build for this computer.
+pub fn pinned() -> Option<AudioBuild> {
     let backend = if models::gpu_problem().is_empty() { Machine::current().backend.clone() } else { "cpu".into() };
     pick("linux", machine::arch(), &backend)
+}
+
+static ACTIVE: std::sync::RwLock<String> = std::sync::RwLock::new(String::new());
+
+/// The audio.cpp tag in use: the pinned one, or an update the user installed (`updates.md` 5.1).
+pub fn active() -> String {
+    let a = ACTIVE.read().unwrap_or_else(|e| e.into_inner());
+    if a.is_empty() { VERSION.to_string() } else { a.clone() }
+}
+
+pub fn set_active(tag: &str) {
+    *ACTIVE.write().unwrap_or_else(|e| e.into_inner()) = tag.to_string();
+}
+
+/// The build in use for this computer.
+pub fn current() -> Option<AudioBuild> {
+    let b = pinned()?;
+    let active = active();
+    Some(if active != VERSION { AudioBuild { asset: b.asset.replace(VERSION, &active), tag: active, ..b } } else { b })
+}
+
+/// Downloads and unpacks a build into `runtime/{folder}`. `progress(done, total)`, `done < 0`
+/// while unpacking. Returns the server path.
+pub fn install(root: &Path, build: &AudioBuild, url: &str, progress: &dyn Fn(i64, i64), cancel: &Cancel) -> Result<PathBuf> {
+    let exe = root.join("runtime").join(build.folder()).join(SERVER);
+    if exe.is_file() {
+        return Ok(exe);
+    }
+    let dir = exe.parent().map(Path::to_path_buf).unwrap_or_default();
+    let archive = root.join("runtime").join("downloads").join(&build.asset);
+    if !archive.exists() {
+        models::download(url, &archive, &build.sha, build.bytes, &|d| progress(d, build.bytes), cancel)?;
+    }
+    progress(-1, build.bytes);
+    let stage = PathBuf::from(format!("{}-{}", dir.display(), uuid::Uuid::new_v4().hyphenated()));
+    std::fs::create_dir_all(&stage)?;
+    let unpacked = (|| -> Result<()> {
+        if archive.to_string_lossy().ends_with(".zip") {
+            let file = std::fs::File::open(&archive)?;
+            zip::ZipArchive::new(file)?.extract(&stage)?;
+        } else {
+            models::untar(&archive, &stage, cancel)?;
+        }
+        let servers: Vec<PathBuf> = models::walk(&stage).into_iter().filter(|p| p.file_name().is_some_and(|n| n == SERVER)).collect();
+        let server = match servers.len() {
+            1 => &servers[0],
+            0 => return Err(Error::InvalidOperation("Sequence contains no elements".into())),
+            _ => return Err(Error::InvalidOperation("Sequence contains more than one element".into())),
+        };
+        let home = server.parent().map(Path::to_path_buf).unwrap_or_default();
+        if !dir.exists() {
+            std::fs::rename(&home, &dir)?;
+        }
+        Ok(())
+    })();
+    let _ = std::fs::remove_dir_all(&stage);
+    if let Err(e) = unpacked {
+        if matches!(e, Error::InvalidData(_)) {
+            let _ = std::fs::remove_file(&archive);
+        }
+        return Err(e);
+    }
+    let _ = std::fs::remove_file(&archive);
+    Ok(exe)
 }
 
 /// Arguments that start the server with one speech model (models.md 1.11).
@@ -331,39 +392,24 @@ impl Hearing {
         if exe.is_file() {
             return Ok(exe);
         }
-        let dir = exe.parent().map(Path::to_path_buf).unwrap_or_default();
-        let archive = self.root.join("runtime").join("downloads").join(build.asset);
-        if !archive.exists() {
-            let total = build.bytes;
-            let report = |d: i64| progress(&format!("Downloading audio.cpp · {}% of {} MB", d * 100 / total, models::n0(total / 1_000_000)));
-            models::download(&build.url(), &archive, build.sha, build.bytes, &report, cancel)?;
-        }
-        progress("Unpacking audio.cpp");
-        let stage = PathBuf::from(format!("{}-{}", dir.display(), uuid::Uuid::new_v4().hyphenated()));
-        std::fs::create_dir_all(&stage)?;
-        let unpacked = (|| -> Result<()> {
-            models::untar(&archive, &stage, cancel)?;
-            let servers: Vec<PathBuf> = models::walk(&stage).into_iter().filter(|p| p.file_name().is_some_and(|n| n == SERVER)).collect();
-            let server = match servers.len() {
-                1 => &servers[0],
-                0 => return Err(Error::InvalidOperation("Sequence contains no elements".into())),
-                _ => return Err(Error::InvalidOperation("Sequence contains more than one element".into())),
-            };
-            let home = server.parent().map(Path::to_path_buf).unwrap_or_default();
-            if !dir.exists() {
-                std::fs::rename(&home, &dir)?;
-            }
-            Ok(())
-        })();
-        let _ = std::fs::remove_dir_all(&stage);
-        if let Err(e) = unpacked {
-            if matches!(e, Error::InvalidData(_)) {
-                let _ = std::fs::remove_file(&archive);
-            }
-            return Err(e);
-        }
-        let _ = std::fs::remove_file(&archive);
-        Ok(exe)
+        // An update whose folder went missing falls back to the pinned build (updates.md 5.1).
+        set_active(VERSION);
+        let Some(pinned) = pinned() else {
+            return Err(Error::InvalidOperation(format!("audio.cpp has no build for Linux {}.", machine::arch())));
+        };
+        install(
+            &self.root,
+            &pinned,
+            &pinned.url(),
+            &|done, total| {
+                if done < 0 {
+                    progress("Unpacking audio.cpp");
+                } else {
+                    progress(&format!("Downloading audio.cpp · {}% of {} MB", done * 100 / total.max(1), models::n0(total / 1_000_000)));
+                }
+            },
+            cancel,
+        )
     }
 
     fn alive(&self) -> bool {
@@ -372,7 +418,7 @@ impl Hearing {
 
     /// Starts the server with this speech model, downloading audio.cpp the first time.
     pub fn ready(&mut self, model: &str, progress: &dyn Fn(&str), cancel: &Cancel) -> Result<()> {
-        if self.alive() && self.loaded == model {
+        if self.alive() && self.loaded == format!("{model}|{}", active()) {
             return Ok(());
         }
         self.stop();
@@ -454,7 +500,7 @@ impl Hearing {
             }
             if let Ok(r) = self.local.get(format!("{}/health", self.endpoint)).timeout(left).send() {
                 if r.status().is_success() {
-                    self.loaded = model.to_string();
+                    self.loaded = format!("{model}|{}", active());
                     self.shared.enter(models::EngineState::Ready, model);
                     return Ok(());
                 }

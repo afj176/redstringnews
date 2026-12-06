@@ -341,10 +341,10 @@ public sealed partial class DeskWindow
             modelTab = tabs.Items.IndexOf(tabs.SelectedItem);
             Show();
         };
-        (EngineState, string, bool) shown = default;
+        (EngineState, string, bool, int, bool) shown = default;
         void Hero()
         {
-            var now = (models.State, desk.Setting("model"), active != null || bench != null);
+            var now = (models.State, desk.Setting("model"), active != null || bench != null, verdictStamp, updateJobs.ContainsKey("llama"));
             if (hero.Content != null && now == shown)
                 return;
             shown = now;
@@ -380,6 +380,7 @@ public sealed partial class DeskWindow
             _ when present => (Amber, "Standby · loads on first use"),
             _ => (Red, "No model selected"),
         };
+        bool blocked = false;
         var stack = Column(
             10,
             Row(8, Dot(tone), Label("Investigation model · " + state, tone)),
@@ -434,6 +435,18 @@ public sealed partial class DeskWindow
                     chips.Children.Add(Chip(fact, Soft));
             stack.Children.Add(chips);
             stack.Children.Add(MemoryMeter(model, needed));
+            if (!model.IsSpeech && model.Info != null)
+            {
+                var header = Newsroom.Header.Of(model.Info);
+                var verdict = Updates.Known(header);
+                if (verdict == null)
+                    StartJudge(header);
+                if (BlockedCard(model.Title, verdict, false, () => { Updates.Forget(); StartJudge(header); }) is { } card)
+                {
+                    stack.Children.Add(card);
+                    blocked = true;
+                }
+            }
             if (model.Info is { HasChatTemplate: false })
                 stack.Children.Add(
                     Text(
@@ -481,7 +494,7 @@ public sealed partial class DeskWindow
                 ""
             );
         }
-        primary.IsEnabled = !busy;
+        primary.IsEnabled = !busy && !(blocked && models.State != EngineState.Ready);
         if (model != null && SetUpNote(model) is { } note)
             stack.Children.Add(note);
         stack.Children.Add(InferenceSettings());
@@ -563,6 +576,8 @@ public sealed partial class DeskWindow
                 facts.Children.Add(Chip(fact));
         if (m.Projectors.Length > 0)
             facts.Children.Add(Chip("Vision / audio", Blue));
+        if (m.Info != null && !speech && Updates.Known(Newsroom.Header.Of(m.Info)) is { Ready: false } verdict)
+            facts.Children.Add(verdict.Unsupported ? Chip("Not supported yet", Red) : Chip("Needs newer llama.cpp", Amber));
         if (m.Info == null)
             facts.Children.Add(Chip("Unreadable header", Amber));
         else if (!embedding && !speech && !m.Info.HasChatTemplate)
@@ -858,6 +873,27 @@ public sealed partial class DeskWindow
                 };
                 details.Children.Add(vision);
             }
+            // Weights llama.cpp can't read are blocked until it is updated (updates.md 4.3).
+            bool blockedWeights = false;
+            var peekKey = hubRepo + "|" + hubFiles.Weights[0].Name;
+            if (!hubPeeks.TryGetValue(peekKey, out var peeked))
+            {
+                details.Children.Add(Text("Checking llama.cpp support…", 12.5, Muted));
+                StartPeek(peekKey, hubRepo, hubFiles.Weights[0]);
+            }
+            else if (peeked is { } peekHeader && Updates.Known(peekHeader) is { } weightVerdict)
+            {
+                if (BlockedCard(hubRepo.Split('/')[^1], weightVerdict, true, () => { Updates.Forget(); hubPeeks.Remove(peekKey); ShowDetails(); }) is { } card)
+                {
+                    details.Children.Add(card);
+                    blockedWeights = true;
+                }
+            }
+            else if (peeked is { } waiting)
+            {
+                details.Children.Add(Text("Checking llama.cpp support…", 12.5, Muted));
+                StartPeek(peekKey, hubRepo, hubFiles.Weights[0], waiting);
+            }
             // The largest mainstream quant that stays on the GPU (or a modest RAM share).
             var best =
                 hubFiles.Weights.LastOrDefault(w =>
@@ -890,7 +926,9 @@ public sealed partial class DeskWindow
                     have ? "" : ""
                 );
                 AutomationProperties.SetName(button, button.Name + "Download " + quant);
-                button.IsEnabled = !have && !running && fit != Fit.TooLarge;
+                button.IsEnabled = !have && !running && fit != Fit.TooLarge && !blockedWeights;
+                if (blockedWeights && !have)
+                    ToolTipService.SetToolTip(button, "Update llama.cpp first");
                 details.Children.Add(
                     Card(
                         Split(
@@ -981,10 +1019,11 @@ public sealed partial class DeskWindow
         ShowDetails();
         if (hubHits == null && hubError.Length == 0)
             _ = Search(hubQuery);
-        var counts = (transfers.Count(t => t.Running), library?.Count);
+        var counts = (transfers.Count(t => t.Running), library?.Count, verdictStamp, updateJobs.ContainsKey("llama"));
+        discoverRedraw = ShowDetails;
         tabLive = () =>
         {
-            var now = (transfers.Count(t => t.Running), library?.Count);
+            var now = (transfers.Count(t => t.Running), library?.Count, verdictStamp, updateJobs.ContainsKey("llama"));
             if (now == counts)
                 return;
             counts = now;
@@ -1002,6 +1041,66 @@ public sealed partial class DeskWindow
             }
         );
         return Column(14, query, quick, MainSide(left, details, 540, true));
+    }
+
+    readonly Dictionary<string, Header?> hubPeeks = [];
+    readonly HashSet<string> judging = [];
+    Action? discoverRedraw;
+
+    /// <summary>Judge a model in the background, then redraw what shows it.</summary>
+    async void StartJudge(Header header)
+    {
+        var key = header.ToString();
+        if (!judging.Add(key))
+            return;
+        try
+        {
+            await Judge(header);
+        }
+        catch (Exception) { }
+        finally
+        {
+            judging.Remove(key);
+        }
+        if (closing)
+            return;
+        verdictStamp++;
+        live?.Invoke();
+    }
+
+    /// <summary>Read the header of weights on Hugging Face, then judge them (updates.md 2.4).</summary>
+    async void StartPeek(string key, string repo, Weight weight, Header? known = null)
+    {
+        if (!judging.Add("peek|" + key))
+            return;
+        try
+        {
+            var header = known;
+            if (header == null)
+            {
+                var part = weight.Parts[0].Name;
+                var url = $"https://huggingface.co/{repo}/resolve/{weight.Revision}/"
+                    + string.Join("/", part.Split('/').Select(Uri.EscapeDataString));
+                header = await Task.Run(() => Gguf.Peek(url, CancellationToken.None));
+            }
+            hubPeeks[key] = header;
+            if (header != null)
+                await Judge(header);
+        }
+        catch (Exception)
+        {
+            // A failed peek blocks nothing.
+            hubPeeks[key] = null;
+        }
+        finally
+        {
+            judging.Remove("peek|" + key);
+        }
+        if (closing)
+            return;
+        verdictStamp++;
+        if (hubRepo == repo)
+            discoverRedraw?.Invoke();
     }
 
     /// <summary>Downloads run beside everything else, so research is never blocked by one.</summary>

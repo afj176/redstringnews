@@ -68,6 +68,9 @@ fn main() -> glib::ExitCode {
         }
     }
     core::set_sec_contact(&core::setting("sec-contact"));
+    // The app's version for the update check, and the runtime builds the settings name.
+    newsroom::updates::set_app_version(env!("CARGO_PKG_VERSION"));
+    core::updates_activate();
     pages::models::apply_settings();
 
     let app = gtk::Application::builder()
@@ -92,6 +95,9 @@ fn main() -> glib::ExitCode {
 fn debug_snapshot() {
     let Ok(path) = std::env::var("REDSTRING_SNAPSHOT") else { return };
     if let Ok(n) = std::env::var("REDSTRING_SNAPSHOT_SECTION") {
+        if n == "updates" {
+            shell::go(shell::Section::Updates);
+        }
         if let Ok(i) = n.parse::<usize>() {
             if let Some((s, _, _)) = shell::SECTIONS.get(i) {
                 shell::go(*s);
