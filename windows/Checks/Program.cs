@@ -494,6 +494,18 @@ try
             reopened.Cases().Any(c => c.Status == "Published" && c.Notes == "Reviewed copies"),
             "Persistent archive"
         );
+        reopened.Set("projector:old.gguf", "off");
+        reopened.Set("projector:picked.gguf", "/models/mmproj-picked.gguf");
+        reopened.Set("projector-format", "");
+    }
+    using (var upgraded = new Desk(root))
+    {
+        Check(
+            upgraded.Setting("projector:old.gguf", "auto") == ""
+                && upgraded.Setting("projector:picked.gguf") == "/models/mmproj-picked.gguf"
+                && upgraded.Setting("projector-format") == "2",
+            "Picture reader settings read the same on every system"
+        );
     }
 }
 catch (CheckFailed failed)

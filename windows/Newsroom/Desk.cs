@@ -145,6 +145,7 @@ public sealed partial class Desk : IDisposable
         RecheckPictures();
         OpenMemory();
         OpenHoldings();
+        UpgradePictureReaders(madeOnMac: false);
         if (Setting("feeds-seeded") != "")
             return;
         foreach (
@@ -190,6 +191,21 @@ public sealed partial class Desk : IDisposable
     {
         using var cmd = Command(sql + " RETURNING id", values);
         return Convert.ToInt64(cmd.ExecuteScalar());
+    }
+
+    /// <summary>
+    /// Brings picture reader settings to one form, once per desk (data.md 3): <c>auto</c>, <c>""</c>
+    /// for off, or a path. Desks from before 0.12.1 on a Mac stored automatic as <c>""</c> and off as
+    /// <c>off</c>; only the Mac rewrites <c>""</c>, since on other systems it already meant off.
+    /// </summary>
+    public void UpgradePictureReaders(bool madeOnMac)
+    {
+        if (Setting("projector-format") != "")
+            return;
+        if (madeOnMac)
+            Exec("UPDATE settings SET value='auto' WHERE name LIKE 'projector:%' AND value=''");
+        Exec("UPDATE settings SET value='' WHERE name LIKE 'projector:%' AND value='off'");
+        Set("projector-format", "2");
     }
 
     public string Setting(string name, string fallback = "") =>

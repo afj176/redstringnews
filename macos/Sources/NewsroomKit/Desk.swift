@@ -319,6 +319,7 @@ public final class Desk: @unchecked Sendable {
             _ = try recheckPictures()
             try openMemory()
             try openHoldings()
+            try upgradePictureReaders(madeOnMac: true)
             if try setting("feeds-seeded") != "" { return }
             for url in Desk.defaultFeeds { try addFeed(url) }
             try set("feeds-seeded", "yes")
@@ -431,6 +432,18 @@ public final class Desk: @unchecked Sendable {
     // ---- Settings -----------------------------------------------------------------------
 
     /// A setting, or `fallback` when there is no row.
+    /// Brings picture reader settings to one form, once per desk (data.md 3): `auto`, `""` for off,
+    /// or a path. Desks from before 0.12.1 on a Mac stored automatic as `""` and off as `off`; only the
+    /// Mac rewrites `""`, since on other systems it already meant off.
+    public func upgradePictureReaders(madeOnMac: Bool) throws {
+        guard try setting("projector-format").isEmpty else { return }
+        if madeOnMac {
+            try exec("UPDATE settings SET value='auto' WHERE name LIKE 'projector:%' AND value=''")
+        }
+        try exec("UPDATE settings SET value='' WHERE name LIKE 'projector:%' AND value='off'")
+        try set("projector-format", "2")
+    }
+
     public func setting(_ name: String, _ fallback: String = "") throws -> String {
         try read("SELECT value FROM settings WHERE name=$p0", name) { $0.string(0) }.first ?? fallback
     }

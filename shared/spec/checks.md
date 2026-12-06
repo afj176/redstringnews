@@ -34,7 +34,7 @@ Contents
 4. **Order.** Checks run and print in the order of section 3. Checks 1-57 always run first; then the
    pattern checks of section 3a, the breaker checks of 3b and the ten checks of 3c; then any
    live modes requested on the command line (section 4), in the fixed order given there; then
-   check 58 (`Persistent archive`) last. `--trial`, `--advisor`, and `--pictures … --rest-wikidata`
+   check 58 (`Persistent archive`) and then 58a last. `--trial`, `--advisor`, and `--pictures … --rest-wikidata`
    end the run early, so check 58 is not run in those modes.
 5. **First failure stops the run.** When an assertion is false the runner stops at once (no later
    check runs), writes the failing check's name to standard error, cleans up (rule 1) and exits
@@ -1092,6 +1092,12 @@ context))`.
 Operations: close the check desk; open a new desk at the same data root.
 
 - some case has Status `Published` and Notes `Reviewed copies`.
+
+### 58a. `Picture reader settings read the same on every system`
+
+Operations: on the reopened desk set `projector:old.gguf` = `off`, `projector:picked.gguf` = `/models/mmproj-picked.gguf`, and `projector-format` = `"`; close it; open a new desk at the same data root.
+
+- `Setting("projector:old.gguf", "auto") == ""`; `projector:picked.gguf` is unchanged; `projector-format == "2"`.
 
 ---
 

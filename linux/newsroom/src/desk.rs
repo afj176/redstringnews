@@ -468,6 +468,7 @@ impl Desk {
         desk.recheck_pictures()?;
         desk.open_memory()?;
         desk.open_holdings()?;
+        desk.upgrade_picture_readers(false)?;
         if !desk.setting("feeds-seeded")?.is_empty() {
             return Ok(desk);
         }
@@ -551,6 +552,20 @@ impl Desk {
     // ---- Settings ---------------------------------------------------------------------------------
 
     /// The stored value, or "" when there is no row.
+    /// Brings picture reader settings to one form, once per desk (data.md 3): `auto`, `""` for
+    /// off, or a path. Desks from before 0.12.1 on a Mac stored automatic as `""` and off as `off`;
+    /// only the Mac rewrites `""`, since on other systems it already meant off.
+    pub fn upgrade_picture_readers(&self, made_on_mac: bool) -> Result<()> {
+        if !self.setting("projector-format")?.is_empty() {
+            return Ok(());
+        }
+        if made_on_mac {
+            self.exec("UPDATE settings SET value='auto' WHERE name LIKE 'projector:%' AND value=''", &[])?;
+        }
+        self.exec("UPDATE settings SET value='' WHERE name LIKE 'projector:%' AND value='off'", &[])?;
+        self.set("projector-format", "2")
+    }
+
     pub fn setting(&self, name: &str) -> Result<String> {
         self.setting_or(name, "")
     }
