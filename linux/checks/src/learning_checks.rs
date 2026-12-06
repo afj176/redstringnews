@@ -99,6 +99,36 @@ pub fn learning_and_topic_checks() -> Run<()> {
                 && offered == "own-dredging"
                 && desk.own_topics()?.is_empty()
                 && desk.setting("beat-topics")? == "contracts",
+        )?;
+
+        // 64.4: what the model is asked about topics, and how its answer is read (sources.md 3.3b).
+        let have = atlas::topics();
+        let ideas = topics::read(
+            r#"{"topics":[{"label":"  Port   dredging ","why":"Three cases turn on  dredging contracts."},{"label":"Health","why":"x"},{"label":"port dredging","why":"again"},{"label":"!!!","why":""},{"label":7,"why":"no"},"loose",{"label":"Shipping lines"}]}"#,
+            have,
+        );
+        let question = topics::question(&["Courts"], &[] as &[&str], &["  Council\n meets "])?;
+        let (cases, headlines) = desk.topic_material()?;
+        desk.keep_topic_ideas(&ideas)?;
+        let mixed = desk.suggested_topics()?.into_iter().map(|t| t.key).collect::<Vec<_>>().join("|");
+        let reason = desk.topic_reason("own-port-dredging")?;
+        let none = desk.topic_reason("own-dredging")?;
+        desk.add_own_topic("Port dredging")?;
+        pass(
+            "The model's topic ideas are read with care",
+            ideas.iter().map(|i| format!("{}={}", i.topic.label, i.why)).collect::<Vec<_>>().join("|") == "Port dredging=Three cases turn on dredging contracts.|Shipping lines="
+                && topics::read("not json", have).is_empty()
+                && topics::read("[]", have).is_empty()
+                && topics::read(r#"{"topics":{}}"#, have).is_empty()
+                && question.ends_with("Topics it follows:\n- Courts\n\nIts cases:\n- (none)\n\nRecent headlines:\n- Council meets\n")
+                && !question.contains("{{")
+                && cases.is_empty()
+                && headlines.len() == 8
+                && headlines[0] == "Record g"
+                && mixed == "own-port-dredging|own-shipping-lines|own-data-centers|own-dredging"
+                && reason == "Three cases turn on dredging contracts."
+                && none.is_empty()
+                && desk.topic_ideas()?.into_iter().map(|i| i.topic.key).collect::<Vec<_>>().join("|") == "own-shipping-lines",
         )
     })();
     let _ = std::fs::remove_dir_all(&root);

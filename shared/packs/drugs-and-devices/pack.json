@@ -7,7 +7,7 @@
  "sources": [
   "HHS Office of Inspector General, Special Fraud Alert: Speaker Programs (2020)",
   "Federal Trade Commission, Pay-for-Delay: How Drug Company Pay-Offs Cost Consumers Billions (2010)",
-  "Transparency International, Corruption in the Pharmaceutical Sector: Diagnosing the Challenges (2016)"
+  "Transparency International UK, Corruption in the Pharmaceutical Sector: Diagnosing the Challenges (2016)"
  ],
  "patterns": [
   "patterns.json"

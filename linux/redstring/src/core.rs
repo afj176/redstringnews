@@ -1748,6 +1748,26 @@ pub fn suggested_topics() -> Vec<Topic> {
     read(|d| d.suggested_topics())
 }
 
+/// desk.TopicReason(key): why a suggested topic was suggested, or "".
+pub fn topic_reason(key: &str) -> String {
+    read(|d| d.topic_reason(key))
+}
+
+/// Topics.Ask → the labels of the ideas that were not kept before (sources.md 3.3b).
+pub fn topics_ask(report: Report, cancel: &Cancel) -> Res<Vec<String>> {
+    with_worker(|d, m| newsroom::topics::ask(d, m, &|s| report(s), &cancel.0)).map(|fresh| fresh.into_iter().map(|i| i.topic.label).collect())
+}
+
+/// Topics.Ask said quietly, after an investigation: a model that cannot be reached gives none.
+pub fn topics_ask_quietly(cancel: &Cancel) -> Res<Vec<String>> {
+    use newsroom::Error as E;
+    with_worker(|d, m| match newsroom::topics::ask(d, m, &|_| {}, &cancel.0) {
+        Ok(fresh) => Ok(fresh.into_iter().map(|i| i.topic.label).collect()),
+        Err(E::Http(..) | E::Io(_) | E::InvalidOperation(_) | E::InvalidData(_) | E::Other(_)) if !cancel.is_cancelled() => Ok(Vec::new()),
+        Err(e) => Err(e),
+    })
+}
+
 /// Topics.Label(text).
 pub fn topic_label(text: &str) -> String {
     newsroom::topics::label(text)

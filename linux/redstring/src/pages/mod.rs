@@ -155,7 +155,20 @@ pub async fn investigate(ctx: Ctx, topic: String) -> Res<()> {
             shell::open_case(id);
         }))),
     );
+    // While the model is still loaded, it says which topics the cases now point to
+    // (sources.md 3.3b). A failure here never fails the investigation.
+    let said = topics_suggested(&ctx.bg(|c, _| core::topics_ask_quietly(c)).await?);
+    let ready = t("investigation.report.draftReady");
+    ctx.report(&if said.is_empty() { ready } else { format!("{ready} {said}") });
     Ok(())
+}
+
+/// The line that says which topics were just suggested, or empty when none.
+pub fn topics_suggested(fresh: &[String]) -> String {
+    if fresh.is_empty() {
+        return String::new();
+    }
+    format!("{} topic{} suggested for your beat: {}.", fresh.len(), if fresh.len() == 1 { "" } else { "s" }, fresh.join(", "))
 }
 
 /// The New investigation dialog (spec/ui.md 6), opened by its Job.

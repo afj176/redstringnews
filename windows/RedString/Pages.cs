@@ -284,6 +284,17 @@ public sealed partial class DeskWindow
                 }
             )
         );
+        // While the model is still loaded, it says which topics the cases now point to
+        // (sources.md 3.3b). A failure here never fails the investigation.
+        try
+        {
+            var said = TopicsSuggested(await Newsroom.Topics.Ask(desk, models, _ => { }, ct));
+            Report(said.Length > 0 ? "Draft ready for review. " + said : "Draft ready for review.");
+        }
+        catch (Exception e) when (e is HttpRequestException or IOException or InvalidOperationException or System.Text.Json.JsonException && !ct.IsCancellationRequested)
+        {
+            Report("Draft ready for review.");
+        }
     }
 
     async Task Refresh(CancellationToken ct)

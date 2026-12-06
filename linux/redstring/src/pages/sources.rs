@@ -1044,6 +1044,16 @@ fn add_topic(text: &str) {
     propose(0);
 }
 
+/// The model is asked which topics the cases and the wire point to (sources.md 3.3b).
+async fn suggest_topics(ctx: shell::Ctx) -> Res<()> {
+    let said = topics_suggested(&ctx.bg(|c, r| core::topics_ask(r, c)).await?);
+    ctx.report(if said.is_empty() { "No new topics to suggest." } else { &said });
+    if shell::app().section.get() == shell::Section::Wire {
+        shell::draw();
+    }
+    Ok(())
+}
+
 fn questions() -> gtk::Widget {
     let col = vbox(10);
     col.append(&head("What do you cover?", 21.0, "ink"));
@@ -1097,19 +1107,30 @@ fn questions() -> gtk::Widget {
     own_row.append(&add_own);
     col.append(&own_row);
 
-    // What the newsroom's own cases are about, offered as topics.
+    // What the newsroom's own cases are about, offered as topics: the model's ideas first, then
+    // the industries its facts name. With a model chosen, it can be asked for more.
     let suggested = core::suggested_topics();
-    if !suggested.is_empty() {
+    let can_ask = model_file().is_some();
+    if !suggested.is_empty() || can_ask {
         col.append(&label("Suggested by your cases", "muted", 11.0));
-        let offers: Vec<gtk::Widget> = suggested
+        let mut offers: Vec<gtk::Widget> = suggested
             .iter()
             .map(|t| {
                 let text = t.label.clone();
                 let offer = act(&t.label, false, Some(G::Add), move || add_topic(&text));
                 set_name(&offer, &format!("Add the suggested topic {}", t.label));
+                let why = core::topic_reason(&t.key);
+                if !why.is_empty() {
+                    offer.set_tooltip_text(Some(&why));
+                }
                 offer.upcast()
             })
             .collect();
+        if can_ask {
+            let ask = link("Suggest topics", || shell::work_as("Suggest topics", true, suggest_topics));
+            ask.set_tooltip_text(Some("The model reads your case titles and the wire's headlines and suggests topics to follow"));
+            offers.push(ask.upcast());
+        }
         col.append(&pane::flow(8, &offers));
     }
 

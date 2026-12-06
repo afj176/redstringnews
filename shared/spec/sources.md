@@ -72,6 +72,7 @@ keys; a missing key or a parse error reads as `''`.
 | `sources-setup` | `done` once the first-run proposal was used or dismissed (5.1). |
 | `beat-topics` | topic keys (3.3, 3.3a) joined by `,` |
 | `own-topics` | JSON array of the labels of the editor's own topics (3.3a), in the order added |
+| `topic-ideas` | JSON array of `{"label", "why"}`: the topics the model suggested (3.3b), newest first |
 | `beat-places` | JSON array of `{"Name":…,"Country":…,"Lat":…,"Lon":…}` (Lat/Lon numbers, `null` for a whole country) |
 | `beat-languages` | no longer written or read: the wire is English-only for now, so the beat's languages are always `["en"]` (an old saved value is ignored) |
 
@@ -272,11 +273,51 @@ The app's topics are a short list; an editor adds their own, and the newsroom's 
 - `Topics.Suggest(industries, have)`: `Own` of each text; those that make a topic whose key is
   not a key of `have`; grouped by key (the first of a group is kept, its count the size of the
   group); ordered by count, high first, then label (ordinal); the first 6.
-- `Desk.SuggestedTopics()`: `Suggest` of the industries the newsroom's facts name, with
-  `AllTopics()`. The industries are, for every fact of relation `in_industry` that is not rejected
+- `Desk.SuggestedTopics()`: the model's ideas (3.3b: the topics of `TopicIdeas()`), then
+  `Suggest` of the industries the newsroom's facts name, with `AllTopics()`; each key once; the
+  first 6. The industries are, for every fact of relation `in_industry` that is not rejected
   and whose source is not confidential, in fact id order, the object's name when the fact has an
   object, else its value. (A confidential source never suggests a topic: a topic becomes a public
   search.)
+
+### 3.3b Topics the model suggests
+
+With a model chosen, the model is asked which topics the newsroom's cases and wire point to. Prompts:
+`shared/prompts/topics-system.txt`, `topics-suggest.txt`, `topics-schema.json`.
+
+- `Clean(text, most)`: as `Label`, with `most` in place of 40.
+- `Topics.Question(have, cases, headlines)`: `topics-suggest.txt` with `{{have}}`, `{{cases}}` and
+  `{{headlines}}` each replaced by its list: every item `Clean(item, 160)`, the empty ones left out,
+  each as `- <item>`, joined by a line feed; `- (none)` when the list is empty.
+- `Topics.Read(answer, have) → ideas`: the answer parsed as JSON; when it is not JSON, not an
+  object, or its `topics` is not an array: none. Else for each item in order, until there are 6:
+  skipped unless it is an object whose `label` is a text for which `Own(label)` makes a topic whose
+  key is not a key of `have` and was not taken by an earlier item; the idea is that topic and `why`:
+  `Clean(why, 160)` when `why` is a text, else empty.
+- `Desk.TopicMaterial()`: `cases`, the titles of the first 20 of `Cases()`; `headlines`, the titles
+  of the first 40 of `Articles()` that are not confidential.
+- `Desk.TopicIdeas()`: the setting `topic-ideas`, a JSON array of `{"label", "why"}` (not JSON or
+  not an array: none): for each object in order whose `label` is a text for which `Own` makes a
+  topic whose key is not a key of `AllTopics()` and was not seen before, that topic and its `why`
+  (a text, else empty). So an idea that has become a topic is no longer offered.
+- `Desk.KeepTopicIdeas(ideas)`: `topic-ideas` saved as the first 12, each `{"label": the topic's
+  label, "why"}`. `Desk.TopicReason(key)`: the `why` of the idea of that key in `TopicIdeas()`, else
+  empty.
+- `Topics.Ask(desk, models, log)`: nothing (no ideas) when `TopicMaterial()` has no cases and no
+  headlines. Else the model is made ready, the log line `Looking for topics in your cases and wire…`,
+  one chat with the system prompt, `Question(the labels of AllTopics(), cases, headlines)`, the
+  schema and at most 600 tokens; `ideas = Read(answer, AllTopics())`; `fresh` = those whose key is
+  not a key of `TopicIdeas()`; `KeepTopicIdeas(fresh, then TopicIdeas())`; returns `fresh`.
+- The line that says so, `said(fresh)`: empty when there are none, else `<n> topic suggested for
+  your beat: <labels joined by ", ">.` (`topics` when `n` is not 1).
+- When it is asked:
+  1. after an investigation has put its draft up for review (the model is still loaded): `Ask` with
+     a log that shows nothing; the status line is then `Draft ready for review. <said>` when there
+     are fresh ideas, else `Draft ready for review.`; a model or network error here is not shown and
+     never fails the investigation;
+  2. from the **Suggest topics** link of the beat card (5.1), as a job named `Suggest topics`: the
+     status line ends as `said(fresh)`, or `No new topics to suggest.`; the Source wire page is
+     drawn again.
 
 ### 3.4 Proposing outlets: `Atlas.Propose(places, languages) → [Pick]`
 
@@ -577,8 +618,11 @@ The beat starts from the saved settings (1.4); with none saved, topics `local-go
   U+E710 `Add this topic` → `AddOwnTopic(text)`: the topic is chosen, the card redrawn and the
   proposal run again; when it makes none and the label is not empty, the informational toast **That
   topic is already there** / `Pick it from the list above.` Then, when `SuggestedTopics()` is not
-  empty, Label 11 muted `Suggested by your cases` and a Flow(8) of Acts (U+E710, the label;
-  accessible name `Add the suggested topic {label}`), each adding it the same way. Places: chips of chosen places
+  empty or the chosen model's file exists, Label 11 muted `Suggested by your cases` and a Flow(8)
+  of Acts (U+E710, the label; accessible name `Add the suggested topic {label}`; tooltip
+  `TopicReason(key)` when it is not empty), each adding it the same way; and last in the Flow, when
+  the chosen model's file exists, the link **Suggest topics** (tooltip `The model reads your case
+  titles and the wire's headlines and suggests topics to follow`) → 3.3b. Places: chips of chosen places
   (× removes) and a search box (`Add a town, region or country`) that suggests `FindPlaces`; when
   no place is chosen yet the operating system's country (`Atlas.Home`) is chosen. There is no
   language choice. Or start from something you have: a box like the add box, whose

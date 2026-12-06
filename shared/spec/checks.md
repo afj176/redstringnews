@@ -34,7 +34,7 @@ Contents
 4. **Order.** Checks run and print in the order of section 3. Checks 1-57 always run first; then the
    pattern checks of section 3a, the breaker checks of 3b and the ten checks of 3c; then any
    live modes requested on the command line (section 4), in the fixed order given there; then
-   check 58 (`Persistent archive`), 58a, the ten source checks of 3d, the score checks of 3e, the six model store checks of 3f, the five update checks of 3g, the two piece checks of 3h, and the three checks of 3i last. `--trial`, `--advisor`, and `--pictures … --rest-wikidata`
+   check 58 (`Persistent archive`), 58a, the ten source checks of 3d, the score checks of 3e, the six model store checks of 3f, the five update checks of 3g, the two piece checks of 3h, and the four checks of 3i last. `--trial`, `--advisor`, and `--pictures … --rest-wikidata`
    end the run early, so check 58 is not run in those modes.
 5. **First failure stops the run.** When an assertion is false the runner stops at once (no later
    check runs), writes the failing check's name to standard error, cleans up (rule 1) and exits
@@ -1561,7 +1561,7 @@ its token is cancelled (else returns `never`). Then close the set.
 
 ### 3i. Harvest, origin and topic checks (`harvest.md` 7.1–7.2, `learn.md` 2.1, `sources.md` 3.3a)
 
-After 3h, three offline checks on a new desk in a new temporary folder `rsn-learning-<32 hex>`
+After 3h, four offline checks on a new desk in a new temporary folder `rsn-learning-<32 hex>`
 (deleted afterwards; it starts with the four default feeds).
 
 ### 64.1 `Enforcement records on the wire wait to be read`
@@ -1606,6 +1606,30 @@ also runs data centers.`; `offered = SuggestedTopics()`; `RemoveOwnTopic("own-da
 - `all` has 15, the last with key `own-data-centers`;
 - `offered` keys are exactly `own-dredging`;
 - afterwards `OwnTopics()` is empty and `beat-topics` is `contracts`.
+
+### 64.4 `The model's topic ideas are read with care`
+
+On the same desk, after 64.3 (`sources.md` 3.3b). `have` = the app's topics. `ideas = Topics.Read(A,
+have)` with `A` exactly:
+
+```
+{"topics":[{"label":"  Port   dredging ","why":"Three cases turn on  dredging contracts."},{"label":"Health","why":"x"},{"label":"port dredging","why":"again"},{"label":"!!!","why":""},{"label":7,"why":"no"},"loose",{"label":"Shipping lines"}]}
+```
+
+`question = Topics.Question(["Courts"], [], ["  Council\n meets "])` (the headline has a line feed
+in it); `(cases, headlines) = TopicMaterial()`; `KeepTopicIdeas(ideas)`; `mixed` = the keys of
+`SuggestedTopics()`; `reason = TopicReason("own-port-dredging")`; `none =
+TopicReason("own-dredging")`; `AddOwnTopic("Port dredging")`.
+
+- `ideas`, as `label=why`, are `Port dredging=Three cases turn on dredging contracts.` and
+  `Shipping lines=`;
+- `Topics.Read` of `not json`, of `[]` and of `{"topics":{}}` gives none;
+- `question` ends, byte for byte, with `Topics it follows:⏎- Courts⏎⏎Its cases:⏎- (none)⏎⏎Recent
+  headlines:⏎- Council meets⏎` (⏎ a line feed) and holds no `{{`;
+- `cases` is empty; `headlines` has 8, the first `Record g`;
+- `mixed` is `own-port-dredging`, `own-shipping-lines`, `own-data-centers`, `own-dredging`;
+- `reason` is `Three cases turn on dredging contracts.` and `none` is empty;
+- afterwards the keys of `TopicIdeas()` are exactly `own-shipping-lines`.
 
 
 

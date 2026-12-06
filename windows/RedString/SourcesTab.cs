@@ -870,6 +870,20 @@ public sealed partial class DeskWindow
         });
     }
 
+    /// <summary>The model is asked which topics the cases and the wire point to (sources.md 3.3b).</summary>
+    async Task SuggestTopics(CancellationToken ct)
+    {
+        var fresh = await Newsroom.Topics.Ask(desk, models, Report, ct);
+        Report(TopicsSuggested(fresh) is { Length: > 0 } said ? said : "No new topics to suggest.");
+        if (section is WireSection)
+            Draw();
+    }
+
+    /// <summary>The line that says which topics were just suggested, or empty when none.</summary>
+    static string TopicsSuggested(List<Newsroom.Topics.Idea> fresh) =>
+        fresh.Count == 0 ? ""
+        : $"{fresh.Count} topic{(fresh.Count == 1 ? "" : "s")} suggested for your beat: {string.Join(", ", fresh.Select(i => i.Topic.Label))}.";
+
     // ---- Scores (scores.md 1.6) ------------------------------------------------------------
 
     ScoreBoard? scores;
@@ -1400,9 +1414,11 @@ public sealed partial class DeskWindow
         ownRow.Children.Add(addOwn);
         col.Children.Add(ownRow);
 
-        // What the newsroom's own cases are about, offered as topics.
+        // What the newsroom's own cases are about, offered as topics: the model's ideas first,
+        // then the industries its facts name. With a model chosen, it can be asked for more.
         var suggested = desk.SuggestedTopics();
-        if (suggested.Count > 0)
+        var canAsk = File.Exists(desk.Setting("model"));
+        if (suggested.Count > 0 || canAsk)
         {
             col.Children.Add(Label("Suggested by your cases", Muted, 11));
             var offers = Flow(8);
@@ -1411,7 +1427,15 @@ public sealed partial class DeskWindow
                 var label = t.Label;
                 var offer = Act(label, () => AddTopic(label), icon: "");
                 AutomationProperties.SetName(offer, "Add the suggested topic " + label);
+                if (desk.TopicReason(t.Key) is { Length: > 0 } why)
+                    ToolTipService.SetToolTip(offer, why);
                 offers.Children.Add(offer);
+            }
+            if (canAsk)
+            {
+                var ask = Link("Suggest topics", () => _ = Work(SuggestTopics, "Suggest topics"));
+                ToolTipService.SetToolTip(ask, "The model reads your case titles and the wire's headlines and suggests topics to follow");
+                offers.Children.Add(ask);
             }
             col.Children.Add(offers);
         }

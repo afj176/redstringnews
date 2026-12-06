@@ -91,4 +91,29 @@ func learningChecks() throws {
               && left.isEmpty
               && beat == "contracts",
               "Editors add their own topics, and cases suggest more")
+
+    // 64.4: what the model is asked about topics, and how its answer is read (sources.md 3.3b).
+    let have = Atlas.topics
+    let answer = #"{"topics":[{"label":"  Port   dredging ","why":"Three cases turn on  dredging contracts."},{"label":"Health","why":"x"},{"label":"port dredging","why":"again"},{"label":"!!!","why":""},{"label":7,"why":"no"},"loose",{"label":"Shipping lines"}]}"#
+    let ideas = Topics.read(answer, have)
+    let question = try Topics.question(["Courts"], [], ["  Council\n meets "])
+    let material = try desk.topicMaterial()
+    try desk.keepTopicIdeas(ideas)
+    let mixed = try desk.suggestedTopics().map(\.key).joined(separator: "|")
+    let reason = try desk.topicReason("own-port-dredging")
+    let noReason = try desk.topicReason("own-dredging")
+    try desk.addOwnTopic("Port dredging")
+    let remaining = try desk.topicIdeas().map(\.topic.key).joined(separator: "|")
+    let readOk = ideas.map { $0.topic.label + "=" + $0.why }.joined(separator: "|") == "Port dredging=Three cases turn on dredging contracts.|Shipping lines="
+        && Topics.read("not json", have).isEmpty
+        && Topics.read("[]", have).isEmpty
+        && Topics.read(#"{"topics":{}}"#, have).isEmpty
+    let askedOk = DotnetText.endsWithOrdinal(question, "Topics it follows:\n- Courts\n\nIts cases:\n- (none)\n\nRecent headlines:\n- Council meets\n")
+        && !DotnetText.containsOrdinal(question, "{{")
+    let materialOk = material.cases.isEmpty && material.headlines.count == 8 && material.headlines.first == "Record g"
+    let keptOk = mixed == "own-port-dredging|own-shipping-lines|own-data-centers|own-dredging"
+        && reason == "Three cases turn on dredging contracts."
+        && noReason.isEmpty
+        && remaining == "own-shipping-lines"
+    try check(readOk && askedOk && materialOk && keptOk, "The model's topic ideas are read with care")
 }

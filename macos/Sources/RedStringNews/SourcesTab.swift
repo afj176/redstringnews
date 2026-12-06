@@ -860,6 +860,7 @@ struct BeatQuestions: View {
     var body: some View {
         let core = app.core
         let suggested = core.suggestedTopics()
+        let canAsk = app.modelExists
         let found = find.trimmingCharacters(in: .whitespaces).isEmpty ? [] : core.findPlaces(find)
         let region = core.homePlace(SourcesState.systemRegion())
         return VStack(alignment: .leading, spacing: 10) {
@@ -900,13 +901,21 @@ struct BeatQuestions: View {
             .onChange(of: ownTopic) { _, now in
                 if now.count > 40 { ownTopic = String(now.prefix(40)) }
             }
-            // What the newsroom's own cases are about, offered as topics.
-            if !suggested.isEmpty {
+            // What the newsroom's own cases are about, offered as topics: the model's ideas first,
+            // then the industries its facts name. With a model chosen, it can be asked for more.
+            if !suggested.isEmpty || canAsk {
                 Lbl("Suggested by your cases", Th.muted, 11)
                 Flow(gap: 8) {
                     ForEach(suggested) { t in
                         Act(t.label, icon: .add) { addTopic(t.label) }
                             .accessibilityLabel("Add the suggested topic " + t.label)
+                            .help(core.topicReason(t.key))
+                    }
+                    if canAsk {
+                        LinkButton("Suggest topics") {
+                            app.work(title: "Suggest topics") { try await app.suggestTopics() }
+                        }
+                        .help("The model reads your case titles and the wire's headlines and suggests topics to follow")
                     }
                 }
             }

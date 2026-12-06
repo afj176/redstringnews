@@ -107,6 +107,43 @@ extension Core {
         return found.map { BeatTopic(key: $0.key, label: $0.label) }
     }
 
+    /// desk.TopicReason(key): the model's sentence of why it suggested the topic, or "".
+    func topicReason(_ key: String) -> String {
+        guard let desk, let why = try? desk.topicReason(key) else { return "" }
+        return why
+    }
+
+    /// The line that says which topics were just suggested, or "" when none (sources.md 3.3b).
+    private func topicsSuggested(_ fresh: [NewsroomKit.Topics.Idea]) -> String {
+        if fresh.isEmpty { return "" }
+        let labels = fresh.map { $0.topic.label }.joined(separator: ", ")
+        return "\(fresh.count) topic\(fresh.count == 1 ? "" : "s") suggested for your beat: \(labels)."
+    }
+
+    /// Topics.Ask(desk, models, Report) → the line that says what was suggested, or "".
+    func suggestTopics(_ report: @escaping Report) async throws -> String {
+        let desk = try sourcesDesk()
+        do {
+            return topicsSuggested(try await NewsroomKit.Topics.ask(desk, engine, log: sourcesReport(report)))
+        } catch {
+            if error is CancellationError { throw error }
+            throw CoreError.message(NewsroomKit.errorMessage(error))
+        }
+    }
+
+    /// After an investigation's draft is up for review, while the model is still loaded: it says
+    /// which topics the cases now point to. The log shows nothing, and a failure here never fails
+    /// the investigation.
+    func topicsAfterDraft() async throws -> String {
+        guard let desk else { return "" }
+        do {
+            return topicsSuggested(try await NewsroomKit.Topics.ask(desk, engine, log: { _ in }))
+        } catch {
+            if Task.isCancelled { throw error }
+            return ""
+        }
+    }
+
     /// Topics.Label(text).
     func topicLabel(_ text: String) -> String { NewsroomKit.Topics.label(text) }
 

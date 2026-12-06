@@ -4,8 +4,66 @@
 import Foundation
 
 public enum Topics {
+    /// A topic the model suggested, and its one sentence of why (sources.md 3.3b).
+    public struct Idea: Sendable, Equatable {
+        public let topic: Topic
+        public let why: String
+    }
+
+    /// As `label`, with `most` in place of 40.
+    static func clean(_ text: String, _ most: Int) -> String { Harvest.clean(text, most) }
+
     /// A label as it is kept: every run of whitespace one space, trimmed, at most 40 units.
-    public static func label(_ text: String) -> String { Harvest.clean(text, 40) }
+    public static func label(_ text: String) -> String { clean(text, 40) }
+
+    static func lines(_ items: [String]) -> String {
+        let lines = items.map { clean($0, 160) }.filter { !$0.isEmpty }.map { "- " + $0 }
+        return lines.isEmpty ? "- (none)" : lines.joined(separator: "\n")
+    }
+
+    /// What the model is asked: the topics followed, the cases and the wire's headlines, each a list.
+    public static func question(_ have: [String], _ cases: [String], _ headlines: [String]) throws -> String {
+        var prompt = try Prompts.text("topics-suggest.txt")
+        prompt = DotnetText.replace(prompt, "{{have}}", lines(have))
+        prompt = DotnetText.replace(prompt, "{{cases}}", lines(cases))
+        prompt = DotnetText.replace(prompt, "{{headlines}}", lines(headlines))
+        return prompt
+    }
+
+    /// The model's answer, read with care: each label that makes a topic not among `have`, once,
+    /// with its why (at most 160 units); at most 6. An answer that is not the JSON asked for
+    /// gives none.
+    public static func read(_ answer: String, _ have: [Topic]) -> [Idea] {
+        var ideas: [Idea] = []
+        guard let root = try? DotnetJSON.parse(answer), root.members != nil, let list = root["topics"]?.array else { return ideas }
+        var keys = Set(have.map { Units($0.key) })
+        for item in list {
+            if ideas.count == 6 { break }
+            guard item.members != nil, let label = item["label"]?.string else { continue }
+            guard let topic = own(label), keys.insert(Units(topic.key)).inserted else { continue }
+            ideas.append(Idea(topic: topic, why: clean(item["why"]?.string ?? "", 160)))
+        }
+        return ideas
+    }
+
+    /// Asks the model which topics the newsroom's cases and wire point to (sources.md 3.3b), and
+    /// keeps them. Returns the ideas that were not kept before.
+    public static func ask(_ desk: Desk, _ models: any ChatModel, log: @escaping @Sendable (String) -> Void) async throws -> [Idea] {
+        let material = try desk.topicMaterial()
+        if material.cases.isEmpty && material.headlines.isEmpty { return [] }
+        try await models.ready(try desk.setting("model"), progress: log)
+        log("Looking for topics in your cases and wire…")
+        let have = try desk.allTopics()
+        let answer = try await models.chat(system: try Prompts.text("topics-system.txt"),
+                                           prompt: try question(have.map(\.label), material.cases, material.headlines),
+                                           schema: try Prompts.text("topics-schema.json"), maxTokens: 600)
+        let ideas = read(answer, have)
+        let before = try desk.topicIdeas()
+        let known = Set(before.map { Units($0.topic.key) })
+        let fresh = ideas.filter { !known.contains(Units($0.topic.key)) }
+        try desk.keepTopicIdeas(fresh + before)
+        return fresh
+    }
 
     /// A label's slug: lower case, every run of characters other than a–z and 0–9 one hyphen,
     /// trimmed of hyphens.
@@ -108,8 +166,53 @@ extension Desk {
         try set("beat-topics", beat.joined(separator: ","))
     }
 
-    /// Topics this newsroom's facts suggest and it does not have yet (sources.md 3.3a).
+    /// What the model reads to suggest topics (sources.md 3.3b): the titles of the first 20 cases,
+    /// and of the first 40 articles that are not confidential.
+    public func topicMaterial() throws -> (cases: [String], headlines: [String]) {
+        let secret = Set(try read("SELECT article FROM source_info WHERE confidential=1", map: { $0.int64(0) }))
+        let titles = try cases().prefix(20).map { $0.draft.title }
+        let headlines = try articles().filter { !secret.contains($0.id) }.prefix(40).map { $0.title }
+        return (cases: Array(titles), headlines: Array(headlines))
+    }
+
+    /// The model's ideas still on offer (setting `topic-ideas`): those that make a topic the desk
+    /// does not have, each once.
+    public func topicIdeas() throws -> [Topics.Idea] {
+        var ideas: [Topics.Idea] = []
+        let stored = try setting("topic-ideas", "[]")
+        guard let list = (try? DotnetJSON.parse(stored))?.array else { return ideas }
+        var keys = Set(try allTopics().map { Units($0.key) })
+        for item in list {
+            guard item.members != nil, let label = item["label"]?.string, let topic = Topics.own(label),
+                  keys.insert(Units(topic.key)).inserted else { continue }
+            ideas.append(Topics.Idea(topic: topic, why: item["why"]?.string ?? ""))
+        }
+        return ideas
+    }
+
+    /// Keeps the model's ideas, the first 12.
+    public func keepTopicIdeas(_ ideas: [Topics.Idea]) throws {
+        let kept = ideas.prefix(12).map { JSONValue.obj(("label", .string($0.topic.label)), ("why", .string($0.why))) }
+        try set("topic-ideas", DotnetJSON.encode(.array(Array(kept))))
+    }
+
+    /// Why a suggested topic was suggested: the model's sentence, or empty.
+    public func topicReason(_ key: String) throws -> String {
+        try topicIdeas().first { DotnetText.ordinalEquals($0.topic.key, key) }?.why ?? ""
+    }
+
+    /// Topics suggested and not followed yet: the model's ideas (sources.md 3.3b), then those the
+    /// facts suggest (3.3a), each once, at most 6.
     public func suggestedTopics() throws -> [Topic] {
+        var seen = Set<Units>()
+        var topics: [Topic] = []
+        for t in try topicIdeas().map(\.topic) + (try factTopics()) where topics.count < 6 {
+            if seen.insert(Units(t.key)).inserted { topics.append(t) }
+        }
+        return topics
+    }
+
+    func factTopics() throws -> [Topic] {
         let industries = try read(
             "SELECT CASE WHEN f.object<>0 THEN a.name ELSE f.value END FROM facts f LEFT JOIN actors a ON a.id=f.object "
                 + "WHERE f.relation='in_industry' AND f.status<>'rejected' "

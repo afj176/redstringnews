@@ -1023,6 +1023,36 @@ static void LearningAndTopicChecks()
                 && desk.Setting("beat-topics") == "contracts",
             "Editors add their own topics, and cases suggest more"
         );
+
+        // 64.4: what the model is asked about topics, and how its answer is read (sources.md 3.3b).
+        var have = Atlas.Topics;
+        var ideas = Topics.Read(
+            """{"topics":[{"label":"  Port   dredging ","why":"Three cases turn on  dredging contracts."},{"label":"Health","why":"x"},{"label":"port dredging","why":"again"},{"label":"!!!","why":""},{"label":7,"why":"no"},"loose",{"label":"Shipping lines"}]}""",
+            have
+        );
+        var question = Topics.Question(["Courts"], [], ["  Council\n meets "]);
+        var (cases, headlines) = desk.TopicMaterial();
+        desk.KeepTopicIdeas(ideas);
+        var mixed = string.Join("|", desk.SuggestedTopics().Select(t => t.Key));
+        var reason = desk.TopicReason("own-port-dredging");
+        var none = desk.TopicReason("own-dredging");
+        desk.AddOwnTopic("Port dredging");
+        Check(
+            string.Join("|", ideas.Select(i => i.Topic.Label + "=" + i.Why)) == "Port dredging=Three cases turn on dredging contracts.|Shipping lines="
+                && Topics.Read("not json", have).Count == 0
+                && Topics.Read("[]", have).Count == 0
+                && Topics.Read("""{"topics":{}}""", have).Count == 0
+                && question.EndsWith("Topics it follows:\n- Courts\n\nIts cases:\n- (none)\n\nRecent headlines:\n- Council meets\n", StringComparison.Ordinal)
+                && !question.Contains("{{", StringComparison.Ordinal)
+                && cases.Count == 0
+                && headlines.Count == 8
+                && headlines[0] == "Record g"
+                && mixed == "own-port-dredging|own-shipping-lines|own-data-centers|own-dredging"
+                && reason == "Three cases turn on dredging contracts."
+                && none == ""
+                && string.Join("|", desk.TopicIdeas().Select(i => i.Topic.Key)) == "own-shipping-lines",
+            "The model's topic ideas are read with care"
+        );
     }
     finally
     {
