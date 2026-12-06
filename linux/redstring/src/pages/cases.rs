@@ -183,6 +183,10 @@ pub fn draw(_archive: bool) -> gtk::Widget {
     let view = case_view(&sel, false);
     view.set_vexpand(true);
     right.append(&view);
+    // What the sample is, above the case (guide.md 4).
+    if sel.model == core::sample_marker() {
+        right.prepend(&guide::sample_banner());
+    }
 
     let body = hbox(0);
     body.append(&list);
@@ -480,6 +484,9 @@ fn review(c: &CaseFile) -> gtk::Widget {
             shell::try_(|| {
                 core::review(id, &notes, mask)?;
                 core::transition(id, "Published")?;
+                if !core::is_sample(id) {
+                    guide::did("publish");
+                }
                 let title = core::case(id).map(|c| c.draft.title).unwrap_or_default();
                 shell::open_case(id);
                 shell::toast(&t("review.published.title"), &tf("review.published.body", &[("title", &title)]));
@@ -928,6 +935,7 @@ fn filter_bar(f: &core::LinkFilter, all: &[Link], facts: &HashMap<i64, Fact>, sh
 async fn find_connections(ctx: Ctx, id: i64) -> Res<()> {
     let model = require_model()?;
     let n = ctx.bg(move |c, r| core::connect(id, &model, r, c)).await?;
+    guide::did("connections");
     ctx.report(&if n == 0 { t("connections.found.none") } else { tf("connections.found.some", &[("n", &n.to_string())]) });
     shell::draw();
     Ok(())
@@ -1058,8 +1066,16 @@ fn link_card(case: i64, l: &Link, known: &HashMap<i64, Fact>, asked: &[(String, 
         let pursue = act(&t(if accepted { "connections.link.pursued" } else { "connections.link.pursue" }), accepted, Some(G::CheckMark), move || {
             let before = core::learned_patterns().len();
             shell::try_(|| core::judge_link(lid, if accepted { "new" } else { "accepted" }));
+            guide::did("judge");
+            // The sample teaches nothing, and says so once (guide.md 4).
+            if !accepted && core::is_sample(case) {
+                guide::tip("sample-judged");
+            }
             // Learning is said out loud (learn.md 2.1).
             let learned = core::learned_patterns().len() > before;
+            if learned {
+                guide::did("learn");
+            }
             shell::draw();
             if learned {
                 shell::toast(
@@ -1074,6 +1090,7 @@ fn link_card(case: i64, l: &Link, known: &HashMap<i64, Fact>, asked: &[(String, 
                 .map(|(key, text_)| {
                     menu_item(&text_, None, move || {
                         shell::try_(|| core::judge_link_why(lid, "dismissed", &key));
+                        guide::did("judge");
                         shell::draw();
                     })
                 })
@@ -1120,6 +1137,7 @@ fn why_not_panel<'a>(case: i64, facts: impl Iterator<Item = &'a Fact>) -> gtk::W
         match core::why_not(case, pa, pb) {
             Ok(paths) => {
                 WHY.with(|w| *w.borrow_mut() = (case, pa, pb, Some(paths)));
+                guide::did("whynot");
                 shell::draw();
             }
             Err(e) => shell::fail(&e),

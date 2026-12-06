@@ -325,6 +325,8 @@ extension Desk {
     @discardableResult
     public func learn(_ linkId: Int64) throws -> String {
         guard let link = try linkById(linkId), link.status == "accepted" else { return "" }
+        // The sample teaches nothing (guide.md 4).
+        if try isSample(link.caseId) { return "" }
         var byId: [Int64: Fact] = [:]
         for f in try factsByIds(link.facts) { byId[f.id] = f }
         let facts = link.facts.compactMap { byId[$0] }

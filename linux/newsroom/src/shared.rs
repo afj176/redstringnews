@@ -4,7 +4,7 @@
 //! The folder is looked for, in order, at:
 //! 1. `$REDSTRING_SHARED` (when set and not empty);
 //! 2. `../share/redstringnews/` next to the running binary (the installed layout:
-//!    `usr/bin/redstringnews` and `usr/share/redstringnews/{design,strings,prompts,ontology,patterns,breakers,lenses,packs,harvest,stories,fixtures}`);
+//!    `usr/bin/redstringnews` and `usr/share/redstringnews/{design,strings,prompts,ontology,patterns,breakers,lenses,packs,harvest,guide,stories,fixtures}`);
 //! 3. the repository's `shared/` folder, found by walking up from the binary and from this
 //!    crate's source folder (development builds).
 

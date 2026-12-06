@@ -396,6 +396,10 @@ impl Desk {
     /// of the same shape was learned before. Returns the pattern's id, or "".
     pub fn learn(&self, link_id: i64) -> Result<String> {
         let Some(link) = self.link_by_id(link_id)?.filter(|l| l.status == "accepted") else { return Ok(String::new()) };
+        // The sample teaches nothing (guide.md 4).
+        if self.is_sample(link.case)? {
+            return Ok(String::new());
+        }
         let by_id: HashMap<i64, Fact> = self.facts_by_ids(&link.facts)?.into_iter().map(|f| (f.id, f)).collect();
         let facts: Vec<Fact> = link.facts.iter().filter_map(|id| by_id.get(id).cloned()).collect();
         let in_case: HashSet<i64> = self.case_sources(link.case)?.into_iter().collect();

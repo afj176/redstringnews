@@ -994,12 +994,43 @@ impl Desk {
         Ok(())
     }
 
-    /// Removes the sample case and its sources (not their passages or facts; `data.md` 5.4).
+    /// Removes everything the sample brought and everything done in it (`data.md` 5.4,
+    /// `guide.md` 4).
     pub fn remove_sample(&self, model: &str, urls: &str) -> Result<()> {
+        for table in ["learned_patterns", "named_patterns"] {
+            self.exec(&format!("DELETE FROM {table} WHERE link IN (SELECT id FROM links WHERE case_id IN (SELECT id FROM cases WHERE model=$p0))"), &[&model])?;
+        }
         for table in ["figures", "links", "followups", "case_sources", "hypotheses", "ideas"] {
             self.exec(&format!("DELETE FROM {table} WHERE case_id IN (SELECT id FROM cases WHERE model=$p0)"), &[&model])?;
         }
+        let parties = self.read(
+            "SELECT subject FROM facts WHERE source IN (SELECT id FROM articles WHERE url LIKE $p0) \
+             UNION SELECT object FROM facts WHERE object<>0 AND source IN (SELECT id FROM articles WHERE url LIKE $p0)",
+            &[&urls],
+            |r| r.get::<_, i64>(0),
+        )?;
         self.exec("DELETE FROM facts WHERE source IN (SELECT id FROM articles WHERE url LIKE $p0)", &[&urls])?;
+        for party in parties {
+            if !self.read("SELECT 1 FROM facts WHERE subject=$p0 OR object=$p0 LIMIT 1", &[&party], |_| Ok(1))?.is_empty() {
+                continue;
+            }
+            self.exec("DELETE FROM aliases WHERE actor=$p0", &[&party])?;
+            self.exec("DELETE FROM actors WHERE id=$p0", &[&party])?;
+        }
+        for table in [
+            "passages WHERE article",
+            "facts_read WHERE source",
+            "mentions WHERE source",
+            "mentions_read WHERE source",
+            "misspellings WHERE source",
+            "misspellings_read WHERE source",
+            "source_info WHERE article",
+            "snapshots WHERE article",
+            "vectors WHERE source",
+        ] {
+            self.exec(&format!("DELETE FROM {table} IN (SELECT id FROM articles WHERE url LIKE $p0)"), &[&urls])?;
+        }
+        self.exec("DELETE FROM collection_items WHERE kind='source' AND ref IN (SELECT id FROM articles WHERE url LIKE $p0)", &[&urls])?;
         self.exec("DELETE FROM cases WHERE model=$p0", &[&model])?;
         self.exec("DELETE FROM exhibits WHERE source IN (SELECT id FROM articles WHERE url LIKE $p0)", &[&urls])?;
         self.exec("DELETE FROM articles WHERE url LIKE $p0", &[&urls])?;

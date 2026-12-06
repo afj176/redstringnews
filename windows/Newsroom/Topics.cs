@@ -188,14 +188,14 @@ public sealed partial class Desk
 
     /// <summary>
     /// What the model reads to suggest topics (sources.md 3.3b): the titles of the first 20 cases,
-    /// and of the first 40 articles that are not confidential.
+    /// and of the first 40 articles that are not confidential. The sample is left out of both.
     /// </summary>
     public (List<string> Cases, List<string> Headlines) TopicMaterial()
     {
         var secret = Read("SELECT article FROM source_info WHERE confidential=1", r => r.GetInt64(0)).ToHashSet();
         return (
-            Cases().Select(c => c.Draft.Title).Take(20).ToList(),
-            Articles().Where(a => !secret.Contains(a.Id)).Select(a => a.Title).Take(40).ToList()
+            Cases().Where(c => c.Model != Sample.Model).Select(c => c.Draft.Title).Take(20).ToList(),
+            Articles().Where(a => !secret.Contains(a.Id) && !a.Url.Contains("." + Sample.Suffix + "/", StringComparison.Ordinal)).Select(a => a.Title).Take(40).ToList()
         );
     }
 
@@ -242,8 +242,10 @@ public sealed partial class Desk
             Read(
                 "SELECT CASE WHEN f.object<>0 THEN a.name ELSE f.value END FROM facts f LEFT JOIN actors a ON a.id=f.object "
                     + "WHERE f.relation='in_industry' AND f.status<>'rejected' "
-                    + "AND f.source NOT IN (SELECT article FROM source_info WHERE confidential=1) ORDER BY f.id",
-                r => r.IsDBNull(0) ? "" : r.GetString(0)
+                    + "AND f.source NOT IN (SELECT article FROM source_info WHERE confidential=1) "
+                    + "AND f.source NOT IN (SELECT id FROM articles WHERE url LIKE $p0) ORDER BY f.id",
+                r => r.IsDBNull(0) ? "" : r.GetString(0),
+                "%." + Sample.Suffix + "/%"
             ),
             AllTopics()
         );

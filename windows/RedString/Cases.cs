@@ -67,8 +67,12 @@ public sealed partial class DeskWindow
         g.RowDefinitions.Add(new() { Height = new GridLength(1, GridUnitType.Star) });
         Grid.SetRowSpan(listScroll, 2);
         g.Children.Add(listScroll);
-        Grid.SetColumn(picker, 1);
-        g.Children.Add(picker);
+        var top = Column(0);
+        if (c.Model == Sample.Model)
+            top.Children.Add(SampleBanner());
+        top.Children.Add(picker);
+        Grid.SetColumn(top, 1);
+        g.Children.Add(top);
         var view = CaseView(c, null);
         Grid.SetColumn(view, 1);
         Grid.SetRow(view, 1);
@@ -106,6 +110,11 @@ public sealed partial class DeskWindow
                 var fresh = desk.Cases().FirstOrDefault(x => x.Id == c.Id);
                 if (fresh != null)
                     desk.SaveMeta(c.Id, fresh.Meta with { Layout = layout });
+                if (layout.Count > 0)
+                {
+                    Did("board");
+                    Tip("board");
+                }
             },
             id => OpenEvidence(c.Id, id, article, exhibits),
             () => AddSubject(c.Id),
@@ -555,6 +564,8 @@ public sealed partial class DeskWindow
                 {
                     desk.Review(c.Id, notes.Text, Mask());
                     desk.Transition(c.Id, "Published");
+                    if (c.Model != Sample.Model)
+                        Did("publish");
                     OpenCase(c.Id);
                     Notify("Published", c.Draft.Title + " is in the archive.");
                 }),

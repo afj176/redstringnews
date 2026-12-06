@@ -808,7 +808,7 @@ public sealed partial class Desk
     /// </summary>
     public string NamePattern(long linkId, string name)
     {
-        if (LinkById(linkId) is not { } link)
+        if (LinkById(linkId) is not { } link || IsSample(link.Case))
             return "";
         var byId = FactsByIds(link.Facts).ToDictionary(f => f.Id);
         var facts = link.Facts.Where(byId.ContainsKey).Select(id => byId[id]).ToList();

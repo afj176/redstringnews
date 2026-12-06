@@ -123,6 +123,7 @@ struct Sidebar: View {
                     ForEach(Section.rail) { s in
                         RailItem(section: s, chosen: app.section == s, compact: app.railCompact, count: count(s, cases)) { app.go(s) }
                     }
+                    GuideTile(compact: app.railCompact)
                 }
             }
             UpdatesTile(updates: app.updates, compact: app.railCompact)
@@ -221,6 +222,7 @@ struct Workspace: View {
             case .models: ModelsPage(state: app.modelsState)
             case .log: LogPage()
             case .updates: UpdatesPage(updates: app.updates)
+            case .guide: GuidePage()
             }
         }
     }

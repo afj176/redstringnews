@@ -159,6 +159,8 @@ struct SearchTab: View {
         let m = state
         let h = core.holdings()
         let raw = core.search(m.query, vector: m.lastVectorQuery == m.query ? m.vector : nil, mode: m.mode, narrow: m.narrow, limit: 400)
+        // Memory was searched (guide.md 2.3).
+        if !m.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { core.did("search") }
         let hits = Texts.sorted(raw, m.order)
         return VStack(alignment: .leading, spacing: 14) {
             Split(gap: 8) {

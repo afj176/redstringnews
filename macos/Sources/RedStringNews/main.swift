@@ -54,6 +54,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         core.gpuLayers = Int(core.setting("gpu-layers"))
         core.projector = ModelsState.projectorSetting(core, core.setting("model"))
         app = AppModel(core: core)
+        // A new newsroom opens on the fictional sample; one with work is caught up (guide.md 1, 2.2).
+        // Never in snapshot mode, which draws the newsroom as it is.
+        if !SnapshotMode.active, let sample = core.firstStart() {
+            app.selectedCase = sample
+            app.section = .cases
+        }
 
         // 6. Window.
         let visible = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)

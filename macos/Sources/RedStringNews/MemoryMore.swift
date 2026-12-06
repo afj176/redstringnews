@@ -397,6 +397,7 @@ struct ExportPanel: View {
         guard let path = await Panels.save(name: name, typeName: format.name, ext: format.ext) else { return }
         do {
             try await app.core.exportWrite(title: title, items: items, notes: notes, options: options, format: format, path: path)
+            app.did("export")
             app.notify(str("export.saved.title"), str("export.saved.body", ["name": format.name, "path": path]), .success,
                        action: (str("export.saved.show"), { [app] in app.toasts.close(); app.reveal(path) }))
             saved?()
@@ -551,6 +552,7 @@ struct SafekeepingTab: View {
         app.work { [app] in
             let about = try await app.core.backupCreate(path, app.reporter)
             app.core.set("last-backup", Fmt.isoNow())
+            app.did("backup")
             app.report(str("safe.backup.done", ["sources": Fmt.n0(about.sources), "facts": Fmt.n0(about.facts),
                                                 "cases": about.cases, "bytes": Fmt.bytes(about.bytes)]))
             app.draw()
@@ -637,6 +639,7 @@ extension AppModel {
             let confidential = form.confidential
             work { [self] in
                 let results = try await core.bring(paths, confidential: confidential, reporter)
+                did("files")
                 let added = results.filter(\.added)
                 report(str("bringIn.report", ["added": added.count, "total": results.count]))
                 memory.tab = 0

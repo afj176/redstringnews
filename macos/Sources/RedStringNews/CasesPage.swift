@@ -142,6 +142,7 @@ struct CasesPage: View {
                         .overlay(alignment: .trailing) { Rectangle().fill(Th.edge).frame(width: 1) }
                     }
                     VStack(spacing: 0) {
+                        if c.model == app.core.sampleModel { SampleBanner() }
                         if compact && cases.count > 1 {
                             Combo(items: cases.map { str("cases.picker.item", ["id000": Fmt.three(Int($0.id)), "title": $0.draft.title]) },
                                   selected: cases.firstIndex(of: c) ?? 0, fill: true, accessibleName: str("cases.picker.accessibleName")) { i in

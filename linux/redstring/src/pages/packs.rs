@@ -10,6 +10,7 @@ fn many(n: i64, one: &str, many: &str) -> String {
 }
 
 pub fn tab() -> gtk::Widget {
+    guide::tip("packs");
     let packs = core::all_packs();
     let learned = core::learned_patterns();
     let named = core::named_patterns();
@@ -120,13 +121,16 @@ pub fn tab() -> gtk::Widget {
         // Follow enforcement news (harvest.md 7.1): its feeds join the wire in one step.
         let follow = act(&tx("packs.harvest.follow", "Follow enforcement news"), schemes.is_empty(), Some(G::Add), || {
             match core::follow_enforcement() {
-                Ok(n) => shell::toast(
-                    &tx("packs.harvest.following.title", "Following enforcement news"),
-                    &fill(
-                        &tx("packs.harvest.following.body", "{sources} added to the wire: {names}."),
-                        &[("sources", &many(n, "source", "sources")), ("names", &core::enforcement_feed_names().join(", "))],
-                    ),
-                ),
+                Ok(n) => {
+                    guide::did("enforcement");
+                    shell::toast(
+                        &tx("packs.harvest.following.title", "Following enforcement news"),
+                        &fill(
+                            &tx("packs.harvest.following.body", "{sources} added to the wire: {names}."),
+                            &[("sources", &many(n, "source", "sources")), ("names", &core::enforcement_feed_names().join(", "))],
+                        ),
+                    );
+                }
                 Err(e) => shell::fail(&e),
             }
             shell::draw();
@@ -140,7 +144,10 @@ pub fn tab() -> gtk::Widget {
 async fn import_pack() {
     let Some(folder) = pick_folder().await else { return };
     match core::import_pack(&folder) {
-        Ok(name) => shell::toast(&tx("packs.imported.title", "Pack imported"), &fill(&tx("packs.imported.body", "{name} now runs on every case."), &[("name", &name)])),
+        Ok(name) => {
+            guide::did("pack-import");
+            shell::toast(&tx("packs.imported.title", "Pack imported"), &fill(&tx("packs.imported.body", "{name} now runs on every case."), &[("name", &name)]));
+        }
         Err(e) => shell::notify(&tx("packs.refused.title", "That pack was refused"), &e, Severity::Error, None),
     }
     shell::draw();
@@ -171,10 +178,13 @@ async fn export_pack(harvest: bool) {
     let id = id.text().trim().to_string();
     let target = folder.join(&id);
     match core::export_pack(harvest, &target, &id, name.text().trim(), author.text().trim(), about.text().trim()) {
-        Ok(n) => shell::toast(
-            &tx("packs.written.title", "Pack written"),
-            &fill(&tx("packs.written.body", "{name} is in {path}."), &[("name", &n), ("path", &target.to_string_lossy())]),
-        ),
+        Ok(n) => {
+            shell::toast(
+                &tx("packs.written.title", "Pack written"),
+                &fill(&tx("packs.written.body", "{name} is in {path}."), &[("name", &n), ("path", &target.to_string_lossy())]),
+            );
+            guide::did("pack-export");
+        }
         Err(e) => shell::notify(&tx("packs.notWritten.title", "The pack could not be written"), &e, Severity::Error, None),
     }
 }

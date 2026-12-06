@@ -911,7 +911,7 @@ impl Desk {
     /// which every later search runs first (generate.md 3). Returns the pattern's id, or "" when
     /// there is no such link, the name has no letters or digits, or the name is taken.
     pub fn name_pattern(&self, link_id: i64, name: &str) -> Result<String> {
-        let Some(link) = self.link_by_id(link_id)? else { return Ok(String::new()) };
+        let Some(link) = self.link_by_id(link_id)?.filter(|l| !self.is_sample(l.case).unwrap_or(false)) else { return Ok(String::new()) };
         let by_id: HashMap<i64, Fact> = self.facts_by_ids(&link.facts)?.into_iter().map(|f| (f.id, f)).collect();
         let facts: Vec<Fact> = link.facts.iter().filter_map(|id| by_id.get(id).cloned()).collect();
         let in_case: HashSet<i64> = self.case_sources(link.case)?.into_iter().collect();

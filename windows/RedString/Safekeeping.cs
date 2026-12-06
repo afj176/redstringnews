@@ -58,6 +58,7 @@ public sealed partial class DeskWindow
         {
             var readers = WindowsReaders.For(models, hearing, () => desk.Setting("model"), () => desk.Setting("speech"));
             var results = await Task.Run(() => Imports.Bring(desk, paths, confidential, readers, Report, ct), ct);
+            Did("files");
             var added = results.Where(r => r.Added).ToList();
             Report($"Brought in {added.Count} of {results.Count} files.");
             memTab = "search";
@@ -233,6 +234,7 @@ public sealed partial class DeskWindow
                     {
                         var about = await Task.Run(() => Backup.Create(desk, file.Path, Report, ct), ct);
                         desk.Set("last-backup", DateTime.UtcNow.ToString("O"));
+                        Did("backup");
                         Report($"Backed up {about.Sources:N0} sources, {about.Facts:N0} facts and {about.Cases} cases ({Bytes(about.Bytes)}).");
                         Draw();
                     });

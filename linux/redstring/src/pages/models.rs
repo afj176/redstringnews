@@ -1475,6 +1475,7 @@ fn use_model(path: &str) {
     }
     core::models_stop();
     core::set_setting("model", path);
+    crate::pages::guide::did("model");
     core::set_projector(Some(core::projector_for(path)));
     shell::notify(&t("models.used.title"), &core::model_name(path), Severity::Success, None);
     shell::draw_engine_card();

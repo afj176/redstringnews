@@ -150,6 +150,17 @@ public sealed partial class DeskWindow : Window
         toast.Closed += (_, _) => toastTimer.Stop();
         toastTimer.Tick += (_, _) => toast.IsOpen = false;
         Content = shell;
+        // A new newsroom opens on the fictional sample; one with work is caught up (guide.md 1, 2.2).
+        try
+        {
+            if (desk.Welcome())
+            {
+                selected = Sample.Load(desk);
+                section = CaseSection;
+            }
+            desk.CatchUp();
+        }
+        catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or InvalidOperationException or IOException) { }
         Draw();
         if (restored.Length > 0)
             DispatcherQueue.TryEnqueue(() => Notify("Backup restored", $"What was here before is kept in {Path.GetFileName(restored)} in the newsroom folder."));
@@ -412,6 +423,7 @@ public sealed partial class DeskWindow : Window
             if (restore && chosen)
                 b.Focus(focus);
         }
+        rail.Children.Add(GuideTile());
         DrawEngine();
         DrawUpdatesTile();
     }
@@ -557,6 +569,19 @@ public sealed partial class DeskWindow : Window
             return;
         }
         var message = e.GetBaseException().Message;
+        // Needing a model is a step, not an error (guide.md 2.3).
+        if (message == "Choose a model on the Models page first.")
+        {
+            status.Text = message;
+            DrawActivity();
+            Notify(
+                "Choose a model first",
+                "Investigations, connections and the sceptic run on a model on this computer. Models lists the ones that fit it.",
+                InfoBarSeverity.Informational,
+                Act("Open Models", () => { toast.IsOpen = false; Go(ModelSection); }, true)
+            );
+            return;
+        }
         status.Text = message;
         DrawActivity();
         Notify("That didn't work", message, InfoBarSeverity.Error);
@@ -631,6 +656,8 @@ public sealed partial class DeskWindow : Window
         if (on == boardFull)
             return;
         boardFull = on;
+        if (on)
+            Did("fullscreen");
         var show = on ? Visibility.Collapsed : Visibility.Visible;
         if (titleStrip != null)
             titleStrip.Visibility = show;
@@ -691,6 +718,7 @@ public sealed partial class DeskWindow : Window
             ModelSection => ModelPage(),
             LogSection => LogPage(),
             UpdatesSection => UpdatesPage(),
+            GuideSection => GuidePage(),
             _ => DeskPage(),
         };
         if (offset > 0 && scroll is ScrollViewer target)

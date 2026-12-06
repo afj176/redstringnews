@@ -282,6 +282,7 @@ final class SourcesState: ObservableObject {
         beatPaste?.stop()
         proposalDelay?.cancel()
         core.set("sources-setup", "done")
+        core.did("beat")
     }
 
     func startWire(_ app: AppModel, _ uids: Set<Int>) {
@@ -971,6 +972,7 @@ struct BeatQuestions: View {
             return
         }
         if !s.beatTopics.contains(topic.key) { s.beatTopics.append(topic.key) }
+        app.did("topic")
         ownTopic = ""
         app.draw()
         s.repaint()

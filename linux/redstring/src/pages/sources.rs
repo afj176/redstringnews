@@ -642,6 +642,9 @@ fn candidate_row(r: &Row, changed: Rc<dyn Fn()>) -> gtk::Widget {
 /// Follows the checked rows, then fetches their last 30 days (4.4 Following, 4.6).
 async fn follow_rows(ctx: shell::Ctx, rows: Vec<Candidate>, close: bool) -> Res<()> {
     let (ids, story) = core::sources_follow(&rows)?;
+    if !ids.is_empty() {
+        guide::did("source");
+    }
     if close {
         close_lookup();
     }
@@ -866,7 +869,7 @@ fn source_tile(f: &core::Feed, board: &scores::Board) -> gtk::Widget {
 
 // ---- First run: a wire built for the beat (5.4) --------------------------------------------
 
-fn open_beat(focus: &str) {
+pub fn open_beat(focus: &str) {
     let load = st(|s| {
         s.beat_open = true;
         s.focus = focus.to_string();
@@ -1040,6 +1043,7 @@ fn add_topic(text: &str) {
             s.topics.push(topic.key.clone());
         }
     });
+    guide::did("topic");
     shell::draw();
     propose(0);
 }
@@ -1387,6 +1391,7 @@ fn close_beat() {
         c.cancel();
     }
     core::set_setting("sources-setup", "done");
+    guide::did("beat");
 }
 
 async fn start_wire(ctx: shell::Ctx, rows: Vec<Candidate>) -> Res<()> {

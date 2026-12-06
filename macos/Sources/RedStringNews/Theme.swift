@@ -297,6 +297,9 @@ struct Icon: Hashable {
     // Activity drawer states (ui.md 4.5): Windows Clock U+E823 and Warning U+E7BA.
     static let clock = Icon(name: "clock")
     static let warning = Icon(name: "exclamationmark.triangle")
+    // Know your desk (guide.md 2.6): done and not done.
+    static let guideDone = Icon(name: "checkmark.circle.fill")
+    static let guideOpen = Icon(name: "circle")
 }
 
 func Glyph(_ icon: Icon, _ size: CGFloat = 14, _ color: Color? = nil) -> some View {

@@ -792,6 +792,8 @@ pub enum G {
     Clock,
     /// FullScreen U+E740 and BackToWindow U+E73F: the board on the whole screen (ui.md 9.2).
     FullScreen, BackToWindow,
+    /// U+E82D, the rail's Know your desk tile, and CircleRing U+EA3A, a thing not done yet (guide.md 2.6).
+    Guide, CircleRing,
 }
 
 fn icon_names(g: G) -> &'static [&'static str] {
@@ -862,6 +864,8 @@ fn icon_names(g: G) -> &'static [&'static str] {
         Clock => &["rsn-clock-symbolic", "preferences-system-time-symbolic"],
         FullScreen => &["view-fullscreen-symbolic"],
         BackToWindow => &["view-restore-symbolic"],
+        Guide => &["rsn-checklist-symbolic", "view-list-bullet-symbolic"],
+        CircleRing => &["radio-symbolic", "media-record-symbolic"],
     }
 }
 

@@ -193,6 +193,9 @@ fn search_tab() -> gtk::Widget {
 
     // Results.
     let mut hits = core::search(&query, if st(|s| s.vector_query == query) { vector.as_deref() } else { None }, &mode, &narrow, 400);
+    if !query.trim().is_empty() && !core::guide_done().iter().any(|d| d == "search") {
+        gtk::glib::idle_add_local_once(|| guide::did("search"));
+    }
     match sort {
         1 => hits.sort_by_key(|h| std::cmp::Reverse(fmt::sort_date(&h.date).unwrap_or(i64::MIN))),
         2 => hits.sort_by_key(|h| fmt::sort_date(&h.date).unwrap_or(i64::MAX)),

@@ -26,6 +26,7 @@ public sealed partial class DeskWindow
             {
                 await models.Ready(Model(), Report, ct);
                 var added = await desk.Doubt(c.Id, models, ct);
+                Did("sceptic");
                 Report(added == 0 ? "The sceptic had nothing new to check." : $"{added} doubt{(added == 1 ? "" : "s")} about the hypotheses to check.");
                 Draw();
             },
