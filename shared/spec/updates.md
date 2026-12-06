@@ -54,7 +54,7 @@ The version the release workflow passes to the build (`RELEASING.md`):
 `Updates.Development` is true when the version is `0.0.0`, or on Windows when the app does not run
 from the installer's folder or the zip (4.3) and was not published with a version. A development
 build still checks and shows offers, but its install button reads **Open download page** and
-opens the release page instead of installing.
+opens the release page instead of installing. Runtime updates install as usual.
 
 ---
 
@@ -115,7 +115,7 @@ that contains either; else none. (This replaces `models.md` 1.6's "last line con
 ### 2.4 Reading the header of weights that are not downloaded yet
 
 `Gguf.Peek(url, ct)`: GET `url` with `Range: bytes=0-8388607` (8 MiB), 30 s timeout, reading at most
-8 MiB of the body whatever the status. Parse the GGUF header as `Gguf.Read` does, but stop quietly
+8 MiB of the body. A status other than 2xx is a failed peek. Parse the GGUF header as `Gguf.Read` does, but stop quietly
 where the bytes run out, and keep what was read. Returns `(Architecture, Tokenizer, Pretokenizer)`,
 each `""` if not reached, or none if fewer than 24 bytes arrived or the magic is wrong. The parsing
 itself is `Gguf.Peek(bytes)`, which the checks use. Hugging Face
@@ -236,6 +236,8 @@ failed part keeps that kind's previous offer from `updates.json`. A finished che
   "packages": [{"name": "…", "url": "…", "bytes": 1, "sha": "…"}]} ], "failed": ["audio"]}
 ```
 
+Writers may add each offer's computed `bytes` and `fits` (Windows does); readers ignore them.
+
 and sets `updates-checked`. At startup the app reads `updates.json` so offers show before the check
 runs. A check that finds an offer that was not in the previous `updates.json` raises one toast
 (4.4).
@@ -343,7 +345,7 @@ console line containing ` E ` or `error` (case-insensitive) that is not the gene
 ### 4.4 Toasts
 
 - After a check that found something new: **Updates ready** / `Red String News {v} is available.`, or
-  `llama.cpp {v} is available.`, or `{n} updates are available.`; Informational, action
+  `llama.cpp {v} is available.`, or `audio.cpp {v} is available.`, or `{n} updates are available.`; Informational, action
   **Review** → Updates page. Not raised for skipped versions.
 - After a check that found an update for a blocked model: **{model} can run now** / `llama.cpp
   {version} can read it.`, action **Update llama.cpp**.
@@ -424,9 +426,8 @@ from the tray, so nothing is left running:
 - **macOS:** `hdiutil attach -nobrowse -readonly -mountpoint {tmp}` the dmg; `ditto` the `.app`
   inside to `{bundle parent}/.Red String News.update.app`; detach. If the parent folder is not
   writable, open the dmg in Finder instead and say `Drag Red String News to Applications to finish.`
-  Else write a script that waits for this pid, moves the old bundle to the Trash folder name
-  `{bundle}.old`, moves the new one into place, removes the old, and `open`s the new bundle; start it
-  detached.
+  Else write a script that waits for this pid, renames the old bundle to `{bundle}.old`,
+  moves the new one into place, deletes `{bundle}.old`, and `open`s the new bundle; start it detached.
 - **Linux, AppImage:** `chmod 755` the download, rename it over `$APPIMAGE`, start `$APPIMAGE`
   detached, quit.
 - **Linux, .deb:** run `pkexec apt-get install -y {file}` (the system asks for the password). On
