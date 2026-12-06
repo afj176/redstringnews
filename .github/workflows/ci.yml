@@ -6,7 +6,8 @@
 #      version:none   no release (docs, the website, pipelines)
 # 2. Runs the shared checks (shared/spec/checks.md) on Windows, macOS and Linux and fails
 #    unless all three print exactly the same PASS lines: the apps must not drift apart.
-# 3. Builds each app, and runs the macOS and Linux unit tests (Windows has none).
+# 3. Builds each app (on Windows, its installer too), and runs the macOS and Linux unit tests
+#    (Windows has none).
 name: Checks
 
 on:
@@ -64,8 +65,16 @@ jobs:
         with:
           name: checks-windows
           path: checks.txt
-      - name: Build the app
-        run: dotnet publish windows/RedString/RedString.csproj -c Release -o out/RedStringNews
+      - name: Inno Setup
+        shell: pwsh
+        run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      - name: Build the app and its installer
+        shell: pwsh
+        run: ./windows/package.ps1 -Version 0.0.0 -Out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: dist/RedStringNews-windows-x64-setup.exe
 
   macos:
     name: macOS
