@@ -328,7 +328,7 @@ public sealed partial class DeskWindow : Window
             _ => (Muted, "Standby"),
         };
         engineDot.Fill = dot;
-        engineTitle.Text = File.Exists(model) ? LocalModel.Clean(model) : "Choose a model";
+        engineTitle.Text = File.Exists(model) ? Models.Name(model) : "Choose a model";
         engineState.Text = (text + " · " + (models.Backend == "cpu" ? "CPU" : Models.Label(models.Backend)))
             .ToUpperInvariant();
         ToolTipService.SetToolTip(engineCard, engineTitle.Text);

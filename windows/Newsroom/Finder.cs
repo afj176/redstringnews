@@ -92,11 +92,21 @@ public sealed class ModelFinder(string file)
 
     static JsonArray Strings(IEnumerable<string> s) => new(s.Select(x => (JsonNode)x).ToArray());
 
+    public bool Loaded { get; private set; }
+
+    /// <summary>The places earlier drive sweeps found, however old, to show before sweeping again.</summary>
+    public List<Place> CachedPlaces()
+    {
+        lock (gate)
+            return sweeps.Values.SelectMany(s => s.Places).ToList();
+    }
+
     /// <summary>Reads what earlier looks found. A missing or unreadable file means nothing is known yet.</summary>
     public void Load()
     {
         lock (gate)
         {
+            Loaded = true;
             places.Clear();
             headers.Clear();
             sweeps.Clear();

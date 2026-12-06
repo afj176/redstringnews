@@ -54,7 +54,7 @@ public sealed partial class DeskWindow
     readonly List<Transfer> transfers = [];
     List<LocalModel>? library;
     string? libraryError;
-    bool scanning;
+    bool scanning => looking != null;
     int modelTab;
     string libraryFilter = "";
     string hubQuery = "";
@@ -73,6 +73,7 @@ public sealed partial class DeskWindow
     string benchStats = "";
     bool benchOpen;
     bool consoleOpen;
+    bool consoleSpeech;
     Action? tabLive;
 
     // ---- Selection and scanning ----------------------------------------------------
@@ -86,35 +87,6 @@ public sealed partial class DeskWindow
         return Models.ProjectorsFor(model).FirstOrDefault() ?? "";
     }
 
-    async Task ScanLibrary()
-    {
-        if (scanning)
-            return;
-        scanning = true;
-        libraryError = null;
-        try
-        {
-            var imports = desk.Setting("imports")
-                .Split('\n', StringSplitOptions.RemoveEmptyEntries)
-                .Append(desk.Setting("model"))
-                .Append(desk.Setting("embedding"))
-                .Where(p => p.Length > 0)
-                .ToArray();
-            library = await Task.Run(() => models.Scan(imports));
-        }
-        catch (Exception e)
-        {
-            library ??= [];
-            libraryError = e.Message;
-        }
-        finally
-        {
-            scanning = false;
-        }
-        if (section == ModelSection && !closing)
-            Draw();
-    }
-
     void UseModel(string path)
     {
         if (!Available())
@@ -123,7 +95,7 @@ public sealed partial class DeskWindow
         desk.Set("model", path);
         models.Projector = ProjectorSetting(path);
         Draw();
-        Notify("Investigation model set", LocalModel.Clean(path));
+        Notify("Investigation model set", Models.Name(path));
     }
 
     /// <summary>Change an engine setting. The running model is stopped so it takes effect.</summary>
@@ -231,6 +203,9 @@ public sealed partial class DeskWindow
         );
         if (s.Pictures)
             chips.Children.Add(Chip("Reads pictures", Blue));
+        var recordings = RecordingsMemory();
+        if (SpeechRoute() is ("audio.cpp", var hears))
+            chips.Children.Add(Chip("Hears recordings · " + ShortSpeech(hears), Amber));
         bool gpu = models.Backend != "cpu";
         var need = Advisor.Needed(m.Bytes, m.Info, s.Context, FileBytes(reader));
         var total = Math.Max(1, gpu ? Machine.Current.GpuMemory : Machine.Current.Ram);
@@ -275,7 +250,8 @@ public sealed partial class DeskWindow
                     chips,
                     Text(
                         $"About {Bytes(need)} of {Bytes(total)} {(gpu ? "GPU memory" : "system memory")}"
-                            + (s.Pictures ? ", with pictures" : "") + ".",
+                            + (s.Pictures ? ", with pictures" : "")
+                            + (recordings > 0 ? $", and {Bytes(recordings)} more while transcribing" : "") + ".",
                         12.5,
                         Soft
                     )
@@ -407,7 +383,7 @@ public sealed partial class DeskWindow
         var stack = Column(
             10,
             Row(8, Dot(tone), Label("Investigation model · " + state, tone)),
-            Head(present ? LocalModel.Clean(path) : "Pick a model to start", 34).Clamp(2)
+            Head(present ? Models.Name(path) : "Pick a model to start", 34).Clamp(2)
         );
         stack.MaxWidth = 720;
         stack.HorizontalAlignment = HorizontalAlignment.Left;
@@ -525,6 +501,8 @@ public sealed partial class DeskWindow
         var weights = Math.Min(1, model.Bytes / (double)total);
         var working = Math.Min(1 - weights, (needed - model.Bytes - reader) / (double)total);
         var pictures = Math.Min(1 - weights - working, reader / (double)total);
+        var recordings = RecordingsMemory();
+        var hearingShare = Math.Max(0, Math.Min(1 - weights - working - pictures, recordings / (double)total));
         var bar = new Grid { Height = 8, CornerRadius = new CornerRadius(4), Background = Edge };
         foreach (
             var (share, brush) in new (double, Brush)[]
@@ -532,7 +510,8 @@ public sealed partial class DeskWindow
                 (weights, tone),
                 (working, new SolidColorBrush(((SolidColorBrush)tone).Color) { Opacity = .45 }),
                 (pictures, Blue),
-                (Math.Max(0, 1 - weights - working - pictures), Clear),
+                (hearingShare, Amber),
+                (Math.Max(0, 1 - weights - working - pictures - hearingShare), Clear),
             }
         )
         {
@@ -548,7 +527,8 @@ public sealed partial class DeskWindow
             Split(
                 Text(
                     $"About {Bytes(needed)} of {Bytes(total)} {place} at {models.Context:N0} tokens"
-                        + (reader > 0 ? ", with pictures" : ""),
+                        + (reader > 0 ? ", with pictures" : "")
+                        + (recordings > 0 ? $", plus {Bytes(recordings)} while transcribing" : ""),
                     12.5,
                     Soft
                 ),
@@ -563,136 +543,47 @@ public sealed partial class DeskWindow
 
     // ---- Library tab ---------------------------------------------------------------
 
-    UIElement LibraryTab()
-    {
-        if (library == null)
-            return Card(
-                Row(12, new ProgressRing { Width = 20, Height = 20 }, Text("Looking for models…"))
-            );
-        var filter = new TextBox
-        {
-            PlaceholderText = "Filter by name, publisher or architecture",
-            Text = libraryFilter,
-        };
-        AutomationProperties.SetName(filter, "Filter models");
-        var tools = Split(
-            filter,
-            Row(
-                Act("Add GGUF file…", ImportModel, icon: ""),
-                IconButton("", "Rescan disk", () => _ = ScanLibrary())
-            )
-        );
-        var chat = Column(8);
-        var embeddings = Column(8);
-        var chatTitle = new ContentControl
-        {
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            IsTabStop = false,
-        };
-        var embedTitle = new ContentControl
-        {
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            IsTabStop = false,
-        };
-        void Fill()
-        {
-            chat.Children.Clear();
-            embeddings.Children.Clear();
-            var current = desk.Setting("model");
-            var rows = library!
-                .Where(m =>
-                    (m.Title + " " + m.Publisher + " " + m.Info?.Architecture).Contains(
-                        libraryFilter.Trim(),
-                        StringComparison.OrdinalIgnoreCase
-                    )
-                )
-                .OrderByDescending(m => m.Path == current)
-                .ThenBy(m => m.Title, StringComparer.OrdinalIgnoreCase)
-                .ToArray();
-            foreach (var m in rows)
-                (m.IsEmbedding ? embeddings : chat).Children.Add(ModelRow(m));
-            chatTitle.Content = SectionTitle(
-                "Chat models",
-                Label(
-                    $"{chat.Children.Count} · {Bytes(rows.Where(m => !m.IsEmbedding).Sum(m => m.Bytes))}"
-                )
-            );
-            embedTitle.Content = SectionTitle(
-                "Embedding models",
-                Label(embeddings.Children.Count.ToString())
-            );
-            if (chat.Children.Count == 0)
-                chat.Children.Add(
-                    library!.Count == 0
-                        ? Empty(
-                            "",
-                            "No local models yet",
-                            "Download a weight from Hugging Face, or add a GGUF you already have.",
-                            Act(
-                                "Discover models",
-                                () =>
-                                {
-                                    modelTab = 2;
-                                    Draw();
-                                },
-                                true
-                            )
-                        )
-                        : Text("No chat models match.", 14, Muted)
-                );
-            if (embeddings.Children.Count == 0)
-                embeddings.Children.Add(
-                    Text(
-                        "None found. Semantic retrieval is optional; search Discover for “embedding” to add one.",
-                        13.5,
-                        Muted
-                    )
-                );
-        }
-        filter.TextChanged += (_, _) =>
-        {
-            libraryFilter = filter.Text;
-            Fill();
-        };
-        Fill();
-        var panel = Column(14, tools);
-        if (libraryError != null)
-            panel.Children.Add(Text(libraryError, 13, Red));
-        panel.Children.Add(chatTitle);
-        panel.Children.Add(chat);
-        panel.Children.Add(embedTitle);
-        panel.Children.Add(embeddings);
-        return panel;
-    }
-
     UIElement ModelRow(LocalModel m)
     {
         bool embedding = m.IsEmbedding;
-        bool current = desk.Setting(embedding ? "embedding" : "model") == m.Path;
+        bool speech = m.IsSpeech;
+        bool current = desk.Setting(speech ? "speech" : embedding ? "embedding" : "model") == m.Path;
         var title = Head(m.Title, 17).Clamp(2);
         var facts = Flow(6);
         if (current)
-            facts.Children.Add(Chip("In use", Red, true));
-        foreach (var fact in new[] { m.Info?.Architecture ?? "", m.Info?.SizeLabel ?? "", m.Quant })
+            facts.Children.Add(Chip(speech ? "For recordings" : "In use", Red, true));
+        if (finder?.New.Contains(m.Path) == true)
+            facts.Children.Add(Chip("New", Green, true));
+        if (speech)
+            facts.Children.Add(Chip("Speech · audio.cpp", Amber));
+        else if (embedding)
+            facts.Children.Add(Chip("Search by meaning", Blue));
+        foreach (var fact in new[] { speech ? m.Info?.Family ?? "" : m.Info?.Architecture ?? "", m.Info?.SizeLabel ?? "", m.Quant })
             if (fact.Length > 0)
                 facts.Children.Add(Chip(fact));
         if (m.Projectors.Length > 0)
             facts.Children.Add(Chip("Vision / audio", Blue));
         if (m.Info == null)
             facts.Children.Add(Chip("Unreadable header", Amber));
-        else if (!embedding && !m.Info.HasChatTemplate)
+        else if (!embedding && !speech && !m.Info.HasChatTemplate)
             facts.Children.Add(Chip("No chat template", Amber));
         var origin = Text(
             (m.Publisher.Length > 0 ? m.Publisher + "  ·  " : "") + m.Origin,
             12.5,
             Muted
         );
-        var size = Column(5, Head(Bytes(m.Bytes), 16), FitChip(Needed(m)));
+        var size = Column(5, Head(Bytes(m.Bytes), 16), FitChip(speech ? Speech.Memory(m.Bytes) : Needed(m)));
         size.Width = 118;
         foreach (FrameworkElement child in size.Children)
             child.HorizontalAlignment = HorizontalAlignment.Right;
         Button use;
-        if (current && embedding)
+        if (speech)
+        {
+            use = current
+                ? Act("Turn off", () => { desk.Set("speech", "off"); Draw(); })
+                : Act("Use for recordings", () => UseForRecordings(m.Path));
+        }
+        else if (current && embedding)
             use = Act(
                 "Turn off",
                 () =>
@@ -776,7 +667,12 @@ public sealed partial class DeskWindow
                 .Append(file.Path)
                 .Distinct(StringComparer.OrdinalIgnoreCase);
             desk.Set("imports", string.Join("\n", imports));
-            library = null;
+            _ = ScanLibrary();
+            if (Gguf.Read(file.Path) is { IsSpeech: true })
+            {
+                UseForRecordings(file.Path);
+                return;
+            }
             if (Gguf.Read(file.Path) is { IsEmbedding: true })
             {
                 desk.Set("embedding", file.Path);
@@ -1136,11 +1032,19 @@ public sealed partial class DeskWindow
             transfer.Running = false;
             if (closing)
                 return;
+            if (Gguf.Read(path) is { IsSpeech: true })
+            {
+                await ScanLibrary();
+                if (useNow)
+                    UseForRecordings(path);
+                else
+                    Notify("Download verified", Speech.Name(path), InfoBarSeverity.Success, Act("Use for recordings", () => { toast.IsOpen = false; UseForRecordings(path); }));
+                return;
+            }
             var embed = Gguf.Read(path) is { IsEmbedding: true };
             if (useNow && !embed && active == null && bench == null)
             {
                 UseModel(path);
-                library = null;
                 await ScanLibrary();
                 return;
             }
@@ -1160,11 +1064,10 @@ public sealed partial class DeskWindow
             );
             Notify(
                 "Download verified",
-                LocalModel.Clean(path),
+                Models.Name(path),
                 InfoBarSeverity.Success,
                 use
             );
-            library = null;
             await ScanLibrary();
         }
         catch (OperationCanceledException)
@@ -1228,7 +1131,9 @@ public sealed partial class DeskWindow
                         Split(
                             Column(
                                 6,
-                                Head(LocalModel.Clean(t.Weight.Name.Split('/')[^1]), 15).Clamp(1),
+                                t.Repo == Speech.Repo
+                                    ? Row(8, Head(LocalModel.Clean(t.Weight.Name.Split('/')[^1]), 15).Clamp(1), Chip("For recordings", Amber))
+                                    : Head(LocalModel.Clean(t.Weight.Name.Split('/')[^1]), 15).Clamp(1),
                                 bar,
                                 note
                             ),
@@ -1383,7 +1288,8 @@ public sealed partial class DeskWindow
         var runtime =
             (models.Backend == "cpu" ? "Runs on the CPU" : $"Runs on {machine.GpuNames} with {Models.Label(models.Backend)}")
             + $" · llama.cpp {Models.RuntimeBuild}"
-            + (models.RuntimeInstalled ? "" : $" · {Models.RuntimeBytes / 1_000_000:N0} MB download on first load");
+            + (models.RuntimeInstalled ? "" : $" · {Models.RuntimeBytes / 1_000_000:N0} MB download on first load")
+            + RecordingsRuntime();
         var row = Flow(12);
         var lm = library?.FirstOrDefault(m => m.Path == model);
         if (lm == null || lm.IsEmbedding)
@@ -1424,6 +1330,8 @@ public sealed partial class DeskWindow
                         Draw();
                     })));
         }
+        if (lm != null && !lm.IsEmbedding)
+            row.Children.Add(RecordingsSetting());
         return Column(8, row, Text(runtime, 12.5, Muted));
     }
 
@@ -1554,12 +1462,18 @@ public sealed partial class DeskWindow
             CornerRadius = new CornerRadius(4),
         };
         string last = "";
+        var which = new SelectorBar();
+        which.Items.Add(new SelectorBarItem { Text = "llama.cpp" });
+        which.Items.Add(new SelectorBarItem { Text = "audio.cpp" });
+        which.SelectedItem = which.Items[consoleSpeech ? 1 : 0];
         void Sync()
         {
-            var lines = models.Console();
+            var lines = consoleSpeech ? hearing.Console() : models.Console();
             var text =
                 lines.Length == 0
-                    ? "Nothing yet. Runtime output appears here when a model loads."
+                    ? consoleSpeech
+                        ? "Nothing yet. audio.cpp's output appears here while a recording is written out."
+                        : "Nothing yet. Runtime output appears here when a model loads."
                     : string.Join("\n", lines.TakeLast(200));
             if (text == last)
                 return;
@@ -1571,10 +1485,15 @@ public sealed partial class DeskWindow
         Sync();
         logScroll.Loaded += (_, _) =>
             logScroll.ChangeView(null, logScroll.ScrollableHeight, null, true);
+        which.SelectionChanged += (_, _) =>
+        {
+            consoleSpeech = which.Items.IndexOf(which.SelectedItem) == 1;
+            Sync();
+        };
         var expander = Fold(
             "Runtime output",
-            "What llama.cpp printed while loading and running",
-            logScroll,
+            "What llama.cpp and audio.cpp printed while loading and running",
+            Column(8, which, logScroll),
             consoleOpen,
             open => consoleOpen = open
         );

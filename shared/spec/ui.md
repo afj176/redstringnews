@@ -1617,7 +1617,7 @@ Section `Archive`. Published cases.
 
 ## 11. Models
 
-Section `Models`. On entry, if the library has not been scanned, start a scan (11.9).
+Section `Models`. On entry, if the library has not been looked for yet, start a look (11.9.1).
 
 Sheet of: hero, hardware strip, Column(8) of [Try it, Runtime output], download queue, tabs, tab body.
 Tabs (icons): **Recommended** (U+E734), **Library** (U+E8F1), **Discover** (U+E721); remembered.
@@ -1652,9 +1652,11 @@ left-aligned:
 Column(5), max width 560, left-aligned. Bar: height 8, radius 4, track `edge`, min width 460; three
 segments by star width: weights = min(1, size/total) in the verdict tone; working = min(1 − weights,
 (needed − size − reader)/total) in the tone at 45% opacity; pictures = min(1 − weights − working,
-reader/total) in blue; rest transparent. reader = the size of the active projector file, or 0. total =
+reader/total) in blue; recordings = min(the rest, R/total) in amber, where R = `Speech.Memory(speech model
+size)` when recordings go to audio.cpp (models.md 2.7), else 0; rest transparent. reader = the size of the active projector file, or 0. total =
 GPU memory (GPU backend) or RAM. Then Split of Text 12.5 soft `About {Bytes(needed)} of {Bytes(total)}
-GPU memory|system memory at {context:N0} tokens` + `, with pictures` when reader > 0, and
+GPU memory|system memory at {context:N0} tokens` + `, with pictures` when reader > 0 + `, plus {Bytes(R)}
+while transcribing` when R > 0, and
 Label(verdict, tone).
 
 Needed = `Advisor.Needed(size, info, context, reader)` (models.md 6.9). Verdict (`Hardware.Judge`):
@@ -1665,7 +1667,8 @@ amber `GPU + RAM`. Fit chip: filled chip with the verdict, tooltip `Estimated {B
 
 ### 11.3 Inference settings
 
-Column(8): Flow(12) of three combos, then Text 12.5 muted runtime line.
+Column(8): Flow(12) of three combos (four for a chat model: Recordings, 11.3.2, last), then Text 12.5
+muted runtime line.
 - `Context window` (min width 180; tooltip `A larger context lets the investigator hold more evidence,
   and uses more memory.`): `4,096 tokens` … `131,072 tokens` (4096, 8192, 16384, 32768, 65536,
   131072), each + ` (over limit)` when above the model's max context. Change → Retune(`context`).
@@ -1678,7 +1681,9 @@ Column(8): Flow(12) of three combos, then Text 12.5 muted runtime line.
 - Retune: needs nothing running (busy toast); stops the engine; saves; applies; report `Saved. The
   model was unloaded and will reload on next use.` (if it was loaded) or `Saved.`; redraw.
 - Runtime line: `Runs on the CPU` or `Runs on {GPU names} with {CUDA|Vulkan}` + ` · llama.cpp {build}` +
-  ` · {MB:N0} MB download on first load` when the runtime is not installed.
+  ` · {MB:N0} MB download on first load` when the runtime is not installed; then, when recordings go to
+  audio.cpp, ` · recordings on audio.cpp v0.9.7 with {CPU|Vulkan|Metal}` + ` · {MB:N0} MB download on
+  first recording` when that runtime is not installed (MB = asset bytes / 1,000,000).
 - Recommendation marks, for a chat model in the library (s = `Advisor.Tune`, models.md 6.9): each combo
   sits in Column(6) over a mark line. Matching: Row(6) of a star (U+E735, 12, green) and Text 12.5 green
   `Recommended for this PC|Mac|computer`. Not matching: the combo's border turns amber, and Row(4) of
@@ -1697,15 +1702,40 @@ offload`, `vision / audio`. Otherwise a banner: Border background #241C12, borde
 padding 16,12, max width 720, left-aligned; Split(gap 20) of
 - Column(8): Row(8)(star U+E735 15 amber, Head `Set up for this PC|Mac|computer` 18); Flow(6) of soft chips
   `{Context:N0}-token context`, then `Runs on the processor` (CPU backend) | `All layers on the GPU`
-  (GpuLayers 999) | `Automatic GPU offload`, then a blue `Reads pictures` chip when Pictures; Text 12.5 soft
-  `About {Bytes(Needed(size, info, Context, reader))} of {Bytes(total)} GPU memory|system memory` +
-  `, with pictures` when Pictures + `.`;
+  (GpuLayers 999) | `Automatic GPU offload`, then a blue `Reads pictures` chip when Pictures, then an amber
+  `Hears recordings · {first word of the speech model's name}` chip when recordings go to audio.cpp;
+  Text 12.5 soft `About {Bytes(Needed(size, info, Context, reader))} of {Bytes(total)} GPU memory|system
+  memory` + `, with pictures` when Pictures + `, and {Bytes(R)} more while transcribing` when R > 0 + `.`;
 - Column(8) 200 wide: Act **Use these and load** (primary, U+E768): UseRecommended, redraw, then load the
   model as the Load button does; Act **Choose my own**: sets `tuned:{model}` to `own` and redraws.
 
 UseRecommended: needs nothing running (busy toast); stops the engine; saves `context`, `gpu-layers`
 (GPU backend only) and `projector:{model}` (`auto` when Pictures or no sibling projector, else `""`);
 applies them; sets `tuned:{model}` to `recommended`; reports `Set up for this PC|Mac|computer.`
+
+#### 11.3.2 Recordings
+
+A combo `Recordings` (min width 220, max 340; tooltip `The speech model writes out recordings you bring
+in, with times marked. It runs beside the investigation model on audio.cpp.`) over a Text 12.5 note. It
+sets the `speech` setting (models.md 9). Options, in order, where found = `Speech.Rank(SpeechModels())`:
+- When audio.cpp has a build here: `Automatic · {Speech.Name(found[0])}` or `Automatic · none found`
+  (`""`); each found model `{Speech.Name} · {origin} · {Bytes}` (origin `Red String` for downloads)
+  (its path); each pick not found, `Download {name} · {languages} · {Bytes}` (starts `Fetch(Speech.Repo,
+  pick, useNow)` and keeps the old choice).
+- Otherwise: `Automatic` (`""`).
+- `With the model itself` (`model`), `Off` (`off`), a custom path if set (its file name).
+- When audio.cpp has a build here: `Choose a speech model file…`: a .gguf picker; a file that is not
+  `IsSpeech` → `That file is not a speech model audio.cpp can run.`; else it is added to `imports` and
+  chosen.
+
+Choosing: busy check; stop the speech server; save; report `Saved.`; redraw. Note, by the route
+(`Speech.Choose`): audio.cpp → muted `Written out by {name} on audio.cpp`; model → muted `The
+investigation model hears recordings itself`; none without a build → muted `audio.cpp has no build for
+this PC; the model's audio projector is the way`; none → amber `Recordings are not written out`.
+
+`UseForRecordings(path)` (Library row button, import of a speech model, finished speech download with
+useNow): busy check; stop the speech server; set `speech` = path; redraw; toast **Recordings set** /
+`{Speech.Name(path)}`.
 
 ### 11.4 Hardware strip (meters)
 
@@ -1755,15 +1785,17 @@ Text `Send a prompt and measure speed on this PC` 12.5 muted. Content MainSide(r
 
 ### 11.6 Runtime output
 
-Expander (remembered), header `Runtime output` / `What llama.cpp printed while loading and running`.
-Content: scroller height 260, padding 12, bg `chrome`, radius 4, with Mono 12 soft selectable text: the
-last 200 console lines, or `Nothing yet. Runtime output appears here when a model loads.` Auto-scrolls
-to the bottom whenever the text changes.
+Expander (remembered), header `Runtime output` / `What llama.cpp and audio.cpp printed while loading and
+running`. Content: Column(8) of a selector `llama.cpp` | `audio.cpp` (remembered for the session) and a
+scroller height 260, padding 12, bg `chrome`, radius 4, with Mono 12 soft selectable text: the last 200
+lines of that console, or `Nothing yet. Runtime output appears here when a model loads.` (llama.cpp) /
+`Nothing yet. audio.cpp's output appears here while a recording is written out.` (audio.cpp).
+Auto-scrolls to the bottom whenever the text changes.
 
 ### 11.7 Download queue
 
 Shown when any transfer exists (Column(10)). Per transfer Card(13) Split(gap 18) of Column(6) [Head(clean
-file name, 15) 1 line; progress bar (0–100, paused look when not running); note Text 12.5 muted] and
+file name, 15) 1 line, followed by an amber chip `For recordings` for a `Speech.Repo` download; progress bar (0–100, paused look when not running); note Text 12.5 muted] and
 buttons Row(8): running → **Pause** (cancels; note becomes `Paused. Resume picks up where it
 stopped.`); stopped → **Resume** and IconButton U+E711 `Dismiss` (removes it from the list).
 Note while running: `{Bytes(done)} of {Bytes(total)}` + `  ·  {Bytes(speed)}/s  ·  {eta} left` once a
@@ -1772,7 +1804,9 @@ not count). ETA `{h}h {m}m` / `{m}m {s}s` / `{s}s`. Initial note `Starting`.
 `Fetch(repo, weight, projector?, useNow)`: duplicate running → ignore; projector appended to the
 bundle; `models.Install(...)`. On success: if useNow and it is a chat model and nothing runs → use it
 and rescan; else toast **Download verified** / `{clean name}` with action **Use it now** (embedding →
-set `embedding`; else UseModel); rescan. Errors → note = message, Fail. Rail badge counts running ones.
+set `embedding`; else UseModel); rescan. A speech model: rescan, then UseForRecordings when useNow, else
+toast **Download verified** / `{Speech.Name}` with action **Use for recordings**. Errors → note =
+message, Fail. Rail badge counts running ones.
 
 ### 11.8 Recommended tab
 
@@ -1802,10 +1836,28 @@ Column(16):
    meter (height 8, radius 4, tone fill = need / usable); Text 12 muted fit sentence (en.json
    `advisor.fit.*`; "just fits" when GPU fit and share > 0.85); Text 14 soft strength; if a test result
    exists: Text 12.5 `Test story: {found} of {total} facts, {invented} invented` (green if none invented,
-   else amber); spacer 2; full-width action: installed and in use → **In use** (disabled); installed →
-   **Use it** (primary for Balanced, U+E73E); resolved file → **Download and use** (Balanced, primary) or
-   **Download** (U+E896); else **Find it on Discover** (opens Discover searching the family). Disabled
-   when too large.
+   else amber); the speech pair line (below); spacer 2; full-width action:
+   - installed and in use → **In use** (disabled), or, when a pair is offered, **Download {pair name} ·
+     {Bytes}** (U+E896) → `Fetch(Speech.Repo, pair, useNow)`;
+   - installed → **Use both** (when a speech model is found and audio.cpp runs here: UseModel, then
+     `speech` = that model when `speech` is `""`) else **Use it** (primary for Balanced, U+E73E);
+   - resolved file and a pair offered → **Download both · {Bytes(weight + pair)}** (Balanced primary,
+     U+E896) → FetchBoth; resolved file → **Download and use** (Balanced, primary) or **Download**
+     (U+E896);
+   - else **Find it on Discover** (opens Discover searching the family).
+
+   Disabled when too large, or when in use with no pair offered.
+
+   **Speech pair line** (only when audio.cpp has a build here and `speech` is not `off` or `model`): a
+   1px top rule, padding top 9, Row(8) of a mark and Text 12.5 soft `Hears recordings with **{name}** ·
+   {detail}` (name ink, semibold). A speech model found (heard = `Rank(SpeechModels())[0]`): mark `✓`
+   green, detail `found in {origin}` (`Red String` for downloads). Otherwise the pair =
+   `Speech.Pair(tier, GPU mode ? GPU memory : 0)`: mark `+` amber, detail `{Bytes}` + ` · 52 languages`
+   for Qwen3-ASR.
+
+   **FetchBoth(chat, pair)**: add a waiting transfer for the pair (not running, note `Next, after the
+   investigation model`); Fetch the chat model; remove the waiting row; if the chat model is now in the
+   library, Fetch the pair with useNow when `speech` is `""`.
 4. Hub error (if any): Text 12.5 amber `Hugging Face could not be reached, so files are not shown:
    {error}`.
 5. Text 12 muted footnote (advisor.footnote).
@@ -1831,35 +1883,153 @@ installed` or `bge-small-en v1.5 · downloads the first time it is needed (about
 
 ### 11.9 Library tab
 
-- Scan: runs off the UI thread over imports + model + embedding paths; errors shown as Text 13 red.
-  While unscanned: Card of Row(12) [progress ring 20, Text `Looking for models…`].
-- Tools: Split of filter box (placeholder `Filter by name, publisher or architecture`, accessible name
-  `Filter models`; filters as you type) and Row(8) [Act **Add GGUF file…** (U+E710), IconButton U+E72C
-  `Rescan disk`].
-- SectionTitle `Chat models` with Label `{n} · {Bytes(total)}`; rows (current first, then by title);
-  none → library empty: Empty(U+E950, `No local models yet`, `Download a weight from Hugging Face, or add
-  a GGUF you already have.`, [**Discover models** primary]) else Text `No chat models match.` 14 muted.
-- SectionTitle `Embedding models` with Label count; rows; none → Text 13.5 muted `None found. Semantic
-  retrieval is optional; search Discover for “embedding” to add one.`
-- **Model row**: Card (Spine(yarn) when current) of Split(gap 16): Column(6) [Head(title, 17) max 2
-  (tooltip = path); Flow(6) chips: `In use` (filled red, current), architecture, size label, quant,
-  `Vision / audio` blue, `Unreadable header` amber or `No chat template` amber; Text 12.5 muted
-  `{publisher}  ·  {origin}`] and Row(14) [Column(5) width 118 right-aligned: Head(Bytes, 16) and fit
-  chip; button min width 88: current embedding → **Turn off**; current chat → **Selected** (disabled);
-  else **Use** (accessible name `{Use|…} {title}`); IconButton U+E712 `More for {title}` opening a
-  menu: **Show in File Explorer** (U+E838; macOS `Show in Finder`, Linux `Show in Files`), **Copy path**
-  (U+E8C8; report `Path copied.`), and **Delete download…** (U+E74D, managed downloads) or **Remove from
-  list** (U+E711, imported files)].
+The models already on this computer, grouped by the place they were found in (models.md 2.6). Files
+are used where they are; nothing is copied.
+
+#### 11.9.1 Looking (`ScanLibrary(force)`)
+
+Off the UI thread, one at a time (a request while one runs is queued once):
+1. Load `models-found.json` (first time), plan with the remembered sweep places, and show
+   `Remembered(plan, imports)` at once. imports = `imports` lines + `model`, `embedding`, `speech`
+   (non-empty, not `off`/`model`).
+2. Sweep the roots (models.md 2.6.4), forced by **Look again**; places the editor said **Keep looking**
+   for have no time limit.
+3. Plan with the swept places; suggestions = swept suggestions not inside a planned place and not in
+   `places-dismissed`. A sweep that ran out of time reports its root `slow`.
+4. `Look(plan, imports, patient)`, updating the progress card and tiles after each place; then show its
+   models, remember the number of new ones and the time.
+Stopping (**Stop**) keeps what was shown. Errors: Text 13 red.
+
+#### 11.9.2 Layout
+
+Column(14):
+1. Split of Text 14 soft summary and Row(8) [Act **Add a folder or drive** (U+E710) → Places page; Act
+   **Look again** (U+E72C) → ScanLibrary(force)]. Summary: `No models on this PC yet`, or `{n models} on
+   this PC · {Bytes} · found in {n places} on {n drives}` (drives = distinct path roots; places =
+   distinct places, the chosen files counting as one).
+2. While looking, the progress card: Card(14) of Column(8) [Split(Column(4)[Text 14 `Looking for models ·
+   {done} of {total} places done`, Text 12.5 muted `{current place or "Starting"}` + ` · {n:N0} folders
+   read` when sweeping + ` · {s} s`], Act **Stop** (U+E71A)); progress bar (indeterminate before the
+   first place); Text 12.5 muted `You can use the app meanwhile. Models already known show at once; new
+   ones are marked.`]. Updated in place.
+3. One slow banner per place or drive reported `slow` (not skipped, not already patient): background
+   #241C12, border #6B4A1E, radius 8, padding 16,12; Row(8)[warning glyph U+E7BA amber, Head `Slow drive`
+   17]; Text 13.5 soft `{path} answers slowly, so it was paused after 15 seconds. {n models} found there so
+   far {is|are} listed.`; Text 12.5 muted `Pointing at the folder that holds the models, not the whole
+   drive, makes it quick.`; Row [**Keep looking** (primary: adds it to patient, looks again forced),
+   **Choose a folder in it…** (folder picker: replaces that added folder or drive with the chosen
+   folder, looks again), **Skip it** (hides the banner for the session)].
+4. No models and not looking → the empty state (11.9.4) and stop.
+5. **Where your models are**: Split of Row(8)[Head 17, Text 13 muted `· checked {Ago}, nothing new|, {n}
+   new` or `· looking now`] and Act **Manage places**. Then Flow(10) of tiles (190 wide), one per planned
+   place, skipping automatic places with no models unless Reading, Slow or Not connected: Tile of
+   Column(3) [Split(Text 14 name (an added folder shows its last folder name), Label `Auto`|`App`
+   (Red String)|`Folder`), Text 12.5 soft `{n models} · {Bytes}`, Text 12 muted where (`Downloaded here`,
+   `You added it`, or `{drive} · {from its settings | last two path parts when the last is models, hub,
+   exports or outputs, else the last}`), Label state]. State: `Reading` amber (being read now),
+   `Waiting` (looking, not reached), `Not connected` red, `Slow` amber, `{n} new` green, `Unchanged`
+   (not read again), else nothing. Tooltip = path. Clicking opens that place's group alone. A last tile
+   (150 wide) `+` U+E710 red over `Add a place` → Places page.
+6. Split of Row(6) of kind pills and the filter box (placeholder `Filter by name, publisher or
+   architecture`, accessible name `Filter models`, filters as you type over title, publisher,
+   architecture and origin). Pills (Act, the chosen one primary): `All {n}`, `Chat {n}`, `Speech {n}`,
+   `Search by meaning {n}`; a kind with none is left out. Kind: speech = `IsSpeech`, search by meaning =
+   `IsEmbedding`, else chat.
+7. Groups, Column(14), in plan order (chosen files last). Nothing matches → Text `No models match.` 14
+   muted. One group starts open: the one holding a model in use (`model`, `embedding` or `speech`), else
+   the first; a filter opens every group and shows every row.
+   - Head: Split of Column(2) [Head(name, 17) (`Red String downloads` for the library), Text 12.5 muted
+     `{n models} · {Bytes} · {note}`] and, except for the library and chosen files, Label muted `Used
+     where they are, never copied`. Note: library `only these can be deleted from here`; added folder
+     `a folder you added`; chosen files `files you chose one by one`; LM Studio from its settings
+     `{path}, read from LM Studio's settings`; else the path.
+   - Closed group: Card(14) of Split(head, Act **Show {n}** → opens it).
+   - Open group: the head, then rows (in use first, then by title, case-insensitive): 3, then Row(8)
+     [Text 13 muted `+ {n} more`, Act **Show all**], or all once shown.
+
+#### 11.9.3 Model row
+
+Card (Spine(yarn) when in use) of Split(gap 16): Column(6) [Head(title, 17) max 2 (tooltip = path);
+Flow(6) chips: `In use` (or `For recordings` for the speech model chosen) filled red; `New` filled green
+(first seen in the last look); `Speech · audio.cpp` amber (speech) or `Search by meaning` blue
+(embedding); architecture (speech: family), size label, quant; `Vision / audio` blue; `Unreadable header`
+amber or `No chat template` amber (chat models only); Text 12.5 muted `{publisher}  ·  {origin}`] and
+Row(14) [Column(5) width 118 right-aligned: Head(Bytes, 16) and fit chip (speech: for
+`Speech.Memory(bytes)`); button min width 88: speech → **Use for recordings** (UseForRecordings), or
+**Turn off** when chosen (sets `speech` = `off`); current embedding → **Turn off**; current chat →
+**Selected** (disabled); else **Use** (accessible name `{Use|…} {title}`); IconButton U+E712 `More for
+{title}` opening a menu: **Show in File Explorer** (U+E838; macOS `Show in Finder`, Linux `Show in
+Files`), **Copy path** (U+E8C8; report `Path copied.`), and **Delete download…** (U+E74D, library
+downloads) or **Remove from list** (U+E711, chosen files)].
+
 - Use chat model (`UseModel`): busy check; stop engine; set `model`; set projector; redraw; toast
-  **Investigation model set** / `{clean name}`. Use embedding: set `embedding`; toast **Semantic
+  **Investigation model set** / `{Models.Name}`. Use embedding: set `embedding`; toast **Semantic
   retrieval on** / `{title}`.
-- Import (`Add GGUF file…` / `Choose a GGUF file…`): pick .gguf; not readable → `That file is not a
-  readable GGUF model.`; add to `imports`; rescan later; embedding → set `embedding`, toast **Semantic
-  retrieval on** / `{file name}`; else UseModel.
+- Import (`Choose a GGUF file…`): pick .gguf; not readable → `That file is not a readable GGUF model.`;
+  add to `imports`; look again; speech → UseForRecordings; embedding → set `embedding`, toast
+  **Semantic retrieval on** / `{file name}`; else UseModel.
 - Delete: confirm **Delete {title}?** / `This permanently removes {Bytes} from disk. You can download it
   again later.` / **Delete** → `models.Delete`; clear settings pointing to it; toast **Deleted** /
-  `{Bytes} freed.`
+  `{Bytes} freed.` Only Red String's own downloads can be deleted; files in other apps' folders never.
 - Remove from list: if it is the model in use (busy check) stop and clear; remove from `imports`.
+
+#### 11.9.4 Empty state
+
+MainSide(main, side, 340). Main Card(20) of Column(12): glyph U+E950 30 red; Head `No models found in the
+usual places` 21; Text 14 muted `Red String looked on {fixed drives joined " and "} for Ollama, LM
+Studio, Hugging Face and Unsloth, and in its own downloads. If you keep models somewhere else, add that
+folder; otherwise download one picked for this PC.`; Row [**See picks for this PC** (primary →
+Recommended), **Add a folder or drive** (→ Places page), **Choose a GGUF file…** (import)]; Column(6)
+[Label muted `Where it looked · {s:0.0} s`; for Ollama, LM Studio, Hugging Face, Unsloth: Split of
+Column(2)[Text 13.5 name, Text 12 muted its known place or default path] and Label muted `No GGUF files`
+(a place exists) or `Not installed`; then `Drives` / `{fixed drives joined ", "} · 4 levels` / `Nothing
+matching`]. Side Column(12) of two Cards: Head 16 `Already use another app?` + Text 13 soft `Ollama, LM
+Studio and Unsloth keep their models in their own folders. If you moved them, Red String reads the new
+place from the app's settings or OLLAMA_MODELS. If it still missed them, add the folder: the models are
+used where they are and nothing is copied.`; Head 16 `Kept on a USB or network drive?` + Text 13 soft
+`Those are only searched once you add them, so a sleeping disk never slows Models down. When the drive is
+unplugged its models are hidden, not forgotten.`
+
+#### 11.9.5 Places page
+
+Shown in place of the Library tab body. MainSide(main, side, 320).
+- Breadcrumb Row(6): links `Models` › `Library` (both return to the Library) › Text 13 soft `Places`;
+  Head `Where to look for models` 26; Text 14 soft `Red String finds Ollama, LM Studio, Hugging Face and
+  Unsloth on every fixed drive by itself. Add any other folder or drive here.`
+- Card(18): Head 16 `Add a folder or a whole drive`; Split of a text box (placeholder `A folder, such as
+  D:\Weights` (macOS `/Volumes/Models`, Linux `/mnt/models`), accessible name `Folder to add`; Enter
+  adds) and Row [**Choose folder…**, **Add** (primary)]; Flow(8) of Text 13 muted `Or a whole drive:`,
+  one Act per ready removable or network drive not yet added (`{root} · {label or "Drive"} (USB|network)`;
+  macOS: `/Volumes/*`; Linux: mounts under `/media`, `/run/media`, `/mnt`), and Text 12.5 muted `{fixed
+  drives} {is|are} already covered`.
+  AddPlace(path): trimmed of spaces and quotes; missing → toast warning **That folder was not found** /
+  path; a drive root goes to `places-drives` (swept, depth 4), any other folder to `places` (read, depth
+  6); it is removed from `places-hidden`; report `Looking in {path}.`; look again (forced for a drive).
+- `Folders you added` (SectionTitle with Label muted `Looked through to 6 levels deep`): `None yet.` or a
+  Card(14) per added folder or drive: Split of Column(3)[Text 14 path, Text 12.5 muted `{n models} ·
+  {Bytes} · {first three titles}` or amber `Drive not connected · models from the last look are hidden
+  until it's back`] and **Remove** (forgets it, looks again).
+- `Found by itself` (Label muted `Fixed drives {list} · 4 levels deep, system folders skipped`): a
+  Card(14) per automatic place except the library: Split of Column(3)[Text 14.5 name, Text 12.5 muted
+  path + ` ({why})` for an environment variable] and Row(10)[Text 13 soft `{n models} · {Bytes}` or
+  `Nothing yet`, an expand IconButton (U+E70D / U+E70E, `Show what it found` / `Hide what it found`),
+  **Hide** (adds to `places-hidden`, looks again)]. Expanded: Text 13 soft titles joined ` · `, and
+  Text 12.5 muted: Ollama `Read from Ollama's manifests; each name points at its weight file in blobs.
+  Nothing is copied or moved.`; LM Studio from settings `The folder named in LM Studio's own settings.`;
+  Hugging Face `Hugging Face's download cache, read where it is.`; Unsloth `Unsloth Studio's exports, and
+  unsloth repos in the Hugging Face cache.`
+- `Also seen while looking` (only with suggestions): a Card(14) each: Split of Text 13.5 soft `{path} has
+  {n GGUF files} ({Bytes}) that belong to no app` and Row[**Add {path}** (primary, AddPlace), **Not
+  now** (adds to `places-dismissed`)].
+- With hidden places: Card(14) of Text 13.5 soft `Hidden: {n places}` and per path Split(Text 12.5
+  muted path, **Show again** (removes it from `places-hidden`, looks again)).
+- Side: Card of Label `How looking works` and Text 13 soft lines `Each app's own folders first: its
+  default, its environment variable, and the folder its settings name.`, `Then a shallow pass over every
+  fixed drive for those apps' folders, skipping Windows, Program Files, recycle bins and code folders.`,
+  `What it found is remembered. Next time only folders that changed are read again, so opening Models is
+  instant.`, `USB and network drives are only searched when you add them.`; Card of Label `Hide vs
+  remove` and Text 13 soft `Hide stops looking in a found place. Remove forgets a folder you added.
+  Neither touches a file.` macOS and Linux word the second line for their own system folders.
 
 ### 11.10 Discover tab
 
