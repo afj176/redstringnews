@@ -373,6 +373,8 @@ public sealed partial class DeskWindow
         var job = updateJobs[kind] = new UpdateJob(offer);
         updateErrors.Remove(kind);
         RefreshUpdates();
+        ActivityChanged();
+        var outcome = Step.Done;
         long shown = 0;
         void Progress(long done, long total)
         {
@@ -432,10 +434,12 @@ public sealed partial class DeskWindow
         catch (OperationCanceledException)
         {
             Report("Update paused. It picks up where it stopped.");
+            outcome = Step.Stopped;
         }
         catch (Exception e)
         {
             updateErrors[kind] = e.GetBaseException().Message;
+            outcome = Step.Failed;
         }
         finally
         {
@@ -443,6 +447,16 @@ public sealed partial class DeskWindow
             updateJobs.Remove(kind);
             if (!closing)
             {
+                Remember(
+                    $"Update {Product(kind)}",
+                    outcome switch
+                    {
+                        Step.Done => kind == "app" ? "Downloaded, ready to install" : $"Now using {offer.Build}",
+                        Step.Stopped => "Paused. It picks up where it stopped",
+                        _ => updateErrors[kind],
+                    },
+                    outcome
+                );
                 RefreshUpdates();
                 if (section == ModelSection)
                     Draw();

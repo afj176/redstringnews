@@ -34,7 +34,7 @@ Contents
 4. **Order.** Checks run and print in the order of section 3. Checks 1-57 always run first; then the
    pattern checks of section 3a, the breaker checks of 3b and the ten checks of 3c; then any
    live modes requested on the command line (section 4), in the fixed order given there; then
-   check 58 (`Persistent archive`), 58a, the ten source checks of 3d, the score checks of 3e, the six model store checks of 3f, and the five update checks of 3g last. `--trial`, `--advisor`, and `--pictures … --rest-wikidata`
+   check 58 (`Persistent archive`), 58a, the ten source checks of 3d, the score checks of 3e, the six model store checks of 3f, the five update checks of 3g, and the two piece checks of 3h last. `--trial`, `--advisor`, and `--pictures … --rest-wikidata`
    end the run early, so check 58 is not run in those modes.
 5. **First failure stops the run.** When an assertion is false the runner stops at once (no later
    check runs), writes the failing check's name to standard error, cleans up (rule 1) and exits
@@ -1532,6 +1532,33 @@ With `s` from 62.2, each of `fx.headers` (Architecture, Tokenizer, Pretokenizer)
   (audio, `v0.9.7`, `v0.9.8`, `v0.9.8`, `""`), (audio, `v0.9.7`, `v0.9.8`, `v0.9.8`, `v0.9.8`),
   (app, `0.15.1`, `v0.16.0`, `v0.16.0`, `""`), (app, `0.16.0`, `v0.16.0`, `v0.16.0`, `""`),
   (app, `1.0.0`, `v0.16.0`, `v0.16.0`, `""`), as `T`/`F`: `TFFTFTFF`.
+
+
+
+### 3h. Piece checks (`ui.md` 4.5.3)
+
+After 3g, two offline checks. No files are written. A pieces set prints as
+`{Name}:{State}:{Note}` for each piece, joined by ` | `.
+
+### 63.1 `A stopped piece is skipped and the rest carry on`
+
+Make a new Pieces current and count its `Changed` events. `Each` over `a`, `b`, `c`, `d` (name =
+item, no cancellation, `failed` returns the error message). Each body first yields once, then:
+`a` stops piece 2 (`b`) and returns `1 new`; `c` throws an I/O error `timed out` the first time
+and returns `3 new` the second; `d` retries piece 3 (`c`), stops itself (piece 4), then throws if
+its token is cancelled (else returns `never`). Then close the set.
+
+- Printed: `a:Done:1 new | b:Stopped:Skipped | c:Done:3 new | d:Stopped:Stopped`.
+- At least one change was raised; after closing, piece 2 cannot be retried.
+
+### 63.2 `Stopping the whole job stops every piece`
+
+- New current Pieces; `Each` over `x`, `y` with a cancellation source whose body yields, cancels
+  the source and throws if its token is cancelled. `Each` throws a cancellation error. After
+  closing: `x:Stopped:Stopped | y:Stopped:Stopped`.
+- New current Pieces; `Each` over `z` whose body throws a format/parse error `bad`, with `when`
+  accepting only I/O errors. The format error comes out of `Each`; printed: `z:Failed:bad`.
+- Clear the current pieces afterwards.
 
 
 

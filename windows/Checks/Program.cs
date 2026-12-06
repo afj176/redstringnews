@@ -544,6 +544,7 @@ try
     ScoreChecks();
     StoreChecks();
     UpdateChecks();
+    await PieceChecks();
 }
 catch (CheckFailed failed)
 {
@@ -824,6 +825,89 @@ static void UpdateChecks()
 }
 
 /// <summary>A GGUF v3 header with these keys and no tensors (checks.md 3f).</summary>
+/// <summary>3h: the pieces of a long job stop, fail and retry on their own (ui.md 4.5).</summary>
+static async Task PieceChecks()
+{
+    static string Show(Pieces p) => string.Join(" | ", p.All.Select(x => $"{x.Name}:{x.State}:{x.Note}"));
+
+    var job = Pieces.Current = new Pieces();
+    int changes = 0;
+    job.Changed += () => Interlocked.Increment(ref changes);
+    bool failedOnce = false;
+    await Pieces.Each(
+        ["a", "b", "c", "d"],
+        s => s,
+        CancellationToken.None,
+        async (s, token) =>
+        {
+            await Task.Yield();
+            switch (s)
+            {
+                case "a":
+                    job.All[1].Stop();
+                    return "1 new";
+                case "c" when !failedOnce:
+                    failedOnce = true;
+                    throw new IOException("timed out");
+                case "c":
+                    return "3 new";
+                default:
+                    job.All[2].Retry();
+                    job.All[3].Stop();
+                    token.ThrowIfCancellationRequested();
+                    return "never";
+            }
+        },
+        (_, e) => e.Message
+    );
+    job.Close();
+    bool late = job.All[1].CanRetry;
+    Check(
+        Show(job) == "a:Done:1 new | b:Stopped:Skipped | c:Done:3 new | d:Stopped:Stopped" && changes > 0 && !late,
+        "A stopped piece is skipped and the rest carry on"
+    );
+
+    var whole = Pieces.Current = new Pieces();
+    using var stop = new CancellationTokenSource();
+    bool thrown = false;
+    try
+    {
+        await Pieces.Each(
+            ["x", "y"],
+            s => s,
+            stop.Token,
+            async (s, token) =>
+            {
+                await Task.Yield();
+                stop.Cancel();
+                token.ThrowIfCancellationRequested();
+                return "";
+            },
+            (_, e) => e.Message
+        );
+    }
+    catch (OperationCanceledException)
+    {
+        thrown = true;
+    }
+    whole.Close();
+    var odd = Pieces.Current = new Pieces();
+    bool rethrown = false;
+    try
+    {
+        await Pieces.Each(["z"], s => s, CancellationToken.None, (_, _) => throw new FormatException("bad"), (_, e) => e.Message, e => e is IOException);
+    }
+    catch (FormatException)
+    {
+        rethrown = true;
+    }
+    Pieces.Current = null;
+    Check(
+        thrown && Show(whole) == "x:Stopped:Stopped | y:Stopped:Stopped" && rethrown && Show(odd) == "z:Failed:bad",
+        "Stopping the whole job stops every piece"
+    );
+}
+
 static byte[] GgufBytes(System.Text.Json.Nodes.JsonArray kv)
 {
     using var stream = new MemoryStream();

@@ -36,7 +36,7 @@ public sealed partial class DeskWindow
                 title,
                 intro,
                 Row(
-                    Job("New investigation", Commission, true, ""),
+                    Job("New investigation", Commission, true, "", wait: false),
                     Job("Refresh wire", Refresh, icon: "")
                 )
             ),

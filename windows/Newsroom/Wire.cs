@@ -67,40 +67,43 @@ public static class Wire
         int count = 0,
             ok = 0;
         var errors = new List<string>();
-        foreach (var feed in desk.Feeds().Where(f => f.Enabled && f.Kind != "doc" && (only == null || only.Contains(f.Id))))
-        {
-            ct.ThrowIfCancellationRequested();
-            progress("Reading " + Desk.WebUrl(feed.Url).Host);
-            try
+        // Each source is a piece of the job: stopping one skips it and the rest carry on (ui.md 4.5).
+        var feeds = desk.Feeds().Where(f => f.Enabled && f.Kind != "doc" && (only == null || only.Contains(f.Id))).ToList();
+        await Pieces.Each(
+            feeds,
+            Desk.SourceName,
+            ct,
+            async (feed, token) =>
             {
+                progress("Reading " + Desk.WebUrl(feed.Url).Host);
+                int added;
                 if (feed.Kind == "watch")
+                    added = await Watch(desk, feed, token);
+                else
                 {
-                    count += await Watch(desk, feed, ct);
-                    ok++;
-                    desk.FeedOk(feed.Id);
-                    continue;
+                    var xml =
+                        feed.Kind is "records" or "search"
+                            ? (await Research.Fetch(feed.Url, token)).Text
+                            : await client.GetStringAsync(feed.Url, token);
+                    added = 0;
+                    foreach (var a in Parse(xml, feed.Url))
+                        if (desk.AddArticle(a.Title, a.Url, a.Body, a.Date, feed.Id, a.Links))
+                            added++;
+                    desk.FeedStatus(feed.Id, $"{DateTime.Now:t} · {added} new");
                 }
-                var xml =
-                    feed.Kind is "records" or "search"
-                        ? (await Research.Fetch(feed.Url, ct)).Text
-                        : await client.GetStringAsync(feed.Url, ct);
-                var rows = Parse(xml, feed.Url);
-                int added = 0;
-                foreach (var a in rows)
-                    if (desk.AddArticle(a.Title, a.Url, a.Body, a.Date, feed.Id, a.Links))
-                        added++;
                 count += added;
                 ok++;
-                desk.FeedStatus(feed.Id, $"{DateTime.Now:t} · {added} new");
                 desk.FeedOk(feed.Id);
-            }
-            catch (Exception ex) when (!ct.IsCancellationRequested)
+                return $"{added} new";
+            },
+            (feed, ex) =>
             {
                 desk.FeedStatus(feed.Id, ex.Message);
                 desk.FeedFailed(feed.Id);
                 errors.Add(ex.Message);
+                return ex.Message;
             }
-        }
+        );
         await FindMoves(desk, ct, only);
         if (ok == 0 && errors.Count > 0)
             throw new IOException("Feed refresh failed. " + errors[0]);

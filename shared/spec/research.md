@@ -62,11 +62,13 @@ A separate client from research (no address guard):
 
 `Refresh(desk, progress, only = all)`: sources of every kind are refreshed by kind as `sources.md` 4.7 extends below (documents skipped, records and searches through the research client, watched pages diffed); `only`, when given, limits it to those source ids.
 
-1. For each feed with `enabled`, in feed-ID order:
+1. For each feed with `enabled`, in feed-ID order, each as its own piece named `SourceName(feed)`
+   (`ui.md` 4.5.3: stopping one skips it and the rest carry on; a failed one can be retried):
    - progress `"Reading " + host` (host of the feed URL).
    - GET the feed URL; parse (1.4); for each parsed article call `AddArticle(title, url, body, date)` and count the ones that were new.
-   - success: feed status = `"{time} · {added} new"`, where `{time}` is the local short time (en-US `t`, e.g. `3:05 PM`).
-   - any error (unless cancelled): feed status = the error message; remember it.
+   - success: feed status = `"{time} · {added} new"`, where `{time}` is the local short time (en-US `t`, e.g. `3:05 PM`); the piece's note is `{added} new`.
+   - any error (unless the job or the piece was stopped): feed status = the error message; remember it; the piece fails with that message as its note.
+   - a stopped piece changes nothing about the feed.
 2. If no feed succeeded and at least one failed: throw `IOException("Feed refresh failed. " + firstErrorMessage)`.
 3. Return the total of new articles. (No enabled feeds → 0.)
 

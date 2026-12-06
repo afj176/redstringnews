@@ -221,13 +221,14 @@ public sealed partial class DeskWindow
     /// <summary>The chat model first, then its speech model, which waits in the queue until then.</summary>
     async Task FetchBoth(string repo, Weight weight, SpeechPick pick, bool useNow)
     {
-        var waiting = new Transfer(Speech.Repo, pick.Weight) { Running = false, Note = "Next, after the investigation model" };
+        var waiting = new Transfer(Speech.Repo, pick.Weight) { Running = false, Waits = true, Note = "Next, after the investigation model" };
         transfers.Add(waiting);
         live?.Invoke();
         await Fetch(repo, weight, null, useNow);
         transfers.Remove(waiting);
         live?.Invoke();
-        if (library?.Any(m => Path.GetFileName(m.Path).Equals(Path.GetFileName(weight.Parts[0].Name), StringComparison.OrdinalIgnoreCase)) == true)
+        ActivityChanged();
+        if (!waiting.Cancel.IsCancellationRequested && library?.Any(m => Path.GetFileName(m.Path).Equals(Path.GetFileName(weight.Parts[0].Name), StringComparison.OrdinalIgnoreCase)) == true)
             await Fetch(Speech.Repo, pick.Weight, null, desk.Setting("speech").Length == 0);
     }
 

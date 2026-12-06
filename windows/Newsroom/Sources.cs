@@ -1657,16 +1657,18 @@ public static class Sources
         int added = await Wire.Refresh(desk, progress, ct, ids);
         var rows = desk.Feeds().Where(f => ids.Contains(f.Id) && f.Kind is "feed" or "records" or "search").ToList();
         var since = DateTime.UtcNow.AddDays(-30);
-        for (int i = 0; i < rows.Count; i++)
-        {
-            ct.ThrowIfCancellationRequested();
-            var f = rows[i];
-            progress($"History for {Desk.SourceName(f)} ({i + 1} of {rows.Count})");
-            try
+        int at = 0;
+        await Pieces.Each(
+            rows,
+            f => "History: " + Desk.SourceName(f),
+            ct,
+            async (f, token) =>
             {
+                progress($"History for {Desk.SourceName(f)} ({++at} of {rows.Count})");
+                int before = added;
                 var index = await Research.JsonAt(
                     $"https://web.archive.org/cdx/search/cdx?url={E(f.Url)}&output=json&from={since:yyyyMMdd}&filter=statuscode:200&collapse=digest&limit=6",
-                    ct
+                    token
                 );
                 var stamps = (index as JsonArray ?? [])
                     .Skip(1)
@@ -1675,15 +1677,17 @@ public static class Sources
                     .ToList();
                 foreach (var stamp in stamps)
                 {
-                    var copy = await Research.Fetch($"https://web.archive.org/web/{stamp}id_/{f.Url}", ct);
+                    var copy = await Research.Fetch($"https://web.archive.org/web/{stamp}id_/{f.Url}", token);
                     foreach (var a in Wire.Parse(copy.Text, f.Url))
                         if (DateTime.TryParse(a.Date, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out var d) && d >= since)
                             if (desk.AddArticle(a.Title, a.Url, a.Body, a.Date, f.Id, a.Links))
                                 added++;
                 }
-            }
-            catch (Exception e) when (!ct.IsCancellationRequested && e is HttpRequestException or TaskCanceledException or IOException or InvalidDataException or JsonException or XmlException) { }
-        }
+                return $"{added - before} older stories";
+            },
+            (_, e) => e.Message,
+            e => e is HttpRequestException or TaskCanceledException or IOException or InvalidDataException or JsonException or XmlException
+        );
         return added;
     }
 }
