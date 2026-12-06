@@ -48,7 +48,7 @@
         }
       }
       const line = document.querySelector("[data-release-line]");
-      if (line && version) line.textContent = `Version ${version}, released ${day(release.published_at)} · same features on all three · no telemetry`;
+      if (line && version) line.textContent = `Version ${version}, released ${day(release.published_at)} · same features on all three`;
       if (release.body && release.body.trim()) {
         document.getElementById("notes-version").textContent = version;
         // Release notes are shown as plain text, never as HTML.
