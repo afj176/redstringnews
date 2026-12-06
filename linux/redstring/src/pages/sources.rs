@@ -7,6 +7,7 @@
 //! 150 ms while they run.
 
 use super::*;
+use super::scores;
 use crate::core;
 use crate::pane;
 use crate::shell;
@@ -65,6 +66,13 @@ struct State {
     beat_paste_stop: Option<newsroom::Cancel>,
     beat_paste_merged: bool,
     painting: bool,
+    // Sources your sources cite (scores.md 5) and pages a case leaned on (6), as saved.
+    cited_saved: String,
+    cited_rows: Vec<Row>,
+    case_saved: String,
+    case_rows: Vec<Row>,
+    case_id: i64,
+    show_all: bool,
 }
 
 thread_local! {
@@ -79,7 +87,7 @@ fn lock(r: &Row) -> MutexGuard<'_, Candidate> {
     r.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-fn part_color(part: &str) -> &'static str {
+pub fn part_color(part: &str) -> &'static str {
     match part {
         "local" => "red",
         "regional" => "amber",
@@ -131,14 +139,113 @@ pub fn set_tab(key: &str) -> bool {
 }
 
 pub fn draw(feeds: &[core::Feed]) -> gtk::Widget {
+    let board = scores::board();
     let page = vbox(18);
-    page.append(&add_card(feeds));
+    // The add box, and the first two alerts to its right (scores.md 3.2).
+    let top = hbox(16);
+    let add = add_card(feeds);
+    add.set_hexpand(true);
+    top.append(&add);
+    for a in board.alerts.iter().take(2) {
+        let c = scores::alert_card(a, 250);
+        c.set_valign(gtk::Align::Fill);
+        top.append(&c);
+    }
+    page.append(&top);
     if st(|s| s.beat_open) {
         page.append(&beat_card());
     }
-    page.append(&your_sources(feeds));
-    page.append(&research_shelf());
+    if let Some(g) = case_group() {
+        page.append(&g);
+    }
+    if let Some(g) = cited_group() {
+        page.append(&g);
+    }
+    page.append(&your_sources(feeds, &board));
+    page.append(&scores::research_shelf());
     page.upcast()
+}
+
+/// Looks `text` up in the add box on the Sources tab (the Stories tab's Add a source).
+pub fn look_up(text: &str) {
+    st(|s| s.add_text = text.to_string());
+    set_tab("sources");
+    shell::draw();
+    look();
+}
+
+/// Rows saved in a setting, kept while the setting is unchanged so ticks survive a redraw.
+fn saved_rows(json: &str) -> Vec<Row> {
+    let value: serde_json::Value = serde_json::from_str(json).unwrap_or(serde_json::Value::Null);
+    let rows = if value.is_array() { &value } else { &value["rows"] };
+    newsroom::scores::read_rows(rows).into_iter().map(|c| Arc::new(std::sync::Mutex::new(c))).collect()
+}
+
+fn group_card(title: &str, rows: &[Row], button: gtk::Button, dismiss: Option<gtk::Button>) -> gtk::Widget {
+    let list = vbox(0);
+    let redraw: Rc<dyn Fn()> = Rc::new(shell::draw);
+    for r in rows {
+        list.append(&candidate_row(r, redraw.clone()));
+    }
+    let mut right: Vec<gtk::Widget> = Vec::new();
+    if let Some(d) = dismiss {
+        right.push(d.upcast());
+    }
+    right.push(button.upcast());
+    let head_row = split(&head(title, 19.0, "ink"), &row(8, &right), 12);
+    card(&column(8, &[head_row.upcast(), list.upcast()]), 16).upcast()
+}
+
+/// Your sources keep citing (5): when there are some and none is followed yet.
+fn cited_group() -> Option<gtk::Widget> {
+    let saved = core::setting("cited");
+    let rows = st(|s| {
+        if s.cited_saved != saved {
+            s.cited_saved = saved.clone();
+            s.cited_rows = saved_rows(&saved);
+        }
+        s.cited_rows.clone()
+    });
+    if rows.is_empty() || rows.iter().any(|r| core::is_yours(&lock(r).url)) {
+        return None;
+    }
+    let on = rows.iter().filter(|r| lock(r).checked).count();
+    let picked = rows.clone();
+    let follow = act(&format!("Follow {on}"), true, None, move || {
+        let rows: Vec<Candidate> = picked.iter().map(|r| lock(r).clone()).collect();
+        shell::work(move |ctx| follow_rows(ctx, rows, false));
+    });
+    follow.set_sensitive(on > 0);
+    Some(group_card("Your sources keep citing", &rows, follow, None))
+}
+
+/// RSN-{id} leaned on these pages (6), with Watch {n} and a dismiss.
+fn case_group() -> Option<gtk::Widget> {
+    let saved = core::setting("case-pages");
+    let (rows, id) = st(|s| {
+        if s.case_saved != saved {
+            s.case_saved = saved.clone();
+            s.case_rows = saved_rows(&saved);
+            s.case_id = serde_json::from_str::<serde_json::Value>(&saved).ok().and_then(|v| v["case"].as_i64()).unwrap_or(0);
+        }
+        (s.case_rows.clone(), s.case_id)
+    });
+    let rows: Vec<Row> = rows.into_iter().filter(|r| !core::is_yours(&lock(r).url)).collect();
+    if rows.is_empty() {
+        return None;
+    }
+    let on = rows.iter().filter(|r| lock(r).checked).count();
+    let picked = rows.clone();
+    let watch = act(&format!("Watch {on}"), true, None, move || {
+        let rows: Vec<Candidate> = picked.iter().map(|r| lock(r).clone()).collect();
+        shell::work(move |ctx| follow_rows(ctx, rows, false));
+    });
+    watch.set_sensitive(on > 0);
+    let dismiss = act("Not now", false, None, || {
+        core::set_setting("case-pages", "");
+        shell::draw();
+    });
+    Some(group_card(&format!("RSN-{id:03} leaned on these pages"), &rows, watch, Some(dismiss)))
 }
 
 // ---- The add box (5.2, 5.3) ----------------------------------------------------------------
@@ -203,6 +310,24 @@ fn add_card(feeds: &[core::Feed]) -> gtk::Widget {
     mix_row.append(&bar);
     mix_row.append(&legend);
     mix_row.append(&fill);
+    // One row when there is room; the legend under the bar when it is narrow.
+    let (row2, bar2, legend2, fill2) = (mix_row.clone(), bar.clone(), legend.clone(), fill.clone());
+    let stacked = Rc::new(std::cell::Cell::new(false));
+    let mix_row: gtk::Widget = pane::watch(&mix_row, move |w| {
+        let narrow = w < 640;
+        if stacked.get() != narrow {
+            stacked.set(narrow);
+            let (r, b, l, f) = (row2.clone(), bar2.clone(), legend2.clone(), fill2.clone());
+            glib::idle_add_local_once(move || {
+                r.set_orientation(if narrow { gtk::Orientation::Vertical } else { gtk::Orientation::Horizontal });
+                r.set_spacing(if narrow { 8 } else { 14 });
+                b.set_halign(if narrow { gtk::Align::Fill } else { gtk::Align::Start });
+                l.set_halign(gtk::Align::Start);
+                f.set_halign(gtk::Align::Start);
+            });
+        }
+    })
+    .upcast();
 
     let host = vbox(0);
     st(|s| s.lookup_host = Some(host.clone()));
@@ -552,63 +677,149 @@ async fn choose_file() {
     look();
 }
 
-// ---- Your sources (5.6) ------------------------------------------------------------------
+// ---- Your sources (5.6, scores.md 4.1) ------------------------------------------------------
 
-fn your_sources(feeds: &[core::Feed]) -> gtk::Widget {
+fn failing(f: &core::Feed) -> bool {
+    f.fails >= 3
+}
+
+fn your_sources(feeds: &[core::Feed], board: &scores::Board) -> gtk::Widget {
     let mut shown: Vec<&core::Feed> = feeds.iter().collect();
-    let order = |f: &core::Feed| src::PARTS.iter().position(|p| *p == src::part(f)).unwrap_or(0);
-    shown.sort_by(|a, b| (!a.enabled).cmp(&!b.enabled).then(order(a).cmp(&order(b))).then(a.id.cmp(&b.id)));
-    let tiles: Vec<gtk::Widget> = shown.iter().map(|f| source_tile(f)).collect();
+    // By track record, then the failing ones first and the paused ones last.
+    let group = |f: &core::Feed| if !f.enabled { 2 } else if failing(f) { 0 } else { 1 };
+    let rank = |f: &core::Feed| newsroom::scores::rank(&board.record(f.id));
+    shown.sort_by(|a, b| {
+        group(a)
+            .cmp(&group(b))
+            .then(rank(b).partial_cmp(&rank(a)).unwrap_or(std::cmp::Ordering::Equal))
+            .then(newsroom::text::upper(&src::source_name(a)).cmp(&newsroom::text::upper(&src::source_name(b))))
+    });
+    let all = st(|s| s.show_all);
+    let limit = if all || shown.len() <= 10 { shown.len() } else { 9 };
+    let mut tiles: Vec<gtk::Widget> = shown.iter().take(limit).map(|f| source_tile(f, board)).collect();
+    if limit < shown.len() {
+        tiles.push(more_tile(shown.len() - limit));
+    }
     let body: gtk::Widget = if tiles.is_empty() {
         text("You don't follow any sources yet. Paste one above, or let the wire propose them.", 13.5, "muted").upcast()
     } else {
         pane::flow(10, &tiles).upcast()
     };
-    column(12, &[section_title(&format!("Your sources · {}", feeds.len()), Some(text("paused ones are dimmed", 12.5, "muted").upcast())).upcast(), body]).upcast()
+    column(12, &[section_title(&format!("Feeds and watches · {}", feeds.len()), Some(text("Sorted by track record", 12.0, "muted").upcast())).upcast(), body]).upcast()
 }
 
-fn source_tile(f: &core::Feed) -> gtk::Widget {
-    let ok = f.status == "Ready" || f.status.starts_with("Watching") || f.status.contains(" new") || f.status.contains("changed") || f.status.contains("nothing new");
-    let d = dot(if !f.enabled { "muted" } else if ok { "green" } else { "red" }, 8);
-    let name = text_in(&core::Feed::clone(f).name_shown(), Fam::Ui, 14.0, "ink", 600).lines(1);
-    let status = if f.kind == "doc" {
-        "Kept as a document".to_string()
-    } else if f.status == "Ready" {
-        "Waiting for the first refresh".to_string()
-    } else {
-        f.status.clone()
-    };
-    let scope = match src::part(f) {
-        "national" if f.meta.get("scope").is_none_or(|s| s.is_empty()) => "",
-        p => p,
-    };
-    let lang = f.meta.get("language").map(|l| src::language(l)).unwrap_or_default();
-    let mut detail = src::join(&[scope, f.meta.get("place").map(String::as_str).unwrap_or(""), &lang]);
-    if detail.is_empty() {
-        if let Some(why) = f.meta.get("why") {
-            detail = why.clone();
-        }
+/// A one-line label that stays inside a 236-wide tile (ellipsized, with the whole text on hover).
+pub fn narrow(l: gtk::Label, chars: i32) -> gtk::Widget {
+    let l = l.lines(1);
+    l.set_ellipsize(pango::EllipsizeMode::End);
+    l.set_max_width_chars(chars);
+    l.set_width_chars(1);
+    l.set_tooltip_text(Some(&l.text()));
+    l.upcast()
+}
+
+/// The dashed tile that shows every source.
+fn more_tile(n: usize) -> gtk::Widget {
+    let l = text(&format!("+ {n} more"), 12.5, "soft");
+    l.set_halign(gtk::Align::Center);
+    l.set_valign(gtk::Align::Center);
+    let b = tile(&l, &format!("{n} more sources"), None, || {
+        st(|s| s.show_all = true);
+        shell::draw();
+    });
+    add_dyn(&b, &format!("button&.tile {{ border-style: dashed; border-color: {e}; }} button&.tile:hover {{ border-style: dashed; }}", e = css("edge")));
+    tile_pad(&b, 12, 10, 12, 10);
+    b.set_size_request(236, 72);
+    b.set_hexpand(false);
+    b.set_halign(gtk::Align::Start);
+    b.upcast()
+}
+
+/// Where a feed moved: the path and query on its own host, else the whole address.
+fn moved_to(f: &core::Feed) -> String {
+    match (url::Url::parse(&f.moved), url::Url::parse(&f.url)) {
+        (Ok(m), Ok(u)) if m.host_str() == u.host_str() => format!("{}{}", m.path(), m.query().map(|q| format!("?{q}")).unwrap_or_default()),
+        _ => f.moved.clone(),
     }
+}
+
+/// One tile (scores.md 4.1): status dot · name; what it did lately; its track record; kind.
+fn source_tile(f: &core::Feed, board: &scores::Board) -> gtk::Widget {
+    let r = board.record(f.id);
+    let doc = f.kind == "doc";
+    let paused = !f.enabled;
+    let dot_color = if paused {
+        "muted"
+    } else if failing(f) {
+        "red"
+    } else if board.raises(f.id, &["changed", "copies"]) || (1..3).contains(&f.fails) {
+        "amber"
+    } else {
+        "green"
+    };
+    let (line1, line1_color) = if doc {
+        ("Kept as a document".to_string(), "muted")
+    } else if paused {
+        ("Paused".to_string(), "muted")
+    } else if !f.moved.is_empty() {
+        (format!("Moved to {}", moved_to(f)), "red")
+    } else if failing(f) {
+        (f.status.clone(), "red")
+    } else if board.raises(f.id, &["changed", "copies"]) {
+        (format!("Own reporting {}% → {}%", (r.before.share * 100.0).round_ties_even(), (r.recent.share * 100.0).round_ties_even()), "amber")
+    } else if f.kind == "watch" {
+        (if f.status == "Ready" { "Waiting for the first refresh".to_string() } else { f.status.clone() }, "muted")
+    } else {
+        let mut l = format!("{} new", r.today);
+        if r.first > 0 {
+            l.push_str(&format!(" · first on {} stor{}", r.first, if r.first == 1 { "y" } else { "ies" }));
+        }
+        (l, "muted")
+    };
+    let line2: gtk::Widget = if !f.moved.is_empty() && !paused {
+        let a = newsroom::scores::Alert { kind: "failing".into(), key: String::new(), feed: f.id, title: String::new(), detail: String::new(), action: "Follow the move".into() };
+        let b = link("Follow the move", move || scores::act_on(&a));
+        add_dyn(&b, "button& { font-size: 11.5px; padding: 0; font-weight: 600; }");
+        b.set_halign(gtk::Align::Start);
+        b.upcast()
+    } else if r.first >= 3 {
+        let good = r.held as f64 / r.first as f64 >= 0.8;
+        narrow(text(&format!("Held up {} of {}", r.held, r.first), 11.5, if good { "green" } else { "soft" }), 17)
+    } else if r.stories >= 10 {
+        narrow(text(&format!("{}% own reporting", (r.own * 100.0).round_ties_even()), 11.5, "soft"), 17)
+    } else {
+        narrow(text(if doc { "Kept on this computer" } else { "Track record starts with its first stories" }, 11.5, "muted"), 17)
+    };
+    line2.set_hexpand(true);
+    let name = narrow(text_in(&src::source_name(f), Fam::Ui, 13.0, "ink", 600), 24);
+    let l1 = narrow(text(&line1, 11.5, line1_color), 26);
+    l1.set_tooltip_text(Some(&line1));
     let (tag, tone) = kind_tag(&f.kind);
     let body = column(
         3,
         &[
-            row(7, &[d.upcast(), name.upcast()]).upcast(),
-            text(&status, 12.0, if ok || !f.enabled { "muted" } else { "red" }).lines(1).upcast(),
-            split(&text(&detail, 12.0, "soft").lines(1), &chip(tag, tone, false), 6).upcast(),
+            row(7, &[dot(dot_color, 7).upcast(), name.upcast()]).upcast(),
+            l1.upcast(),
+            split(&line2, &chip(tag, tone, false), 6).upcast(),
         ],
     );
+    let feed = f.clone();
+    let b = tile(&body, &src::source_name(f), None, move || spawn(scores::history(feed.clone())));
+    // The tile's menu, on a right click.
     let (id, enabled, url, kind) = (f.id, f.enabled, f.url.clone(), f.kind.clone());
     let site = f.meta.get("site").cloned().unwrap_or_else(|| f.url.clone());
-    let shown = core::Feed::clone(f).name_shown();
-    let tile_ref: Rc<RefCell<Option<gtk::Button>>> = Rc::new(RefCell::new(None));
-    let tile_ref2 = tile_ref.clone();
-    let b = tile(&body, &shown, None, move || {
-        let Some(t) = tile_ref2.borrow().clone() else { return };
+    let feed_for_menu = f.clone();
+    let menu = gtk::GestureClick::new();
+    menu.set_button(3);
+    let b2 = b.clone();
+    menu.connect_pressed(move |_, _, _, _| {
         let mut entries = Vec::new();
+        let history_feed = feed_for_menu.clone();
+        entries.push(menu_item("History", None, move || spawn(scores::history(history_feed.clone()))));
         if kind != "doc" {
             entries.push(menu_item(if enabled { "Pause" } else { "Resume" }, Some(if enabled { G::Stop } else { G::Play }), move || {
                 core::feed_enabled(id, !enabled);
+                scores::rebuild();
                 shell::draw();
             }));
         }
@@ -621,68 +832,30 @@ fn source_tile(f: &core::Feed) -> gtk::Widget {
             spawn(async move {
                 if dialogs::confirm("Remove this source?", &format!("{url}\n\nStories already collected are kept."), "Remove").await {
                     core::remove_feed(id);
+                    scores::rebuild();
                     shell::draw();
                 }
             });
         }));
         let pop = menu_popover(entries);
-        pop.set_parent(&t);
+        pop.set_parent(&b2);
         pop.connect_closed(|p| {
             let p = p.clone();
             glib::idle_add_local_once(move || p.unparent());
         });
         pop.popup();
     });
-    *tile_ref.borrow_mut() = Some(b.clone());
+    b.add_controller(menu);
     tile_pad(&b, 12, 10, 12, 10);
     b.set_size_request(236, -1);
     b.set_hexpand(false);
     b.set_halign(gtk::Align::Start);
-    if !f.enabled {
-        b.set_opacity(0.55);
+    scores::tile_edge(&b, dot_color);
+    if paused {
+        b.set_opacity(0.6);
     }
-    b.set_tooltip_text(Some(&f.url));
+    b.set_tooltip_text(Some(&format!("{}\nClick for its history; right-click for more.", f.url)));
     b.upcast()
-}
-
-trait NameShown {
-    fn name_shown(self) -> String;
-}
-
-impl NameShown for core::Feed {
-    fn name_shown(self) -> String {
-        src::source_name(&self)
-    }
-}
-
-// ---- Research sources ----------------------------------------------------------------------
-
-fn research_shelf() -> gtk::Widget {
-    let chips: Vec<gtk::Widget> = RESEARCH_SOURCES
-        .iter()
-        .map(|(name, host)| {
-            let resting = core::research_resting(host);
-            let c = row(6, &[dot(if resting { "amber" } else { "green" }, 6).upcast(), text(name, 13.0, "soft").nowrap().upcast()]);
-            pad(&c, 10, 5, 10, 6);
-            add_dyn(&c, &format!("& {{ border: 1px solid {}; border-radius: 14px; background-color: {}; }}", css("edge"), css("surface")));
-            c.set_tooltip_text(Some(&if resting {
-                format!("{host} asked to slow down; investigators try it again later.")
-            } else {
-                format!("Investigators read {host} when a case needs it.")
-            }));
-            c.upcast()
-        })
-        .collect();
-    let key = if core::setting("brave-key").is_empty() { " Web search is steadier with a free Brave key (Settings)." } else { "" };
-    column(
-        12,
-        &[
-            section_title(&format!("Research sources · {}", RESEARCH_SOURCES.len()), Some(text("built in, no account", 12.5, "muted").upcast())).upcast(),
-            pane::flow(8, &chips).upcast(),
-            text(&format!("Investigators use these on every case; the records your beat follows are in your sources above.{key}"), 12.5, "muted").upcast(),
-        ],
-    )
-    .upcast()
 }
 
 // ---- First run: a wire built for the beat (5.4) --------------------------------------------

@@ -88,6 +88,14 @@ final class SourcesState: ObservableObject {
     var beatPaste: SourceLookup?
     private var proposalDelay: Task<Void, Never>?
 
+    // Sources that find sources (scores.md 5, 6): hosts your sources cite, pages a case leaned on.
+    var cited: SourceLookup?
+    var casePages: SourceLookup?
+    var casePagesCase: Int64 = 0
+    /// All tiles shown, not the first 9; every research source shown, not the first 5.
+    var allTiles = false
+    var allResearch = false
+
     // Lookups report from many checks at once; the screen is repainted at most every 150 ms.
     private var paintTimer: Timer?
     private var lookupDirty = false
@@ -145,8 +153,20 @@ final class SourcesState: ObservableObject {
 
     /// Checks or unchecks a row wherever it is shown.
     func set(_ uid: Int, _ on: Bool) {
-        for l in [lookup, beatPaste, proposal] { l?.set(uid, checked: on) }
+        for l in [lookup, beatPaste, proposal, cited, casePages] { l?.set(uid, checked: on) }
         repaint()
+    }
+
+    /// Reads the saved `cited` and `case-pages` rows again (after a refresh, a follow or a new case).
+    func loadFinds(_ core: Core) {
+        cited = core.citedLookup()
+        if let c = core.casePagesLookup() {
+            casePagesCase = c.caseId
+            casePages = c.lookup
+        } else {
+            casePagesCase = 0
+            casePages = nil
+        }
     }
 
     /// FollowRows(rows, after): follows the checked rows, then fetches their last 30 days.
@@ -303,11 +323,17 @@ struct SourcesTab: View {
     var feeds: [Feed]
 
     var body: some View {
-        Col(18) {
-            AddCard(s: s, feeds: feeds)
+        let alerts = Array(app.core.sourceAlerts().prefix(2))
+        return Col(18) {
+            // The first two alerts stand to the right of the add box (scores.md 3.2).
+            HStack(alignment: .top, spacing: 16) {
+                AddCard(s: s, feeds: feeds)
+                ForEach(alerts) { a in AlertCard(s: s, alert: a, feeds: feeds).frame(width: 250) }
+            }
             if s.beatOpen { BeatCard(s: s) }
-            YourSources(feeds: feeds)
-            ResearchShelf()
+            FindsGroups(s: s)
+            YourSources(s: s, feeds: feeds)
+            ResearchShelf(s: s)
         }
     }
 }
@@ -562,114 +588,235 @@ struct CandidateRowView: View {
     }
 }
 
-// MARK: your sources (5.6)
+// MARK: your sources (5.6; scores.md 4.1)
 
 struct YourSources: View {
     @EnvironmentObject var app: AppModel
+    @ObservedObject var s: SourcesState
     var feeds: [Feed]
 
     var body: some View {
-        let parts = Core.sourceParts
-        func order(_ f: Feed) -> Int { parts.firstIndex(of: app.core.sourcePart(f)) ?? -1 }
-        let shown = feeds.enumerated().sorted { a, b in
-            let x = (a.element.enabled ? 0 : 1, order(a.element), a.element.id)
-            let y = (b.element.enabled ? 0 : 1, order(b.element), b.element.id)
-            return x != y ? x < y : a.offset < b.offset
-        }.map(\.element)
+        let records = app.core.trackRecords()
+        let alerts = app.core.sourceAlerts()
+        let shown = SourceTile.order(feeds, records, name: { app.core.sourceName($0) })
+        let visible = s.allTiles || shown.count <= 9 ? shown : Array(shown.prefix(9))
         return Col(12) {
-            SectionTitle("Your sources · \(feeds.count)") { Txt("paused ones are dimmed", 12.5, Th.muted) }
+            SectionTitle("Feeds and watches · \(feeds.count)") { Txt("sorted by track record", 12.5, Th.muted) }
             if shown.isEmpty {
                 Txt("You don't follow any sources yet. Paste one above, or let the wire propose them.", 13.5, Th.muted)
             } else {
                 Flow(gap: 10) {
-                    ForEach(shown) { f in SourceTile(feed: f) }
+                    ForEach(visible) { f in
+                        SourceTile(feed: f, record: records[f.id], warned: alerts.contains { $0.feed == f.id && ($0.kind == "changed" || $0.kind == "copies") })
+                    }
+                    if visible.count < shown.count {
+                        MoreTile("+ \(shown.count - visible.count) more") {
+                            s.allTiles = true
+                            s.repaint()
+                        }
+                    }
                 }
             }
         }
     }
 }
 
+/// The dashed tile that shows the rest.
+struct MoreTile: View {
+    var title: String
+    var action: () -> Void
+    @State private var hover = false
+    init(_ title: String, action: @escaping () -> Void) { self.title = title; self.action = action }
+    var body: some View {
+        Button(action: action) {
+            Txt(title, 13, Th.soft)
+                .frame(width: 236, height: 78)
+                .background(RoundedRectangle(cornerRadius: 6).fill(hover ? Th.raised : Color.clear))
+                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Th.edge, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .accessibilityLabel(title)
+    }
+}
+
+/// One followed source (scores.md 4.1): status dot · name, what it did lately, its track record, the kind tag.
 struct SourceTile: View {
     @EnvironmentObject var app: AppModel
     var feed: Feed
-    @State private var menu = false
+    var record: TrackRecord?
+    /// It raises a `changed` or `copies` alert.
+    var warned: Bool
+
+    /// Failing first, paused last; by rank, then name.
+    static func order(_ feeds: [Feed], _ records: [Int64: TrackRecord], name: (Feed) -> String) -> [Feed] {
+        func group(_ f: Feed) -> Int { !f.enabled ? 2 : f.fails >= 3 ? 0 : 1 }
+        return feeds.enumerated().sorted { a, b in
+            let x = a.element, y = b.element
+            if group(x) != group(y) { return group(x) < group(y) }
+            let rx = records[x.id]?.rank ?? -1, ry = records[y.id]?.rank ?? -1
+            if rx != ry { return rx > ry }
+            let nx = name(x).uppercased(), ny = name(y).uppercased()
+            if nx != ny { return nx < ny }
+            return a.offset < b.offset
+        }.map(\.element)
+    }
+
+    /// Where a feed moved: the path and query on the same host (without `www.`), else the whole address.
+    static func movedTo(_ f: Feed) -> String {
+        func bare(_ h: String?) -> String {
+            let l = (h ?? "").lowercased()
+            return l.hasPrefix("www.") ? String(l.dropFirst(4)) : l
+        }
+        guard let m = URLComponents(string: f.moved), let u = URLComponents(string: f.url), !bare(m.host).isEmpty,
+              bare(m.host) == bare(u.host) else { return f.moved }
+        let path = m.percentEncodedPath.isEmpty ? "/" : m.percentEncodedPath
+        return path + (m.percentEncodedQuery.map { "?" + $0 } ?? "")
+    }
 
     var body: some View {
         let f = feed
-        let ok = f.status == "Ready" || f.status.hasPrefix("Watching") || f.status.contains(" new") || f.status.contains("changed")
-            || f.status.contains("nothing new")
+        let r = record
         let name = app.core.sourceName(f)
-        let status = f.kind == "doc" ? "Kept as a document" : f.status == "Ready" ? "Waiting for the first refresh" : f.status
-        let meta = f.meta
-        let part = app.core.sourcePart(f)
-        let scope = part == "national" ? ((meta["scope"] ?? "").isEmpty ? "" : "national") : part
-        var detail = app.core.sourceJoin(scope, meta["place"] ?? "", meta["language"].map { app.core.sourceLanguage($0) } ?? "")
-        if detail.isEmpty, let why = meta["why"] { detail = why }
+        let failing = f.fails >= 3
+        let dot = failing ? Th.red : !f.enabled ? Th.muted : (warned || f.fails >= 1) ? Th.amber : Th.green
+        var line1 = ""
+        var line1Color = Th.muted
+        // The first that applies (scores.md 4.1).
+        if f.kind == "doc" {
+            line1 = "Kept as a document"
+        } else if !f.enabled {
+            line1 = "Paused"
+        } else if !f.moved.isEmpty {
+            line1 = "Moved to " + SourceTile.movedTo(f)
+            line1Color = Th.red
+        } else if failing {
+            line1 = f.status
+            line1Color = Th.red
+        } else if warned, let r {
+            line1 = "Own reporting \(Int((r.before * 100).rounded(.toNearestOrEven)))% → \(Int((r.recent * 100).rounded(.toNearestOrEven)))%"
+            line1Color = Th.amber
+        } else if f.kind == "watch" {
+            line1 = f.status == "Ready" ? "Waiting for the first refresh" : f.status
+        } else {
+            line1 = "\(r?.today ?? 0) new" + ((r?.first ?? 0) > 0 ? " · first on \(r!.first) stories" : "")
+        }
         let tag = SourceLook.kindTag(f.kind)
-        return Tile(name, padding: EdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12), action: { menu = true }) {
+        return Tile(name, padding: EdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12), action: { showHistory(app, f) }) {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 7) {
-                    Dot(!f.enabled ? Th.muted : ok ? Th.green : Th.red)
+                    Dot(dot)
                     Txt(name, 14, Th.ink, weight: .semibold).clamp(1)
                 }
-                Txt(status, 12, ok || !f.enabled ? Th.muted : Th.red).clamp(1)
-                Split(gap: 6) { Txt(detail, 12, Th.soft).clamp(1) } right: { Chip(tag.text, tag.color) }
+                Txt(line1, 12, line1Color).clamp(1)
+                Split(gap: 6) { line2(f, r) } right: { Chip(tag.text, tag.color) }
             }
         }
         .frame(width: 236)
         .opacity(f.enabled ? 1 : 0.55)
         .help(f.url)
-        .popover(isPresented: $menu, arrowEdge: .bottom) {
-            FlyoutList(items: items(f, meta)) { menu = false }
+        .contextMenu { menu(f) }
+    }
+
+    @ViewBuilder func line2(_ f: Feed, _ r: TrackRecord?) -> some View {
+        if f.enabled && !f.moved.isEmpty {
+            LinkButton("Follow the move") { app.work { try await followTheMove(app, f) } }
+        } else if let r, r.first >= 3 {
+            Txt("Held up \(r.held) of \(r.first)", 12, Double(r.held) / Double(r.first) >= 0.8 ? Th.green : Th.soft).clamp(1)
+        } else if let r, r.stories >= 10 {
+            Txt("\(Int((r.own * 100).rounded(.toNearestOrEven)))% own reporting", 12, Th.soft).clamp(1)
+        } else {
+            Txt("Track record starts with its first stories", 12, Th.muted).clamp(1)
         }
     }
 
-    func items(_ f: Feed, _ meta: [String: String]) -> [FlyoutItem] {
-        var list: [FlyoutItem] = []
+    /// The menu: History, Pause or Resume, Open site, Remove.
+    @ViewBuilder func menu(_ f: Feed) -> some View {
+        Button("History") { showHistory(app, f) }
         if f.kind != "doc" {
-            list.append(FlyoutItem(title: f.enabled ? "Pause" : "Resume", icon: Icon(name: f.enabled ? "pause" : "play")) {
+            Button(f.enabled ? "Pause" : "Resume") {
                 app.core.feedEnabled(f.id, !f.enabled)
+                app.core.scores(force: true)
                 app.draw()
-            })
+            }
         }
-        list.append(FlyoutItem(title: "Open site", icon: .globe) { app.open(meta["site"] ?? f.url) })
-        list.append(.divider)
-        list.append(FlyoutItem(title: "Remove", icon: .delete) {
+        Button("Open site") { app.open(f.meta["site"] ?? f.url) }
+        Divider()
+        Button("Remove") {
             Task { @MainActor in
                 if await app.confirm("Remove this source?", f.url + "\n\nStories already collected are kept.", "Remove") {
                     app.core.removeFeed(f.id)
+                    app.core.scores(force: true)
                     app.draw()
                 }
             }
-        })
-        return list
+        }
     }
 }
 
-// MARK: research sources
+/// Follow the move: MoveFeed then a refresh of that feed only.
+@MainActor func followTheMove(_ app: AppModel, _ f: Feed) async throws {
+    try await app.core.followMove(f, app.reporter)
+    app.draw()
+}
+
+// MARK: research sources (scores.md 4.2)
 
 struct ResearchShelf: View {
     @EnvironmentObject var app: AppModel
+    @ObservedObject var s: SourcesState
     var body: some View {
-        let key = app.core.setting("brave-key").isEmpty ? " Web search is steadier with a free Brave key (Settings)." : ""
+        let tiles = app.core.researchTiles()
+        let shown = s.allResearch ? tiles : Array(tiles.prefix(5))
+        let rest = tiles.dropFirst(shown.count)
         return Col(12) {
-            SectionTitle("Research sources · \(researchSources.count)") { Txt("built in, no account", 12.5, Th.muted) }
-            Flow(gap: 8) {
-                ForEach(researchSources, id: \.host) { r in
-                    let resting = app.core.resting(r.host)
-                    HStack(spacing: 6) {
-                        Dot(resting ? Th.amber : Th.green, 6)
-                        Txt(r.name, 13, Th.soft).fixedSize()
+            SectionTitle("Research sources · \(tiles.count), built in, no account") {
+                Txt("investigators use these on every case", 12.5, Th.muted)
+            }
+            Flow(gap: 10) {
+                ForEach(shown) { t in ResearchTileView(tile: t) }
+            }
+            if !rest.isEmpty {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Txt("+ \(rest.count) more working normally: " + rest.map(\.name).joined(separator: ", "), 12.5, Th.soft)
+                    LinkButton("Show all") {
+                        s.allResearch = true
+                        s.repaint()
                     }
-                    .padding(EdgeInsets(top: 5, leading: 10, bottom: 6, trailing: 10))
-                    .background(RoundedRectangle(cornerRadius: 14).fill(Th.surface))
-                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Th.edge, lineWidth: 1))
-                    .help(resting ? "\(r.host) asked to slow down; investigators try it again later."
-                                  : "Investigators read \(r.host) when a case needs it.")
                 }
             }
-            Txt("Investigators use these on every case; the records your beat follows are in your sources above." + key, 12.5, Th.muted)
         }
+    }
+}
+
+struct ResearchTileView: View {
+    @EnvironmentObject var app: AppModel
+    var tile: ResearchStatus
+
+    var body: some View {
+        let t = tile
+        let color = t.dot == "red" ? Th.red : t.dot == "amber" ? Th.amber : Th.green
+        return Tile(t.name, padding: EdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12), action: { researchHistory(app, t) }) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 7) {
+                    Dot(color)
+                    Txt(t.name, 14, Th.ink, weight: .semibold).clamp(1)
+                }
+                Txt(t.line1, 12, t.dot == "green" ? Th.muted : color).clamp(1)
+                Split(gap: 6) {
+                    if t.key.isEmpty {
+                        Txt(t.line2, 12, Th.soft).clamp(1)
+                    } else {
+                        // A key link opens Wire settings at the research keys.
+                        LinkButton(t.line2) { app.wireSettings() }
+                    }
+                } right: {
+                    Chip("Records", Th.blue)
+                }
+            }
+        }
+        .frame(width: 236)
     }
 }
 

@@ -1237,6 +1237,121 @@ more than 150 countries; `Home("us")` is the country entry `United States`; topi
 
 ---
 
+### 3e. Score checks (`scores.md`)
+
+Run after §59, last. `now` = `2026-06-15T12:00:00Z`, offset zero. `A(id, feed, date, title)` is an
+`Article(id, title, "https://f{feed}.example/{id}", "", date)` with `Feed = feed`;
+`F(id, kind, name)` is a `Feed(id, "https://f{id}.example/rss", true, "Ready")` with that `Kind`
+and `Name`. `R(...)` renders a record as `{Feed}:{Stories}/{round(Own×100)}/{First}/{Held}/{CopiedFrom}`
+(half to even), records joined by a space.
+
+### 60.1 `Wire items keep their outbound links`
+
+`Wire.Parse` of an RSS 2.0 feed (`https://news.example/feed`) with one item, link
+`https://news.example/story`, title `Story`, description
+`<p>See <a href="https://other.example/a#x">this</a>, <a href='/local'>that</a>,
+<a HREF="http://www.city.gov/notice">the notice</a>, <a href="mailto:x@y.z">mail</a> and
+<a href="https://other.example/a">again</a>.</p>` (HTML-escaped in the XML): its `Links` is
+`https://other.example/a\nhttp://www.city.gov/notice`; its body is the plain text as before.
+`Wire.Links("", "https://a.example/")` is empty.
+
+### 60.2 `Articles remember their feed, feeds their health, and research calls are kept`
+
+On a new desk: `f = AddSource("https://courier.example/rss", "feed", "Courier", {})`;
+`AddArticle("A story here", "https://courier.example/1", "b", "2026-06-15T10:00:00.0000000Z", f, "https://x.example/")`
+is true; the stored row has `Feed = f`, a non-empty `Seen`, `Links = "https://x.example/"`.
+`FeedFailed(f)` three times returns 1, 2, 3 and `since` is set and kept; `FeedOk(f)` → fails 0,
+since `''`, `ok` set. `FeedMoved(f, "https://courier.example/rss.xml")` sets `moved`;
+`MoveFeed(f, "https://courier.example/rss.xml")` → that URL, `moved = ''`, status `Ready`.
+`Call("web", true, "", 1)`, `Call("web", false, "check", 1)` → `Calls(now − 1 day)` has 2, the
+second `ok = false`, note `check`. `RunCase` on a new run sets its `case_id`.
+`Scores.Note`: `x asked us to slow down. It will…` → `limit`; `api.example answered 429.` →
+`limit`; `DuckDuckGo asked for a human check.` → `check`; `The operation timed out.` → `down`.
+
+### 60.3 `Copies, stories and track records are counted`
+
+Feeds `F(1,"feed","Courier")`, `F(2,"feed","Wire")`, `F(3,"records","Records")`; articles:
+
+| id | feed | date | title |
+|---|---|---|---|
+| 1 | 1 | 2026-06-01T08:00:00Z | Water authority awards pipe contract to former board member firm |
+| 2 | 2 | 2026-06-01T10:00:00Z | Water authority awards pipe contract to former board member firm |
+| 3 | 3 | 2026-06-02T09:00:00Z | Authority awards pipe contract former board member firm notice |
+| 4 | 1 | 2026-06-03T09:00:00Z | Mayor opens library branch downtown today |
+| 5 | 2 | 2026-06-04T09:00:00Z | Ferry service cancelled after storm damage harbor |
+| 6 | 1 | 2026-06-05T09:00:00Z | Ferry service cancelled after storm damage harbor |
+| 7 | 2 | 2026-06-05T10:00:00Z | Ok |
+| 8 | 1 | 2024-01-01T00:00:00Z | Too old to count anything here |
+
+Article 4 has `Seen = 2026-06-15T11:00:00.0000000Z`. `R(Records(...))` is
+`1:3/67/1/1/2 2:3/67/1/0/1 3:1/0/0/0/1`; record 1's `Today` is 1, `Months[11]` rounds (×100) to 67
+and `Months[10]` is −1; record 1's rank is −1. `Bucket`: −1 `empty`, 0.1 `none`, 0.3 `little`,
+0.5 `some`, 0.7 `most`, 0.9 `nearly all`.
+
+### 60.4 `Alerts say when a source changes hands, stops answering or adds nothing`
+
+Feeds (kind `feed`, enabled unless said): `F(10,"Harbor Daily")`, `F(11,"Pelican Wire")`,
+`F(12,"Bayside Ledger")` with URL `https://bayside.example/feed`, fails 4, since
+`2026-06-15T09:40:00.0000000Z`, moved `https://bayside.example/rss.xml`, status `answered 404`;
+`F(13,"Coastline Today")`; `F(14,"Quiet Paused")` disabled with fails 5. Records (all other
+fields zero, `Months` all −1): 10 with `Before = (0.4, 40)`, `Recent = (0.09, 22)`,
+`CopiedFrom = 11`; 11 with `First = 6`, `Held = 5`; 13 with `Month = (0.03, 30)`, `CopiedFrom = 11`.
+`Alerts(feeds, records, [], now, 0, {})` as `{Kind}|{Title}|{Detail}|{Action}`:
+
+1. `changed|Harbor Daily now reads like Pelican Wire|Own reporting fell from 40% to 9% in three weeks.|Pause it`
+2. `failing|Bayside Ledger, since 09:40|Moved to /rss.xml|Follow the move`
+3. `copies|Coastline Today adds nothing new|97% copies of Pelican Wire|Pause it`
+4. `right|Pelican Wire: 5 of 6 scoops held up|When it reports something first, others and the record agree 83% of the time.|See them`
+
+Keys: `changed:10:2026-06`, `failing:12:2026-06-15T09:40:00.0000000Z`, `copies:13:2026-06`,
+`right:11:2026-06`. With dismissed `{copies:13:2026-06}` there are 3. `When(2026-06-14T09:40:00Z)`
+is `14 Jun 09:40`.
+
+### 60.5 `A subject that went quiet is noticed`
+
+For w = 0..7, article `A(100 + w, 1 + w % 3, now − 9 days − (7w + 3) days, "Authority audit delayed week")`;
+plus `A(200, 1, now − 2 days, "Week ahead in council")`. `Quiet(articles, now)` as
+`{Term} {Days} {Sources}` joined by `|`: `audit 12 3|authority 12 3|delayed 12 3`. `Alerts` with
+these articles and no feeds/records gives one alert:
+`quiet|Nobody has mentioned “audit” in 12 days|3 sources covered it most weeks before.|Open as a lead`.
+
+### 60.6 `Research tiles show answers, limits, failures and cases`
+
+Calls (`tool`, `at`, `ok`, `note`, `run`): `web` answered at now − 1, − 2, − 3 days (run 1); `web`
+failed `check` at now − 1 h and − 2 h; `courts` failed `down` at `2026-06-15T09:40:00Z`, `10:40`,
+`11:40`; `companies` answered at now − 1 day twice (run 2); `donations` failed `limit` at now − 3 h;
+`history` answered at now − 1 day; `spending` answered at now − 20 days. `runCases = {2: 14}`.
+`Research(calls, runCases, now, 0)` has 18 tiles; as `{Name}|{Dot}|{Line1}|{Line2}`, the first six:
+
+1. `Court opinions|red|Not answering since 09:40|Nothing in cases yet`
+2. `Web search|amber|Asked for a human check 2 times|Add a Brave key`
+3. `Campaign donations|amber|Shared limit hit 1 time|Add a free key`
+4. `Company registries|green|2 answers this week|In RSN-014`
+5. `Historic newspapers|green|1 answer this week|Nothing in cases yet`
+6. `Internet Archive|green|1 answer this week|Nothing in cases yet`
+
+and the seventh is `DocumentCloud|green|No questions this week|Nothing in cases yet`.
+
+### 60.7 `Sources your sources cite are found`
+
+Feeds `F(1,"feed","A")`, `F(2,"feed","B")`, `F(3,"feed","C")`, and `F(4,"feed","D")` with URL
+`https://courier.example/rss`. Articles dated now − 1 day, feeds 1, 2, 3 each with `Links`
+`https://city.gov/notice\nhttps://www.youtube.com/watch?v=1\nhttps://courier.example/x`; feed 1
+also `https://city.gov/other`; feeds 1 and 2 also `https://blog.example/p`.
+`Cited(feeds, articles, now)` as `{Host} {Feeds} {Links} {Url}`: `city.gov 3 4 https://city.gov/`
+only.
+
+### 60.8 `Cases leave pages worth watching`
+
+`CasePages(14, read, url => url.Contains("courier.example"))` where `read` is articles with URLs
+(titles): `file:///C:/x.pdf` (X), `https://www.youtube.com/watch?v=2` (Video),
+`https://county.example/agenda` (`Board agenda`), `https://courier.example/story` (Ours),
+`https://www.state.example/procurement` (blank), `https://county.example/minutes` (Minutes),
+`https://a.example/1` (A), `https://b.example/2` (B). As `{Name}|{Url}|{Why}`:
+`Board agenda|https://county.example/agenda|RSN-014 relied on it`,
+`state.example|https://www.state.example/procurement|RSN-014 relied on it`,
+`A|https://a.example/1|RSN-014 relied on it`; all `watch`, checked.
+
 ## 4. Optional live modes
 
 Flags may be combined. After check 57, the runner handles them in this fixed order, each only if its

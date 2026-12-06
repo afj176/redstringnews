@@ -541,6 +541,7 @@ try
         );
     }
     SourceChecks();
+    ScoreChecks();
 }
 catch (CheckFailed failed)
 {
@@ -848,6 +849,219 @@ static void SourceChecks()
         "The atlas ships with the app"
     );
 }
+// checks.md §60: track records, alerts, research tiles and sources that find sources (scores.md), offline.
+static void ScoreChecks()
+{
+    var now = new DateTime(2026, 6, 15, 12, 0, 0, DateTimeKind.Utc);
+    var zero = TimeSpan.Zero;
+    static string O(DateTime d) => d.ToString("O");
+    static Article A(long id, long feed, string date, string title) => new(id, title, $"https://f{feed}.example/{id}", "", date) { Feed = feed };
+    static Feed F(long id, string kind, string name) => new(id, $"https://f{id}.example/rss", true, "Ready") { Kind = kind, Name = name };
+    static string R(IEnumerable<Record> records) =>
+        string.Join(" ", records.Select(r => $"{r.Feed}:{r.Stories}/{(int)Math.Round(r.Own * 100, MidpointRounding.ToEven)}/{r.First}/{r.Held}/{r.CopiedFrom}"));
+    static string Shown(IEnumerable<Alert> alerts) => string.Join("\n", alerts.Select(a => $"{a.Kind}|{a.Title}|{a.Detail}|{a.Action}"));
+
+    // 60.1
+    var description = "<p>See <a href=\"https://other.example/a#x\">this</a>, <a href='/local'>that</a>,\n<a HREF=\"http://www.city.gov/notice\">the notice</a>, <a href=\"mailto:x@y.z\">mail</a> and\n<a href=\"https://other.example/a\">again</a>.</p>";
+    var rss = $"<rss version=\"2.0\"><channel><title>News</title><item><title>Story</title><link>https://news.example/story</link><description>{System.Security.SecurityElement.Escape(description)}</description></item></channel></rss>";
+    var item = Wire.Parse(rss, "https://news.example/feed").Single();
+    Check(
+        item.Links == "https://other.example/a\nhttp://www.city.gov/notice"
+            && item.Body == Wire.Plain(description)
+            && Wire.Links("", "https://a.example/").Count == 0,
+        "Wire items keep their outbound links"
+    );
+
+    // 60.2
+    var root = Path.Combine(Path.GetTempPath(), "rsn-scores-" + Guid.NewGuid().ToString("N"));
+    try
+    {
+        using var desk = new Desk(root);
+        var f = desk.AddSource("https://courier.example/rss", "feed", "Courier", new Dictionary<string, string>())!.Value;
+        var added = desk.AddArticle("A story here", "https://courier.example/1", "b", "2026-06-15T10:00:00.0000000Z", f, "https://x.example/");
+        var stored = desk.Articles().Single(a => a.Url == "https://courier.example/1");
+        Feed Row() => desk.Feeds().Single(x => x.Id == f);
+        var counts = new[] { desk.FeedFailed(f) };
+        var since = Row().Since;
+        counts = [.. counts, desk.FeedFailed(f), desk.FeedFailed(f)];
+        var failing = Row();
+        desk.FeedOk(f);
+        var healed = Row();
+        desk.FeedMoved(f, "https://courier.example/rss.xml");
+        var moved = Row();
+        desk.MoveFeed(f, "https://courier.example/rss.xml");
+        var followed = Row();
+        desk.Call("web", true, "", 1);
+        desk.Call("web", false, "check", 1);
+        var calls = desk.Calls(DateTime.UtcNow.AddDays(-1));
+        var run = desk.Begin("a brief", "model.gguf");
+        desk.RunCase(run, 7);
+        Check(
+            added
+                && stored.Feed == f && stored.Seen.Length > 0 && stored.Links == "https://x.example/"
+                && string.Join(",", counts) == "1,2,3"
+                && since.Length > 0 && failing.Since == since && failing.Fails == 3
+                && healed is { Fails: 0, Since: "" } && healed.Ok.Length > 0
+                && moved.Moved == "https://courier.example/rss.xml"
+                && followed is { Url: "https://courier.example/rss.xml", Moved: "", Status: "Ready", Fails: 0 }
+                && calls.Count == 2 && calls[1] is { Ok: false, Note: "check" } && calls[0].Ok
+                && desk.RunCases().GetValueOrDefault(run) == 7
+                && Scores.Note("x asked us to slow down. It will…") == "limit"
+                && Scores.Note("api.example answered 429.") == "limit"
+                && Scores.Note("DuckDuckGo asked for a human check.") == "check"
+                && Scores.Note("The operation timed out.") == "down",
+            "Articles remember their feed, feeds their health, and research calls are kept"
+        );
+    }
+    finally
+    {
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        Directory.Delete(root, true);
+    }
+
+    // 60.3
+    var feeds = new List<Feed> { F(1, "feed", "Courier"), F(2, "feed", "Wire"), F(3, "records", "Records") };
+    var articles = new List<Article>
+    {
+        A(1, 1, "2026-06-01T08:00:00Z", "Water authority awards pipe contract to former board member firm"),
+        A(2, 2, "2026-06-01T10:00:00Z", "Water authority awards pipe contract to former board member firm"),
+        A(3, 3, "2026-06-02T09:00:00Z", "Authority awards pipe contract former board member firm notice"),
+        A(4, 1, "2026-06-03T09:00:00Z", "Mayor opens library branch downtown today") with { Seen = "2026-06-15T11:00:00.0000000Z" },
+        A(5, 2, "2026-06-04T09:00:00Z", "Ferry service cancelled after storm damage harbor"),
+        A(6, 1, "2026-06-05T09:00:00Z", "Ferry service cancelled after storm damage harbor"),
+        A(7, 2, "2026-06-05T10:00:00Z", "Ok"),
+        A(8, 1, "2024-01-01T00:00:00Z", "Too old to count anything here"),
+    };
+    var records = Scores.Records(feeds, articles, now);
+    Check(
+        R(records) == "1:3/67/1/1/2 2:3/67/1/0/1 3:1/0/0/0/1"
+            && records[0].Today == 1
+            && Math.Round(records[0].Months[11] * 100) == 67
+            && records[0].Months[10] == -1
+            && Scores.Rank(records[0]) == -1
+            && Scores.Bucket(-1) == "empty" && Scores.Bucket(0.1) == "none" && Scores.Bucket(0.3) == "little"
+            && Scores.Bucket(0.5) == "some" && Scores.Bucket(0.7) == "most" && Scores.Bucket(0.9) == "nearly all",
+        "Copies, stories and track records are counted"
+    );
+
+    // 60.4
+    var coast = new List<Feed>
+    {
+        F(10, "feed", "Harbor Daily"),
+        F(11, "feed", "Pelican Wire"),
+        new(12, "https://bayside.example/feed", true, "answered 404")
+        {
+            Kind = "feed",
+            Name = "Bayside Ledger",
+            Fails = 4,
+            Since = "2026-06-15T09:40:00.0000000Z",
+            Moved = "https://bayside.example/rss.xml",
+        },
+        F(13, "feed", "Coastline Today"),
+        F(14, "feed", "Quiet Paused") with { Enabled = false, Fails = 5 },
+    };
+    var scored = new List<Record>
+    {
+        new(10) { Before = (0.4, 40), Recent = (0.09, 22), CopiedFrom = 11 },
+        new(11) { First = 6, Held = 5 },
+        new(13) { Month = (0.03, 30), CopiedFrom = 11 },
+    };
+    var alerts = Scores.Alerts(coast, scored, [], now, zero, new HashSet<string>());
+    Check(
+        Shown(alerts)
+                == "changed|Harbor Daily now reads like Pelican Wire|Own reporting fell from 40% to 9% in three weeks.|Pause it\n"
+                    + "failing|Bayside Ledger, since 09:40|Moved to /rss.xml|Follow the move\n"
+                    + "copies|Coastline Today adds nothing new|97% copies of Pelican Wire|Pause it\n"
+                    + "right|Pelican Wire: 5 of 6 scoops held up|When it reports something first, others and the record agree 83% of the time.|See them"
+            && string.Join(" ", alerts.Select(a => a.Key)) == "changed:10:2026-06 failing:12:2026-06-15T09:40:00.0000000Z copies:13:2026-06 right:11:2026-06"
+            && Scores.Alerts(coast, scored, [], now, zero, new HashSet<string> { "copies:13:2026-06" }).Count == 3
+            && Scores.When(new DateTime(2026, 6, 14, 9, 40, 0, DateTimeKind.Utc), now, zero) == "14 Jun 09:40",
+        "Alerts say when a source changes hands, stops answering or adds nothing"
+    );
+
+    // 60.5
+    var quiet = Enumerable.Range(0, 8)
+        .Select(w => A(100 + w, 1 + w % 3, O(now.AddDays(-9 - (7 * w + 3))), "Authority audit delayed week"))
+        .Append(A(200, 1, O(now.AddDays(-2)), "Week ahead in council"))
+        .ToList();
+    Check(
+        string.Join("|", Scores.Quiet(quiet, now).Select(q => $"{q.Term} {q.Days} {q.Sources}")) == "audit 12 3|authority 12 3|delayed 12 3"
+            && Shown(Scores.Alerts([], [], quiet, now, zero, new HashSet<string>()))
+                == "quiet|Nobody has mentioned “audit” in 12 days|3 sources covered it most weeks before.|Open as a lead",
+        "A subject that went quiet is noticed"
+    );
+
+    // 60.6
+    long id = 0;
+    Call C(string tool, DateTime at, bool ok, string note, long run = 0) => new(++id, tool, O(at), ok, note, run);
+    var asked = new List<Call>
+    {
+        C("web", now.AddDays(-3), true, "", 1),
+        C("web", now.AddDays(-2), true, "", 1),
+        C("web", now.AddDays(-1), true, "", 1),
+        C("web", now.AddHours(-2), false, "check"),
+        C("web", now.AddHours(-1), false, "check"),
+        C("courts", new DateTime(2026, 6, 15, 9, 40, 0, DateTimeKind.Utc), false, "down"),
+        C("courts", new DateTime(2026, 6, 15, 10, 40, 0, DateTimeKind.Utc), false, "down"),
+        C("courts", new DateTime(2026, 6, 15, 11, 40, 0, DateTimeKind.Utc), false, "down"),
+        C("companies", now.AddDays(-1), true, "", 2),
+        C("companies", now.AddDays(-1), true, "", 2),
+        C("donations", now.AddHours(-3), false, "limit"),
+        C("history", now.AddDays(-1), true, ""),
+        C("spending", now.AddDays(-20), true, ""),
+    };
+    var tiles = Scores.Research(asked, new Dictionary<long, long> { [2] = 14 }, now, zero);
+    Check(
+        tiles.Count == 18
+            && string.Join("\n", tiles.Take(7).Select(t => $"{t.Name}|{t.Dot}|{t.Line1}|{t.Line2}"))
+                == "Court opinions|red|Not answering since 09:40|Nothing in cases yet\n"
+                    + "Web search|amber|Asked for a human check 2 times|Add a Brave key\n"
+                    + "Campaign donations|amber|Shared limit hit 1 time|Add a free key\n"
+                    + "Company registries|green|2 answers this week|In RSN-014\n"
+                    + "Historic newspapers|green|1 answer this week|Nothing in cases yet\n"
+                    + "Internet Archive|green|1 answer this week|Nothing in cases yet\n"
+                    + "DocumentCloud|green|No questions this week|Nothing in cases yet",
+        "Research tiles show answers, limits, failures and cases"
+    );
+
+    // 60.7
+    var citing = new List<Feed> { F(1, "feed", "A"), F(2, "feed", "B"), F(3, "feed", "C"), F(4, "feed", "D") with { Url = "https://courier.example/rss" } };
+    const string common = "https://city.gov/notice\nhttps://www.youtube.com/watch?v=1\nhttps://courier.example/x";
+    var linked = new List<Article>
+    {
+        A(1, 1, O(now.AddDays(-1)), "One") with { Links = common + "\nhttps://city.gov/other\nhttps://blog.example/p" },
+        A(2, 2, O(now.AddDays(-1)), "Two") with { Links = common + "\nhttps://blog.example/p" },
+        A(3, 3, O(now.AddDays(-1)), "Three") with { Links = common },
+    };
+    Check(
+        string.Join(" | ", Scores.Cited(citing, linked, now).Select(c => $"{c.Host} {c.Feeds} {c.Links} {c.Url}")) == "city.gov 3 4 https://city.gov/",
+        "Sources your sources cite are found"
+    );
+
+    // 60.8
+    static Article Page(string url, string title) => new(0, title, url, "", "");
+    var read = new List<Article>
+    {
+        Page("file:///C:/x.pdf", "X"),
+        Page("https://www.youtube.com/watch?v=2", "Video"),
+        Page("https://county.example/agenda", "Board agenda"),
+        Page("https://courier.example/story", "Ours"),
+        Page("https://www.state.example/procurement", ""),
+        Page("https://county.example/minutes", "Minutes"),
+        Page("https://a.example/1", "A"),
+        Page("https://b.example/2", "B"),
+    };
+    var pages = Scores.CasePages(14, read, url => url.Contains("courier.example"));
+    Check(
+        string.Join("\n", pages.Select(p => $"{p.Name}|{p.Url}|{p.Why}"))
+                == "Board agenda|https://county.example/agenda|RSN-014 relied on it\n"
+                    + "state.example|https://www.state.example/procurement|RSN-014 relied on it\n"
+                    + "A|https://a.example/1|RSN-014 relied on it"
+            && pages.All(p => p is { Kind: "watch", Checked: true, State: "proposed" }),
+        "Cases leave pages worth watching"
+    );
+}
+
 static async Task Memory(Desk db, Article src)
 {
     await Task.CompletedTask;

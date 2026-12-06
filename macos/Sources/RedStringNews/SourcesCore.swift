@@ -10,7 +10,7 @@ import RedStringUI
 /// main actor; `changed` runs on every change (the page throttles its repaints).
 @MainActor
 final class SourceLookup {
-    fileprivate let inner = NewsroomKit.Sources.Lookup()
+    let inner = NewsroomKit.Sources.Lookup()
     fileprivate var task: Task<Void, Never>?
     private var stopped = false
 
@@ -103,9 +103,9 @@ extension Core {
     /// Research.Resting(host).
     func resting(_ host: String) -> Bool { NewsroomKit.Research.resting(host) }
 
-    private func kit(_ f: Feed) -> NewsroomKit.Feed {
+    func kit(_ f: Feed) -> NewsroomKit.Feed {
         NewsroomKit.Feed(id: f.id, url: f.url, enabled: f.enabled, status: f.status, kind: f.kind, name: f.name,
-                         meta: f.meta, added: f.added, seen: f.seen)
+                         meta: f.meta, added: f.added, seen: f.seen, fails: f.fails, since: f.since, ok: f.ok, moved: f.moved)
     }
 
     // MARK: lookups
@@ -195,12 +195,12 @@ extension Core {
         draw()
     }
 
-    private func sourcesDesk() throws -> NewsroomKit.Desk {
+    func sourcesDesk() throws -> NewsroomKit.Desk {
         guard let desk else { throw CoreError.message(openError.isEmpty ? CoreError.soon.errorDescription ?? "" : openError) }
         return desk
     }
 
-    private func sourcesReport(_ report: @escaping Report) -> @Sendable (String) -> Void {
+    func sourcesReport(_ report: @escaping Report) -> @Sendable (String) -> Void {
         { s in DispatchQueue.main.async { MainActor.assumeIsolated { report(s) } } }
     }
 

@@ -683,7 +683,9 @@ public final class Investigator: @unchecked Sendable {
                 log("web · " + topic)
                 do {
                     history += "\nweb " + topic + " returned:\n" + (try await webSearch(topic))
+                    try? desk.call("web", true, "", run)
                 } catch where !Task.isCancelled {
+                    try? desk.call("web", false, Scores.note(errorMessage(error)), run)
                     history += "\nweb search unavailable: " + errorMessage(error)
                 }
             }
@@ -701,8 +703,11 @@ public final class Investigator: @unchecked Sendable {
                 var output: String
                 do {
                     output = try await use(tool, arg, progress)
+                    try? desk.call(tool, true, "", run)
                 } catch where !Task.isCancelled {
                     output = "\(tool) unavailable: \(errorMessage(error))"
+                    // Every call is kept for the research tiles (scores.md 1.5).
+                    try? desk.call(tool, false, Scores.note(errorMessage(error)), run)
                 }
                 history += "\n\(tool) \(arg) returned:\n\(output)"
                 try desk.log(run, DotnetText.prefix(output, 1600))
@@ -809,6 +814,9 @@ public final class Investigator: @unchecked Sendable {
                     let caseId = try desk.saveDraft(grounded, Investigator.fileName(model), selected)
                     try await pin(caseId, draft, subjects, log)
                     try desk.addCaseSources(caseId, seenIds)
+                    try desk.runCase(run, caseId)
+                    // The pages the case leaned on may be worth watching (scores.md 6).
+                    try? Scores.saveCasePages(desk, caseId)
                     // Keep each cited page as it stands now, so the story can still show it if it changes.
                     if try desk.setting("keep-cited") != "off" {
                         let kept = try await Snapshots.keepCited(desk, grounded.claims.map(\.source), progress: { _ in }, fetch: Research.fetch)

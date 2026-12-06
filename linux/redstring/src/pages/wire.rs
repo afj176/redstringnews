@@ -7,6 +7,7 @@ use crate::pane;
 use crate::shared::{t, tf};
 use crate::shell::{self, job, Ctx};
 use crate::theme::*;
+use gtk::glib;
 use gtk::prelude::*;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -16,11 +17,14 @@ struct State {
     query: String,
     publisher: String,
     limit: usize,
+    /// The followed sources by id, for each story's source line.
+    names: Rc<HashMap<i64, core::Feed>>,
+    board: Option<Rc<scores::Board>>,
 }
 
 impl Default for State {
     fn default() -> Self {
-        State { query: String::new(), publisher: String::new(), limit: 30 }
+        State { query: String::new(), publisher: String::new(), limit: 30, names: Rc::new(HashMap::new()), board: None }
     }
 }
 
@@ -34,26 +38,61 @@ pub fn draw() -> gtk::Widget {
     let set_up = core::setting("sources-setup") == "done";
     let tab = sources::tab(set_up);
     let following = feeds.iter().filter(|f| f.kind != "doc").count();
+    let subtitle = if tab == "sources" {
+        format!("{following} source{} you follow · {} research sources built in", if following == 1 { "" } else { "s" }, sources::RESEARCH_SOURCES.len())
+    } else {
+        stories_subtitle(&feeds, following)
+    };
     let title = page_title(
         &t("wire.title"),
-        &format!(
-            "{following} source{} you follow · {} research sources built in",
-            if following == 1 { "" } else { "s" },
-            sources::RESEARCH_SOURCES.len()
-        ),
+        &subtitle,
         &[
             act("Settings", false, None, || spawn(wire_settings())).upcast(),
             job(&t("desk.refreshWire"), true, Some(G::Refresh), refresh_wire).upcast(),
         ],
     );
-    let tabs = selector(&[("Stories".to_string(), None), ("Sources".to_string(), None)], if tab == "sources" { 1 } else { 0 }, |i| {
+    let tabs = selector(&[("Stories".to_string(), None), (scores::sources_label(), None)], if tab == "sources" { 1 } else { 0 }, |i| {
         let key = if i == 1 { "sources" } else { "stories" };
         if sources::set_tab(key) {
             shell::draw();
         }
     });
-    let body = if tab == "sources" { sources::draw(&feeds) } else { stories_tab() };
+    let body = if tab == "sources" { sources::draw(&feeds) } else { stories_tab(&feeds) };
     sheet(&[title.upcast(), tabs.upcast(), body]).upcast()
+}
+
+/// `{n} stories today from {m} sources · checked {ago}` (scores.md 7).
+fn stories_subtitle(feeds: &[core::Feed], following: usize) -> String {
+    let now = chrono::Utc::now();
+    let latest = feeds.iter().filter_map(|f| newsroom::wire::parse_when(&f.ok).filter(|_| !f.ok.is_empty())).max();
+    let Some(latest) = latest else {
+        return format!("{following} source{} you follow · not checked yet", if following == 1 { "" } else { "s" });
+    };
+    let day = now - chrono::Duration::days(1);
+    let today = core::desk_articles().iter().filter(|a| !a.seen.is_empty() && newsroom::wire::parse_when(&a.seen).is_some_and(|d| d >= day)).count();
+    let enabled = feeds.iter().filter(|f| f.enabled).count();
+    format!(
+        "{} stor{} today from {enabled} source{} · checked {}",
+        fmt::n0(today as i64),
+        if today == 1 { "y" } else { "ies" },
+        if enabled == 1 { "" } else { "s" },
+        newsroom::sources::ago(latest, now)
+    )
+}
+
+/// Opens the Stories tab searching `term` (an alert's "Open as a lead").
+pub fn search_stories(term: &str) {
+    with(&STATE, |s| {
+        s.query = term.to_string();
+        s.publisher.clear();
+        s.limit = 30;
+    });
+    sources::set_tab("stories");
+    if shell::app().section.get() == shell::Section::Wire {
+        shell::draw();
+    } else {
+        shell::go(shell::Section::Wire);
+    }
 }
 
 /// The Wire settings dialog: the parts that were the page's side cards.
@@ -66,8 +105,14 @@ pub async fn wire_settings() {
     shell::draw();
 }
 
-/// The Stories tab: what the sources brought in.
-fn stories_tab() -> gtk::Widget {
+/// The Stories tab: what the sources brought in, and a side column about the sources.
+fn stories_tab(feeds: &[core::Feed]) -> gtk::Widget {
+    let board = scores::board();
+    let names: Rc<HashMap<i64, core::Feed>> = Rc::new(feeds.iter().map(|f| (f.id, f.clone())).collect());
+    with(&STATE, |s| {
+        s.names = names.clone();
+        s.board = Some(board.clone());
+    });
     let articles = Rc::new(core::articles());
     let mut counts: HashMap<String, i64> = HashMap::new();
     for a in articles.iter() {
@@ -116,8 +161,71 @@ fn stories_tab() -> gtk::Widget {
         })
     };
     let main = column(12, &[count_line.upcast(), split(&search, &combo_, 12).upcast(), list.clone().upcast()]);
+    main.set_hexpand(true);
     refill();
-    main.upcast()
+    let side = side_column(feeds, &board);
+    side.set_size_request(340, -1);
+    side.set_valign(gtk::Align::Start);
+    side.set_hexpand(false);
+    let g = hbox(22);
+    g.append(&main);
+    g.append(&side);
+    // Side by side when there is room; the side column under the list below 900.
+    let (g2, s2) = (g.clone(), side.clone());
+    pane::watch(&g, move |w| {
+        let narrow = w < 900;
+        let want = if narrow { gtk::Orientation::Vertical } else { gtk::Orientation::Horizontal };
+        if g2.orientation() != want {
+            let (g3, s3) = (g2.clone(), s2.clone());
+            glib::idle_add_local_once(move || {
+                g3.set_orientation(want);
+                g3.set_spacing(if narrow { 18 } else { 22 });
+                s3.set_size_request(if narrow { -1 } else { 340 }, -1);
+            });
+        }
+    })
+    .upcast()
+}
+
+/// Add a source, Noticed about your sources, Your mix (scores.md 7).
+fn side_column(feeds: &[core::Feed], board: &scores::Board) -> gtk::Box {
+    let col = vbox(12);
+    // Add a source: Enter switches to Sources and looks the text up there.
+    let add = entry("Paste a site, article, PDF or a name", "Add a source");
+    add.connect_activate(|e| {
+        let t = e.text().trim().to_string();
+        if !t.is_empty() {
+            sources::look_up(&t);
+        }
+    });
+    col.append(&card(&column(10, &[head("Add a source", 18.0, "ink").upcast(), add.upcast(), text("The same box as on Sources. Results open there.", 12.0, "muted").upcast()]), 16));
+    // Noticed about your sources.
+    let noticed = vbox(10);
+    noticed.append(&head("Noticed about your sources", 18.0, "ink"));
+    if board.alerts.is_empty() {
+        noticed.append(&text("Nothing unusual. Track records grow with every refresh.", 12.5, "muted"));
+    }
+    for a in board.alerts.iter().take(3) {
+        noticed.append(&scores::alert_line(a));
+    }
+    let open = act("Open Sources", false, None, || {
+        sources::set_tab("sources");
+        shell::draw();
+    });
+    open.set_halign(gtk::Align::Start);
+    noticed.append(&open);
+    col.append(&card(&noticed, 16));
+    // Your mix.
+    let mix = newsroom::sources::mix(feeds);
+    let thin = newsroom::sources::thin(&mix);
+    let total: usize = mix.iter().map(|m| m.1).sum();
+    let segments: Vec<(f64, String)> =
+        if total == 0 { Vec::new() } else { mix.iter().filter(|m| m.1 > 0).map(|(p, n)| (*n as f64 / total as f64, hex(sources::part_color(p)))).collect() };
+    let bar = segment_bar(8, 4.0, "edge", segments, None);
+    bar.set_tooltip_text(Some(&mix.iter().filter(|m| m.1 > 0).map(|(p, n)| newsroom::sources::legend(p, *n)).collect::<Vec<_>>().join("\n")));
+    let words = if thin.is_empty() { "Balanced.".to_string() } else { format!("Thin on {}.", &newsroom::sources::legend(&thin, 0)[2..]) };
+    col.append(&card(&column(8, &[head("Your mix", 18.0, "ink").upcast(), bar.upcast(), text(&words, 12.5, "muted").upcast()]), 16));
+    col
 }
 
 fn fill_list(list: &gtk::Box, articles: &Rc<Vec<Article>>) {
@@ -153,7 +261,7 @@ fn fill_list(list: &gtk::Box, articles: &Rc<Vec<Article>>) {
 
 fn story_card(a: &Article) -> gtk::Widget {
     let col = vbox(6);
-    col.append(&split(&label(&a.domain(), "amber", 11.0), &label(&fmt::ago(&a.date), "muted", 11.0), 12));
+    col.append(&split(&source_line(a), &label(&fmt::ago(&a.date), "muted", 11.0).nowrap(), 12));
     col.append(&head(&a.title, 18.0, "ink").lines(3));
     if !a.body.is_empty() {
         col.append(&text(&fmt::take(&a.body, 420), 13.5, "muted").lines(2));
@@ -177,6 +285,24 @@ fn story_card(a: &Article) -> gtk::Widget {
         col.append(&cases::media_controls(a.id));
     }
     card(&col, 14).upcast()
+}
+
+/// Who a story came from: its source's name (or the domain), how its scoops held up, and a
+/// Watch tag for a watched page's change (scores.md 7).
+fn source_line(a: &Article) -> gtk::Widget {
+    let (names, board) = with(&STATE, |s| (s.names.clone(), s.board.clone()));
+    let feed = if a.feed != 0 { names.get(&a.feed) } else { None };
+    let name = feed.map(newsroom::sources::source_name).unwrap_or_else(|| a.domain());
+    let mut kids: Vec<gtk::Widget> = vec![label(&name, "amber", 11.0).nowrap().upcast()];
+    if let Some(f) = feed {
+        if let Some(r) = board.as_ref().map(|b| b.record(f.id)).filter(|r| r.first >= 3) {
+            kids.push(text(&format!("· scoops hold up {} of {}", r.held, r.first), 12.0, "green").nowrap().upcast());
+        }
+        if f.kind == "watch" {
+            kids.push(chip("Watch", "amber", false).upcast());
+        }
+    }
+    row(8, &kids).upcast()
 }
 
 /// Attach (9.11): copy a picture, video or recording into media/ and pin it to the story.

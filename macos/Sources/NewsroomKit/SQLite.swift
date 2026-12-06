@@ -28,6 +28,9 @@ public struct Row {
 
     public func isNull(_ i: Int32) -> Bool { sqlite3_column_type(stmt, i) == SQLITE_NULL }
 
+    /// How many columns the row has.
+    public var columns: Int { Int(sqlite3_column_count(stmt)) }
+
     public func string(_ i: Int32) -> String {
         guard let p = sqlite3_column_text(stmt, i) else { return "" }
         let n = Int(sqlite3_column_bytes(stmt, i))

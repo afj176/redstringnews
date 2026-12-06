@@ -239,6 +239,7 @@ extension Wire {
                 if feed.kind == "watch" {
                     count += try await watch(desk, feed)
                     ok += 1
+                    try desk.feedOk(feed.id)
                     continue
                 }
                 let xml = feed.kind == "records" || feed.kind == "search"
@@ -246,19 +247,44 @@ extension Wire {
                     : try await getString(try Desk.webUrl(feed.url))
                 let rows = try parse(xml, feed.url)
                 var added = 0
-                for a in rows where try desk.addArticle(a.title, a.url, a.body, a.date) { added += 1 }
+                for a in rows where try desk.addArticle(a.title, a.url, a.body, a.date, feed: feed.id, links: a.links) { added += 1 }
                 count += added
                 ok += 1
                 try desk.feedStatus(feed.id, "\(Http.shortTime(Date())) · \(added) new")
+                try desk.feedOk(feed.id)
             } catch where !Task.isCancelled {
                 try desk.feedStatus(feed.id, errorMessage(error))
+                try desk.feedFailed(feed.id)
                 errors.append(errorMessage(error))
             }
         }
+        await findMoves(desk, only)
         if ok == 0 && !errors.isEmpty {
             throw NewsroomError.io("Feed refresh failed. " + errors[0])
         }
         return count
+    }
+
+    /// A feed that failed three times in a row may have moved: its site is searched for a feed,
+    /// at most three a refresh, in id order; only enabled ones, and only the given ones when the
+    /// refresh had a set (scores.md 1.4). Errors are ignored.
+    @MainActor static func findMoves(_ desk: Desk, _ only: Set<Int64>?) async {
+        guard let feeds = try? desk.feeds() else { return }
+        func same(_ a: String, _ b: String) -> Bool {
+            DotnetText.upperInvariant(DotnetText.trimEnd(a, "/")) == DotnetText.upperInvariant(DotnetText.trimEnd(b, "/"))
+        }
+        for f in feeds.filter({ $0.kind == "feed" && $0.enabled && $0.fails >= 3 && $0.moved.isEmpty && (only == nil || only!.contains($0.id)) }).prefix(3) {
+            if Task.isCancelled { return }
+            do {
+                let u = try Desk.webUrl(f.url)
+                let site = f.meta["site"].flatMap { $0.isEmpty ? nil : $0 } ?? Sources.authority(u) + "/"
+                let others = try Sources.others(desk)
+                let found = try await Sources.discover(site, others, false, { _ in })
+                if let moved = found.first(where: { $0.state == "proposed" && !same($0.url, f.url) }) {
+                    try desk.feedMoved(f.id, moved.url)
+                }
+            } catch {}
+        }
     }
 
     /// A watched page: what is new on it since last time becomes a story (sources.md 4.7).
@@ -280,9 +306,29 @@ extension Wire {
             "\(Desk.sourceName(feed)): \(Sources.short(lines[0], 90))",
             changeUrl(feed.url, Date()),
             DotnetText.prefix(lines.joined(separator: "\n"), 18000),
-            Clock.isoNow())
+            Clock.isoNow(), feed: feed.id)
         try desk.feedStatus(feed.id, "\(Http.shortTime(Date())) · changed")
         return added ? 1 : 0
+    }
+
+    static let hrefRx = Rx(#"<a\b[^>]*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')"#, ignoreCase: true)
+
+    /// The outbound links of a wire item's HTML (scores.md 1.2): `http(s)` links to other hosts
+    /// than the item's (without `www.`), fragments removed, each once, at most 20, in order.
+    public static func links(_ html: String, _ itemUrl: String) -> [String] {
+        guard !html.isEmpty, let item = WebAddress.parse(itemUrl) else { return [] }
+        let own = DotnetText.upperInvariant(Sources.hostOf(item))
+        var out: [String] = []
+        for m in hrefRx.matches(html) {
+            let href = HTML.decode(m.matched[1] ? m.group(1) : m.group(2))
+            guard let u = Http.resolve(item, DotnetText.trim(href)), u.scheme == "http" || u.scheme == "https" else { continue }
+            if DotnetText.upperInvariant(Sources.hostOf(u)) == own { continue }
+            let link = u.withoutFragment.absoluteUri
+            if out.contains(where: { DotnetText.ordinalEquals($0, link) }) { continue }
+            out.append(link)
+            if out.count == 20 { break }
+        }
+        return out
     }
 
     /// The page address with `rsn-change={yyyyMMddHHmm UTC}` added as a query parameter.
@@ -325,9 +371,11 @@ extension Wire {
             guard let url = Http.resolve(base, link.attribute("href") ?? link.value), url.scheme == "http" || url.scheme == "https" else { continue }
             let title = plain(field("title"))
             if title.isEmpty { continue }
-            let body = plain(field("encoded", "content", "description", "summary"))
+            let html = field("encoded", "content", "description", "summary")
+            let body = plain(html)
             let date = Clock.offsetToIso(field("pubDate", "published", "updated", "date")) ?? Clock.isoNow()
-            result.append(Article(id: 0, title: title, url: url.absoluteUri, body: DotnetText.prefix(body, 18000), date: date))
+            result.append(Article(id: 0, title: title, url: url.absoluteUri, body: DotnetText.prefix(body, 18000), date: date,
+                                  links: links(html, url.absoluteUri).joined(separator: "\n")))
         }
         return result
     }

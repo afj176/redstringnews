@@ -228,6 +228,7 @@ impl<'a> Context<'a> {
             url: String::new(),
             body: String::new(),
             date: String::new(),
+            ..Default::default()
         });
         let k = crate::holdings::source_kinds::of(&article);
         self.source_kinds.borrow_mut().insert(id, k);

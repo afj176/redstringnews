@@ -1519,7 +1519,7 @@ public enum Sources {
                 for stamp in stamps {
                     let copy = try await Research.fetchText("https://web.archive.org/web/\(stamp)id_/\(f.url)")
                     for a in try Wire.parse(copy.text, f.url) {
-                        if let d = Clock.parse(a.date)?.date(assume: .current), d >= since, try desk.addArticle(a.title, a.url, a.body, a.date) {
+                        if let d = Clock.parse(a.date)?.date(assume: .current), d >= since, try desk.addArticle(a.title, a.url, a.body, a.date, feed: f.id, links: a.links) {
                             added += 1
                         }
                     }

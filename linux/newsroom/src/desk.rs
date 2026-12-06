@@ -24,18 +24,24 @@ use std::path::{Path, PathBuf};
 // ---- Records --------------------------------------------------------------------------------
 
 /// A source: a wire story, a researched page, a record or one of the reporter's files.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Default)]
 pub struct Article {
     pub id: i64,
     pub title: String,
     pub url: String,
     pub body: String,
     pub date: String,
+    /// The `feeds.id` whose refresh or backfill stored it; 0 when unknown (`scores.md` 1.1).
+    pub feed: i64,
+    /// UTC "O" when a refresh or backfill first stored it; empty otherwise.
+    pub seen: String,
+    /// A wire item's outbound links, joined by `\n` (`scores.md` 1.2).
+    pub links: String,
 }
 
 impl Article {
     pub fn new(id: i64, title: &str, url: &str, body: &str, date: &str) -> Article {
-        Article { id, title: title.into(), url: url.into(), body: body.into(), date: date.into() }
+        Article { id, title: title.into(), url: url.into(), body: body.into(), date: date.into(), ..Default::default() }
     }
 
     /// Where the source lives, for display: `your files` for an imported file, otherwise the
@@ -48,7 +54,11 @@ impl Article {
     }
 
     pub(crate) fn from_row(r: &Row) -> rusqlite::Result<Article> {
-        Ok(Article { id: r.get(0)?, title: r.get(1)?, url: r.get(2)?, body: r.get(3)?, date: r.get(4)? })
+        // The columns added later are read by name, so a query without them still reads.
+        let feed = r.get::<_, Option<i64>>("feed").ok().flatten().unwrap_or(0);
+        let seen = r.get::<_, Option<String>>("seen").ok().flatten().unwrap_or_default();
+        let links = r.get::<_, Option<String>>("links").ok().flatten().unwrap_or_default();
+        Ok(Article { id: r.get(0)?, title: r.get(1)?, url: r.get(2)?, body: r.get(3)?, date: r.get(4)?, feed, seen, links })
     }
 }
 
@@ -327,6 +337,14 @@ pub struct Feed {
     pub meta: std::collections::HashMap<String, String>,
     pub added: String,
     pub seen: String,
+    /// Failed refreshes in a row (`scores.md` 1.3).
+    pub fails: i64,
+    /// UTC "O" of the first failure of the current run of failures.
+    pub since: String,
+    /// UTC "O" of the last successful refresh.
+    pub ok: String,
+    /// A feed address that replaces this one, empty when none.
+    pub moved: String,
 }
 
 impl Feed {
@@ -342,6 +360,10 @@ impl Feed {
             meta: Default::default(),
             added: String::new(),
             seen: String::new(),
+            fails: 0,
+            since: String::new(),
+            ok: String::new(),
+            moved: String::new(),
         }
     }
 }
@@ -487,13 +509,30 @@ impl Desk {
         if desk.read("SELECT name FROM pragma_table_info('runs') WHERE name='date'", &[], |_| Ok(1))?.is_empty() {
             desk.exec("ALTER TABLE runs ADD COLUMN date TEXT DEFAULT ''", &[])?;
         }
-        for (column, definition) in
-            [("kind", "TEXT DEFAULT 'feed'"), ("name", "TEXT DEFAULT ''"), ("meta", "TEXT DEFAULT '{}'"), ("added", "TEXT DEFAULT ''"), ("seen", "TEXT DEFAULT ''")]
-        {
-            if desk.read("SELECT name FROM pragma_table_info('feeds') WHERE name=$p0", &[&column], |_| Ok(1))?.is_empty() {
-                desk.exec(&format!("ALTER TABLE feeds ADD COLUMN {column} {definition}"), &[])?;
+        let feed_columns = [
+            ("feeds", "kind", "TEXT DEFAULT 'feed'"),
+            ("feeds", "name", "TEXT DEFAULT ''"),
+            ("feeds", "meta", "TEXT DEFAULT '{}'"),
+            ("feeds", "added", "TEXT DEFAULT ''"),
+            ("feeds", "seen", "TEXT DEFAULT ''"),
+            // scores.md 1.1, 1.3 and 1.5.
+            ("feeds", "fails", "INTEGER DEFAULT 0"),
+            ("feeds", "since", "TEXT DEFAULT ''"),
+            ("feeds", "ok", "TEXT DEFAULT ''"),
+            ("feeds", "moved", "TEXT DEFAULT ''"),
+            ("articles", "feed", "INTEGER DEFAULT 0"),
+            ("articles", "seen", "TEXT DEFAULT ''"),
+            ("articles", "links", "TEXT DEFAULT ''"),
+            ("runs", "case_id", "INTEGER DEFAULT 0"),
+        ];
+        for (table, column, definition) in feed_columns {
+            if desk.read(&format!("SELECT name FROM pragma_table_info('{table}') WHERE name=$p0"), &[&column], |_| Ok(1))?.is_empty() {
+                desk.exec(&format!("ALTER TABLE {table} ADD COLUMN {column} {definition}"), &[])?;
             }
         }
+        desk.db.execute_batch("CREATE TABLE IF NOT EXISTS calls(id INTEGER PRIMARY KEY,tool TEXT NOT NULL,at TEXT NOT NULL,ok INTEGER NOT NULL,note TEXT DEFAULT '',run INTEGER DEFAULT 0);")?;
+        let old = crate::iso(chrono::Utc::now() - chrono::Duration::days(400));
+        desk.exec("DELETE FROM calls WHERE at<$p0", &[&old])?;
         // A run still marked Working belongs to a process that is gone.
         desk.exec("UPDATE runs SET state='Interrupted' WHERE state='Working'", &[])?;
         desk.recheck_pictures()?;
@@ -704,7 +743,7 @@ impl Desk {
     }
 
     pub fn feeds(&self) -> Result<Vec<Feed>> {
-        self.read("SELECT id,url,enabled,status,kind,name,meta,added,seen FROM feeds ORDER BY id", &[], |r| {
+        self.read("SELECT id,url,enabled,status,kind,name,meta,added,seen,fails,since,ok,moved FROM feeds ORDER BY id", &[], |r| {
             let text = |i: usize, fallback: &str| -> rusqlite::Result<String> { Ok(r.get::<_, Option<String>>(i)?.unwrap_or_else(|| fallback.to_string())) };
             Ok(Feed {
                 id: r.get(0)?,
@@ -716,8 +755,83 @@ impl Desk {
                 meta: crate::sources::read_meta(&text(6, "{}")?),
                 added: text(7, "")?,
                 seen: text(8, "")?,
+                fails: r.get::<_, Option<i64>>(9)?.unwrap_or(0),
+                since: text(10, "")?,
+                ok: text(11, "")?,
+                moved: text(12, "")?,
             })
         })
+    }
+
+    /// A successful refresh (`scores.md` 1.3).
+    pub fn feed_ok(&self, id: i64) -> Result<()> {
+        self.exec("UPDATE feeds SET fails=0,since='',ok=$p1 WHERE id=$p0", &[&id, &crate::iso_now()])?;
+        Ok(())
+    }
+
+    /// A failed refresh; returns the failures in a row.
+    pub fn feed_failed(&self, id: i64) -> Result<i64> {
+        self.exec(
+            "UPDATE feeds SET fails=COALESCE(fails,0)+1,since=CASE WHEN COALESCE(since,'')<>'' THEN since ELSE $p1 END WHERE id=$p0",
+            &[&id, &crate::iso_now()],
+        )?;
+        Ok(self.read("SELECT fails FROM feeds WHERE id=$p0", &[&id], |r| r.get::<_, i64>(0))?.into_iter().next().unwrap_or(0))
+    }
+
+    /// The address a failing feed moved to (1.4).
+    pub fn feed_moved(&self, id: i64, url: &str) -> Result<()> {
+        self.exec("UPDATE feeds SET moved=$p1 WHERE id=$p0", &[&id, &url])?;
+        Ok(())
+    }
+
+    /// Follows a move: the feed takes the new address and starts afresh. When another row already
+    /// has that address, this row is removed instead.
+    pub fn move_feed(&self, id: i64, url: &str) -> Result<()> {
+        let address = Desk::web_url(url.trim())?.to_string();
+        let taken = !self.read("SELECT id FROM feeds WHERE url=$p0 AND id<>$p1", &[&address, &id], |r| r.get::<_, i64>(0))?.is_empty();
+        if taken {
+            return self.remove_feed(id);
+        }
+        self.exec("UPDATE feeds SET url=$p1,moved='',fails=0,since='',status='Ready' WHERE id=$p0", &[&id, &address])?;
+        Ok(())
+    }
+
+    // ---- Research calls (scores.md 1.5) ---------------------------------------------------------
+
+    /// Records one research tool call.
+    pub fn call(&self, tool: &str, ok: bool, note: &str, run: i64) -> Result<()> {
+        self.exec("INSERT INTO calls(tool,at,ok,note,run) VALUES($p0,$p1,$p2,$p3,$p4)", &[&tool, &crate::iso_now(), &ok, &note, &run])?;
+        Ok(())
+    }
+
+    /// Records one research tool call at a given time (for tests and imports).
+    pub fn call_at(&self, tool: &str, at: &str, ok: bool, note: &str, run: i64) -> Result<()> {
+        self.exec("INSERT INTO calls(tool,at,ok,note,run) VALUES($p0,$p1,$p2,$p3,$p4)", &[&tool, &at, &ok, &note, &run])?;
+        Ok(())
+    }
+
+    /// The calls made since `since_utc`, oldest first.
+    pub fn calls(&self, since_utc: chrono::DateTime<chrono::Utc>) -> Result<Vec<crate::scores::Call>> {
+        self.read("SELECT tool,at,ok,note,run FROM calls WHERE at>=$p0 ORDER BY at,id", &[&crate::iso(since_utc)], |r| {
+            Ok(crate::scores::Call {
+                tool: r.get(0)?,
+                at: r.get(1)?,
+                ok: r.get::<_, i64>(2)? != 0,
+                note: r.get::<_, Option<String>>(3)?.unwrap_or_default(),
+                run: r.get::<_, Option<i64>>(4)?.unwrap_or(0),
+            })
+        })
+    }
+
+    /// The case an investigation's run saved.
+    pub fn run_case(&self, run: i64, case_id: i64) -> Result<()> {
+        self.exec("UPDATE runs SET case_id=$p1 WHERE id=$p0", &[&run, &case_id])?;
+        Ok(())
+    }
+
+    /// Every run that saved a case: run id → case id.
+    pub fn run_cases(&self) -> Result<std::collections::HashMap<i64, i64>> {
+        Ok(self.read("SELECT id,case_id FROM runs WHERE COALESCE(case_id,0)<>0", &[], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))?.into_iter().collect())
     }
 
     /// Follows a source of any kind (`sources.md` 1.3). Returns its id when it is new.
@@ -769,8 +883,17 @@ impl Desk {
 
     /// Adds a wire story. Returns true when it was new (and splits it into passages).
     pub fn add_article(&self, title: &str, url: &str, body: &str, date: &str) -> Result<bool> {
+        self.add_article_from(title, url, body, date, 0, "")
+    }
+
+    /// Adds a wire story with the feed that brought it and its outbound links (`scores.md` 1.1).
+    /// An address already on file changes nothing.
+    pub fn add_article_from(&self, title: &str, url: &str, body: &str, date: &str, feed: i64, links: &str) -> Result<bool> {
         let u = Desk::web_url_without_fragment(url)?;
-        let added = self.exec("INSERT OR IGNORE INTO articles(title,url,body,date) VALUES($p0,$p1,$p2,$p3)", &[&title, &u, &body, &date])? > 0;
+        let added = self.exec(
+            "INSERT OR IGNORE INTO articles(title,url,body,date,feed,seen,links) VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6)",
+            &[&title, &u, &body, &date, &feed, &if feed != 0 { crate::iso_now() } else { String::new() }, &links],
+        )? > 0;
         if added {
             let id = self.read("SELECT id FROM articles WHERE url=$p0", &[&u], |r| r.get::<_, i64>(0))?[0];
             self.chunk(id, title, body)?;

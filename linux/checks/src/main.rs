@@ -24,6 +24,7 @@ use std::path::{Path, PathBuf};
 
 mod live_models;
 mod live_research;
+mod score_checks;
 mod source_checks;
 
 /// Set when a check was listed as TODO: the run then exits with status 2.
@@ -711,6 +712,7 @@ fn checks(root: &Path, args: &[String]) -> Run<()> {
     )?;
     drop(upgraded);
     source_checks::source_checks()?;
+    score_checks::score_checks()?;
     Ok(())
 }
 
@@ -2063,7 +2065,7 @@ fn matched(set: &newsroom::patterns::Set, pattern: &newsroom::patterns::Pattern,
     for s in fixture["sources"].as_array().into_iter().flatten() {
         let id = s["id"].as_i64().unwrap_or(0);
         let text = |k: &str| s[k].as_str().unwrap_or("").to_string();
-        context.sources.insert(id, newsroom::desk::Article { id, title: text("title"), url: text("url"), body: text("body"), date: text("date") });
+        context.sources.insert(id, newsroom::desk::Article { id, title: text("title"), url: text("url"), body: text("body"), date: text("date"), ..Default::default() });
     }
     context.set_portraits(
         fixture["pictures"]

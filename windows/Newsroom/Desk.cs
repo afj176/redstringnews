@@ -5,6 +5,15 @@ namespace Newsroom;
 
 public sealed record Article(long Id, string Title, string Url, string Body, string Date)
 {
+    /// <summary>The feeds.id whose refresh or backfill stored it; 0 when unknown (scores.md 1.1).</summary>
+    public long Feed { get; init; }
+
+    /// <summary>UTC "O" when a refresh or backfill first stored it; empty otherwise.</summary>
+    public string Seen { get; init; } = "";
+
+    /// <summary>A wire item's outbound links, joined by a line break.</summary>
+    public string Links { get; init; } = "";
+
     public string Domain =>
         Url.StartsWith("file:", StringComparison.OrdinalIgnoreCase) ? "your files" : new Uri(Url).IdnHost.Replace("www.", "");
 }
@@ -82,7 +91,22 @@ public sealed record Feed(long Id, string Url, bool Enabled, string Status)
     public Dictionary<string, string> Meta { get; init; } = [];
     public string Added { get; init; } = "";
     public string Seen { get; init; } = "";
+
+    /// <summary>Failed refreshes in a row (scores.md 1.3).</summary>
+    public int Fails { get; init; }
+
+    /// <summary>UTC "O" of the first failure of the current run of failures.</summary>
+    public string Since { get; init; } = "";
+
+    /// <summary>UTC "O" of the last successful refresh.</summary>
+    public string Ok { get; init; } = "";
+
+    /// <summary>A feed address that replaces this one, when one was found.</summary>
+    public string Moved { get; init; } = "";
 }
+
+/// <summary>One question an investigator put to a research source (scores.md 1.5).</summary>
+public sealed record Call(long Id, string Tool, string At, bool Ok, string Note, long Run);
 
 public sealed record Run(long Id, string Topic, string Model, string State, string Trace, string Date);
 
@@ -154,9 +178,21 @@ public sealed partial class Desk : IDisposable
             ("meta", "TEXT DEFAULT '{}'"),
             ("added", "TEXT DEFAULT ''"),
             ("seen", "TEXT DEFAULT ''"),
+            ("fails", "INTEGER DEFAULT 0"),
+            ("since", "TEXT DEFAULT ''"),
+            ("ok", "TEXT DEFAULT ''"),
+            ("moved", "TEXT DEFAULT ''"),
         })
             if (Read("SELECT name FROM pragma_table_info('feeds') WHERE name=$p0", r => 1, column).Count == 0)
                 Exec($"ALTER TABLE feeds ADD COLUMN {column} {definition}");
+        // Scores (scores.md 1.1, 1.5): which feed stored an article, research calls, a run's case.
+        foreach (var (column, definition) in new[] { ("feed", "INTEGER DEFAULT 0"), ("seen", "TEXT DEFAULT ''"), ("links", "TEXT DEFAULT ''") })
+            if (Read("SELECT name FROM pragma_table_info('articles') WHERE name=$p0", r => 1, column).Count == 0)
+                Exec($"ALTER TABLE articles ADD COLUMN {column} {definition}");
+        if (Read("SELECT name FROM pragma_table_info('runs') WHERE name='case_id'", r => 1).Count == 0)
+            Exec("ALTER TABLE runs ADD COLUMN case_id INTEGER DEFAULT 0");
+        Exec("CREATE TABLE IF NOT EXISTS calls(id INTEGER PRIMARY KEY,tool TEXT NOT NULL,at TEXT NOT NULL,ok INTEGER NOT NULL,note TEXT DEFAULT '',run INTEGER DEFAULT 0)");
+        Exec("DELETE FROM calls WHERE at<$p0", DateTime.UtcNow.AddDays(-400).ToString("O"));
         // A run still marked Working belongs to a process that is gone.
         Exec("UPDATE runs SET state='Interrupted' WHERE state='Working'");
         RecheckPictures();
@@ -275,7 +311,7 @@ public sealed partial class Desk : IDisposable
 
     public List<Feed> Feeds() =>
         Read(
-            "SELECT id,url,enabled,status,kind,name,meta,added,seen FROM feeds ORDER BY id",
+            "SELECT id,url,enabled,status,kind,name,meta,added,seen,fails,since,ok,moved FROM feeds ORDER BY id",
             r => new Feed(r.GetInt64(0), r.GetString(1), r.GetBoolean(2), r.GetString(3))
             {
                 Kind = r.IsDBNull(4) ? "feed" : r.GetString(4),
@@ -283,8 +319,61 @@ public sealed partial class Desk : IDisposable
                 Meta = Sources.ReadMeta(r.IsDBNull(6) ? "{}" : r.GetString(6)),
                 Added = r.IsDBNull(7) ? "" : r.GetString(7),
                 Seen = r.IsDBNull(8) ? "" : r.GetString(8),
+                Fails = r.IsDBNull(9) ? 0 : r.GetInt32(9),
+                Since = r.IsDBNull(10) ? "" : r.GetString(10),
+                Ok = r.IsDBNull(11) ? "" : r.GetString(11),
+                Moved = r.IsDBNull(12) ? "" : r.GetString(12),
             }
         );
+
+    // ---- Feed health (scores.md 1.3) -------------------------------------------------
+
+    public void FeedOk(long id) =>
+        Exec("UPDATE feeds SET fails=0,since='',ok=$p1 WHERE id=$p0", id, DateTime.UtcNow.ToString("O"));
+
+    /// <summary>Counts one more failed refresh; returns how many in a row.</summary>
+    public int FeedFailed(long id)
+    {
+        Exec(
+            "UPDATE feeds SET fails=ifnull(fails,0)+1,since=CASE WHEN ifnull(since,'')<>'' THEN since ELSE $p1 END WHERE id=$p0",
+            id,
+            DateTime.UtcNow.ToString("O")
+        );
+        return Read("SELECT ifnull(fails,0) FROM feeds WHERE id=$p0", r => r.GetInt32(0), id).FirstOrDefault();
+    }
+
+    public void FeedMoved(long id, string url) => Exec("UPDATE feeds SET moved=$p1 WHERE id=$p0", id, url);
+
+    /// <summary>Follows a feed to its new address; when that address is already followed, this row goes.</summary>
+    public void MoveFeed(long id, string url)
+    {
+        var address = WebUrl(url.Trim()).AbsoluteUri;
+        if (Read("SELECT id FROM feeds WHERE url=$p0 AND id<>$p1", r => r.GetInt64(0), address, id).Count > 0)
+        {
+            RemoveFeed(id);
+            return;
+        }
+        Exec("UPDATE feeds SET url=$p1,moved='',fails=0,since='',status='Ready' WHERE id=$p0", id, address);
+    }
+
+    // ---- Research calls (scores.md 1.5) ----------------------------------------------
+
+    public void Call(string tool, bool ok, string note, long run) =>
+        Exec("INSERT INTO calls(tool,at,ok,note,run) VALUES($p0,$p1,$p2,$p3,$p4)", tool, DateTime.UtcNow.ToString("O"), ok ? 1 : 0, note, run);
+
+    /// <summary>Research calls since a moment, oldest first.</summary>
+    public List<Call> Calls(DateTime sinceUtc) =>
+        Read(
+            "SELECT id,tool,at,ok,note,run FROM calls WHERE at>=$p0 ORDER BY at,id",
+            r => new Call(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetInt64(3) != 0, r.IsDBNull(4) ? "" : r.GetString(4), r.IsDBNull(5) ? 0 : r.GetInt64(5)),
+            sinceUtc.ToUniversalTime().ToString("O")
+        );
+
+    public void RunCase(long run, long caseId) => Exec("UPDATE runs SET case_id=$p1 WHERE id=$p0", run, caseId);
+
+    /// <summary>Each run that saved a case, with that case.</summary>
+    public Dictionary<long, long> RunCases() =>
+        Read("SELECT id,case_id FROM runs WHERE ifnull(case_id,0)<>0", r => (r.GetInt64(0), r.GetInt64(1))).ToDictionary(p => p.Item1, p => p.Item2);
 
     /// <summary>Follows a source of any kind (sources.md 1.3). Returns its id when it is new.</summary>
     public long? AddSource(string url, string kind, string name, IReadOnlyDictionary<string, string> meta)
@@ -337,10 +426,13 @@ public sealed partial class Desk : IDisposable
         return false;
     }
 
-    public bool FollowsHost(string host)
+    public bool FollowsHost(string host) => FollowsHost(Feeds(), host);
+
+    /// <summary>Whether a feed among these comes from a host, by its address or its site.</summary>
+    public static bool FollowsHost(IEnumerable<Feed> feeds, string host)
     {
         var h = Trimmed(host);
-        foreach (var f in Feeds().Where(f => f.Kind == "feed"))
+        foreach (var f in feeds.Where(f => f.Kind == "feed"))
         {
             if (Uri.TryCreate(f.Url, UriKind.Absolute, out var u) && Trimmed(u.Host) == h)
                 return true;
@@ -354,15 +446,24 @@ public sealed partial class Desk : IDisposable
         return false;
     }
 
-    public bool AddArticle(string title, string url, string body, string date)
+    public bool AddArticle(string title, string url, string body, string date) => AddArticle(title, url, body, date, 0, "");
+
+    /// <summary>
+    /// Stores a story once; a refresh or backfill names the feed that brought it and the item's
+    /// links (scores.md 1.1). An address already on file changes nothing.
+    /// </summary>
+    public bool AddArticle(string title, string url, string body, string date, long feed, string links = "")
     {
         var uri = new UriBuilder(WebUrl(url)) { Fragment = "" }.Uri;
         var added = Exec(
-                "INSERT OR IGNORE INTO articles(title,url,body,date) VALUES($p0,$p1,$p2,$p3)",
+                "INSERT OR IGNORE INTO articles(title,url,body,date,feed,seen,links) VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6)",
                 title,
                 uri.AbsoluteUri,
                 body,
-                date
+                date,
+                feed,
+                feed != 0 ? DateTime.UtcNow.ToString("O") : "",
+                links
             ) > 0;
         if (added)
             Chunk(Read("SELECT id FROM articles WHERE url=$p0", r => r.GetInt64(0), uri.AbsoluteUri).First(), title, body);
@@ -401,13 +502,33 @@ public sealed partial class Desk : IDisposable
     }
 
     public List<Article> Articles() =>
-        Read("SELECT * FROM articles ORDER BY date DESC,id DESC", r => new Article(
+        Read("SELECT id,title,url,body,date,ifnull(feed,0),ifnull(seen,''),ifnull(links,'') FROM articles ORDER BY date DESC,id DESC", r => new Article(
             r.GetInt64(0),
             r.GetString(1),
             r.GetString(2),
             r.GetString(3),
             r.GetString(4)
-        ));
+        )
+        {
+            Feed = r.GetInt64(5),
+            Seen = r.GetString(6),
+            Links = r.GetString(7),
+        });
+
+    /// <summary>Every article without its text, for scoring sources (scores.md 2).</summary>
+    public List<Article> ScoreArticles() =>
+        Read("SELECT id,title,url,date,ifnull(feed,0),ifnull(seen,''),ifnull(links,'') FROM articles", r => new Article(
+            r.GetInt64(0),
+            r.GetString(1),
+            r.GetString(2),
+            "",
+            r.GetString(3)
+        )
+        {
+            Feed = r.GetInt64(4),
+            Seen = r.GetString(5),
+            Links = r.GetString(6),
+        });
 
     /// <summary>The newest stories' titles and addresses, without their text.</summary>
     public List<(string Title, string Url)> RecentTitles(int n) =>

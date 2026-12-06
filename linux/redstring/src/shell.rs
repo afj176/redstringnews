@@ -1289,6 +1289,7 @@ pub fn start_timer() {
         if a.active.borrow().is_none() && core::setting("automatic") == "yes" {
             work(|ctx| async move {
                 let n = ctx.bg(|c, r| core::wire_refresh(r, c)).await?;
+                let _ = crate::pages::scores::after_refresh(&ctx).await;
                 ctx.report(&tf("shell.timer.newArticles", &[("n", &n.to_string())]));
                 if core::setting("commission") == "yes" {
                     ctx.bg(|c, r| core::discovery_sweep(r, c)).await?;

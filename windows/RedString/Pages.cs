@@ -289,9 +289,27 @@ public sealed partial class DeskWindow
     async Task Refresh(CancellationToken ct)
     {
         var n = await Wire.Refresh(desk, Report, ct);
+        await AfterRefresh(ct);
         Report(n == 1 ? "1 new article." : $"{n} new articles.");
         if (section is DeskSection or WireSection)
             Draw();
+    }
+
+    /// <summary>
+    /// After every refresh: the once-a-day look at what the sources cite (scores.md 5), then the
+    /// track records again (1.6).
+    /// </summary>
+    async Task AfterRefresh(CancellationToken ct)
+    {
+        try
+        {
+            await Scores.CitedPass(desk, Report, ct);
+        }
+        catch (Exception e) when (!ct.IsCancellationRequested)
+        {
+            Report("Could not check what your sources cite: " + e.Message);
+        }
+        EnsureScores(true);
     }
 
     // ---- Wire ----------------------------------------------------------------------
@@ -300,12 +318,17 @@ public sealed partial class DeskWindow
     string wirePublisher = "";
     int wireLimit = 30;
 
-    /// <summary>The Stories tab of the source wire: what the sources brought in.</summary>
-    UIElement StoriesTab()
+    /// <summary>
+    /// The Stories tab of the source wire (scores.md 7): what the sources brought in, each story
+    /// with who it came from and how that source has held up, and beside them what was noticed.
+    /// </summary>
+    UIElement StoriesTab(List<Feed> feeds, ScoreBoard board)
     {
         var rows = desk.Articles();
         var exhibits = desk.Exhibits();
-        var publishers = rows.GroupBy(a => a.Domain)
+        var byId = feeds.ToDictionary(f => f.Id);
+        string From(Article a) => a.Feed != 0 && byId.TryGetValue(a.Feed, out var f) ? Desk.SourceName(f) : a.Domain;
+        var publishers = rows.GroupBy(From)
             .OrderByDescending(g => g.Count())
             .Select(g => (Domain: g.Key, Count: g.Count()))
             .ToArray();
@@ -319,21 +342,21 @@ public sealed partial class DeskWindow
         var publisher = new ComboBox
         {
             MinWidth = 210,
-            ItemsSource = new[] { "All publishers" }
+            ItemsSource = new[] { "All sources" }
                 .Concat(publishers.Select(p => $"{p.Domain} ({p.Count})"))
                 .ToArray(),
             SelectedIndex =
                 1 + Array.FindIndex(publishers, p => p.Domain == wirePublisher),
         };
-        AutomationProperties.SetName(publisher, "Publisher");
+        AutomationProperties.SetName(publisher, "Source");
         var list = Column(8);
         void Fill()
         {
             list.Children.Clear();
-            var scope = wirePublisher == "" ? rows : rows.Where(a => a.Domain == wirePublisher);
+            var scope = wirePublisher == "" ? rows : rows.Where(a => From(a) == wirePublisher);
             var found = Newsroom.Index.Search(scope, wireQuery, wireLimit + 1);
             foreach (var a in found.Take(wireLimit))
-                list.Children.Add(Story(a, exhibits));
+                list.Children.Add(Story(a, exhibits, a.Feed != 0 ? byId.GetValueOrDefault(a.Feed) : null, board));
             if (found.Length > wireLimit)
                 list.Children.Add(
                     Act(
@@ -349,7 +372,7 @@ public sealed partial class DeskWindow
                 list.Children.Add(
                     rows.Count == 0
                         ? Empty(
-                            "",
+                            "\uE789",
                             "The wire is quiet",
                             "Refresh your feeds to pull in the first stories.",
                             Job("Refresh wire", Refresh, true)
@@ -371,30 +394,105 @@ public sealed partial class DeskWindow
             Fill();
         };
         Fill();
-        return Column(
-            12,
-            Text($"{rows.Count:N0} stories from {publishers.Length} publishers", 13, Muted),
-            Split(query, publisher),
-            list
-        );
+        var main = Column(10, Split(query, publisher, 8), list);
+        return Beside(main, StoriesSide(feeds, board), 340, 900);
     }
 
-    UIElement Story(Article a, List<Exhibit> exhibits)
+    /// <summary>Main and side columns, side by side from <paramref name="wide"/> pixels, else stacked.</summary>
+    static Grid Beside(FrameworkElement main, FrameworkElement side, double sideWidth, double wide)
+    {
+        var g = new Grid { RowSpacing = 16, ColumnSpacing = 22 };
+        var second = new ColumnDefinition { Width = new GridLength(sideWidth) };
+        g.ColumnDefinitions.Add(new() { Width = new GridLength(1, GridUnitType.Star) });
+        g.ColumnDefinitions.Add(second);
+        g.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        g.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        main.VerticalAlignment = side.VerticalAlignment = VerticalAlignment.Top;
+        Grid.SetColumn(side, 1);
+        g.Children.Add(main);
+        g.Children.Add(side);
+        g.SizeChanged += (_, e) =>
+        {
+            bool narrow = e.NewSize.Width < wide;
+            second.Width = new GridLength(narrow ? 0 : sideWidth);
+            g.ColumnSpacing = narrow ? 0 : 22;
+            Grid.SetColumn(side, narrow ? 0 : 1);
+            Grid.SetRow(side, narrow ? 1 : 0);
+        };
+        return g;
+    }
+
+    /// <summary>The side column: add a source, what was noticed, and the mix (scores.md 7).</summary>
+    FrameworkElement StoriesSide(List<Feed> feeds, ScoreBoard board)
+    {
+        var box = new TextBox { PlaceholderText = "Paste a site, article, PDF or a name", FontSize = 13.5 };
+        AutomationProperties.SetName(box, "Add a source from the stories");
+        box.KeyDown += (_, e) =>
+        {
+            if (e.Key == Windows.System.VirtualKey.Enter && box.Text.Trim().Length > 0)
+            {
+                e.Handled = true;
+                addText = box.Text.Trim();
+                wireTab = "sources";
+                Draw();
+                Look();
+            }
+        };
+        var add = Card(Column(10, Head("Add a source", 18), box, Text("The same box as on Sources. Results open there.", 12, Muted)), 16);
+
+        var noticed = Column(10, Head("Noticed about your sources", 18));
+        var shown = board.Alerts.Take(3).ToList();
+        foreach (var a in shown)
+            noticed.Children.Add(Column(3, Label(Scores.Heading(a.Kind), AlertTone(a.Kind), 10), Text(a.Title, 13).Clamp(2)));
+        if (shown.Count == 0)
+            noticed.Children.Add(Text(board.Built == DateTime.MinValue ? "Working out track records…" : "Nothing needs a look. Track records grow with every refresh.", 12.5, Muted));
+        var open = Link("Open Sources", () =>
+        {
+            wireTab = "sources";
+            Draw();
+        });
+        open.Padding = new Thickness(0);
+        noticed.Children.Add(open);
+
+        var mix = Newsroom.Sources.Mix(feeds);
+        var thin = Newsroom.Sources.Thin(mix);
+        var bar = MixBar(mix, double.NaN);
+        bar.HorizontalAlignment = HorizontalAlignment.Stretch;
+        var mixCard = Card(
+            Column(
+                8,
+                Head("Your mix", 18),
+                bar,
+                Text(thin.Length == 0 ? "Balanced." : $"Thin on {Newsroom.Sources.Legend(thin, 0)[2..]}.", 12.5, Muted)
+            ),
+            16
+        );
+        var side = Column(12, add, Card(noticed, 16), mixCard);
+        side.Width = double.NaN;
+        return side;
+    }
+
+    UIElement Story(Article a, List<Exhibit> exhibits, Feed? feed, ScoreBoard board)
     {
         int media = exhibits.Count(e => e.Source == a.Id);
+        var who = Row(8, Label(feed != null ? Desk.SourceName(feed) : a.Domain, Amber));
+        if (feed != null && board.Of(feed.Id) is { First: >= 3 } r)
+            who.Children.Add(Text($"· scoops hold up {r.Held} of {r.First}", 12, Green));
+        if (feed is { Kind: "watch" })
+            who.Children.Add(Chip("Watch", Amber));
         var head = Column(
             6,
-            Split(Label(a.Domain, Amber), Label(Ago(a.Date))),
+            Split(who, Label(Ago(a.Date))),
             Head(a.Title, 18).Clamp(3)
         );
         if (a.Body.Length > 0)
             head.Children.Add(Text(a.Body[..Math.Min(a.Body.Length, 420)], 13.5, Muted).Clamp(2));
         head.Children.Add(
             Row(
-                Job("Investigate", ct => Investigate(a.Title, ct), icon: ""),
-                Act("Open source", () => Open(a.Url), icon: ""),
+                Job("Investigate", ct => Investigate(a.Title, ct), icon: "\uE721"),
+                Act("Open source", () => Open(a.Url), icon: "\uE8A7"),
                 IconButton(
-                    "",
+                    "\uE723",
                     "Attach image, video or audio evidence",
                     async () => await Work(ct => Attach(a, ct))
                 )
