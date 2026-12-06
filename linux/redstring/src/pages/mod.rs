@@ -4,6 +4,7 @@ pub mod archive;
 pub mod board;
 pub mod cases;
 pub mod desk;
+pub mod guide;
 pub mod hypotheses;
 pub mod log;
 pub mod memory;
@@ -36,6 +37,7 @@ pub fn draw(s: Section) -> gtk::Widget {
         Section::Models => models::draw(),
         Section::Log => log::draw(),
         Section::Updates => updates::draw(),
+        Section::Guide => guide::draw(),
     };
     w.add_css_class("page");
     w
@@ -100,9 +102,16 @@ pub async fn refresh_wire(ctx: Ctx) -> Res<()> {
     // The scores again; once a day the sources your sources cite. Neither stops the refresh.
     let _ = scores::after_refresh(&ctx).await;
     ctx.report(&if n == 1 { t("wire.refresh.one") } else { tf("wire.refresh.other", &[("n", &n.to_string())]) });
+    guide::did("refresh");
     let s = shell::app().section.get();
     if s == Section::Desk || s == Section::Wire {
         shell::draw();
+    }
+    // One tip at most: the topics the cases suggest, else that the wire can teach (guide.md 3).
+    if !core::suggested_topics().is_empty() {
+        guide::tip("suggested");
+    } else if !core::follows_enforcement() {
+        guide::tip("refreshed");
     }
     harvest_wire(&ctx).await
 }
@@ -139,6 +148,7 @@ pub async fn investigate(ctx: Ctx, topic: String) -> Res<()> {
     let topic2 = topic.clone();
     let id = ctx.bg(move |c, r| core::investigate(&topic2, &model, r, c)).await?;
     ctx.report(&t("investigation.report.draftReady"));
+    guide::did("investigate");
     let s = shell::app().section.get();
     if s == Section::Desk || s == Section::Log {
         shell::draw();

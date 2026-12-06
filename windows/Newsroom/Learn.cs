@@ -314,6 +314,9 @@ public sealed partial class Desk
     {
         if (LinkById(linkId) is not { Status: "accepted" } link)
             return "";
+        // The sample teaches nothing (guide.md 4).
+        if (IsSample(link.Case))
+            return "";
         var byId = FactsByIds(link.Facts).ToDictionary(f => f.Id);
         var facts = link.Facts.Where(byId.ContainsKey).Select(id => byId[id]).ToList();
         var inCase = CaseSources(link.Case).ToHashSet();

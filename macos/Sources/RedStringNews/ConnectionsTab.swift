@@ -35,6 +35,7 @@ struct ConnectionsTab: View {
         }
         let find = Job(app, all.isEmpty ? str("connections.find") : str("connections.lookAgain"), icon: .link, primary: all.isEmpty) {
             let found = try await core.connect(c.id, model: try app.requireModel(), app.reporter)
+            app.did("connections")
             app.report(found == 0 ? str("connections.found.none") : str("connections.found.some", ["n": found]))
             app.draw()
         }
@@ -257,8 +258,12 @@ struct LinkCard: View {
                             Act(accepted ? str("connections.link.pursued") : str("connections.link.pursue"), icon: .check, primary: accepted) {
                                 let before = core.learnedCount()
                                 core.judgeLink(link.id, accepted ? "new" : "accepted")
+                                app.did("judge")
+                                // The sample teaches nothing, and says so once (guide.md 4).
+                                if !accepted && core.isSample(link.caseId) { app.tip("sample-judged") }
                                 // Learning is said out loud (learn.md 2.1).
                                 if core.learnedCount() > before {
+                                    app.did("learn")
                                     app.notify(str("connections.learned.title"), str("connections.learned.body"))
                                 }
                                 app.draw()
@@ -267,6 +272,7 @@ struct LinkCard: View {
                                 core.dismissReasons.map { r in
                                     FlyoutItem(title: r.text) {
                                         core.judgeLink(link.id, "dismissed", reason: r.key)
+                                        app.did("judge")
                                         app.draw()
                                     }
                                 }
@@ -353,6 +359,7 @@ struct WhyNotPanel: View {
         state.whyB = parties[b].id
         app.attempt {
             state.whyPaths = try app.core.whyNot(file.id, state.whyA, state.whyB)
+            app.did("whynot")
             state.whyCase = file.id
             app.draw()
         }

@@ -165,12 +165,13 @@ impl Desk {
     }
 
     /// What the model reads to suggest topics (sources.md 3.3b): the titles of the first 20
-    /// cases, and of the first 40 articles that are not confidential.
+    /// cases, and of the first 40 articles that are not confidential. The sample is left out of
+    /// both.
     pub fn topic_material(&self) -> Result<(Vec<String>, Vec<String>)> {
         let secret: HashSet<i64> = self.read("SELECT article FROM source_info WHERE confidential=1", &[], |r| r.get::<_, i64>(0))?.into_iter().collect();
         Ok((
-            self.cases()?.into_iter().take(20).map(|c| c.draft.title).collect(),
-            self.articles()?.into_iter().filter(|a| !secret.contains(&a.id)).take(40).map(|a| a.title).collect(),
+            self.cases()?.into_iter().filter(|c| c.model != crate::sample::MODEL).take(20).map(|c| c.draft.title).collect(),
+            self.articles()?.into_iter().filter(|a| !secret.contains(&a.id) && !a.url.contains(&format!(".{}/", crate::sample::SUFFIX))).take(40).map(|a| a.title).collect(),
         ))
     }
 
@@ -212,8 +213,9 @@ impl Desk {
         let industries = self.read(
             "SELECT CASE WHEN f.object<>0 THEN a.name ELSE f.value END FROM facts f LEFT JOIN actors a ON a.id=f.object \
              WHERE f.relation='in_industry' AND f.status<>'rejected' \
-             AND f.source NOT IN (SELECT article FROM source_info WHERE confidential=1) ORDER BY f.id",
-            &[],
+             AND f.source NOT IN (SELECT article FROM source_info WHERE confidential=1) \
+             AND f.source NOT IN (SELECT id FROM articles WHERE url LIKE $p0) ORDER BY f.id",
+            &[&format!("%.{}/%", crate::sample::SUFFIX)],
             |r| Ok(r.get::<_, Option<String>>(0)?.unwrap_or_default()),
         )?;
         Ok(suggest(industries, &self.all_topics()?))

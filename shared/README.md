@@ -22,6 +22,7 @@ Each app is written in its own language and shares no code with the others. What
 | `breakers/*.json` | The breakers: reasons a connection may not hold, with their weights, words and dismissal reasons; some written in code, most as rules in the pattern language (spec/breakers.md) | Loaded as-is (Windows embeds them). |
 | `fixtures/breakers/*.json` | Facts, sources and rulings each breaker is proven on, with the lines it must write | Read by the check runners (checks.md 3b). |
 | `lenses/*.json` | The questions an investigator asks (lenses) and the institutions, kinds of ownership and places they are asked of (domains) (spec/packs.md 5) | Loaded as-is. A case's questions become its follow-ups. |
+| `guide/guide.json` | Know your desk: the things the app can do, in groups, and the tips shown once (spec/guide.md) | Loaded as-is (Windows embeds it). |
 | `packs/<id>/` | The domain packs that come with the app: patterns, breaker rules, domains and lenses for one field, with their fixtures (spec/packs.md) | Loaded as-is, like the patterns. Editors import more packs of the same form. |
 | `fixtures/packs/<name>/` | Sample pack folders, one good and some that break a rule | Imported by the check runners (checks.md 3c). |
 | `fixtures/predict/*.json`, `fixtures/brainstorm/*.json` | Small graphs with the ties expected to be predicted, and a model's brainstorm with what the facts bear out (spec/learn.md 5) | Read by the check runners. |

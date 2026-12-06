@@ -88,12 +88,15 @@ struct PacksTab: View {
                 }
             }
         }
+        // Packs are explained once, the first time the tab is shown (guide.md 3).
+        .onAppear { app.tip("packs") }
     }
 
     /// Follow enforcement news (harvest.md 7.1): the feeds not on the wire yet are added, and named.
     func followEnforcement() {
         app.attempt {
             let n = try app.core.followEnforcement()
+            app.did("enforcement")
             app.notify(str("packs.harvest.following.title"),
                        plural("packs.harvest.following.body", n, ["names": app.core.enforcementFeedNames.joined(separator: ", ")]))
         }
@@ -105,6 +108,7 @@ struct PacksTab: View {
         guard let folder = await Panels.open(extensions: [], folders: true).first else { return }
         do {
             let name = try app.core.importPack(folder)
+            app.did("pack-import")
             app.notify(str("packs.imported.title"), str("packs.imported.body", ["name": name]))
         } catch {
             app.notify(str("packs.refused.title"), (error as? LocalizedError)?.errorDescription ?? error.localizedDescription, .error)
@@ -126,6 +130,7 @@ struct PacksTab: View {
                                                author: form.author.trimmingCharacters(in: .whitespacesAndNewlines),
                                                about: form.about.trimmingCharacters(in: .whitespacesAndNewlines))
             app.notify(str("packs.written.title"), str("packs.written.body", ["name": name, "path": target]))
+            app.did("pack-export")
         } catch {
             app.notify(str("packs.notWritten.title"), (error as? LocalizedError)?.errorDescription ?? error.localizedDescription, .error)
         }

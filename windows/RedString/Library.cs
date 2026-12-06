@@ -95,6 +95,7 @@ public sealed partial class DeskWindow
             return;
         models.Stop();
         desk.Set("model", path);
+        Did("model");
         models.Projector = ProjectorSetting(path);
         Draw();
         Notify("Investigation model set", Models.Name(path));

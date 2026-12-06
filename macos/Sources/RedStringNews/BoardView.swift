@@ -193,6 +193,11 @@ struct BoardView: View {
         var meta = fresh.meta
         meta.layout = layout ?? p.layout
         app.core.saveMeta(file.id, meta)
+        // A card was moved (guide.md 2.3, 3).
+        if !meta.layout.isEmpty {
+            app.did("board")
+            app.tip("board")
+        }
     }
 
     // MARK: canvas

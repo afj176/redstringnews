@@ -447,6 +447,7 @@ pub fn export_panel(title: &str, items: Vec<(String, i64, String)>, on_saved: Op
                 shell::work(move |ctx| async move {
                     let p2 = path.clone();
                     ctx.bg(move |_, _| core::export_write(&b, &key, &p2, &o)).await?;
+                    guide::did("export");
                     let shown = path.to_string_lossy().to_string();
                     shell::notify(
                         &t("export.saved.title"),
@@ -561,6 +562,7 @@ pub fn safekeeping_tab() -> gtk::Widget {
             shell::work(move |ctx| async move {
                 let c = ctx.bg(move |cancel, r| core::backup_create(&path, r, cancel)).await?;
                 core::set_setting("last-backup", &fmt::now_iso());
+                guide::did("backup");
                 ctx.report(&tf(
                     "safe.backup.done",
                     &[("sources", &fmt::n0(c.sources)), ("facts", &fmt::n0(c.facts)), ("cases", &c.cases.to_string()), ("bytes", &fmt::bytes(c.bytes))],
@@ -711,6 +713,7 @@ pub fn bring_in() {
         shell::work(move |ctx| async move {
             let total = chosen.len();
             let brought = ctx.bg(move |c, r| core::import_bring(&chosen, confidential, r, c)).await?;
+            guide::did("files");
             let added = brought.iter().filter(|b| b.added).count();
             ctx.report(&tf("bringIn.report", &[("added", &added.to_string()), ("total", &total.to_string())]));
             st(|s| {

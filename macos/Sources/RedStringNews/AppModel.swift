@@ -6,11 +6,12 @@ import SwiftUI
 
 enum Section: String, CaseIterable, Identifiable {
     /// `updates` is not in the rail's list: the rail tile, toasts and the Models page open it (updates.md 4.1).
-    case desk, wire, memory, cases, archive, models, log, updates
+    /// `guide` (Know your desk, guide.md 2.6) has its own tile under the rail's list.
+    case desk, wire, memory, cases, archive, models, log, updates, guide
     var id: String { rawValue }
-    var title: String { self == .updates ? "Updates" : str("shell.section." + rawValue) }
+    var title: String { self == .updates ? "Updates" : self == .guide ? "Know your desk" : str("shell.section." + rawValue) }
     /// The sections the rail lists.
-    static var rail: [Section] { allCases.filter { $0 != .updates } }
+    static var rail: [Section] { allCases.filter { $0 != .updates && $0 != .guide } }
     var icon: Icon {
         switch self {
         case .desk: return .desk
@@ -21,6 +22,7 @@ enum Section: String, CaseIterable, Identifiable {
         case .models: return .chip
         case .log: return .diagnostic
         case .updates: return .refresh
+        case .guide: return .checklist
         }
     }
 }
@@ -135,6 +137,8 @@ final class AppModel: ObservableObject {
     @Published var navToken = 0
     @Published var locked = false
     @Published var railCompact = false
+    /// Bumped when a thing was done for the first time (guide.md 2.3): the rail's count is drawn again.
+    @Published var guideVersion = 0
     /// The board alone fills the screen (§9.2). Not kept between runs.
     @Published private(set) var boardFull = false
     /// Bumped when the window has finished entering or leaving full screen for the board: the board fits again.
@@ -173,6 +177,10 @@ final class AppModel: ObservableObject {
         core.onEngineChanged = { [weak self] in
             Task { @MainActor in self?.queueRefresh() }
         }
+        // After the current update: a tick can come while a page is being drawn.
+        core.onGuideChanged = { [weak self] in
+            Task { @MainActor in self?.guideVersion &+= 1 }
+        }
     }
 
     // MARK: navigation (§4.10)
@@ -191,6 +199,7 @@ final class AppModel: ObservableObject {
     func setBoardFull(_ on: Bool, redraw: Bool = true) {
         guard on != boardFull else { return }
         boardFull = on
+        if on { did("fullscreen") }
         if let w = mainWindow {
             let isFull = w.styleMask.contains(.fullScreen)
             if on {
@@ -394,6 +403,16 @@ final class AppModel: ObservableObject {
         guard !closing else { return }
         live.status = message
         drawActivity()
+        // Needing a model is a step, not an error (guide.md 2.4).
+        if message == str("common.chooseModelFirst") || message == "Choose a model on the Models page first." {
+            notify("Choose a model first",
+                   "Investigations, connections and the sceptic run on a model on this computer. Models lists the ones that fit it.",
+                   .informational, action: ("Open Models", { [weak self] in
+                       self?.toasts.close()
+                       self?.go(.models)
+                   }))
+            return
+        }
         if core.isRuntimeTooOld(error) {
             // llama.cpp is too old for the model: find the update that can read it (updates.md 4.3).
             notify(str("shell.work.failed.title"), message, .error, action: ("Find an update", { [weak self] in
@@ -499,6 +518,7 @@ final class AppModel: ObservableObject {
         drawer.line.removeAll()
         drawer.stopTimer()
         core.onEngineChanged = nil
+        core.onGuideChanged = nil
         cancelWork()
         modelsState.cancelAll()
         updates.timer?.invalidate()

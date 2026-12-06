@@ -53,6 +53,7 @@ async fn ask_sceptic(ctx: Ctx, id: i64) -> Res<()> {
             core::doubt(id, c)
         })
         .await?;
+    guide::did("sceptic");
     ctx.report(&if added == 0 {
         tx("hypotheses.sceptic.none", "The sceptic had nothing new to check.")
     } else {

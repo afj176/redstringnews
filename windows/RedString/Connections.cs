@@ -62,6 +62,7 @@ public sealed partial class DeskWindow
             async ct =>
             {
                 var found = await new Investigator(desk, models).Connect(c.Id, Model(), Report, ct);
+                Did("connections");
                 Report(found == 0 ? "No new connections." : $"{found} new possible connections.");
                 Draw();
             },
@@ -287,6 +288,12 @@ public sealed partial class DeskWindow
                     {
                         var before = desk.LearnedPatterns().Count;
                         desk.JudgeLink(link.Id, link.Status == "accepted" ? "new" : "accepted");
+                        Did("judge");
+                        // The sample teaches nothing, and says so once (guide.md 4).
+                        if (link.Status != "accepted" && desk.IsSample(link.Case))
+                            Tip("sample-judged");
+                        if (desk.LearnedPatterns().Count > before)
+                            Did("learn");
                         // Learning is said out loud (learn.md 2.1).
                         if (desk.LearnedPatterns().Count > before)
                             Notify("Pattern learned", "Connections of this shape are now looked for on every case. See Memory, Packs.");
@@ -303,6 +310,7 @@ public sealed partial class DeskWindow
                 item.Click += (_, _) =>
                 {
                     desk.JudgeLink(link.Id, "dismissed", key);
+                    Did("judge");
                     Draw();
                 };
                 menu.Items.Add(item);
@@ -375,6 +383,7 @@ public sealed partial class DeskWindow
                 Try(() =>
                 {
                     whyPaths = desk.WhyNotConnected(c.Id, whyA, whyB);
+                    Did("whynot");
                     Draw();
                 });
             },

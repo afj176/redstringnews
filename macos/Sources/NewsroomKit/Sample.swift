@@ -4,7 +4,7 @@ import Foundation
 
 public enum Sample {
     public static let model = "Fictional sample"
-    static let suffix = "northbrook.example"
+    public static let suffix = "northbrook.example"
 
     static let articles: [(host: String, title: String, body: String)] = [
         (

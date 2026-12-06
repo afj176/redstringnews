@@ -684,6 +684,11 @@ fn place_all(b: &Board) {
 }
 
 fn save_layout(b: &Board, empty_: bool) {
+    // A card was moved: the board is arranged, and it can fill the screen (guide.md 2.3, 3).
+    if !empty_ && !b.nodes.borrow().is_empty() {
+        crate::pages::guide::did("board");
+        crate::pages::guide::tip("board");
+    }
     shell::try_(|| {
         let Some(c) = core::case(b.case_id) else { return Ok(()) };
         let mut meta = c.meta.clone();

@@ -209,6 +209,8 @@ public sealed partial class DeskWindow
     List<Hit> MemoryHits()
     {
         var hits = desk.Search(memQuery, memVectorFor == memQuery ? memVector : null, memMode, memNarrow, 400);
+        if (memQuery.Trim().Length > 0 && !desk.Done().Contains("search"))
+            DispatcherQueue.TryEnqueue(() => Did("search"));
         static DateTime When(Hit h) =>
             DateTime.TryParse(h.Date, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AdjustToUniversal, out var d) ? d
             : int.TryParse(h.Date.Length >= 4 ? h.Date[..4] : "", out var y) ? new DateTime(y, 1, 1) : DateTime.MinValue;

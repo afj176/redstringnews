@@ -254,6 +254,7 @@ extension Core {
         }
         let (ids, story): ([Int64], Bool)
         do { (ids, story) = try NewsroomKit.Sources.follow(desk, rows) } catch { throw CoreError.message(NewsroomKit.errorMessage(error)) }
+        if !ids.isEmpty { did("source") }
         after()
         report((ids.count == 1 ? "Following 1 new source." : "Following \(ids.count) new sources.") + (story ? " Added the story." : ""))
         draw()

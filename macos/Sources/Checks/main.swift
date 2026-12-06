@@ -591,6 +591,7 @@ var status: Int32 = 0
     try updateChecks()
     try await pieceChecks()
     try learningChecks()
+    try guideChecks()
 }
 
 do {

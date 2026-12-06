@@ -1,0 +1,44 @@
+{
+  "note": "Know your desk (spec/guide.md): the things the app can do, in groups, each ticked the first time the editor does it; and the tips shown once, at the moment they are useful.",
+  "groups": [
+    { "id": "setup", "name": "Get set up", "done": "You are set up." },
+    { "id": "find", "name": "Find", "done": "You have used everything in Find." },
+    { "id": "doubt", "name": "Doubt", "done": "You have used everything in Doubt." },
+    { "id": "teach", "name": "Teach it", "done": "You have used everything in Teach it." },
+    { "id": "share", "name": "Keep and share", "done": "You have used everything in Keep and share." }
+  ],
+  "items": [
+    { "id": "model", "group": "setup", "go": "models", "title": "Choose a model", "how": "Investigations run on a model on this computer. Models lists the ones that fit it; pick one." },
+    { "id": "beat", "group": "setup", "go": "beat", "title": "Say what you cover", "how": "Your beat, on the Sources tab: pick topics and places, and sources are proposed for them." },
+    { "id": "refresh", "group": "setup", "go": "wire", "title": "Refresh the wire", "how": "Refresh wire brings in today's stories from every source you follow." },
+    { "id": "investigate", "group": "setup", "go": "wire", "title": "Run an investigation", "how": "Press Investigate on any story, or on a lead on the Desk. The draft lands in Case files." },
+
+    { "id": "source", "group": "find", "go": "sources", "title": "Add a source", "how": "On the Sources tab, paste a site, a feed, an article or a name and press Look it up." },
+    { "id": "files", "group": "find", "go": "memory", "title": "Bring in your own files", "how": "Memory, Bring in files: documents, recordings and pictures become sources you can search and cite." },
+    { "id": "search", "group": "find", "go": "memory", "title": "Search memory", "how": "Memory, Search: every source, passage, fact and party the newsroom has kept." },
+    { "id": "board", "group": "find", "go": "cases", "title": "Arrange the board", "how": "Drag any card on a case's board. The layout is kept with the case." },
+    { "id": "fullscreen", "group": "find", "go": "cases", "title": "Give the board the whole screen", "how": "The corner button on the board's toolbar, or F11. Esc leaves." },
+
+    { "id": "connections", "group": "doubt", "go": "cases", "title": "Find connections", "how": "A case's Connections tab looks among its facts for the shapes wrongdoing takes." },
+    { "id": "judge", "group": "doubt", "go": "cases", "title": "Judge a lead", "how": "Worth pursuing or Dismiss, on any lead. Each says what it rests on and what speaks against it." },
+    { "id": "whynot", "group": "doubt", "go": "cases", "title": "Ask why two names are not connected", "how": "At the foot of the Connections tab: pick two names and see the nearest chains between them." },
+    { "id": "sceptic", "group": "doubt", "go": "cases", "title": "Ask the sceptic", "how": "A case's Hypotheses tab sets its accounts against the innocent one. Ask the sceptic what would break them." },
+
+    { "id": "learn", "group": "teach", "go": "cases", "title": "Teach it a pattern", "how": "Mark a lead Worth pursuing on a case of your own. Its shape is then looked for on every case." },
+    { "id": "enforcement", "group": "teach", "go": "packs", "title": "Follow enforcement news", "how": "Memory, Packs: prosecutors' and regulators' press releases are read for the schemes they describe." },
+    { "id": "topic", "group": "teach", "go": "beat", "title": "Add a topic of your own", "how": "Your beat takes any topic you type, and your cases suggest more." },
+
+    { "id": "export", "group": "share", "go": "collections", "title": "Take your findings out", "how": "Memory, Collections: gather facts, passages and sources, and export them as a dossier, a timeline or data." },
+    { "id": "pack-import", "group": "share", "go": "packs", "title": "Import a pack", "how": "Memory, Packs, Import a pack: the patterns of one field, shared by a colleague as plain data." },
+    { "id": "pack-export", "group": "share", "go": "packs", "title": "Share what the newsroom learned", "how": "Memory, Packs, Export as a pack: the schemes harvested here, for another newsroom to import." },
+    { "id": "backup", "group": "share", "go": "safekeeping", "title": "Make a backup", "how": "Memory, Safekeeping: one file holds the whole newsroom, and restores it on any computer." },
+    { "id": "publish", "group": "share", "go": "cases", "title": "File a finished case", "how": "When a case's checks are done, publish it. It moves to the Archive." }
+  ],
+  "tips": [
+    { "id": "board", "title": "The board can fill the screen", "text": "Press F11, or the corner button on its toolbar. Esc brings everything back." },
+    { "id": "sample-judged", "title": "On your own cases, this teaches the app", "text": "Marking a lead Worth pursuing makes the app look for its shape on every case. The sample teaches nothing and nothing done in it is kept." },
+    { "id": "refreshed", "title": "The wire can teach the app, too", "text": "Under Memory, Packs, Follow enforcement news: real cases from prosecutors and regulators are read for the schemes they describe." },
+    { "id": "suggested", "title": "Your cases suggest topics", "text": "Open Your beat on the Sources tab to follow them, or to add any topic of your own." },
+    { "id": "packs", "title": "Packs can be shared", "text": "A pack is plain data. Import one a colleague sends, or export what this newsroom has learned." }
+  ]
+}

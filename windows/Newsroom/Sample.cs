@@ -4,7 +4,7 @@ namespace Newsroom;
 public static class Sample
 {
     public const string Model = "Fictional sample";
-    const string Suffix = "northbrook.example";
+    public const string Suffix = "northbrook.example";
 
     static readonly (string Host, string Title, string Body)[] articles =
     [

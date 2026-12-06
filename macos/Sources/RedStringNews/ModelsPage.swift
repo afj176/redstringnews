@@ -223,6 +223,7 @@ extension AppModel {
         guard available() else { return }
         core.stopEngine()
         core.set("model", path)
+        did("model")
         core.projector = ModelsState.projectorSetting(core, path)
         draw()
         notify(str("models.used.title"), core.modelName(path))

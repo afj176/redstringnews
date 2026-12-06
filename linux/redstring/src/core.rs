@@ -981,6 +981,60 @@ pub fn sample_remove() -> Res<()> {
     with_desk(newsroom::sample::remove)
 }
 
+// ---- know your desk (guide.md) -------------------------------------------------------------
+
+pub use newsroom::guide::{Item as GuideItem, Progress as GuideProgress, Tip as GuideTip};
+
+/// desk.Welcome(): true once, for a newsroom with no work.
+pub fn welcome() -> Res<bool> {
+    with_desk(|d| d.welcome())
+}
+
+/// desk.CatchUp().
+pub fn catch_up() -> Res<i64> {
+    with_desk(|d| d.catch_up()).map(|n| n as i64)
+}
+
+/// desk.Did(id): true the first time.
+pub fn guide_did(id: &str) -> Res<bool> {
+    with_desk(|d| d.did(id))
+}
+
+/// desk.Done().
+pub fn guide_done() -> Vec<String> {
+    read(|d| d.done())
+}
+
+/// desk.Proficiency().
+pub fn proficiency() -> Vec<GuideProgress> {
+    read(|d| d.proficiency())
+}
+
+/// desk.NextStep().
+pub fn next_step() -> Option<GuideItem> {
+    read(|d| d.next_step())
+}
+
+/// desk.Tips().
+pub fn tips() -> bool {
+    with_desk(|d| d.tips()).unwrap_or(true)
+}
+
+/// desk.SetTips(on).
+pub fn set_tips(on: bool) {
+    let _ = with_desk(|d| d.set_tips(on));
+}
+
+/// desk.TakeTip(id).
+pub fn take_tip(id: &str) -> Option<GuideTip> {
+    read(|d| d.take_tip(id))
+}
+
+/// desk.IsSample(case).
+pub fn is_sample(case: i64) -> bool {
+    read(|d| d.is_sample(case))
+}
+
 /// The model marker the sample case carries.
 pub fn sample_marker() -> String {
     newsroom::sample::MODEL.into()

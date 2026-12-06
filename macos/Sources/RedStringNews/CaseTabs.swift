@@ -194,6 +194,7 @@ struct ReviewTab: View {
                                 app.attempt {
                                     save(c)
                                     try app.core.transition(c.id, "Published")
+                                    if c.model != app.core.sampleModel { app.did("publish") }
                                     app.openCase(c.id)
                                     app.notify(str("review.published.title"), str("review.published.body", ["title": c.draft.title]))
                                 }

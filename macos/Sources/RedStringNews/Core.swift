@@ -129,6 +129,8 @@ final class Core {
     let scoreCache = ScoreCache()
     /// models.Changed: fired when the engine state changes.
     var onEngineChanged: (() -> Void)?
+    /// Fired when a thing was done for the first time (guide.md 2.3): the rail's count follows.
+    var onGuideChanged: (() -> Void)?
     /// Settings kept in memory when the desk could not be opened.
     private var fallbackSettings: [String: String] = [:]
     /// The chat engine (`models` in DeskWindow.cs): llama-server for the chosen model.

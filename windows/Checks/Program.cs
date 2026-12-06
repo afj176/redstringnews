@@ -659,6 +659,7 @@ try
     UpdateChecks();
     await PieceChecks();
     LearningAndTopicChecks();
+    GuideChecks();
 }
 catch (CheckFailed failed)
 {
@@ -936,6 +937,83 @@ static void UpdateChecks()
             ]) == "TFFTFTFF",
         "Updates are offered once, for this computer, with checksums"
     );
+}
+
+// Section 3j: know your desk, and the sample that keeps nothing (guide.md).
+static void GuideChecks()
+{
+    var root = Path.Combine(Path.GetTempPath(), $"rsn-guide-{Guid.NewGuid():N}");
+    try
+    {
+        using var desk = new Desk(root);
+        var welcomed = desk.Welcome();
+        var again = desk.Welcome();
+        var go = new[] { "models", "beat", "wire", "sources", "memory", "collections", "safekeeping", "packs", "cases" };
+        var sound = Guide.Groups.Count == 5
+            && Guide.Items.Count == 21
+            && Guide.Tips.Count == 5
+            && Guide.Items.Select(i => i.Id).Distinct().Count() == 21
+            && Guide.Items.All(i => Guide.Groups.Any(g => g.Id == i.Group) && go.Contains(i.Go) && i.Title != "" && i.How != "");
+        var first = desk.NextStep()?.Id;
+        var nothing = desk.CatchUp();
+        desk.AddOwnTopic("Port dredging");
+        var caught = desk.CatchUp();
+        var once = desk.Did("model");
+        var twice = desk.Did("model");
+        var unknown = desk.Did("nothing");
+        var second = desk.NextStep()?.Id;
+        desk.Did("refresh");
+        var part = desk.Proficiency()[0];
+        var partly = part.Count == 2 && !part.Complete && part.Items.Count == 4;
+        desk.Did("investigate");
+        desk.Did("beat");
+        var tip = desk.TakeTip("board");
+        var tipAgain = desk.TakeTip("board");
+        desk.SetTips(false);
+        var off = desk.TakeTip("packs");
+        desk.SetTips(true);
+        var on = desk.TakeTip("packs");
+        Check(
+            welcomed && !again && sound
+                && first == "model" && nothing == 0 && caught == 1 && once && !twice && !unknown && second == "beat" && partly
+                && string.Join(",", desk.Done()) == "topic,model,refresh,investigate,beat"
+                && desk.Proficiency()[0].Complete && !desk.Proficiency()[1].Complete
+                && desk.NextStep() == null
+                && tip?.Title == "The board can fill the screen" && tipAgain == null
+                && off == null && on?.Id == "packs" && desk.TakeTip("nope") == null,
+            "A new newsroom is welcomed once, and what it has done is ticked"
+        );
+
+        var sample = Sample.Load(desk);
+        var links = desk.AllLinks(sample);
+        foreach (var l in links)
+            desk.JudgeLink(l.Id, "accepted");
+        var named = desk.NamePattern(links[0].Id, "Water shape");
+        var (cases, headlines) = desk.TopicMaterial();
+        var held = desk.Kept();
+        var later = desk.Welcome();
+        Sample.Remove(desk);
+        Check(
+            desk.IsSample(sample) == false
+                && links.Count == 13
+                && named == ""
+                && desk.LearnedPatterns().Count == 0
+                && desk.NamedPatterns().Count == 0
+                && cases.Count == 0 && headlines.Count == 0
+                && desk.SuggestedTopics().Count == 0
+                && held.Sources == 4 && held.Facts == 8 && held.Passages > 0 && held.Parties > 0
+                && !later
+                && desk.Kept() == (0, 0, 0, 0)
+                && desk.Cases().Count == 0,
+            "Nothing done in the sample is learned or kept"
+        );
+    }
+    finally
+    {
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        if (Directory.Exists(root))
+            Directory.Delete(root, true);
+    }
 }
 
 // Section 3i: enforcement records on the wire, where a pattern came from, and own topics.

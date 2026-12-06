@@ -34,7 +34,7 @@ Contents
 4. **Order.** Checks run and print in the order of section 3. Checks 1-57 always run first; then the
    pattern checks of section 3a, the breaker checks of 3b and the ten checks of 3c; then any
    live modes requested on the command line (section 4), in the fixed order given there; then
-   check 58 (`Persistent archive`), 58a, the ten source checks of 3d, the score checks of 3e, the six model store checks of 3f, the five update checks of 3g, the two piece checks of 3h, and the four checks of 3i last. `--trial`, `--advisor`, and `--pictures … --rest-wikidata`
+   check 58 (`Persistent archive`), 58a, the ten source checks of 3d, the score checks of 3e, the six model store checks of 3f, the five update checks of 3g, the two piece checks of 3h, the four checks of 3i, and the two checks of 3j last. `--trial`, `--advisor`, and `--pictures … --rest-wikidata`
    end the run early, so check 58 is not run in those modes.
 5. **First failure stops the run.** When an assertion is false the runner stops at once (no later
    check runs), writes the failing check's name to standard error, cleans up (rule 1) and exits
@@ -1630,6 +1630,42 @@ TopicReason("own-dredging")`; `AddOwnTopic("Port dredging")`.
 - `mixed` is `own-port-dredging`, `own-shipping-lines`, `own-data-centers`, `own-dredging`;
 - `reason` is `Three cases turn on dredging contracts.` and `none` is empty;
 - afterwards the keys of `TopicIdeas()` are exactly `own-shipping-lines`.
+
+### 3j. Guide checks (`guide.md`)
+
+After 3i, two offline checks on a new desk in a new temporary folder `rsn-guide-<32 hex>` (deleted
+afterwards).
+
+### 65.1 `A new newsroom is welcomed once, and what it has done is ticked`
+
+`welcomed = Welcome()`; `again = Welcome()`; `first = NextStep()`; `nothing = CatchUp()`;
+`AddOwnTopic("Port dredging")`; `caught = CatchUp()`; `once = Did("model")`; `twice = Did("model")`;
+`unknown = Did("nothing")`; `second = NextStep()`; `Did("refresh")`; `part = Proficiency()[0]`;
+`Did("investigate")`; `Did("beat")`; `tip = TakeTip("board")`; `tipAgain = TakeTip("board")`;
+`SetTips(false)`; `off = TakeTip("packs")`; `SetTips(true)`; `on = TakeTip("packs")`.
+
+- `welcomed` is true and `again` false;
+- the guide has 5 groups, 21 items with 21 different ids, and 5 tips; every item's group is a
+  group, its `go` is one of `models`, `beat`, `wire`, `sources`, `memory`, `collections`,
+  `safekeeping`, `packs`, `cases`, and its title and how are not empty;
+- `first` is `model`; `nothing` is 0 and `caught` 1; `once` is true, `twice` and `unknown` false;
+  `second` is `beat`;
+- `part` has 4 items, 2 done, and is not complete;
+- `Done()` is `topic`, `model`, `refresh`, `investigate`, `beat`; the first group is then complete,
+  the second is not, and `NextStep()` is none;
+- `tip` has the title `The board can fill the screen` and `tipAgain` is none; `off` is none; `on` is
+  the tip `packs`; `TakeTip("nope")` is none.
+
+### 65.2 `Nothing done in the sample is learned or kept`
+
+On the same desk. `sample = Sample.Load(desk)`; `links = AllLinks(sample)`; every link
+`JudgeLink(id, "accepted")`; `named = NamePattern(links[0].Id, "Water shape")`; `(cases, headlines) =
+TopicMaterial()`; `held = Kept()`; `later = Welcome()`; `Sample.Remove(desk)`.
+
+- `links` has 13; `named` is `""`; there are no learned and no named patterns;
+- `cases` and `headlines` are empty, and `SuggestedTopics()` is empty;
+- `held` has 4 sources and 8 facts, and some passages and parties; `later` is false;
+- afterwards `Kept()` is 0, 0, 0, 0, the desk has no case, and `IsSample(sample)` is false.
 
 
 

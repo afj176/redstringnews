@@ -109,7 +109,9 @@ public sealed partial class DeskWindow
         }
         if (cases.Any(c => c.Model == Sample.Model))
             right.Children.Add(Act("Remove sample case", RemoveSample));
-        return Sheet(hero, MainSide(left, right, 350));
+        return NextStepCard() is { } next
+            ? Sheet(hero, next, MainSide(left, right, 350))
+            : Sheet(hero, MainSide(left, right, 350));
     }
 
     static string Plural(int n, string noun) => n == 1 ? "1 " + noun : $"{n:N0} {noun}s";
@@ -267,6 +269,7 @@ public sealed partial class DeskWindow
             ct
         );
         Report("Draft ready for review.");
+        Did("investigate");
         if (section is DeskSection or LogSection)
             Draw();
         else
@@ -302,8 +305,14 @@ public sealed partial class DeskWindow
         var n = await Wire.Refresh(desk, Report, ct);
         await AfterRefresh(ct);
         Report(n == 1 ? "1 new article." : $"{n} new articles.");
+        Did("refresh");
         if (section is DeskSection or WireSection)
             Draw();
+        // One tip at most: the topics the cases suggest, else that the wire can teach (guide.md 3).
+        if (desk.SuggestedTopics().Count > 0)
+            Tip("suggested");
+        else if (!desk.FollowsEnforcement())
+            Tip("refreshed");
         await HarvestWire(ct);
     }
 

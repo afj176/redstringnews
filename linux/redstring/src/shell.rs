@@ -30,6 +30,8 @@ pub enum Section {
     Log,
     /// The Updates page (updates.md 4.2): not in the section list.
     Updates,
+    /// Know your desk (guide.md 2.6): its own tile after the sections.
+    Guide,
 }
 
 pub const SECTIONS: [(Section, &str, G); 7] = [
@@ -369,6 +371,11 @@ pub fn draw_rail() {
         }
         a.rail_list.append(&b);
     }
+    let guide = crate::pages::guide::rail_tile(compact);
+    if a.section.get() == Section::Guide {
+        chosen_button = Some(guide.clone());
+    }
+    a.rail_list.append(&guide);
     draw_engine_card();
     if had_focus {
         if let Some(b) = chosen_button {
@@ -431,6 +438,9 @@ pub fn set_board_full(on: bool, redraw: bool) {
         return;
     }
     a.board_full.set(on);
+    if on {
+        crate::pages::guide::did("fullscreen");
+    }
     a.title_strip.set_visible(!on);
     a.side_pane.set_visible(!on);
     a.foot_strip.set_visible(!on);
@@ -927,6 +937,22 @@ pub fn fail(e: &str) {
     }
     *a.status.borrow_mut() = e.to_string();
     activity::draw(false);
+    // Needing a model is a step, not an error (guide.md 2.4).
+    if e == "Choose a model on the Models page first." || e == t("common.chooseModelFirst") {
+        notify(
+            "Choose a model first",
+            "Investigations, connections and the sceptic run on a model on this computer. Models lists the ones that fit it.",
+            Severity::Informational,
+            Some((
+                "Open Models".into(),
+                Rc::new(|| {
+                    close_toast();
+                    go(Section::Models);
+                }),
+            )),
+        );
+        return;
+    }
     // A model llama.cpp is too old for gets the way to an update (updates.md 4.3).
     let action = newsroom::updates::too_old_need(e).map(|_| crate::pages::updates::too_old_action());
     notify(&t("shell.work.failed.title"), e, Severity::Error, action);
@@ -1493,7 +1519,26 @@ pub fn start(restored: String, note: String) {
         lock();
     }
     a.window.present();
-    go(Section::Desk);
+    // A new newsroom opens on the fictional sample; one with work is caught up (guide.md 1,
+    // 2.2). A database or file error here is ignored: the app opens on the Desk. Not for the
+    // development snapshots, which show the newsroom as it is.
+    let mut sample = None;
+    if std::env::var_os("REDSTRING_SNAPSHOT").is_none() {
+        if core::welcome().unwrap_or(false) {
+            sample = core::sample_load().ok();
+        }
+        let _ = core::catch_up();
+    }
+    match sample {
+        Some(id) => {
+            crate::pages::cases::set_tab(0);
+            a.section.set(Section::Cases);
+            a.selected.set(id);
+            a.keep_scroll.set(false);
+            draw();
+        }
+        None => go(Section::Desk),
+    }
     glib::idle_add_local_once(move || {
         if !restored.is_empty() {
             notify(

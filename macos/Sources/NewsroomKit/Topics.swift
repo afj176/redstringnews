@@ -167,11 +167,13 @@ extension Desk {
     }
 
     /// What the model reads to suggest topics (sources.md 3.3b): the titles of the first 20 cases,
-    /// and of the first 40 articles that are not confidential.
+    /// and of the first 40 articles that are not confidential. The sample is left out of both.
     public func topicMaterial() throws -> (cases: [String], headlines: [String]) {
         let secret = Set(try read("SELECT article FROM source_info WHERE confidential=1", map: { $0.int64(0) }))
-        let titles = try cases().prefix(20).map { $0.draft.title }
-        let headlines = try articles().filter { !secret.contains($0.id) }.prefix(40).map { $0.title }
+        let sample = "." + Sample.suffix + "/"
+        let titles = try cases().filter { !DotnetText.ordinalEquals($0.model, Sample.model) }.prefix(20).map { $0.draft.title }
+        let headlines = try articles().filter { !secret.contains($0.id) && !DotnetText.containsOrdinal($0.url, sample) }
+            .prefix(40).map { $0.title }
         return (cases: Array(titles), headlines: Array(headlines))
     }
 
@@ -216,7 +218,9 @@ extension Desk {
         let industries = try read(
             "SELECT CASE WHEN f.object<>0 THEN a.name ELSE f.value END FROM facts f LEFT JOIN actors a ON a.id=f.object "
                 + "WHERE f.relation='in_industry' AND f.status<>'rejected' "
-                + "AND f.source NOT IN (SELECT article FROM source_info WHERE confidential=1) ORDER BY f.id",
+                + "AND f.source NOT IN (SELECT article FROM source_info WHERE confidential=1) "
+                + "AND f.source NOT IN (SELECT id FROM articles WHERE url LIKE $p0) ORDER BY f.id",
+            "%." + Sample.suffix + "/%",
             map: { r in r.isNull(0) ? "" : r.string(0) }
         )
         return Topics.suggest(industries, try allTopics())

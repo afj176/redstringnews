@@ -23,6 +23,7 @@ struct HypothesesTab: View {
                         let model = try app.requireModel()
                         _ = try await core.ready(model, app.reporter)
                         let added = try await core.doubt(c.id)
+                        app.did("sceptic")
                         app.report(added == 0 ? str("hypotheses.sceptic.none") : plural("hypotheses.sceptic.some", added))
                         app.draw()
                     }

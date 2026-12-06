@@ -578,9 +578,28 @@ public sealed partial class Desk : IDisposable
 
     public void RemoveSample(string model, string urls)
     {
+        // Nothing the sample brought, and nothing done in it, stays (guide.md 4).
+        foreach (var table in new[] { "learned_patterns", "named_patterns" })
+            Exec($"DELETE FROM {table} WHERE link IN (SELECT id FROM links WHERE case_id IN (SELECT id FROM cases WHERE model=$p0))", model);
         foreach (var table in new[] { "figures", "links", "followups", "case_sources", "hypotheses", "ideas" })
             Exec($"DELETE FROM {table} WHERE case_id IN (SELECT id FROM cases WHERE model=$p0)", model);
+        var parties = Read(
+            "SELECT subject FROM facts WHERE source IN (SELECT id FROM articles WHERE url LIKE $p0) "
+                + "UNION SELECT object FROM facts WHERE object<>0 AND source IN (SELECT id FROM articles WHERE url LIKE $p0)",
+            r => r.GetInt64(0),
+            urls
+        );
         Exec("DELETE FROM facts WHERE source IN (SELECT id FROM articles WHERE url LIKE $p0)", urls);
+        foreach (var party in parties)
+        {
+            if (Read("SELECT 1 FROM facts WHERE subject=$p0 OR object=$p0 LIMIT 1", r => 1, party).Count > 0)
+                continue;
+            Exec("DELETE FROM aliases WHERE actor=$p0", party);
+            Exec("DELETE FROM actors WHERE id=$p0", party);
+        }
+        foreach (var table in new[] { "passages WHERE article", "facts_read WHERE source", "mentions WHERE source", "mentions_read WHERE source", "misspellings WHERE source", "misspellings_read WHERE source", "source_info WHERE article", "snapshots WHERE article", "vectors WHERE source" })
+            Exec($"DELETE FROM {table} IN (SELECT id FROM articles WHERE url LIKE $p0)", urls);
+        Exec("DELETE FROM collection_items WHERE kind='source' AND ref IN (SELECT id FROM articles WHERE url LIKE $p0)", urls);
         Exec("DELETE FROM cases WHERE model=$p0", model);
         Exec(
             "DELETE FROM exhibits WHERE source IN (SELECT id FROM articles WHERE url LIKE $p0)",

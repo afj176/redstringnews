@@ -14,8 +14,15 @@ extension AppModel {
     func refreshWire() async throws {
         let n = try await core.refreshWire(reporter)
         report(n == 1 ? str("wire.refresh.one") : str("wire.refresh.other", ["n": n]))
+        did("refresh")
         wire.sources.loadFinds(core)
         if section == .desk || section == .wire { draw() }
+        // One tip at most: the topics the cases suggest, else that the wire can teach (guide.md 3).
+        if core.hasSuggestedTopics() {
+            tip("suggested")
+        } else if !core.followsEnforcement() {
+            tip("refreshed")
+        }
         try await harvestWire()
     }
 
@@ -34,6 +41,7 @@ extension AppModel {
         report(str("investigation.report.opening", ["topic": t]))
         let id = try await core.investigate(t, model: model, reporter)
         report(str("investigation.report.draftReady"))
+        did("investigate")
         draw()
         let title = core.caseFile(id)?.draft.title ?? ""
         notify(str("investigation.notify.title"), title, .success,
@@ -118,6 +126,7 @@ struct DeskPage: View {
                     }
                 }
             }
+            NextStepCard()
             MainSide(350) {
                 Col(12) {
                     SectionTitle(str("desk.leads.title")) { Count(leads.count) }

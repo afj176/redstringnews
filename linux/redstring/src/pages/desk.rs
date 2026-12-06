@@ -100,17 +100,7 @@ pub fn draw() -> gtk::Widget {
     }
     let marker = core::sample_marker();
     if cases.iter().any(|c| c.model == marker) {
-        side.append(&act(&t("desk.removeSample"), false, None, || {
-            spawn(async {
-                if dialogs::confirm(&t("desk.removeSample.confirm.title"), &t("desk.removeSample.confirm.body"), &t("desk.removeSample.confirm.yes")).await {
-                    shell::try_(|| {
-                        core::sample_remove()?;
-                        shell::draw();
-                        Ok(())
-                    });
-                }
-            })
-        }));
+        side.append(&act(&t("desk.removeSample"), false, None, guide::remove_sample));
     }
 
     let fill_live = {
@@ -139,7 +129,11 @@ pub fn draw() -> gtk::Widget {
     shell::set_live(fill_live);
 
     let ms = pane::main_side(&main, &side, 350, false);
-    sheet(&[banner_.upcast(), ms.upcast()]).upcast()
+    // The one next step of setting up, under the banner (guide.md 2.4).
+    match guide::next_step_card() {
+        Some(next) => sheet(&[banner_.upcast(), next, ms.upcast()]).upcast(),
+        None => sheet(&[banner_.upcast(), ms.upcast()]).upcast(),
+    }
 }
 
 fn lead_card(l: &Lead, strongest: f64) -> gtk::Widget {

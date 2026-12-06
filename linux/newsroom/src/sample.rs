@@ -6,7 +6,8 @@ use crate::{Error, Result};
 
 /// The model name the sample case is saved under.
 pub const MODEL: &str = "Fictional sample";
-const SUFFIX: &str = "northbrook.example";
+/// The host suffix of the sample's sources.
+pub const SUFFIX: &str = "northbrook.example";
 
 const ARTICLES: [(&str, &str, &str); 4] = [
     (

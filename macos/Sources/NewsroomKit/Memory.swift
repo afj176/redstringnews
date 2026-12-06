@@ -793,6 +793,8 @@ extension Desk {
     /// there is no such link, the name has no letters or digits, or the name is taken.
     public func namePattern(_ linkId: Int64, _ name: String) throws -> String {
         guard let link = try linkById(linkId) else { return "" }
+        // The sample teaches nothing (guide.md 4).
+        if try isSample(link.caseId) { return "" }
         var byId: [Int64: Fact] = [:]
         for f in try factsByIds(link.facts) { byId[f.id] = f }
         let facts = link.facts.compactMap { byId[$0] }

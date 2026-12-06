@@ -17,6 +17,7 @@ public sealed partial class DeskWindow
     /// </summary>
     UIElement PacksTab()
     {
+        Tip("packs");
         var builtin = Packs.Builtin.Select(p => p.Id).ToHashSet();
         var packs = desk.AllPacks();
         var learned = desk.LearnedPatterns();
@@ -114,6 +115,7 @@ public sealed partial class DeskWindow
             () =>
             {
                 var n = desk.FollowEnforcement();
+                Did("enforcement");
                 Notify("Following enforcement news", $"{Many(n, "source")} added to the wire: {string.Join(", ", Harvest.Feeds.Select(f => f.Name))}.");
                 Draw();
             },
@@ -137,6 +139,7 @@ public sealed partial class DeskWindow
         try
         {
             var pack = desk.ImportPack(folder.Path);
+            Did("pack-import");
             Notify("Pack imported", $"{pack.Name} now runs on every case.");
         }
         catch (InvalidDataException e)
@@ -173,6 +176,7 @@ public sealed partial class DeskWindow
                 ? desk.ExportHarvest(target, id.Text.Trim(), name.Text.Trim(), author.Text.Trim(), about.Text.Trim())
                 : desk.ExportPack(target, id.Text.Trim(), name.Text.Trim(), author.Text.Trim(), about.Text.Trim());
             Notify("Pack written", $"{pack.Name} is in {target}.");
+            Did("pack-export");
         }
         catch (InvalidDataException e)
         {

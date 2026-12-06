@@ -531,6 +531,8 @@ public sealed partial class DeskWindow
     async Task FollowRows(List<Candidate> rows, Action after, CancellationToken ct)
     {
         var (ids, story) = Newsroom.Sources.Follow(desk, rows);
+        if (ids.Count > 0)
+            Did("source");
         after();
         Report(
             (ids.Count == 1 ? "Following 1 new source." : $"Following {ids.Count} new sources.")
@@ -1393,6 +1395,7 @@ public sealed partial class DeskWindow
             }
             if (!beatTopics.Contains(topic.Key))
                 beatTopics.Add(topic.Key);
+            Did("topic");
             Draw();
             Propose();
         }
@@ -1689,6 +1692,7 @@ public sealed partial class DeskWindow
         beatPasteStop?.Cancel();
         proposalDelay?.Stop();
         desk.Set("sources-setup", "done");
+        Did("beat");
     }
 
     async Task StartWire(List<Candidate> rows, CancellationToken ct)

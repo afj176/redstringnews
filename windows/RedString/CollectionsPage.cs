@@ -317,6 +317,7 @@ public sealed partial class DeskWindow
                 var b = bundle;
                 var o = exportOptions;
                 await Task.Run(() => Exports.Write(desk, b, f.Key, file.Path, o));
+                Did("export");
                 Notify("Saved", $"{f.Name} saved to {file.Path}.", InfoBarSeverity.Success, Act("Show", () => Open(new Uri(Path.GetDirectoryName(file.Path)!).AbsoluteUri)));
                 saved?.Invoke();
             }
