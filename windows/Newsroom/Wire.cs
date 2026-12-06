@@ -57,18 +57,32 @@ public static class Wire
         return body[..Math.Min(body.Length, 18000)];
     }
 
-    public static async Task<int> Refresh(Desk desk, Action<string> progress, CancellationToken ct)
+    public static async Task<int> Refresh(
+        Desk desk,
+        Action<string> progress,
+        CancellationToken ct,
+        IReadOnlyCollection<long>? only = null
+    )
     {
         int count = 0,
             ok = 0;
         var errors = new List<string>();
-        foreach (var feed in desk.Feeds().Where(f => f.Enabled))
+        foreach (var feed in desk.Feeds().Where(f => f.Enabled && f.Kind != "doc" && (only == null || only.Contains(f.Id))))
         {
             ct.ThrowIfCancellationRequested();
             progress("Reading " + Desk.WebUrl(feed.Url).Host);
             try
             {
-                var xml = await client.GetStringAsync(feed.Url, ct);
+                if (feed.Kind == "watch")
+                {
+                    count += await Watch(desk, feed, ct);
+                    ok++;
+                    continue;
+                }
+                var xml =
+                    feed.Kind is "records" or "search"
+                        ? (await Research.Fetch(feed.Url, ct)).Text
+                        : await client.GetStringAsync(feed.Url, ct);
                 var rows = Parse(xml, feed.Url);
                 int added = 0;
                 foreach (var a in rows)
@@ -88,6 +102,38 @@ public static class Wire
             throw new IOException("Feed refresh failed. " + errors[0]);
         return count;
     }
+
+    /// <summary>A watched page: what is new on it since last time becomes a story (sources.md 4.7).</summary>
+    static async Task<int> Watch(Desk desk, Feed feed, CancellationToken ct)
+    {
+        var body = (await Research.Open(feed.Url, ct)).Body;
+        if (feed.Seen.Length == 0)
+        {
+            desk.WatchSeen(feed.Id, body);
+            desk.FeedStatus(feed.Id, $"Watching since {DateTime.Now:t}");
+            return 0;
+        }
+        var cut = body[..Math.Min(body.Length, 18000)];
+        var lines = Sources.Changed(feed.Seen, cut);
+        if (cut != feed.Seen)
+            desk.WatchSeen(feed.Id, cut);
+        if (lines.Count == 0)
+        {
+            desk.FeedStatus(feed.Id, $"{DateTime.Now:t} · nothing new");
+            return 0;
+        }
+        var added = desk.AddArticle(
+            $"{Desk.SourceName(feed)}: {Sources.Short(lines[0], 90)}",
+            ChangeUrl(feed.Url, DateTime.UtcNow),
+            string.Join('\n', lines) is var text && text.Length > 18000 ? text[..18000] : text,
+            DateTime.UtcNow.ToString("O")
+        );
+        desk.FeedStatus(feed.Id, $"{DateTime.Now:t} · changed");
+        return added ? 1 : 0;
+    }
+
+    public static string ChangeUrl(string url, DateTime utc) =>
+        url + (new Uri(url).Query.Length > 0 ? "&" : "?") + "rsn-change=" + utc.ToString("yyyyMMddHHmm", System.Globalization.CultureInfo.InvariantCulture);
 
     public static List<Article> Parse(string xml, string feed)
     {

@@ -60,7 +60,7 @@ pub fn keep_cited(desk: &Desk, cited: &[i64], fetch: Fetch, progress: &dyn Fn(&s
                 progress(&format!("Kept a copy of {}", a.domain()));
             }
             Ok(None) => {}
-            Err(e @ (Error::Http(_) | Error::Io(_) | Error::Timeout(_))) if !cancel.is_cancelled() => {
+            Err(e @ (Error::Http(..) | Error::Io(_) | Error::Timeout(_))) if !cancel.is_cancelled() => {
                 progress(&format!("Could not keep a copy of {}: {e}", a.domain()));
             }
             Err(e) => return Err(e),

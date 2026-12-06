@@ -268,7 +268,7 @@ extension Research {
                     let sentence = "\(legal) reports \(parentName) (LEI \(S(JSON.path(parent, "data", "id")))) as its \(label)."
                     line += " " + sentence
                     facts.append(RecordFact(subject: parentName, subjectKind: "organization", relation: "owns", object: legal, objectKind: "organization", date: "", line: sentence))
-                } catch NewsroomError.http(_) {}
+                } catch NewsroomError.http {}
             }
             rows.append((line, facts))
         }
@@ -280,7 +280,7 @@ extension Research {
                     rows.append(("\(company) files with the US Securities and Exchange Commission (CIK \(S(JSON.get(h, "_id")))).", []))
                 }
             }
-        } catch NewsroomError.http(_) {}
+        } catch NewsroomError.http {}
         return rows.isEmpty ? [] : [sheet("Company registers: \(name)", "https://search.gleif.org/#/search/simpleSearch=" + e(name), "\(rows.count) entities", "GLEIF and SEC EDGAR", rows)]
     }
 
@@ -353,7 +353,7 @@ extension Research {
             if !fm.fileExists(atPath: path) || Date().timeIntervalSince(modified ?? .distantPast) > 7 * 86400 {
                 do {
                     try Data(try await bytes(url)).write(to: URL(fileURLWithPath: path))
-                } catch NewsroomError.http(_) where fm.fileExists(atPath: path) {}
+                } catch NewsroomError.http where fm.fileExists(atPath: path) {}
             }
             let raw = try [UInt8](Data(contentsOf: URL(fileURLWithPath: path)))
             // Latin-1: every byte is the character with that code.
@@ -411,7 +411,7 @@ extension Research {
         let json: JSONValue
         do {
             json = try await self.json("https://projects.propublica.org/nonprofits/api/v2/search.json?q=" + e(name))
-        } catch NewsroomError.http(let m) where DotnetText.containsOrdinal(m, "404") {
+        } catch NewsroomError.http(let m, _) where DotnetText.containsOrdinal(m, "404") {
             return []
         }
         var rows: [(line: String, facts: [RecordFact])] = []
@@ -425,7 +425,7 @@ extension Research {
                     for f in try JSON.arr(JSON.get(detail, "filings_with_data")).prefix(3) {
                         line += " Tax year \(S(JSON.get(f, "tax_prd_yr"))): revenue \(money(JSON.get(f, "totrevenue"))), expenses \(money(JSON.get(f, "totfuncexpns"))), assets \(money(JSON.get(f, "totassetsend")))."
                     }
-                } catch NewsroomError.http(_) {}
+                } catch NewsroomError.http {}
             }
             rows.append((line, []))
         }
@@ -453,7 +453,7 @@ extension Research {
                                      summary: "\(S(JSON.get(a, "documentType"))) in docket \(S(JSON.get(a, "docketId"))) (\(S(JSON.get(a, "agencyId"))))",
                                      date: first10(S(JSON.get(a, "postedDate"))), origin: "regulations.gov"))
             }
-        } catch NewsroomError.http(_) {}
+        } catch NewsroomError.http {}
         return found
     }
 
@@ -508,7 +508,7 @@ extension Research {
                                      summary: "\(S(JSON.get(d, "page_count"))) pages\(source.isEmpty ? "" : " · " + source). \(short(S(JSON.get(d, "description")), 220))",
                                      date: first10(S(JSON.get(d, "created_at"))), origin: "DocumentCloud"))
             }
-        } catch NewsroomError.http(_) {}
+        } catch NewsroomError.http {}
         do {
             let ia = try await self.json("https://archive.org/advancedsearch.php?rows=6&output=json&fl%5B%5D=identifier&fl%5B%5D=title&fl%5B%5D=date&fl%5B%5D=description&q=" + e("(\(query)) AND mediatype:texts"))
             for d in try JSON.arr(JSON.path(ia, "response", "docs")) {
@@ -517,7 +517,7 @@ extension Research {
                 found.append(Finding(title: S(JSON.get(d, "title")), url: "https://archive.org/details/" + S(JSON.get(d, "identifier")),
                                      summary: short(Wire.plain(S(text)), 220), date: first10(S(JSON.get(d, "date"))), origin: "Internet Archive"))
             }
-        } catch NewsroomError.http(_) {}
+        } catch NewsroomError.http {}
         return found
     }
 
@@ -537,7 +537,7 @@ extension Research {
                 found.append(Finding(title: S(JSON.get(w, "title")), url: doi.hasPrefix("http") ? doi : S(JSON.get(w, "id")), summary: short(abstractText, 200),
                                      date: S(JSON.get(w, "publication_date")), origin: "OpenAlex", body: abstractText.isEmpty ? "" : body))
             }
-        } catch NewsroomError.http(_) {}
+        } catch NewsroomError.http {}
         do {
             let ids = try await self.json("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&retmode=json&retmax=5&term=" + e(query))
             let list = try JSON.arr(JSON.path(ids, "esearchresult", "idlist")).map(S).filter { !$0.isEmpty }
@@ -551,7 +551,7 @@ extension Research {
                                          date: DotnetText.replace(first10(p), "/", "-"), origin: "PubMed"))
                 }
             }
-        } catch NewsroomError.http(_) {}
+        } catch NewsroomError.http {}
         do {
             let text = try await get("https://export.arxiv.org/api/query?max_results=4&search_query=" + e("all:" + query))
             let xml = try XML.load(Array(text.utf8))
@@ -661,7 +661,7 @@ extension Research {
                                        S(JSON.path(entity, "attributes", "blurb"))))
                 }
             }
-        } catch NewsroomError.http(_) {}
+        } catch NewsroomError.http {}
         do {
             if let who = try await match(name, context) {
                 let values = distinctStrings(wikiTies.map { "wdt:" + $0.property }).joined(separator: " ")

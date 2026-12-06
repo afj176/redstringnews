@@ -129,6 +129,7 @@ public static partial class Research
     };
     static readonly Dictionary<string, DateTime> lastCall = [];
     static readonly SemaphoreSlim pace = new(1, 1);
+    static readonly SemaphoreSlim single = new(1, 1);
 
     static async Task Wait(Uri u, CancellationToken ct)
     {
@@ -168,13 +169,34 @@ public static partial class Research
             var host = message.RequestUri!.Host;
             if (Resting(host))
                 throw new HttpRequestException(
-                    $"{host} asked us to slow down. It will be tried again after {resting[host].ToLocalTime():t}."
+                    $"{host} asked us to slow down. It will be tried again after {resting[host].ToLocalTime():t}.",
+                    null,
+                    HttpStatusCode.TooManyRequests
                 );
             // SEC asks automated clients to name a contact; an editor may add one in settings.
             if (SecContact.Length > 0 && host.EndsWith("sec.gov"))
                 message.Headers.TryAddWithoutValidation("User-Agent", "RedStringNews/1.0 " + SecContact);
-            await Wait(message.RequestUri!, ct);
-            var res = await web.SendAsync(message, HttpCompletionOption.ResponseContentRead, ct);
+            // GDELT counts its interval from the previous answer, and answers can take many
+            // seconds: one request at a time, and the interval starts when the answer is in.
+            var alone = host == "api.gdeltproject.org";
+            if (alone)
+                await single.WaitAsync(ct);
+            HttpResponseMessage res;
+            try
+            {
+                await Wait(message.RequestUri!, ct);
+                res = await web.SendAsync(message, HttpCompletionOption.ResponseContentRead, ct);
+            }
+            finally
+            {
+                if (alone)
+                {
+                    pace.Wait();
+                    lastCall[host] = DateTime.UtcNow;
+                    pace.Release();
+                    single.Release();
+                }
+            }
             if (
                 attempt < 2
                 && (res.StatusCode == HttpStatusCode.TooManyRequests || (int)res.StatusCode >= 500)
@@ -197,7 +219,7 @@ public static partial class Research
                     Rest(host, TimeSpan.FromSeconds(Math.Clamp(asked.TotalSeconds, 60, 600)));
                 }
                 res.Dispose();
-                throw new HttpRequestException($"{host} answered {(int)res.StatusCode}.");
+                throw new HttpRequestException($"{host} answered {(int)res.StatusCode}.", null, res.StatusCode);
             }
             return res;
         }

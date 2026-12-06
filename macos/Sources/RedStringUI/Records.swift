@@ -86,7 +86,55 @@ public struct Figure: Hashable, Sendable {
 
 public struct Feed: Hashable, Sendable, Identifiable {
     public var id: Int64, url: String, enabled: Bool, status: String
-    public init(id: Int64, url: String, enabled: Bool, status: String) { self.id = id; self.url = url; self.enabled = enabled; self.status = status }
+    /// `feed`, `records`, `search`, `watch` or `doc` (sources.md 1.1).
+    public var kind: String
+    /// The display name; blank means the host.
+    public var name: String
+    /// The meta JSON read as strings (sources.md 1.2).
+    public var meta: [String: String]
+    public var added: String
+    public var seen: String
+    public init(id: Int64, url: String, enabled: Bool, status: String, kind: String = "feed", name: String = "",
+                meta: [String: String] = [:], added: String = "", seen: String = "") {
+        self.id = id; self.url = url; self.enabled = enabled; self.status = status
+        self.kind = kind; self.name = name; self.meta = meta; self.added = added; self.seen = seen
+    }
+}
+
+/// A town, region or country from the source atlas (Atlas.Area).
+public struct Place: Hashable, Sendable {
+    public var name: String, country: String, lat: Double?, lon: Double?, outlets: Int
+    public init(name: String, country: String, lat: Double?, lon: Double?, outlets: Int = 0) {
+        self.name = name; self.country = country; self.lat = lat; self.lon = lon; self.outlets = outlets
+    }
+    public var isCountry: Bool { lat == nil }
+}
+
+/// A topic of the beat (Atlas.Topics): its key and label.
+public struct BeatTopic: Hashable, Sendable, Identifiable {
+    public var key: String, label: String
+    public var id: String { key }
+    public init(key: String, label: String) { self.key = key; self.label = label }
+}
+
+/// One proposed row of a lookup (Sources.Candidate, sources.md 5.5), as the screen shows it.
+public struct SourceRow: Hashable, Sendable, Identifiable {
+    /// Candidate.Uid: the row to check or uncheck.
+    public var id: Int
+    public var url: String, kind: String, name: String, detail: String, metric: String, tone: String
+    public var state: String, checked: Bool, why: String, scope: String
+    /// The tooltip: the address, and how much of its headlines repeat another source.
+    public var tip: String
+    public var place: Place?
+    public var order: Int
+    /// The part of the mix it counts toward when checked; "" when unchecked (Mix([r])).
+    public var part: String
+    public init(id: Int, url: String, kind: String, name: String, detail: String, metric: String, tone: String,
+                state: String, checked: Bool, why: String, scope: String, tip: String, place: Place?, order: Int, part: String) {
+        self.id = id; self.url = url; self.kind = kind; self.name = name; self.detail = detail; self.metric = metric
+        self.tone = tone; self.state = state; self.checked = checked; self.why = why; self.scope = scope; self.tip = tip
+        self.place = place; self.order = order; self.part = part
+    }
 }
 
 public struct Run: Hashable, Sendable, Identifiable {

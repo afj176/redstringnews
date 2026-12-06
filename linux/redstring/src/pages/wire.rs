@@ -28,7 +28,46 @@ thread_local! {
     static STATE: RefCell<State> = RefCell::new(State::default());
 }
 
+/// The page: title, the Stories | Sources tabs, and the chosen tab (ui.md 7).
 pub fn draw() -> gtk::Widget {
+    let feeds = core::feeds();
+    let set_up = core::setting("sources-setup") == "done";
+    let tab = sources::tab(set_up);
+    let following = feeds.iter().filter(|f| f.kind != "doc").count();
+    let title = page_title(
+        &t("wire.title"),
+        &format!(
+            "{following} source{} you follow · {} research sources built in",
+            if following == 1 { "" } else { "s" },
+            sources::RESEARCH_SOURCES.len()
+        ),
+        &[
+            act("Settings", false, None, || spawn(wire_settings())).upcast(),
+            job(&t("desk.refreshWire"), true, Some(G::Refresh), refresh_wire).upcast(),
+        ],
+    );
+    let tabs = selector(&[("Stories".to_string(), None), ("Sources".to_string(), None)], if tab == "sources" { 1 } else { 0 }, |i| {
+        let key = if i == 1 { "sources" } else { "stories" };
+        if sources::set_tab(key) {
+            shell::draw();
+        }
+    });
+    let body = if tab == "sources" { sources::draw(&feeds) } else { stories_tab() };
+    sheet(&[title.upcast(), tabs.upcast(), body]).upcast()
+}
+
+/// The Wire settings dialog: the parts that were the page's side cards.
+pub async fn wire_settings() {
+    let body = column(20, &[while_open_card(), research_card(), memory_card()]);
+    body.set_size_request(520, -1);
+    let d = dialogs::new("Wire settings", &body, Some("Done"), "", dialogs::Default::Primary, 760);
+    d.close_button.set_visible(false);
+    d.run().await;
+    shell::draw();
+}
+
+/// The Stories tab: what the sources brought in.
+fn stories_tab() -> gtk::Widget {
     let articles = Rc::new(core::articles());
     let mut counts: HashMap<String, i64> = HashMap::new();
     for a in articles.iter() {
@@ -36,11 +75,10 @@ pub fn draw() -> gtk::Widget {
     }
     let mut publishers: Vec<(String, i64)> = counts.into_iter().collect();
     publishers.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
-
-    let title = page_title(
-        &t("wire.title"),
+    let count_line = text(
         &tf("wire.subtitle", &[("stories", &fmt::n0(articles.len() as i64)), ("publishers", &publishers.len().to_string())]),
-        &[job(&t("desk.refreshWire"), true, Some(G::Refresh), refresh_wire).upcast()],
+        13.0,
+        "muted",
     );
 
     let list = vbox(8);
@@ -77,12 +115,9 @@ pub fn draw() -> gtk::Widget {
             refill();
         })
     };
-    let main = column(12, &[split(&search, &combo_, 12).upcast(), list.clone().upcast()]);
+    let main = column(12, &[count_line.upcast(), split(&search, &combo_, 12).upcast(), list.clone().upcast()]);
     refill();
-
-    let side = column(16, &[feeds_card(), while_open_card(), memory_card(), research_card(), add_story_card()]);
-    let ms = pane::main_side(&main, &side, 340, false);
-    sheet(&[title.upcast(), ms.upcast()]).upcast()
+    main.upcast()
 }
 
 fn fill_list(list: &gtk::Box, articles: &Rc<Vec<Article>>) {
@@ -161,49 +196,6 @@ pub async fn attach(ctx: Ctx, a: Article) -> Res<()> {
     Ok(())
 }
 
-fn feeds_card() -> gtk::Widget {
-    let feeds = core::feeds();
-    let col = vbox(10);
-    col.append(&section_title(&t("wire.feeds.title"), Some(count(feeds.iter().filter(|f| f.enabled).count() as i64).upcast())));
-    for f in &feeds {
-        let host = fmt::host(&f.url).replace("www.", "").replace("feeds.", "");
-        let name = text(&host, 14.0, "ink").lines(1);
-        name.set_tooltip_text(Some(&f.url));
-        let ok = f.status == "Ready" || f.status.contains("new");
-        let status = if ok { text(&f.status, 12.0, "muted") } else { text(&tf("wire.feeds.failed", &[("status", &f.status)]), 12.0, "red") }.lines(2);
-        let id = f.id;
-        let (tg, _) = toggle(None, f.enabled, None, &host, move |on| core::feed_enabled(id, on));
-        let url = f.url.clone();
-        let rm = icon_button(G::Delete, &tf("wire.feeds.remove.accessibleName", &[("host", &host)]), move || {
-            let url = url.clone();
-            spawn(async move {
-                if dialogs::confirm(&t("wire.feeds.remove.confirm.title"), &tf("wire.feeds.remove.confirm.body", &[("url", &url)]), &t("wire.feeds.remove.confirm.yes")).await {
-                    core::remove_feed(id);
-                    shell::draw();
-                }
-            });
-        });
-        col.append(&split(&column(1, &[name.upcast(), status.upcast()]), &row(2, &[tg.upcast(), rm.upcast()]), 12));
-    }
-    let addr = entry(&t("wire.feeds.address.placeholder"), &t("wire.feeds.address.accessibleName"));
-    let add = {
-        let addr = addr.clone();
-        move || {
-            let url = addr.text().to_string();
-            shell::try_(|| {
-                core::add_feed(&url)?;
-                shell::draw();
-                shell::report(&t("wire.feeds.added"));
-                Ok(())
-            });
-        }
-    };
-    let add = Rc::new(add);
-    let add2 = add.clone();
-    addr.connect_activate(move |_| add2());
-    col.append(&split(&addr, &act(&t("wire.feeds.add"), false, None, move || add()), 8));
-    card(&col, 16).upcast()
-}
 
 fn while_open_card() -> gtk::Widget {
     let col = vbox(10);
@@ -231,7 +223,7 @@ fn while_open_card() -> gtk::Widget {
     let (mini, _) = toggle(Some(&t("tray.settings.minimize")), core::setting("tray-minimize") != "off", on_off(), "", |on| core::set_setting("tray-minimize", if on { "on" } else { "off" }));
     let (close, _) = toggle(Some(&t("tray.settings.close")), core::setting("tray-close") == "on", on_off(), "", |on| core::set_setting("tray-close", if on { "on" } else { "off" }));
     col.append(&column(6, &[mini.upcast(), close.upcast(), text(&t("tray.settings.help"), 12.0, "muted").upcast()]));
-    card(&col, 16).upcast()
+    col.upcast()
 }
 
 fn memory_card() -> gtk::Widget {
@@ -272,7 +264,7 @@ fn memory_card() -> gtk::Widget {
         ],
     ));
     col.append(&text(&t("memorySettings.footnote"), 12.0, "muted"));
-    card(&col, 16).upcast()
+    col.upcast()
 }
 
 fn research_card() -> gtk::Widget {
@@ -290,7 +282,7 @@ fn research_card() -> gtk::Widget {
     col.append(&key_field("brave-key", "research.brave", true));
     col.append(&key_field("data-gov-key", "research.dataGov", true));
     col.append(&key_field("sec-contact", "research.sec", false));
-    card(&col, 16).upcast()
+    col.upcast()
 }
 
 /// KeyField(setting, header, placeholder, help, secret).
@@ -350,30 +342,3 @@ fn key_field(setting: &'static str, key: &str, secret: bool) -> gtk::Widget {
     column(4, &[s.upcast(), text(&help, 12.0, "muted").upcast()]).upcast()
 }
 
-fn add_story_card() -> gtk::Widget {
-    let col = vbox(10);
-    col.append(&section_title(&t("wire.intake.title"), None));
-    let url = entry(&t("wire.intake.url.placeholder"), &t("wire.intake.url.header"));
-    let headline = entry("", &t("wire.intake.headline.header"));
-    col.append(&with_header(&t("wire.intake.url.header"), &url));
-    col.append(&with_header(&t("wire.intake.headline.header"), &headline));
-    col.append(&job(&t("wire.intake.retrieve"), false, None, move |ctx| {
-        let url = url.text().to_string();
-        let title = headline.text().to_string();
-        async move {
-            if title.trim().is_empty() {
-                return Err(t("wire.intake.error.noHeadline"));
-            }
-            ctx.report(&t("wire.intake.report.retrieving"));
-            let u2 = url.clone();
-            let body = ctx.bg(move |c, _| core::wire_extract(&u2, c)).await?;
-            let added = core::add_article(&title, &url, &body, &fmt::now_iso())?;
-            if shell::app().section.get() == shell::Section::Wire {
-                shell::draw();
-            }
-            ctx.report(&t(if added { "wire.intake.report.added" } else { "wire.intake.report.duplicate" }));
-            Ok(())
-        }
-    }));
-    card(&col, 16).upcast()
-}

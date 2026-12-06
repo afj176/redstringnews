@@ -34,7 +34,7 @@ Contents
 4. **Order.** Checks run and print in the order of section 3. Checks 1-57 always run first; then the
    pattern checks of section 3a, the breaker checks of 3b and the ten checks of 3c; then any
    live modes requested on the command line (section 4), in the fixed order given there; then
-   check 58 (`Persistent archive`) and then 58a last. `--trial`, `--advisor`, and `--pictures … --rest-wikidata`
+   check 58 (`Persistent archive`), 58a, and the ten source checks of 3d last. `--trial`, `--advisor`, and `--pictures … --rest-wikidata`
    end the run early, so check 58 is not run in those modes.
 5. **First failure stops the run.** When an assertion is false the runner stops at once (no later
    check runs), writes the failing check's name to standard error, cleans up (rule 1) and exits
@@ -1104,6 +1104,137 @@ and `projector-format` = `""`; close it; open a new desk at the same data root.
 - The `/Users/…` setting is `auto`; the `C:\…` and `/home/…` settings are still `""`.
 - `projector-format == "2"`.
 
+### 3d. Source checks (`sources.md`)
+
+After 58a, ten checks of finding, checking and following sources, all offline. `Rows(list)` = each
+(Url, Title) as `{Url} {Title}` with trailing spaces trimmed, joined by ` | `.
+
+### 59.1 `Pastes are told apart`
+
+- `Classify("  https://example.com/feed ")` is Url `[https://example.com/feed]`; `Classify("example.com")` is Url `[https://example.com]`.
+- `Classify("a.example/x, b.example\na.example/x")` is Many `[https://a.example/x, https://b.example]`.
+- `Classify("Northbrook   Water Authority")` is Name `[Northbrook Water Authority]`; `Classify("Acme Corp.")` is Name.
+- `Classify("<?xml version=\"1.0\"?><opml version=\"2.0\"></opml>")` is Opml. **Reject** `Classify("   ")`.
+
+### 59.2 `Feeds are found on a page and where they usually are`
+
+`FeedLinks` of this page at `https://www.example.org/news` (line breaks as written):
+
+```html
+<html><head><link rel="alternate" type="application/rss+xml" title="News" href="/feed/">
+<link rel="alternate" type="application/rss+xml" href="/comments/feed/"><link rel="stylesheet" href="/s.css">
+<LINK REL="Alternate" TYPE="application/atom+xml" HREF="https://www.example.org/atom.xml"></head>
+<body><a href="https://rss.example.org/rss.xml">RSS</a><a href="/about">About</a>
+<a href="https://other.example/feed">Theirs</a><a href='/news/?feed=rss2'>Posts</a><a href="/feed/">Again</a></body></html>
+```
+
+- `Rows` is `https://www.example.org/feed/ News | https://www.example.org/atom.xml | https://rss.example.org/rss.xml | https://www.example.org/news/?feed=rss2`.
+- `Guesses("https://www.example.org/news?x=1")` joined by spaces is the eight paths of 2.3 after `https://www.example.org`.
+
+### 59.3 `Pages are read for what they are and what to watch`
+
+`Facts` of this page at `https://www.example.org/story/1`:
+
+```html
+<html lang="en-GB"><head><title>Ignored | Site</title><meta property="og:title" content="Council &amp; the water deal">
+<meta property="og:site_name" content="Northbrook Courier"><meta property="article:published_time" content="2026-03-04T05:00:00-05:00"></head>
+<body><article><p>The council voted on Tuesday to award the water contract to Kestrel.</p></article>
+<a href="/agendas">Meeting agendas</a><a href="/minutes/2026#top">Minutes</a><a href="/sports">Sports</a>
+<a href="https://other.example/agendas">Theirs</a><a href="/story/1">Council</a></body></html>
+```
+
+- Title `Council & the water deal`, Site `Northbrook Courier`, Published starts `2026-03-04T10:00:00`, Words 12, IsArticle, Language `en`.
+- `Rows(Watch)` is `https://www.example.org/agendas Meeting agendas | https://www.example.org/minutes/2026 Minutes`.
+- `Facts("<html><head><title> Northbrook  Village </title></head><body><p>Welcome</p></body></html>", "https://www.example.org/")`: Title `Northbrook Village`, Site `example.org`, not an article, Language and Published empty.
+- With `town` = `<a href="/court/calendar">Calendar</a><a href="/sports">Sports</a><a href="/court/calendar">Again</a><a href="/news">Press room</a>` at `https://town.example/`: `Rows(WatchLinks(town, url, WatchWords([])))` is `https://town.example/news Press room`; with the `courts` topic's words it is `https://town.example/court/calendar Calendar | https://town.example/news Press room`.
+
+### 59.4 `Feeds are described: name, site, language and how often`
+
+`now` = 2026-03-05 00:00 UTC. `Describe` of this RSS at `https://courier.example/feed`:
+
+```xml
+<rss version="2.0"><channel><title>Northbrook &lt;b&gt;Courier&lt;/b&gt;</title><link>https://courier.example/</link><language>en-us</language>
+<item><title>Council approves water contract</title><link>https://courier.example/a</link><pubDate>Tue, 03 Mar 2026 10:00:00 GMT</pubDate></item>
+<item><title>School board meets</title><link>/b</link><pubDate>Sun, 01 Mar 2026 10:00:00 GMT</pubDate></item>
+<item><title>Undated note</title><link>https://courier.example/c</link></item>
+</channel></rss>
+```
+
+- Title `Northbrook Courier`, Site `https://courier.example/`, Language `en`, 3 items (the second's URL `https://courier.example/b`), 2 dated, Newest 2026-03-03 10:00 UTC, Oldest 2026-03-01 10:00 UTC, PerDay 1, not stale; stale with `now` 60 days later.
+- The Atom feed `<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="fr-FR"><title>Le Fil</title><link rel="self" href="/atom.xml"/><link href="/"/><entry><title>Un</title><link href="https://fil.example/1"/><updated>2026-03-04T00:00:00Z</updated></entry></feed>` at `https://fil.example/atom.xml`: Title `Le Fil`, Site `https://fil.example/`, Language `fr`, 1 dated, PerDay 0.
+- `Cadence`: 1 → `~1 a day`, 2.5 → `~2 a day`, 0.5 → `~4 a week`, 0.1 → `now and then`, 0 → empty.
+- `Plainly`: `evanstonil - RSS` (url `https://city.example/rss.xml`), ` City Feed `, `city.example` and `  ` (url `https://city.example/rss` for the last three, `https://city.example/` for ` City Feed `) are null; ` Feedback and News ` is `Feedback and News`.
+- `Patience`: `https://API.gdeltproject.org/api/v2/doc/doc?query=x` → 90, `https://city.example/rss` → 12.
+
+### 59.5 `Copies, changes and feed lists are read`
+
+- `Copies(["Council approves new water contract with Kestrel", "School board meets Tuesday night downtown", "Hi there"], [("Mayor resigns after budget dispute", "Gazette"), ("Council approves new water contract for Kestrel firm", "Courier")])` is (0.5, 2, `Courier`); `Copies(["Hi"], [])` is (0, 0, ``).
+- `Changed("a\nb\n c ", "b\nc\nd\n\n d\ne")` is `[d, e]`.
+- `Rows(Opml(...))` of `<opml version="2.0"><body><outline text="News"><outline text="Courier" xmlUrl="https://courier.example/feed"/><outline title="Gazette" text="g" xmlUrl=" https://gazette.example/rss "/><outline text="Dup" xmlUrl="https://courier.example/feed"/><outline text="Bad" xmlUrl="ftp://x.example/f"/></outline></body></opml>` is `https://courier.example/feed Courier | https://gazette.example/rss Gazette`. **Reject** `Opml("<html><body></body></html>")` and `Opml("not a list")`.
+- `Wire.ChangeUrl("https://x.example/a?b=1", 2026-03-05 14:07 UTC)` is `https://x.example/a?b=1&rsn-change=202603051407`; without a query it adds `?rsn-change=202603051407`.
+
+### 59.6 `Sources keep their kind, name and details`
+
+On a new desk in a new temporary folder (deleted afterwards; it starts with the four default feeds):
+`courier` = `AddSource(" https://courier.example/feed ", "feed", " Northbrook Courier ", {site: https://www.courier.example/, country: US, place: Northbrook, scope: local, owner: ""})`;
+`search` = `AddSource(Gdelt("\"Northbrook\""), "search", "News mentioning Northbrook", {scope: search})`;
+`watch` = `AddSource("https://www.northbrook.example/agendas", "watch", "Northbrook: Agendas", {scope: watch})`;
+`again` = `AddSource("https://courier.example/feed", "feed", "Again", {})`; `WatchSeen(watch, "line one\nline two")`.
+
+- `courier`, `search` are ids, `again` is none. The courier row: kind `feed`, name `Northbrook Courier`, enabled, status `Ready`, 4 meta keys with `site` = `https://www.courier.example/`, `Added` parses as a date. The BBC default row: kind `feed`, name, added and seen empty, no meta. The watch row's `Seen` is `line one\nline two`.
+- `SourceName`: `Northbrook Courier`; the BBC row → `bbci.co.uk`.
+- `WriteMeta({why: its own site, owner: "", scope: local, atlas: Q10, place: Zürich})` is `{"scope":"local","place":"Zürich","why":"its own site","atlas":"Q10"}` (non-ASCII written as is); `ReadMeta("{\"scope\":\"wire\",\"n\":3,\"x\":\"y\"}")` has 2 keys with scope `wire`; `ReadMeta("not json")` is empty.
+- `IsYours`: true for `https://courier.example/feed`, `http://www.courier.example/feed/`, the same GDELT search, `https://northbrook.example/agendas/`; false for `https://courier.example/other` and `Gdelt("\"Glenview\"")`.
+- `FollowsHost`: true for `courier.example`, `WWW.courier.example`, `bbci.co.uk`; false for `northbrook.example` (a watch) and `api.gdeltproject.org` (a search).
+
+### 59.7 `The wire's mix shows what is thin`
+
+Then pause the BBC row. `Mix(Feeds())` as `Legend` lines joined by `, ` is `1 local, 0 regional, 3 national and world, 0 wire, 1 records and searches, 1 watches and documents`; `Thin` of it is `regional`; `Thin` with every part 1 is empty, with every part 0 is `local`.
+
+### 59.8 `The atlas proposes local, regional, national and wire outlets`
+
+`Atlas.Read(outlets, "iso\tname\nDE\tGermany\nFR\tFrance\nUS\tUnited States\n")` where `outlets` is a header row and these tab-separated rows (empty fields between tabs; `Q20` has 3 fields; `Q10`, `Q21`, `Q22` have 13):
+
+| id | name | site | lat | lon | place | country | languages | kind | owner | links | located | feed |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Q10 | Northbrook Courier | https://courier.example/ | 42.1275 | -87.8290 | Northbrook | US | en | paper | Courier Group | 2 | published | https://courier.example/rss |
+| Q11 | Northbrook Online | https://nbonline.example/ | 42.13 | -87.83 | Northbrook | US | | online | | 0 | | |
+| Q12 | WNBK Radio | https://wnbk.example/ | 42.12 | -87.84 | Northbrook | US | en | broadcast | | 1 | | |
+| Q13 | Glenview Gazette | https://gazette.example/ | 42.07 | -87.79 | Glenview | US | en | paper | courier group | 1 | | |
+| Q14 | Milwaukee Journal | https://journal.example/ | 43.0389 | -87.9065 | Milwaukee | US | en | paper | | 12 | | |
+| Q15 | Le Quotidien | https://quotidien.example/ | 48.85 | 2.35 | Paris | FR | fr | paper | | 60 | | |
+| Q16 | National Daily | https://national.example/ | | | Capital | US | en | paper | | 30 | | |
+| Q17 | Small National | https://small.example/ | | | | US | en | paper | | 5 | | |
+| Q18 | US Wire | https://wire.example/ | | | | US | en | wire | | 20 | | |
+| Q19 | Semanal | https://semanal.example/ | 42.128 | -87.829 | Northbrook | US | es | paper | | 3 | | |
+| Q20 | Short row | https://short.example/ | | | | | | | | | | |
+| Q21 | Headquartered Here | https://hq.example/ | 42.1275 | -87.8290 | Northbrook | US | en | online | | 9 | headquarters | not a feed |
+| Q22 | Northbrook Movies | https://movies.example/ | 42.1275 | -87.8290 | Northbrook | US | en | channel | | 1 | published | |
+
+`places = MakePlaces(outlets, countries)`, `northbrook` = its Northbrook entry.
+
+- 12 outlets (Q20 skipped); Q10 located `published`, feed `https://courier.example/rss`, covers; Q11 located and feed empty, covers; Q21 feed empty (not http), does not cover; Q22 does not cover; Q16 has no coordinates.
+- `northbrook` is US, 42.1275, -87.829, 6 outlets. Places as `{name} {country} {outlets}` joined by ` | `: `Northbrook US 6 | Glenview US 1 | Milwaukee US 1 | Paris FR 1 | France FR 1 | United States US 11`.
+- `FindPlaces(places, "north")` is `[Northbrook]`; `"an"` is `[France]`; `"  "` is empty.
+- `Distance(42.1275, -87.829, 43.0389, -87.9065)` is between 100 and 103.
+- `Propose(outlets, [northbrook], ["en"])` as `{id}:{scope}`: `Q10:local Q11:local Q12:local Q14:regional Q16:national Q21:national Q18:wire` (Q13 shares Q10's owner; Q19 is Spanish; Q21 and Q22 do not cover); the regional pick's distance is over 100, the national and wire ones have none.
+- With no languages: `Q10 Q19 Q11 Q12 Q14 Q16 Q21 Q18`. For the France entry with `["fr"]`: `Q15:national`.
+- `OwnSite` is true for `https://news.example/` and `https://www.bbc.co.uk/radiokent/`, false for `https://archive.example/papers/19132`, `http://lists.example/ethnic.HTM`, `https://news.example/?id=4` and `not a url`.
+
+### 59.9 `Records and searches are planned for a beat and a name`
+
+- `Plans([northbrook], topics contracts and courts)` as `{kind} {name}`: `search News mentioning Northbrook | records Federal Register: General Services Administration | records Federal Register: Small Business Administration | records Federal Register: Justice Department | records Court opinions mentioning Northbrook`; the search URL ends `query=%22Northbrook%22%20%28contract%20OR%20procurement%20OR%20bid%20OR%20tender%20OR%20no-bid%20OR%20court%29` (full URL as 3.5); the second is `…documents.rss?conditions%5Bagencies%5D%5B%5D=general-services-administration`; the last is `https://www.courtlistener.com/feed/search/?type=o&q=%22Northbrook%22`; scopes `search`/`records`, why `worldwide news search`.
+- `Plans([London GB 51.5072 -0.1276], [courts])` names: `News mentioning London | GOV.UK: Courts`, the second `https://www.gov.uk/search/news-and-communications.atom?keywords=courts`.
+- `Plans([the United States entry], [])` is one plan whose URL ends `query=%22United%20States%22`.
+- `NamePlans("Kestrel Holdings", "0001234567", "")` names: `News mentioning Kestrel Holdings | Federal Register mentions of Kestrel Holdings | Court opinions mentioning Kestrel Holdings | SEC filings by Kestrel Holdings`; the second URL `https://www.federalregister.gov/api/v1/documents.rss?conditions%5Bterm%5D=%22Kestrel%20Holdings%22`; the fourth needs a contact (why `Add an SEC contact in Settings to follow filings`) with URL `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001234567&type=&dateb=&owner=include&count=40&output=atom`.
+- `NamePlans("Kestrel", "", "desk@example.org")` has 3 plans, the third `https://www.courtlistener.com/feed/search/?type=o&q=Kestrel`.
+
+### 59.10 `The atlas ships with the app`
+
+The embedded atlas: more than 10,000 outlets, each site starting `http` and each kind one of the six;
+more than 150 countries; `Home("us")` is the country entry `United States`; topic keys in order
+`local-government,contracts,courts,environment,health,labor,elections,education,policing,housing,business,technology,transport,energy`.
+
 ---
 
 ## 4. Optional live modes
@@ -1153,6 +1284,13 @@ Failures do not stop the run.
 | `history` | `History("Flint river")` |
 | `papers` | `Papers("Flint lead water children")` |
 | `ties` | `Ties("Rick Snyder", "Michigan governor Flint water")` |
+
+### `--sources <text>` and `--propose <place> <topic keys>`
+
+Live: `Sources.Resolve(text)` with languages `[en]`, or `Sources.Propose` for the first
+`Atlas.FindPlaces(place)` and the comma-separated topic keys (first printing `Beat: {place shown} ·
+{topic labels}`). Prints `== {header}`, then one line per row
+`[x| ] {state} {kind} {name} · {detail} · {metric} · {why} · {url}` and the seconds taken. No check.
 
 ### `--open <url>`
 

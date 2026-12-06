@@ -19,6 +19,7 @@
 //! * Timestamps are written with [`iso_now`] (.NET round-trip "O" format).
 
 pub mod advisor;
+pub mod atlas;
 pub mod backup;
 pub mod breakers;
 pub mod connections;
@@ -54,6 +55,7 @@ pub mod shapes;
 pub mod sensors;
 pub mod shared;
 pub mod snapshots;
+pub mod sources;
 pub mod stories;
 pub mod text;
 pub mod traces;
@@ -78,8 +80,10 @@ pub enum Error {
     Io(std::io::Error),
     /// A database error.
     Sqlite(rusqlite::Error),
-    /// A network request failed (.NET `HttpRequestException`). Used by the research and models modules.
-    Http(String),
+    /// A network request failed (.NET `HttpRequestException`), with the HTTP status when a
+    /// server answered (research.md 2.4); `None` for DNS or connection failures. Used by the
+    /// research and models modules.
+    Http(String, Option<u16>),
     /// A request timed out (.NET `TaskCanceledException` without cancellation).
     Timeout(String),
     /// The operation was cancelled (.NET `OperationCanceledException`).
@@ -93,12 +97,17 @@ impl Error {
     pub fn is_rejection(&self) -> bool {
         matches!(self, Error::InvalidData(_) | Error::InvalidOperation(_) | Error::Argument(_))
     }
+
+    /// A network failure without a status code (`HttpRequestException`).
+    pub fn http(message: impl Into<String>) -> Error {
+        Error::Http(message.into(), None)
+    }
 }
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Error::InvalidData(m) | Error::InvalidOperation(m) | Error::Argument(m) | Error::Http(m) | Error::Timeout(m) | Error::Other(m) => {
+            Error::InvalidData(m) | Error::InvalidOperation(m) | Error::Argument(m) | Error::Http(m, _) | Error::Timeout(m) | Error::Other(m) => {
                 f.write_str(m)
             }
             Error::Io(e) => write!(f, "{e}"),

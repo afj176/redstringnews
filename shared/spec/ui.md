@@ -565,23 +565,25 @@ Opened by Job **New investigation**, so the work model is already running while 
 
 ## 7. Source wire
 
-Section `Source wire`. Page state kept while the app runs: query, publisher, shown limit (30).
+Section `Source wire`. Page state kept while the app runs: the tab, query, publisher, shown limit
+(30), the add box's text and open lookup, and the first-run answers and proposal.
 
 ```
-SOURCE WIRE                                                              [⟳ Refresh wire]
-2,431 stories from 37 publishers
-+-- main --------------------------------------------+  +-- side (340) --------------------+
-| [Search headlines and text      (q)] [All publ.. v]|  | Feeds card                       |
-| [Story card]                                       |  | While the app is open card       |
-| [Story card] ...                                   |  | Newsroom memory card             |
-| [Show more]                                        |  | Web research card                |
-+----------------------------------------------------+  | Add one story card               |
-                                                        +----------------------------------+
+SOURCE WIRE                                                    [Settings] [⟳ Refresh wire]
+31 sources you follow · 18 research sources built in
+ Stories    Sources
+(Stories tab, below, or Sources tab, sources.md §5)
 ```
 
-- PageTitle `Source wire`, subtitle `{stories:N0} stories from {publishers} publishers`, action Job
-  **Refresh wire** (primary, U+E72C).
-- MainSide(main, side, 340). Main Column(12): Split(search box, publisher combo), then the list.
+- PageTitle `Source wire`, subtitle `{n} source(s) you follow · 18 research sources built in` (n =
+  followed rows that are not documents), actions Act **Settings** (the settings dialog, below) and
+  Job **Refresh wire** (primary, U+E72C).
+- A tab bar `Stories` | `Sources`. The first time the page shows while the app runs, it opens on
+  `Sources` when setting `sources-setup` is not `done`, else on `Stories`.
+- **Sources tab**: `sources.md` §5 (the add box, the first-run proposal, your sources, the research
+  sources).
+- **Stories tab** Column(12): Text `{stories:N0} stories from {publishers} publishers` 13 muted;
+  Split(search box, publisher combo); then the list.
 - Search box: placeholder `Search headlines and text`, magnifier query button, accessible name
   `Search the wire`. Every text change: set query, reset limit to 30, refill the list (no redraw).
 - Publisher combo (min width 210, accessible name `Publisher`): `All publishers`, then
@@ -600,18 +602,11 @@ SOURCE WIRE                                                              [⟳ Re
    IconButton U+E723 `Attach image, video or audio evidence` → Work(Attach) (9.11).
 5. If exhibits are attached to this article: the media controls (9.11).
 
-**Side column** Column(16) of five cards:
+**Settings dialog** `Wire settings` (primary button **Done**, no close button, up to 760 wide;
+closing it redraws the page) of Column(20): the three parts below (the feeds list and "Add one
+story" of earlier versions are now the Sources tab and its add box).
 
-1. **Feeds** Card: Column(10): SectionTitle `Feeds` + Count(enabled feeds). For each feed:
-   Split of [Column(1): host name Text 14 (1 line; tooltip = full URL); status line Text 12, 2 lines:
-   `{status}` muted when status is `Ready` or contains `new`, otherwise `Failed: {status}` red] and
-   [Row(2): toggle (no On/Off text, accessible name = host) → `desk.FeedEnabled(id, on)`; IconButton
-   U+E74D `Remove {host}` → confirm **Remove this feed?** / `{url}\n\nStories already collected are
-   kept.` / **Remove** → `desk.RemoveFeed(id)`; redraw].
-   Host = URL host with `www.` and `feeds.` removed.
-   Last row: Split(gap 8) of text box (placeholder and accessible name `RSS or Atom address`) and Act
-   **Add**. Add or Enter → `desk.AddFeed(text)`; redraw; report `Feed added.` (errors → Fail).
-2. **While the app is open** Card: Column(10): SectionTitle `While the app is open`;
+1. **While the app is open** Column(10): SectionTitle `While the app is open`;
    toggle `Refresh every 30 minutes` (setting `automatic` yes/no); toggle `Grade leads and commission
    up to one case a day` (setting `commission` yes/no). Turning automatic off also turns commission
    off; turning commission on also turns automatic on. Both show the default `On`/`Off` state text.
@@ -619,7 +614,7 @@ SOURCE WIRE                                                              [⟳ Re
    (`tray-minimize` on/off), toggle `Closing keeps it running there too` (`tray-close` on/off), Text 12
    muted `Work keeps going while it is hidden. Click the icon to bring it back; right-click it to quit.
    With the lock on, hiding locks it.`
-3. **Newsroom memory** Card: Column(10):
+3. **Newsroom memory** Column(10):
    - SectionTitle `Newsroom memory`; Text 13 muted (memorySettings.body).
    - Flow(18) of five stats; each Column(0) of number (Text 20 ink, N0) and Label 11.5 muted:
      `sources`, `passages`, `indexed for meaning`, `facts on file`, `parties` (from `desk.Holdings()`).
@@ -631,19 +626,13 @@ SOURCE WIRE                                                              [⟳ Re
      on file: {facts}.`; redraw.
    - Text 12 muted `Indexing uses a small local model (about 36 MB), downloaded the first time. Reading
      for facts uses the investigation model on up to 25 unread reports at a time.`
-4. **Web research and public records** Card: Column(10):
+2. **Web research and public records** Column(10):
    - SectionTitle; Text 13 muted (research.body).
    - Combo, header `Research steps per investigation`, full width: `6 · quick`, `12 · standard`,
      `20 · thorough`, `30 · exhaustive`; selected from setting `research-steps` (default 12; unknown
      values select the first). Change → set `research-steps` to 6/12/20/30.
    - Label `Optional upgrades` (soft, 12).
    - Three key fields (below).
-5. **Add one story** Card: Column(10): SectionTitle `Add one story`; text box header `Article URL`,
-   placeholder `https://…`; text box header `Headline`; Job **Retrieve**: headline blank → error
-   `Enter a headline.`; report `Retrieving article…`; `Wire.Extract(url, ct)` → body;
-   `desk.AddArticle(title, url, body, now ISO-8601 UTC)`; redraw if on the wire page; report
-   `Article added.` or `That article is already on the wire.`
-
 **Key field** (`KeyField(setting, header, placeholder, help, secret)`): Column(4) of Split(gap 8) of
 [the box] and [actions, bottom-aligned], then Text(help, 12, muted).
 - Secret → password box (masked); its placeholder is `Saved` when a value is stored, else the given

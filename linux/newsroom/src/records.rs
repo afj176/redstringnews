@@ -123,7 +123,7 @@ fn first10(t: &str) -> String {
 fn skip_http<T>(r: Result<T>) -> Result<Option<T>> {
     match r {
         Ok(v) => Ok(Some(v)),
-        Err(Error::Http(_)) => Ok(None),
+        Err(Error::Http(..)) => Ok(None),
         Err(other) => Err(other),
     }
 }
@@ -445,7 +445,7 @@ fn sanction_rows(root: &Path, cancel: &Cancel) -> Result<Vec<(String, String)>> 
         if stale {
             match research::bytes(url, cancel) {
                 Ok(b) => std::fs::write(&path, b)?,
-                Err(Error::Http(_)) if path.exists() => {}
+                Err(Error::Http(..)) if path.exists() => {}
                 Err(other) => return Err(other),
             }
         }
@@ -507,7 +507,7 @@ fn csv(t: &str) -> Vec<Vec<String>> {
 pub fn nonprofits(name: &str, cancel: &Cancel) -> Result<Vec<Finding>> {
     let v = match json(&format!("https://projects.propublica.org/nonprofits/api/v2/search.json?q={}", e(name)), cancel) {
         Ok(v) => v,
-        Err(Error::Http(m)) if m.contains("404") => return Ok(Vec::new()),
+        Err(Error::Http(m, _)) if m.contains("404") => return Ok(Vec::new()),
         Err(other) => return Err(other),
     };
     let mut rows: Vec<Row> = Vec::new();
@@ -746,7 +746,7 @@ pub fn papers(query: &str, cancel: &Cancel) -> Result<Vec<Finding>> {
     })();
     match arxiv {
         Ok(a) => found.extend(a),
-        Err(Error::Http(_) | Error::Other(_)) => {}
+        Err(Error::Http(..) | Error::Other(_)) => {}
         Err(other) => return Err(other),
     }
     Ok(found.into_iter().filter(|f| !f.title.is_empty() && f.url.starts_with("http")).collect())
@@ -908,7 +908,7 @@ pub fn ties(name: &str, context: &str, cancel: &Cancel) -> Result<Vec<Finding>> 
     })();
     match wikidata {
         Ok(Some(f)) => found.push(f),
-        Ok(None) | Err(Error::Http(_) | Error::InvalidData(_)) => {}
+        Ok(None) | Err(Error::Http(..) | Error::InvalidData(_)) => {}
         Err(other) => return Err(other),
     }
     Ok(found)

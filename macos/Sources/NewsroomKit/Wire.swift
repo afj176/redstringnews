@@ -224,16 +224,26 @@ extension Wire {
         return body
     }
 
-    /// Reads every enabled feed and stores what is new. Returns how many articles were added.
-    public static func refresh(_ desk: Desk, progress: @escaping @Sendable (String) -> Void) async throws -> Int {
+    /// Reads every enabled source and stores what is new, by kind (research.md 1.3, sources.md 4.7):
+    /// documents are skipped, records and searches go through the research client, watched pages
+    /// are compared with what was seen last. `only`, when given, limits it to those source ids.
+    /// Returns how many articles were added.
+    public static func refresh(_ desk: Desk, progress: @escaping @Sendable (String) -> Void, only: Set<Int64>? = nil) async throws -> Int {
         var count = 0
         var ok = 0
         var errors: [String] = []
-        for feed in try desk.feeds() where feed.enabled {
+        for feed in try desk.feeds() where feed.enabled && feed.kind != "doc" && (only == nil || only!.contains(feed.id)) {
             try Task.checkCancellation()
             progress("Reading " + (try Desk.webUrl(feed.url)).host)
             do {
-                let xml = try await getString(try Desk.webUrl(feed.url))
+                if feed.kind == "watch" {
+                    count += try await watch(desk, feed)
+                    ok += 1
+                    continue
+                }
+                let xml = feed.kind == "records" || feed.kind == "search"
+                    ? try await Research.fetchText(feed.url).text
+                    : try await getString(try Desk.webUrl(feed.url))
                 let rows = try parse(xml, feed.url)
                 var added = 0
                 for a in rows where try desk.addArticle(a.title, a.url, a.body, a.date) { added += 1 }
@@ -251,16 +261,50 @@ extension Wire {
         return count
     }
 
+    /// A watched page: what is new on it since last time becomes a story (sources.md 4.7).
+    static func watch(_ desk: Desk, _ feed: Feed) async throws -> Int {
+        let body = try await Research.open(feed.url).body
+        if feed.seen.isEmpty {
+            try desk.watchSeen(feed.id, body)
+            try desk.feedStatus(feed.id, "Watching since \(Http.shortTime(Date()))")
+            return 0
+        }
+        let cut = DotnetText.prefix(body, 18000)
+        let lines = Sources.changed(feed.seen, cut)
+        if !DotnetText.ordinalEquals(cut, feed.seen) { try desk.watchSeen(feed.id, cut) }
+        if lines.isEmpty {
+            try desk.feedStatus(feed.id, "\(Http.shortTime(Date())) · nothing new")
+            return 0
+        }
+        let added = try desk.addArticle(
+            "\(Desk.sourceName(feed)): \(Sources.short(lines[0], 90))",
+            changeUrl(feed.url, Date()),
+            DotnetText.prefix(lines.joined(separator: "\n"), 18000),
+            Clock.isoNow())
+        try desk.feedStatus(feed.id, "\(Http.shortTime(Date())) · changed")
+        return added ? 1 : 0
+    }
+
+    /// The page address with `rsn-change={yyyyMMddHHmm UTC}` added as a query parameter.
+    public static func changeUrl(_ url: String, _ utc: Date) -> String {
+        let query = WebAddress.parse(url)?.query ?? ""
+        return url + (query.isEmpty ? "?" : "&") + "rsn-change=" + Clock.format(utc, "yyyyMMddHHmm", zone: Clock.utc)
+    }
+
     static let declarationRx = Rx(#"^(\s*<\?xml[^>]*?)encoding\s*=\s*["'][^"']*["']"#)
+
+    /// The text is already decoded; a declared encoding no longer applies (StringReader), so the
+    /// declaration is made to say UTF-8, the encoding the parser is given.
+    static func declared(_ xml: String) -> String {
+        declarationRx.replace(xml) { $0.group(1) + "encoding=\"UTF-8\"" }
+    }
 
     /// The items of an RSS 0.9x/2.0, RSS 1.0 (RDF) or Atom feed, at most 60.
     public static func parse(_ xml: String, _ feed: String) throws -> [Article] {
         if DotnetText.length(xml) > 3_000_000 {
             throw NewsroomError.invalidData("The input document has exceeded a limit set by MaxCharactersInDocument.")
         }
-        // The text is already decoded; a declared encoding no longer applies (StringReader).
-        let text = declarationRx.replace(xml, "$1encoding=\"UTF-8\"")
-        let root = try XML.load(Array(text.utf8))
+        let root = try XML.load(Array(declared(xml).utf8))
         if !["rss", "feed", "RDF"].contains(root.localName) {
             throw NewsroomError.invalidData("Expected an RSS or Atom feed.")
         }

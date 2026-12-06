@@ -263,6 +263,22 @@ public struct Feed: Sendable, Equatable {
     public let url: String
     public let enabled: Bool
     public let status: String
+    /// `feed`, `records`, `search`, `watch` or `doc` (sources.md 1.1).
+    public var kind = "feed"
+    /// The display name; blank means the host (`Desk.sourceName`).
+    public var name = ""
+    /// The `meta` JSON read as strings (sources.md 1.2).
+    public var meta: [String: String] = [:]
+    /// UTC "O" when added through `addSource`; "" for older rows.
+    public var added = ""
+    /// `watch` only: the page text last seen.
+    public var seen = ""
+
+    public init(id: Int64, url: String, enabled: Bool, status: String, kind: String = "feed", name: String = "",
+                meta: [String: String] = [:], added: String = "", seen: String = "") {
+        self.id = id; self.url = url; self.enabled = enabled; self.status = status
+        self.kind = kind; self.name = name; self.meta = meta; self.added = added; self.seen = seen
+    }
 }
 
 /// One investigation run and its trace.
@@ -313,6 +329,12 @@ public final class Desk: @unchecked Sendable {
             }
             if try read("SELECT name FROM pragma_table_info('runs') WHERE name='date'", map: { _ in 1 }).isEmpty {
                 try exec("ALTER TABLE runs ADD COLUMN date TEXT DEFAULT ''")
+            }
+            for (column, definition) in [("kind", "TEXT DEFAULT 'feed'"), ("name", "TEXT DEFAULT ''"), ("meta", "TEXT DEFAULT '{}'"),
+                                         ("added", "TEXT DEFAULT ''"), ("seen", "TEXT DEFAULT ''")] {
+                if try read("SELECT name FROM pragma_table_info('feeds') WHERE name=$p0", column, map: { _ in 1 }).isEmpty {
+                    try exec("ALTER TABLE feeds ADD COLUMN \(column) \(definition)")
+                }
             }
             // A run still marked Working belongs to a process that is gone.
             try exec("UPDATE runs SET state='Interrupted' WHERE state='Working'")
@@ -505,9 +527,66 @@ public final class Desk: @unchecked Sendable {
     }
 
     public func feeds() throws -> [Feed] {
-        try read("SELECT * FROM feeds ORDER BY id") { r in
-            Feed(id: r.int64(0), url: r.string(1), enabled: r.bool(2), status: r.string(3))
+        try read("SELECT id,url,enabled,status,kind,name,meta,added,seen FROM feeds ORDER BY id") { r in
+            Feed(id: r.int64(0), url: r.string(1), enabled: r.bool(2), status: r.string(3),
+                 kind: r.isNull(4) ? "feed" : r.string(4),
+                 name: r.isNull(5) ? "" : r.string(5),
+                 meta: Sources.readMeta(r.isNull(6) ? "{}" : r.string(6)),
+                 added: r.isNull(7) ? "" : r.string(7),
+                 seen: r.isNull(8) ? "" : r.string(8))
         }
+    }
+
+    /// Follows a source of any kind (sources.md 1.3). Returns its id when it is new.
+    @discardableResult
+    public func addSource(_ url: String, _ kind: String, _ name: String, _ meta: [String: String]) throws -> Int64? {
+        let address = try Desk.webUrl(DotnetText.trim(url)).absoluteUri
+        let added = try exec("INSERT OR IGNORE INTO feeds(url,kind,name,meta,added) VALUES($p0,$p1,$p2,$p3,$p4)",
+                             address, kind, DotnetText.trim(name), Sources.writeMeta(meta), Clock.isoNow()) > 0
+        return added ? try read("SELECT id FROM feeds WHERE url=$p0", address) { $0.int64(0) }.first : nil
+    }
+
+    public func watchSeen(_ id: Int64, _ text: String) throws {
+        try exec("UPDATE feeds SET seen=$p1 WHERE id=$p0", id, DotnetText.prefix(text, 18000))
+    }
+
+    /// The host lower-cased without a leading `www.` and then `feeds.`.
+    static func trimmedHost(_ host: String) -> String {
+        var h = DotnetText.lowerInvariant(host)
+        for lead in ["www.", "feeds."] where h.hasPrefix(lead) { h = DotnetText.substring(h, from: lead.count) }
+        return h
+    }
+
+    /// The name shown for a source: its name, else its host without `www.` or `feeds.`.
+    public static func sourceName(_ f: Feed) -> String {
+        let name = DotnetText.trim(f.name)
+        if !name.isEmpty { return name }
+        return WebAddress.parse(f.url).map { trimmedHost($0.host) } ?? f.url
+    }
+
+    /// Whether the desk already follows this address (sources.md 1.3).
+    public func isYours(_ url: String) throws -> Bool {
+        let u = try Desk.webUrl(url)
+        func bare(_ h: String) -> String {
+            DotnetText.upperInvariant(DotnetText.startsWithIgnoreCase(h, "www.") ? DotnetText.substring(h, from: 4) : h)
+        }
+        let path = DotnetText.trimEnd(u.path, "/")
+        for f in try feeds() {
+            if DotnetText.ordinalEquals(f.url, u.absoluteUri) { return true }
+            guard ["feed", "watch", "doc"].contains(f.kind), let v = WebAddress.parse(f.url) else { continue }
+            if bare(v.host) == bare(u.host) && DotnetText.ordinalEquals(DotnetText.trimEnd(v.path, "/"), path) { return true }
+        }
+        return false
+    }
+
+    /// Whether some feed is on this host, or belongs to a site on it (sources.md 1.3).
+    public func followsHost(_ host: String) throws -> Bool {
+        let h = Desk.trimmedHost(host)
+        for f in try feeds() where f.kind == "feed" {
+            if let u = WebAddress.parse(f.url), Desk.trimmedHost(u.host) == h { return true }
+            if let site = f.meta["site"], let s = WebAddress.parse(site), Desk.trimmedHost(s.host) == h { return true }
+        }
+        return false
     }
 
     public func removeFeed(_ id: Int64) throws {
@@ -552,6 +631,11 @@ public final class Desk: @unchecked Sendable {
         try exec("UPDATE articles SET body=$p1 WHERE id=$p0", id, body)
         let title = try read("SELECT title FROM articles WHERE id=$p0", id) { $0.string(0) }.first ?? ""
         try chunk(id, title, body)
+    }
+
+    /// The newest stories' titles and addresses, without their text.
+    public func recentTitles(_ n: Int) throws -> [(title: String, url: String)] {
+        try read("SELECT title,url FROM articles ORDER BY date DESC,id DESC LIMIT $p0", n) { (title: $0.string(0), url: $0.string(1)) }
     }
 
     /// Every source, newest first (text order on `date`, then id).

@@ -235,7 +235,12 @@ final class Core {
     // MARK: feeds and articles
 
     func feeds() -> [Feed] {
-        read([]) { try $0.feeds().map { Feed(id: $0.id, url: $0.url, enabled: $0.enabled, status: $0.status) } }
+        read([]) {
+            try $0.feeds().map {
+                Feed(id: $0.id, url: $0.url, enabled: $0.enabled, status: $0.status, kind: $0.kind, name: $0.name,
+                     meta: $0.meta, added: $0.added, seen: $0.seen)
+            }
+        }
     }
     func addFeed(_ url: String) throws { try write { try $0.addFeed(url) } }
     func feedEnabled(_ id: Int64, _ on: Bool) { quietly { try $0.feedEnabled(id, on) } }

@@ -24,6 +24,7 @@ use std::path::{Path, PathBuf};
 
 mod live_models;
 mod live_research;
+mod source_checks;
 
 /// Set when a check was listed as TODO: the run then exits with status 2.
 static TODO_LEFT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -654,6 +655,9 @@ fn checks(root: &Path, args: &[String]) -> Run<()> {
     if has("--open") {
         live_research::open(args)?;
     }
+    if has("--sources") || has("--propose") {
+        live_research::sources_mode(args, &db)?;
+    }
     if has("--research") {
         live_research::research_mode(root)?;
     }
@@ -706,6 +710,7 @@ fn checks(root: &Path, args: &[String]) -> Run<()> {
             && upgraded.setting("projector-format")? == "2",
     )?;
     drop(upgraded);
+    source_checks::source_checks()?;
     Ok(())
 }
 

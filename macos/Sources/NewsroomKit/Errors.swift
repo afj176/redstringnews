@@ -12,8 +12,10 @@ public enum NewsroomError: Error, LocalizedError, CustomStringConvertible, Equat
     case argument(String)
     /// `IOException` and file-system failures.
     case io(String)
-    /// `HttpRequestException`: a network request failed (research code raises this).
-    case http(String)
+    /// `HttpRequestException`: a network request failed (research code raises this). `status` is
+    /// `HttpRequestException.StatusCode`: the answer's status when the server answered (research.md
+    /// 2.4), nil when there was no answer (no connection, a refused address).
+    case http(String, status: Int? = nil)
     /// A request timed out (`TaskCanceledException` without cancellation in C#).
     case timeout(String)
     /// `PlatformNotSupportedException` / `NotSupportedException`.
@@ -22,7 +24,7 @@ public enum NewsroomError: Error, LocalizedError, CustomStringConvertible, Equat
     /// The sentence, as `Exception.Message`.
     public var message: String {
         switch self {
-        case .invalidData(let m), .invalidOperation(let m), .argument(let m), .io(let m), .http(let m), .timeout(let m), .notSupported(let m):
+        case .invalidData(let m), .invalidOperation(let m), .argument(let m), .io(let m), .http(let m, _), .timeout(let m), .notSupported(let m):
             return m
         }
     }

@@ -137,6 +137,8 @@ extension Research {
     ]
     static let lastCall = Locked<[String: Date]>([:])
     static let pace = AsyncGate()
+    /// GDELT: one request at a time (research.md 2.3).
+    static let single = AsyncGate()
 
     static func sleep(_ seconds: TimeInterval) async throws {
         if seconds > 0 { try await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }
@@ -177,14 +179,31 @@ extension Research {
             let host = message.url.host
             if resting(host) {
                 let until = restingUntil.with { $0[host] } ?? Date()
-                throw NewsroomError.http("\(host) asked us to slow down. It will be tried again after \(Http.shortTime(until)).")
+                throw NewsroomError.http("\(host) asked us to slow down. It will be tried again after \(Http.shortTime(until)).", status: 429)
             }
             let contact = secContact
             if !contact.isEmpty && DotnetText.endsWithOrdinal(host, "sec.gov") {
                 message.headers.append(("User-Agent", "RedStringNews/1.0 " + contact))
             }
-            try await wait(message.url)
-            let res = try await web.fetch(message)
+            // GDELT counts its interval from the previous answer, and answers can take many
+            // seconds: one request at a time, and the interval starts when the answer is in.
+            let alone = host == "api.gdeltproject.org"
+            if alone { await single.enter() }
+            let res: HttpResponse
+            do {
+                try await wait(message.url)
+                res = try await web.fetch(message)
+            } catch {
+                if alone {
+                    lastCall.with { $0[host] = Date() }
+                    await single.leave()
+                }
+                throw error
+            }
+            if alone {
+                lastCall.with { $0[host] = Date() }
+                await single.leave()
+            }
             if attempt < 2 && (res.status == 429 || res.status >= 500) {
                 let after = res.retryAfter ?? (DotnetText.containsOrdinal(host, "gdelt") ? 6.5 : 2 + Double(attempt) * 3)
                 try await sleep(min(max(after, 1), 12))
@@ -195,7 +214,7 @@ extension Research {
                 if res.status == 429 {
                     rest(host, min(max(res.retryAfter ?? 120, 60), 600))
                 }
-                throw NewsroomError.http("\(host) answered \(res.status).")
+                throw NewsroomError.http("\(host) answered \(res.status).", status: res.status)
             }
             return res
         }
@@ -306,7 +325,7 @@ extension Research {
                 rest(host, 30 * 60)
                 refused = "DuckDuckGo asked for a human check."
             } catch let x as NewsroomError {
-                guard case .http(let m) = x else { throw x }
+                guard case .http(let m, _) = x else { throw x }
                 refused = m
             }
         }
@@ -421,7 +440,7 @@ extension Research {
         do {
             let res = try await send { HttpRequest("GET", url) }
             return try read(res, url)
-        } catch NewsroomError.http(let refused) where waybackRx.isMatch(refused) {
+        } catch NewsroomError.http(let refused, _) where waybackRx.isMatch(refused) {
             // Many publishers turn away anything that is not a browser. The Wayback Machine's
             // copy of the same page is a fair stand-in, and is labelled as one.
             do {
@@ -786,7 +805,7 @@ extension Research {
             let entity: Entity?
             do {
                 entity = try await match(subject, context)
-            } catch NewsroomError.http(let busy) where !Task.isCancelled {
+            } catch NewsroomError.http(let busy, _) where !Task.isCancelled {
                 // Wikidata is throttling; Wikipedia's article on the same subject, held to the
                 // same namesake checks, carries the same lead picture.
                 problem?(busy)
@@ -898,7 +917,7 @@ extension Research {
         var data: [UInt8]
         do {
             data = try await bytes(picture.thumb)
-        } catch NewsroomError.http(_) where !picture.url.isEmpty && picture.url != picture.thumb {
+        } catch NewsroomError.http where !picture.url.isEmpty && picture.url != picture.thumb {
             data = try await bytes(picture.url)
         }
         guard let ext = sniff(data) else { throw NewsroomError.invalidData("That address did not return a picture.") }

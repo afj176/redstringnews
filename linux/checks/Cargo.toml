@@ -7,5 +7,6 @@ publish = false
 [dependencies]
 newsroom = { path = "../newsroom" }
 serde_json = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 roxmltree = "0.20"
 zip = { version = "2", default-features = false, features = ["deflate"] }

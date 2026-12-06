@@ -268,7 +268,7 @@ Every reader must treat a missing file as "not set", as Windows does.
 | Table | Notes |
 |---|---|
 | `articles` | A source. `url` is unique. Web sources hold a normalised http(s) URL (0.8). Imported files hold a `file:` URI (section 14). `date` is free text: ISO "O" for wire/manual/sample/imports, `YYYY-MM-DD`/`YYYY-MM` for papers, or whatever research found. |
-| `feeds` | `enabled` 0/1, `status` text shown in UI (default `Ready`). Refresh writes `{DateTime.Now:t} · {n} new` (local short time) or the error message. |
+| `feeds` | `enabled` 0/1, `status` text shown in UI (default `Ready`); `kind`, `name`, `meta`, `added`, `seen` added on open when missing (`sources.md` 1.1). Refresh writes `{DateTime.Now:t} · {n} new` (local short time) or the error message. |
 | `cases` | `draft` JSON (4.2). `status` ∈ `Review`, `Published`, `Shelved`. `checks` = checklist bitmask. `model` = model file name or `Fictional sample`. `meta` JSON (4.3). |
 | `runs` | Investigation log. `state` ∈ `Working`, `Interrupted`, `Graded`, plus whatever the investigator writes. `trace` = lines each ending in `char(10)`. `date` = UTC ISO "O". |
 | `exhibits` | Media attached to a source: absolute `file`, model `description`, model file name. |
@@ -356,6 +356,7 @@ means run the chunker (section 8) for that article.
 | `FeedEnabled(id, on)` | `UPDATE feeds SET enabled=? WHERE id=?` (bool → 1/0). |
 | `FeedStatus(id, s)` | `UPDATE feeds SET status=? WHERE id=?`. |
 | `Feeds()` | `SELECT * FROM feeds ORDER BY id`. |
+| `AddSource`, `WatchSeen`, `SourceName`, `IsYours`, `FollowsHost`, `RecentTitles(n)` | `sources.md` 1.3 (`RecentTitles`: `SELECT title,url FROM articles ORDER BY date DESC,id DESC LIMIT n`). |
 | `RemoveFeed(id)` | `DELETE FROM feeds WHERE id=?`. |
 
 Default feeds, inserted in this order when `feeds-seeded` is empty:

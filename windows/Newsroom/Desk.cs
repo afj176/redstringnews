@@ -75,7 +75,14 @@ public sealed record CaseMeta
         Enumerable.Range(0, claims).Count(i => State(i) == "verified");
 }
 
-public sealed record Feed(long Id, string Url, bool Enabled, string Status);
+public sealed record Feed(long Id, string Url, bool Enabled, string Status)
+{
+    public string Kind { get; init; } = "feed";
+    public string Name { get; init; } = "";
+    public Dictionary<string, string> Meta { get; init; } = [];
+    public string Added { get; init; } = "";
+    public string Seen { get; init; } = "";
+}
 
 public sealed record Run(long Id, string Topic, string Model, string State, string Trace, string Date);
 
@@ -140,6 +147,16 @@ public sealed partial class Desk : IDisposable
             Exec("ALTER TABLE cases ADD COLUMN meta TEXT DEFAULT '{}'");
         if (Read("SELECT name FROM pragma_table_info('runs') WHERE name='date'", r => 1).Count == 0)
             Exec("ALTER TABLE runs ADD COLUMN date TEXT DEFAULT ''");
+        foreach (var (column, definition) in new[]
+        {
+            ("kind", "TEXT DEFAULT 'feed'"),
+            ("name", "TEXT DEFAULT ''"),
+            ("meta", "TEXT DEFAULT '{}'"),
+            ("added", "TEXT DEFAULT ''"),
+            ("seen", "TEXT DEFAULT ''"),
+        })
+            if (Read("SELECT name FROM pragma_table_info('feeds') WHERE name=$p0", r => 1, column).Count == 0)
+                Exec($"ALTER TABLE feeds ADD COLUMN {column} {definition}");
         // A run still marked Working belongs to a process that is gone.
         Exec("UPDATE runs SET state='Interrupted' WHERE state='Working'");
         RecheckPictures();
@@ -257,12 +274,85 @@ public sealed partial class Desk : IDisposable
         Exec("UPDATE feeds SET status=$p1 WHERE id=$p0", id, status);
 
     public List<Feed> Feeds() =>
-        Read("SELECT * FROM feeds ORDER BY id", r => new Feed(
-            r.GetInt64(0),
-            r.GetString(1),
-            r.GetBoolean(2),
-            r.GetString(3)
-        ));
+        Read(
+            "SELECT id,url,enabled,status,kind,name,meta,added,seen FROM feeds ORDER BY id",
+            r => new Feed(r.GetInt64(0), r.GetString(1), r.GetBoolean(2), r.GetString(3))
+            {
+                Kind = r.IsDBNull(4) ? "feed" : r.GetString(4),
+                Name = r.IsDBNull(5) ? "" : r.GetString(5),
+                Meta = Sources.ReadMeta(r.IsDBNull(6) ? "{}" : r.GetString(6)),
+                Added = r.IsDBNull(7) ? "" : r.GetString(7),
+                Seen = r.IsDBNull(8) ? "" : r.GetString(8),
+            }
+        );
+
+    /// <summary>Follows a source of any kind (sources.md 1.3). Returns its id when it is new.</summary>
+    public long? AddSource(string url, string kind, string name, IReadOnlyDictionary<string, string> meta)
+    {
+        var address = WebUrl(url.Trim()).AbsoluteUri;
+        var added = Exec(
+            "INSERT OR IGNORE INTO feeds(url,kind,name,meta,added) VALUES($p0,$p1,$p2,$p3,$p4)",
+            address,
+            kind,
+            name.Trim(),
+            Sources.WriteMeta(meta),
+            DateTime.UtcNow.ToString("O")
+        ) > 0;
+        return added ? Read("SELECT id FROM feeds WHERE url=$p0", r => r.GetInt64(0), address).First() : null;
+    }
+
+    public void WatchSeen(long id, string text) =>
+        Exec("UPDATE feeds SET seen=$p1 WHERE id=$p0", id, text[..Math.Min(text.Length, 18000)]);
+
+    static string Trimmed(string host)
+    {
+        var h = host.ToLowerInvariant();
+        foreach (var lead in new[] { "www.", "feeds." })
+            if (h.StartsWith(lead))
+                h = h[lead.Length..];
+        return h;
+    }
+
+    public static string SourceName(Feed f) =>
+        f.Name.Trim().Length > 0 ? f.Name.Trim()
+        : Uri.TryCreate(f.Url, UriKind.Absolute, out var u) ? Trimmed(u.Host)
+        : f.Url;
+
+    public bool IsYours(string url)
+    {
+        var u = WebUrl(url);
+        static string Bare(string h) => h.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? h[4..] : h;
+        foreach (var f in Feeds())
+        {
+            if (f.Url == u.AbsoluteUri)
+                return true;
+            if (f.Kind is not ("feed" or "watch" or "doc") || !Uri.TryCreate(f.Url, UriKind.Absolute, out var v))
+                continue;
+            if (
+                Bare(v.Host).Equals(Bare(u.Host), StringComparison.OrdinalIgnoreCase)
+                && v.AbsolutePath.TrimEnd('/') == u.AbsolutePath.TrimEnd('/')
+            )
+                return true;
+        }
+        return false;
+    }
+
+    public bool FollowsHost(string host)
+    {
+        var h = Trimmed(host);
+        foreach (var f in Feeds().Where(f => f.Kind == "feed"))
+        {
+            if (Uri.TryCreate(f.Url, UriKind.Absolute, out var u) && Trimmed(u.Host) == h)
+                return true;
+            if (
+                f.Meta.TryGetValue("site", out var site)
+                && Uri.TryCreate(site, UriKind.Absolute, out var s)
+                && Trimmed(s.Host) == h
+            )
+                return true;
+        }
+        return false;
+    }
 
     public bool AddArticle(string title, string url, string body, string date)
     {
@@ -318,6 +408,10 @@ public sealed partial class Desk : IDisposable
             r.GetString(3),
             r.GetString(4)
         ));
+
+    /// <summary>The newest stories' titles and addresses, without their text.</summary>
+    public List<(string Title, string Url)> RecentTitles(int n) =>
+        Read("SELECT title,url FROM articles ORDER BY date DESC,id DESC LIMIT $p0", r => (r.GetString(0), r.GetString(1)), n);
 
     public List<CaseFile> Cases() =>
         Read("SELECT id,draft,status,notes,checks,model,date,meta FROM cases ORDER BY id DESC", r => new CaseFile(

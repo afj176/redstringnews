@@ -1,6 +1,6 @@
 //! Live modes that need the network or a model for research (`checks.md` section 4):
-//! `--pictures`, `--records`, `--open`, `--research`, `--online`, `--model` and
-//! `--followup-case`. Same arguments and output lines as `windows/Checks/Program.cs`.
+//! `--pictures`, `--records`, `--open`, `--research`, `--online`, `--model`,
+//! `--followup-case`, `--sources` and `--propose`. Same arguments and output lines as `windows/Checks/Program.cs`.
 
 use super::live_models::{arg, budget};
 use super::{Run, Stop, pass};
@@ -153,9 +153,38 @@ pub fn research_mode(root: &Path) -> Run<()> {
     });
     probe("Local addresses refused", &|| match research::open("http://127.0.0.1:8080/", &cancel) {
         Ok(_) => Ok(false),
-        Err(newsroom::Error::Http(_)) => Ok(true),
+        Err(newsroom::Error::Http(..)) => Ok(true),
         Err(e) => Err(e),
     });
+    Ok(())
+}
+
+/// `--sources <text>` or `--propose <place> <topic keys>`: look a paste up, or propose a wire
+/// for a place, live (no check).
+pub fn sources_mode(args: &[String], db: &Desk) -> Run<()> {
+    use newsroom::{atlas, sources};
+    let cancel = budget();
+    let lookup = sources::Lookup::new();
+    let started = std::time::Instant::now();
+    let view = sources::DeskView::of(db)?;
+    let en = vec!["en".to_string()];
+    if args.iter().any(|a| a == "--sources") {
+        let text = at(args, position(args, "--sources") + 1)?;
+        sources::resolve(&view, text, &lookup, &en, &cancel)?;
+    } else {
+        let p = position(args, "--propose");
+        let place = atlas::find_places(at(args, p + 1)?).into_iter().next().ok_or_else(|| Stop::Error("Sequence contains no elements".into()))?;
+        let keys: Vec<&str> = at(args, p + 2)?.split(',').collect();
+        let topics: Vec<atlas::Topic> = atlas::topics().iter().filter(|t| keys.contains(&t.key.as_str())).cloned().collect();
+        println!("Beat: {} · {}", atlas::show(&place), topics.iter().map(|t| t.label.as_str()).collect::<Vec<_>>().join(", "));
+        let beat = sources::Beat { places: vec![place], topics, languages: en };
+        sources::propose(&view, &beat, &lookup, &sources::Known::default(), &cancel)?;
+    }
+    println!("== {}", lookup.header());
+    for c in lookup.snapshot() {
+        println!("[{}] {:<8} {:<7} {} · {} · {} · {} · {}", if c.checked { "x" } else { " " }, c.state, c.kind, c.name, c.detail, c.metric, c.why, c.url);
+    }
+    println!("{:.1}s", started.elapsed().as_secs_f64());
     Ok(())
 }
 
