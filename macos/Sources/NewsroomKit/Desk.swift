@@ -15,13 +15,22 @@ public struct Article: Sendable, Equatable, Hashable {
     public let body: String
     /// Free text: ISO "O" for wire, manual and imports, `YYYY-MM-DD`/`YYYY-MM` for papers.
     public let date: String
+    /// The `feeds.id` whose refresh or backfill stored it; 0 = unknown (scores.md 1.1).
+    public var feed: Int64 = 0
+    /// UTC "O" when a refresh or backfill first stored it; "" otherwise.
+    public var seen = ""
+    /// A wire item's outbound links, joined by `\n` (scores.md 1.2).
+    public var links = ""
 
-    public init(id: Int64, title: String, url: String, body: String, date: String) {
+    public init(id: Int64, title: String, url: String, body: String, date: String, feed: Int64 = 0, seen: String = "", links: String = "") {
         self.id = id
         self.title = title
         self.url = url
         self.body = body
         self.date = date
+        self.feed = feed
+        self.seen = seen
+        self.links = links
     }
 
     /// Where it lives, for display: `your files` for a file, else the host without `www.`.
@@ -273,11 +282,21 @@ public struct Feed: Sendable, Equatable {
     public var added = ""
     /// `watch` only: the page text last seen.
     public var seen = ""
+    /// Failed refreshes in a row (scores.md 1.3).
+    public var fails = 0
+    /// UTC "O" of the first failure of the current run of failures, "" when none.
+    public var since = ""
+    /// UTC "O" of the last successful refresh, "" when none.
+    public var ok = ""
+    /// A feed address that replaces this one (scores.md 1.4), "" when none.
+    public var moved = ""
 
     public init(id: Int64, url: String, enabled: Bool, status: String, kind: String = "feed", name: String = "",
-                meta: [String: String] = [:], added: String = "", seen: String = "") {
+                meta: [String: String] = [:], added: String = "", seen: String = "",
+                fails: Int = 0, since: String = "", ok: String = "", moved: String = "") {
         self.id = id; self.url = url; self.enabled = enabled; self.status = status
         self.kind = kind; self.name = name; self.meta = meta; self.added = added; self.seen = seen
+        self.fails = fails; self.since = since; self.ok = ok; self.moved = moved
     }
 }
 
@@ -289,6 +308,8 @@ public struct Run: Sendable, Equatable {
     public let state: String
     public let trace: String
     public let date: String
+    /// The case the run saved, 0 when none (scores.md 1.5).
+    public var caseId: Int64 = 0
 }
 
 /// Media attached to a source, with the model's description.
@@ -330,12 +351,14 @@ public final class Desk: @unchecked Sendable {
             if try read("SELECT name FROM pragma_table_info('runs') WHERE name='date'", map: { _ in 1 }).isEmpty {
                 try exec("ALTER TABLE runs ADD COLUMN date TEXT DEFAULT ''")
             }
-            for (column, definition) in [("kind", "TEXT DEFAULT 'feed'"), ("name", "TEXT DEFAULT ''"), ("meta", "TEXT DEFAULT '{}'"),
-                                         ("added", "TEXT DEFAULT ''"), ("seen", "TEXT DEFAULT ''")] {
-                if try read("SELECT name FROM pragma_table_info('feeds') WHERE name=$p0", column, map: { _ in 1 }).isEmpty {
-                    try exec("ALTER TABLE feeds ADD COLUMN \(column) \(definition)")
+            for (table, column, definition) in Schema.sourceColumns {
+                if try read("SELECT name FROM pragma_table_info('\(table)') WHERE name=$p0", column, map: { _ in 1 }).isEmpty {
+                    try exec("ALTER TABLE \(table) ADD COLUMN \(column) \(definition)")
                 }
             }
+            // Research calls (scores.md 1.5); a year and a bit is kept.
+            try exec("CREATE TABLE IF NOT EXISTS calls(id INTEGER PRIMARY KEY,tool TEXT NOT NULL,at TEXT NOT NULL,ok INTEGER NOT NULL,note TEXT DEFAULT '',run INTEGER DEFAULT 0)")
+            try exec("DELETE FROM calls WHERE at<$p0", Clock.iso(Date().addingTimeInterval(-400 * 86400)))
             // A run still marked Working belongs to a process that is gone.
             try exec("UPDATE runs SET state='Interrupted' WHERE state='Working'")
             _ = try recheckPictures()
@@ -527,14 +550,70 @@ public final class Desk: @unchecked Sendable {
     }
 
     public func feeds() throws -> [Feed] {
-        try read("SELECT id,url,enabled,status,kind,name,meta,added,seen FROM feeds ORDER BY id") { r in
+        try read("SELECT id,url,enabled,status,kind,name,meta,added,seen,fails,since,ok,moved FROM feeds ORDER BY id") { r in
             Feed(id: r.int64(0), url: r.string(1), enabled: r.bool(2), status: r.string(3),
                  kind: r.isNull(4) ? "feed" : r.string(4),
                  name: r.isNull(5) ? "" : r.string(5),
                  meta: Sources.readMeta(r.isNull(6) ? "{}" : r.string(6)),
                  added: r.isNull(7) ? "" : r.string(7),
-                 seen: r.isNull(8) ? "" : r.string(8))
+                 seen: r.isNull(8) ? "" : r.string(8),
+                 fails: r.int(9), since: r.string(10), ok: r.string(11), moved: r.string(12))
         }
+    }
+
+    // ---- Feed health (scores.md 1.3) -------------------------------------------------------
+
+    /// A refresh answered: no failures, and now is the last good one.
+    public func feedOk(_ id: Int64) throws {
+        try exec("UPDATE feeds SET fails=0,since='',ok=$p1 WHERE id=$p0", id, Clock.isoNow())
+    }
+
+    /// A refresh failed. Returns the failures in a row now.
+    @discardableResult
+    public func feedFailed(_ id: Int64) throws -> Int {
+        try exec("UPDATE feeds SET fails=COALESCE(fails,0)+1,since=CASE WHEN COALESCE(since,'')<>'' THEN since ELSE $p1 END WHERE id=$p0", id, Clock.isoNow())
+        return try read("SELECT fails FROM feeds WHERE id=$p0", id) { $0.int(0) }.first ?? 0
+    }
+
+    /// Notes the address a feed seems to have moved to.
+    public func feedMoved(_ id: Int64, _ url: String) throws {
+        try exec("UPDATE feeds SET moved=$p1 WHERE id=$p0", id, url)
+    }
+
+    /// Follows a feed to its new address. When another row already has it, this row goes instead.
+    public func moveFeed(_ id: Int64, _ url: String) throws {
+        let address = try Desk.webUrl(url).absoluteUri
+        if try !read("SELECT 1 FROM feeds WHERE url=$p0 AND id<>$p1", address, id, map: { _ in 1 }).isEmpty {
+            try removeFeed(id)
+            return
+        }
+        try exec("UPDATE feeds SET url=$p1,moved='',fails=0,since='',status='Ready' WHERE id=$p0", id, address)
+    }
+
+    // ---- Research calls (scores.md 1.5) -----------------------------------------------------
+
+    /// Records one investigator tool call.
+    public func call(_ tool: String, _ ok: Bool, _ note: String, _ run: Int64) throws {
+        try exec("INSERT INTO calls(tool,at,ok,note,run) VALUES($p0,$p1,$p2,$p3,$p4)", tool, Clock.isoNow(), ok, note, run)
+    }
+
+    /// The calls since a time, oldest first.
+    public func calls(_ sinceUtc: Date) throws -> [ResearchCall] {
+        try read("SELECT id,tool,at,ok,note,run FROM calls WHERE at>=$p0 ORDER BY at,id", Clock.iso(sinceUtc)) { r in
+            ResearchCall(id: r.int64(0), tool: r.string(1), at: r.string(2), ok: r.bool(3), note: r.string(4), run: r.int64(5))
+        }
+    }
+
+    /// Marks the case a run saved.
+    public func runCase(_ run: Int64, _ caseId: Int64) throws {
+        try exec("UPDATE runs SET case_id=$p1 WHERE id=$p0", run, caseId)
+    }
+
+    /// Every run that saved a case: run id to case id.
+    public func runCases() throws -> [Int64: Int64] {
+        var map: [Int64: Int64] = [:]
+        for (run, c) in try read("SELECT id,case_id FROM runs WHERE case_id<>0", map: { ($0.int64(0), $0.int64(1)) }) { map[run] = c }
+        return map
     }
 
     /// Follows a source of any kind (sources.md 1.3). Returns its id when it is new.
@@ -595,15 +674,25 @@ public final class Desk: @unchecked Sendable {
 
     // ---- Articles -----------------------------------------------------------------------
 
+    /// A row of `SELECT * FROM articles` (or of `id,title,url,body,date,feed,seen,links`).
     static func readArticle(_ r: Row) -> Article {
-        Article(id: r.int64(0), title: r.string(1), url: r.string(2), body: r.string(3), date: r.string(4))
+        var a = Article(id: r.int64(0), title: r.string(1), url: r.string(2), body: r.string(3), date: r.string(4))
+        if r.columns >= 8 {
+            a.feed = r.int64(5)
+            a.seen = r.string(6)
+            a.links = r.string(7)
+        }
+        return a
     }
 
-    /// Stores a new source and splits it into passages. False when its address is on file.
+    /// Stores a new source and splits it into passages. False when its address is on file. A
+    /// refresh or backfill passes its feed and the item's links (scores.md 1.1); nothing changes
+    /// on an address already on file.
     @discardableResult
-    public func addArticle(_ title: String, _ url: String, _ body: String, _ date: String) throws -> Bool {
+    public func addArticle(_ title: String, _ url: String, _ body: String, _ date: String, feed: Int64 = 0, links: String = "") throws -> Bool {
         let uri = try Desk.webUrl(url).withoutFragment.absoluteUri
-        let added = try exec("INSERT OR IGNORE INTO articles(title,url,body,date) VALUES($p0,$p1,$p2,$p3)", title, uri, body, date) > 0
+        let added = try exec("INSERT OR IGNORE INTO articles(title,url,body,date,feed,seen,links) VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6)",
+                             title, uri, body, date, feed, feed != 0 ? Clock.isoNow() : "", links) > 0
         if added, let id = try read("SELECT id FROM articles WHERE url=$p0", uri, map: { $0.int64(0) }).first {
             try chunk(id, title, body)
         }
@@ -640,7 +729,7 @@ public final class Desk: @unchecked Sendable {
 
     /// Every source, newest first (text order on `date`, then id).
     public func articles() throws -> [Article] {
-        try read("SELECT * FROM articles ORDER BY date DESC,id DESC", map: Desk.readArticle)
+        try read("SELECT id,title,url,body,date,feed,seen,links FROM articles ORDER BY date DESC,id DESC", map: Desk.readArticle)
     }
 
     // ---- Cases --------------------------------------------------------------------------
@@ -780,8 +869,9 @@ public final class Desk: @unchecked Sendable {
 
     /// The newest 100 runs.
     public func runs() throws -> [Run] {
-        try read("SELECT id,topic,model,state,trace,date FROM runs ORDER BY id DESC LIMIT 100") { r in
-            Run(id: r.int64(0), topic: r.string(1), model: r.string(2), state: r.string(3), trace: r.string(4), date: r.isNull(5) ? "" : r.string(5))
+        try read("SELECT id,topic,model,state,trace,date,case_id FROM runs ORDER BY id DESC LIMIT 100") { r in
+            Run(id: r.int64(0), topic: r.string(1), model: r.string(2), state: r.string(3), trace: r.string(4), date: r.isNull(5) ? "" : r.string(5),
+                caseId: r.int64(6))
         }
     }
 
@@ -906,6 +996,24 @@ enum Schema {
         CREATE TABLE IF NOT EXISTS hypotheses(id INTEGER PRIMARY KEY,case_id INTEGER NOT NULL,key TEXT NOT NULL,watched INTEGER NOT NULL DEFAULT 0,doubted INTEGER NOT NULL DEFAULT 0,score REAL NOT NULL DEFAULT 0,created TEXT DEFAULT CURRENT_TIMESTAMP,UNIQUE(case_id,key));
         CREATE TABLE IF NOT EXISTS packs(id TEXT PRIMARY KEY,name TEXT NOT NULL,version TEXT NOT NULL,author TEXT NOT NULL,about TEXT NOT NULL DEFAULT '',sources TEXT NOT NULL DEFAULT '[]',imported TEXT DEFAULT CURRENT_TIMESTAMP);
         """
+
+    /// Columns of sources (sources.md 1.1) and scores (scores.md 1.1, 1.3, 1.5), added on open
+    /// when missing, in this order.
+    static let sourceColumns: [(table: String, column: String, type: String)] = [
+        ("feeds", "kind", "TEXT DEFAULT 'feed'"),
+        ("feeds", "name", "TEXT DEFAULT ''"),
+        ("feeds", "meta", "TEXT DEFAULT '{}'"),
+        ("feeds", "added", "TEXT DEFAULT ''"),
+        ("feeds", "seen", "TEXT DEFAULT ''"),
+        ("feeds", "fails", "INTEGER DEFAULT 0"),
+        ("feeds", "since", "TEXT DEFAULT ''"),
+        ("feeds", "ok", "TEXT DEFAULT ''"),
+        ("feeds", "moved", "TEXT DEFAULT ''"),
+        ("articles", "feed", "INTEGER DEFAULT 0"),
+        ("articles", "seen", "TEXT DEFAULT ''"),
+        ("articles", "links", "TEXT DEFAULT ''"),
+        ("runs", "case_id", "INTEGER DEFAULT 0"),
+    ]
 
     /// Columns added after the first release, in this order, each only when missing
     /// (`ALTER TABLE {table} ADD COLUMN {column} {type}`).

@@ -77,6 +77,7 @@ public static class Wire
                 {
                     count += await Watch(desk, feed, ct);
                     ok++;
+                    desk.FeedOk(feed.Id);
                     continue;
                 }
                 var xml =
@@ -86,21 +87,55 @@ public static class Wire
                 var rows = Parse(xml, feed.Url);
                 int added = 0;
                 foreach (var a in rows)
-                    if (desk.AddArticle(a.Title, a.Url, a.Body, a.Date))
+                    if (desk.AddArticle(a.Title, a.Url, a.Body, a.Date, feed.Id, a.Links))
                         added++;
                 count += added;
                 ok++;
                 desk.FeedStatus(feed.Id, $"{DateTime.Now:t} · {added} new");
+                desk.FeedOk(feed.Id);
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
                 desk.FeedStatus(feed.Id, ex.Message);
+                desk.FeedFailed(feed.Id);
                 errors.Add(ex.Message);
             }
         }
+        await FindMoves(desk, ct, only);
         if (ok == 0 && errors.Count > 0)
             throw new IOException("Feed refresh failed. " + errors[0]);
         return count;
+    }
+
+    /// <summary>
+    /// A feed that has failed three refreshes in a row may have moved (scores.md 1.4): its site
+    /// is searched for a feed again, at most three a refresh, and a new address is remembered.
+    /// </summary>
+    static async Task FindMoves(Desk desk, CancellationToken ct, IReadOnlyCollection<long>? only)
+    {
+        var lost = desk.Feeds()
+            .Where(f => f.Kind == "feed" && f.Enabled && f.Fails >= 3 && f.Moved.Length == 0 && (only == null || only.Contains(f.Id)))
+            .Take(3)
+            .ToList();
+        if (lost.Count == 0)
+            return;
+        var others = Sources.Others(desk);
+        foreach (var f in lost)
+        {
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                var site = f.Meta.TryGetValue("site", out var s) && s.Length > 0 ? s : new Uri(f.Url).GetLeftPart(UriPartial.Authority) + "/";
+                var found = await Sources.Discover(site, others, false, _ => { }, ct);
+                static string Key(string u) => u.TrimEnd('/');
+                var moved = found.FirstOrDefault(c =>
+                    c.State == "proposed" && !Key(c.Url).Equals(Key(f.Url), StringComparison.OrdinalIgnoreCase)
+                );
+                if (moved != null)
+                    desk.FeedMoved(f.Id, moved.Url);
+            }
+            catch (Exception) when (!ct.IsCancellationRequested) { }
+        }
     }
 
     /// <summary>A watched page: what is new on it since last time becomes a story (sources.md 4.7).</summary>
@@ -126,7 +161,8 @@ public static class Wire
             $"{Desk.SourceName(feed)}: {Sources.Short(lines[0], 90)}",
             ChangeUrl(feed.Url, DateTime.UtcNow),
             string.Join('\n', lines) is var text && text.Length > 18000 ? text[..18000] : text,
-            DateTime.UtcNow.ToString("O")
+            DateTime.UtcNow.ToString("O"),
+            feed.Id
         );
         desk.FeedStatus(feed.Id, $"{DateTime.Now:t} · changed");
         return added ? 1 : 0;
@@ -175,7 +211,8 @@ public static class Wire
             var title = Plain(Field("title"));
             if (title.Length == 0)
                 continue;
-            var body = Plain(Field("encoded", "content", "description", "summary"));
+            var html = Field("encoded", "content", "description", "summary");
+            var body = Plain(html);
             var date = DateTimeOffset.TryParse(
                 Field("pubDate", "published", "updated", "date"),
                 out var d
@@ -190,9 +227,45 @@ public static class Wire
                     body[..Math.Min(body.Length, 18000)],
                     date.UtcDateTime.ToString("O")
                 )
+                {
+                    Links = string.Join('\n', Links(html, url.AbsoluteUri)),
+                }
             );
         }
         return result;
+    }
+
+    static readonly Regex anchor = new(
+        """<a\b[^>]*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')""",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled
+    );
+
+    static string Bare(string host) => host.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? host[4..] : host;
+
+    /// <summary>
+    /// The outbound links of a wire item (scores.md 1.2): to other hosts, http or https, without
+    /// fragments, once each, at most 20, in order.
+    /// </summary>
+    public static List<string> Links(string html, string itemUrl)
+    {
+        var links = new List<string>();
+        if (html.Length == 0 || !Uri.TryCreate(itemUrl, UriKind.Absolute, out var item))
+            return links;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (Match m in anchor.Matches(html))
+        {
+            var href = WebUtility.HtmlDecode(m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value).Trim();
+            if (!Uri.TryCreate(item, href, out var u) || u.Scheme is not ("http" or "https"))
+                continue;
+            if (Bare(u.Host).Equals(Bare(item.Host), StringComparison.OrdinalIgnoreCase))
+                continue;
+            var clean = new UriBuilder(u) { Fragment = "" }.Uri.AbsoluteUri;
+            if (seen.Add(clean))
+                links.Add(clean);
+            if (links.Count == 20)
+                break;
+        }
+        return links;
     }
 }
 

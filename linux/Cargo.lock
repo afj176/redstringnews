@@ -2079,6 +2079,7 @@ checksum = "f2d43a8c8c74056248124068fde0df374d1ddf9039e747d190f01c36faeaab08"
 name = "redstring"
 version = "0.0.0"
 dependencies = [
+ "chrono",
  "futures-channel",
  "gtk4",
  "ksni",
@@ -2086,6 +2087,7 @@ dependencies = [
  "pango",
  "regex",
  "serde_json",
+ "url",
 ]
 
 [[package]]

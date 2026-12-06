@@ -10,6 +10,7 @@ pub mod memory;
 pub mod memory2;
 pub mod models;
 pub mod packs;
+pub mod scores;
 pub mod sources;
 pub mod subjects;
 pub mod wire;
@@ -94,6 +95,8 @@ pub fn case_tile(c: &CaseFile) -> gtk::Button {
 /// Refresh(ct): pulls the wire and reports the count.
 pub async fn refresh_wire(ctx: Ctx) -> Res<()> {
     let n = ctx.bg(|c, r| core::wire_refresh(r, c)).await?;
+    // The scores again; once a day the sources your sources cite. Neither stops the refresh.
+    let _ = scores::after_refresh(&ctx).await;
     ctx.report(&if n == 1 { t("wire.refresh.one") } else { tf("wire.refresh.other", &[("n", &n.to_string())]) });
     let s = shell::app().section.get();
     if s == Section::Desk || s == Section::Wire {

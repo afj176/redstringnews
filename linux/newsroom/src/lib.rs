@@ -50,6 +50,7 @@ pub mod reach;
 pub mod records;
 pub mod research;
 pub mod sample;
+pub mod scores;
 pub mod semantic;
 pub mod shapes;
 pub mod sensors;

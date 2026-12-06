@@ -1686,7 +1686,7 @@ public static class Sources
                     var copy = await Research.Fetch($"https://web.archive.org/web/{stamp}id_/{f.Url}", ct);
                     foreach (var a in Wire.Parse(copy.Text, f.Url))
                         if (DateTime.TryParse(a.Date, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out var d) && d >= since)
-                            if (desk.AddArticle(a.Title, a.Url, a.Body, a.Date))
+                            if (desk.AddArticle(a.Title, a.Url, a.Body, a.Date, f.Id, a.Links))
                                 added++;
                 }
             }

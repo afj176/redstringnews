@@ -848,9 +848,11 @@ public sealed class Investigator(Desk desk, Models models)
                 try
                 {
                     history.Append("\nweb " + topic + " returned:\n" + await WebSearch(topic, ct));
+                    desk.Call("web", true, "", run);
                 }
                 catch (Exception e) when (!ct.IsCancellationRequested)
                 {
+                    desk.Call("web", false, Scores.Note(e.Message), run);
                     history.Append("\nweb search unavailable: " + e.Message);
                 }
             }
@@ -872,10 +874,12 @@ public sealed class Investigator(Desk desk, Models models)
                 try
                 {
                     output = await Use(tool, arg, progress, ct);
+                    desk.Call(tool, true, "", run);
                 }
                 catch (Exception e) when (!ct.IsCancellationRequested)
                 {
                     output = $"{tool} unavailable: {e.Message}";
+                    desk.Call(tool, false, Scores.Note(e.Message), run);
                 }
                 history.Append($"\n{tool} {arg} returned:\n{output}");
                 desk.Log(run, output[..Math.Min(output.Length, 1600)]);
@@ -993,6 +997,8 @@ public sealed class Investigator(Desk desk, Models models)
                     var caseId = desk.SaveDraft(grounded with { Subjects = subjects }, Path.GetFileName(model), selected);
                     await Pin(caseId, draft, subjects, Log, ct);
                     desk.AddCaseSources(caseId, seen.Keys);
+                    desk.RunCase(run, caseId);
+                    Scores.KeepCasePages(desk, caseId);
                     // Keep each cited page as it stands now, so the story can still show it if it changes.
                     if (desk.Setting("keep-cited") != "off")
                     {

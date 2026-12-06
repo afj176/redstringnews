@@ -158,6 +158,7 @@ public sealed partial class DeskWindow : Window
                 await Work(async ct =>
                 {
                     var n = await Wire.Refresh(desk, Report, ct);
+                    await AfterRefresh(ct);
                     Report($"{n} new articles");
                     if (desk.Setting("commission") == "yes")
                         await Discovery.Sweep(desk, models, Report, ct);
