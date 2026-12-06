@@ -152,10 +152,13 @@ h2.big { font-size: clamp(52px, 7vw, 80px); }
   .scrap { display: none; }
   .hero-in { padding: 90px 20px 100px; }
 }
-@media (max-width: 820px) {
-  .cards.three, .downloads, .downloads.wide { grid-template-columns: 1fr; }
+/* The section links need about 1000px; below that only the name and Download stay. */
+@media (max-width: 1000px) {
   .bar-in > a:not(.mark):not(.button) { display: none; }
   .bar-in { flex-wrap: nowrap; gap: 12px; }
+}
+@media (max-width: 820px) {
+  .cards.three, .downloads, .downloads.wide { grid-template-columns: 1fr; }
   .hero-card { padding: 30px 22px 26px; }
   .section { padding: 70px 20px 30px; }
 }
