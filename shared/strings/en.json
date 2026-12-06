@@ -155,7 +155,7 @@
   "research.body": "Investigators search the web and worldwide news, read pages and documents, and check public records: federal spending, campaign donations, lobbying, company registries and ownership, SEC filings, offshore leaks, sanctions lists, nonprofit filings, court opinions, federal rules, DocumentCloud, the Internet Archive, historic newspapers, research papers, LittleSis and Wikidata. None of it needs an account. Nothing on this PC or your network is reachable.",
   "research.body.linux": "Investigators search the web and worldwide news, read pages and documents, and check public records: federal spending, campaign donations, lobbying, company registries and ownership, SEC filings, offshore leaks, sanctions lists, nonprofit filings, court opinions, federal rules, DocumentCloud, the Internet Archive, historic newspapers, research papers, LittleSis and Wikidata. None of it needs an account. Nothing on this computer or your network is reachable.",
   "research.body.macos": "Investigators search the web and worldwide news, read pages and documents, and check public records: federal spending, campaign donations, lobbying, company registries and ownership, SEC filings, offshore leaks, sanctions lists, nonprofit filings, court opinions, federal rules, DocumentCloud, the Internet Archive, historic newspapers, research papers, LittleSis and Wikidata. None of it needs an account. Nothing on this Mac or your network is reachable.",
-  "research.depth.header": "Research steps per investigation",
+  "research.depth.header": "How far investigators dig",
   "research.depth.6": "6 · quick",
   "research.depth.12": "12 · standard",
   "research.depth.20": "20 · thorough",

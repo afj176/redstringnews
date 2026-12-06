@@ -30,7 +30,8 @@ public sealed partial class DeskWindow
     bool beatLoaded;
     readonly List<Area> beatPlaces = [];
     readonly List<string> beatTopics = [];
-    readonly List<string> beatLanguages = [];
+    // The wire is English-only for now (sources.md §1.4, §6).
+    static readonly List<string> English = ["en"];
     string beatFocus = "";
     Newsroom.Sources.Lookup? proposal;
     readonly Dictionary<string, Candidate> proposalKnown = [];
@@ -323,7 +324,7 @@ public sealed partial class DeskWindow
     {
         try
         {
-            await Newsroom.Sources.Resolve(desk, text, l, BeatLanguagesOrSystem(), stop.Token);
+            await Newsroom.Sources.Resolve(desk, text, l, English, stop.Token);
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
         catch (Exception e)
@@ -1215,10 +1216,6 @@ public sealed partial class DeskWindow
         beatTopics.AddRange(desk.Setting("beat-topics").Split(',', StringSplitOptions.RemoveEmptyEntries));
         if (beatTopics.Count == 0)
             beatTopics.AddRange(["local-government", "contracts"]);
-        beatLanguages.Clear();
-        beatLanguages.AddRange(desk.Setting("beat-languages").Split(',', StringSplitOptions.RemoveEmptyEntries));
-        if (beatLanguages.Count == 0)
-            beatLanguages.AddRange(SystemLanguages().Take(2));
         if (beatPlaces.Count == 0)
         {
             try
@@ -1244,31 +1241,6 @@ public sealed partial class DeskWindow
         }
     }
 
-    static List<string> SystemLanguages()
-    {
-        var found = new List<string>();
-        try
-        {
-            foreach (var tag in Windows.System.UserProfile.GlobalizationPreferences.Languages)
-                if (tag.Length >= 2 && !found.Contains(tag[..2].ToLowerInvariant()))
-                    found.Add(tag[..2].ToLowerInvariant());
-        }
-        catch (Exception) { }
-        if (found.Count == 0)
-            found.Add(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
-        return found;
-    }
-
-    List<string> BeatLanguagesOrSystem()
-    {
-        if (!beatLoaded)
-        {
-            var saved = desk.Setting("beat-languages").Split(',', StringSplitOptions.RemoveEmptyEntries).ToList();
-            return saved.Count > 0 ? saved : SystemLanguages().Take(2).ToList();
-        }
-        return [.. beatLanguages];
-    }
-
     /// <summary>Re-runs the proposal after the answers have been still for a moment.</summary>
     void Propose(int delayMs = 600)
     {
@@ -1291,7 +1263,7 @@ public sealed partial class DeskWindow
         var beat = new Newsroom.Sources.Beat(
             [.. beatPlaces],
             Atlas.Topics.Where(x => beatTopics.Contains(x.Key)).ToList(),
-            [.. beatLanguages]
+            English
         );
         PaintProposal();
         StartPainting();
@@ -1432,25 +1404,6 @@ public sealed partial class DeskWindow
         if (region != null && beatPlaces.Count == 1 && beatPlaces[0] == region)
             col.Children.Add(Text($"Guessed from this PC's region. Add your town for local outlets and its own pages.", 12, Muted));
 
-        // Languages
-        col.Children.Add(Spaced(Label("Languages", Muted, 11)));
-        var languages = Flow(8);
-        foreach (var code in SystemLanguages().Concat(["en", "es", "fr", "de", "pt", "ar", "zh"]).Distinct())
-        {
-            var c = code;
-            languages.Children.Add(
-                Toggle(Newsroom.Sources.Language(c), beatLanguages.Contains(c), on =>
-                {
-                    if (on)
-                        beatLanguages.Add(c);
-                    else
-                        beatLanguages.Remove(c);
-                    Propose();
-                })
-            );
-        }
-        col.Children.Add(languages);
-
         // Or start from something you have
         col.Children.Add(Spaced(Label("Or start from something you have", Muted, 11)));
         var paste = new TextBox { PlaceholderText = "Paste a site you trust, a story or a PDF", TextWrapping = TextWrapping.Wrap };
@@ -1465,7 +1418,7 @@ public sealed partial class DeskWindow
         };
         col.Children.Add(paste);
         col.Children.Add(Text("What it is, the site it comes from and its neighbours join the list on the right.", 12, Muted));
-        col.Children.Add(Spaced(Text("Places, topics and languages stay on this PC to choose outlets from the atlas. Checking a source asks that source directly; looking up your places asks Wikidata, and searches ask GDELT.", 12, Muted)));
+        col.Children.Add(Spaced(Text("Places and topics stay on this PC to choose outlets from the atlas. Checking a source asks that source directly; looking up your places asks Wikidata, and searches ask GDELT.", 12, Muted)));
         return col;
     }
 
@@ -1519,7 +1472,7 @@ public sealed partial class DeskWindow
     {
         try
         {
-            await Newsroom.Sources.Resolve(desk, text, l, [.. beatLanguages], stop.Token);
+            await Newsroom.Sources.Resolve(desk, text, l, English, stop.Token);
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
         catch (Exception e)
@@ -1646,7 +1599,6 @@ public sealed partial class DeskWindow
     async Task StartWire(List<Candidate> rows, CancellationToken ct)
     {
         desk.Set("beat-topics", string.Join(",", Atlas.Topics.Where(t => beatTopics.Contains(t.Key)).Select(t => t.Key)));
-        desk.Set("beat-languages", string.Join(",", beatLanguages));
         desk.Set("beat-places", System.Text.Json.JsonSerializer.Serialize(beatPlaces.Select(p => new { p.Name, p.Country, p.Lat, p.Lon })));
         CloseBeat();
         await FollowRows(rows, () => { }, ct);

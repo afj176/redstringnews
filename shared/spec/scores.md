@@ -3,7 +3,7 @@
 This is the second half of the Source wire design (screens 1, 2, 3 and 6, ideas I and L): every
 source keeps score, the wire notices when one changes, the 18 research sources show how they are
 doing, and the newsroom keeps finding sources through the ones it has. `sources.md` is the first
-half; its conventions hold here (`E(s)`, `Short`, `Join`, `Ago`, `Language`, `"O"` dates,
+half; its conventions hold here (`E(s)`, `Short`, `Join`, `Ago`, `"O"` dates,
 `Index.Terms`). The Windows engine is `windows/Newsroom/Scores.cs`; the Sources and Stories tabs
 are `windows/RedString/SourcesTab.cs` and `windows/RedString/Pages.cs`.
 

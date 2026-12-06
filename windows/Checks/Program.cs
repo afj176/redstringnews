@@ -850,6 +850,10 @@ static void SourceChecks()
         "https://fil.example/atom.xml",
         now
     );
+    var courierRow = new Candidate { Url = "https://courier.example/feed" };
+    Sources.Judge(courierRow, described, []);
+    var filRow = new Candidate { Url = "https://fil.example/atom.xml" };
+    Sources.Judge(filRow, atom, []);
     Check(
         described.Title == "Northbrook Courier"
             && described.Site == "https://courier.example/"
@@ -863,6 +867,8 @@ static void SourceChecks()
             && !described.Stale
             && Sources.Describe(rss, "https://courier.example/feed", now.AddDays(60)).Stale
             && atom is { Title: "Le Fil", Site: "https://fil.example/", Language: "fr", Dated: 1, PerDay: 0 }
+            && courierRow is { State: "proposed", Name: "Northbrook Courier", Detail: "~1 a day" }
+            && filRow is { State: "left", Name: "Le Fil", Detail: "not in English" }
             && Sources.Cadence(1) == "~1 a day"
             && Sources.Cadence(2.5) == "~2 a day"
             && Sources.Cadence(0.5) == "~4 a week"

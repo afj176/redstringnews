@@ -98,7 +98,6 @@ extension Core {
     }
     func sourceLegend(_ part: String, _ n: Int) -> String { NewsroomKit.Sources.legend(part, n) }
     func sourceThin(_ mix: [(part: String, count: Int)]) -> String { NewsroomKit.Sources.thin(mix) }
-    func sourceLanguage(_ code: String) -> String { NewsroomKit.Sources.language(code) }
     func sourceJoin(_ parts: String...) -> String { NewsroomKit.Sources.join(parts) }
     /// Research.Resting(host).
     func resting(_ host: String) -> Bool { NewsroomKit.Research.resting(host) }

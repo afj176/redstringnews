@@ -88,6 +88,10 @@ func sourceChecks() throws {
     let atom = try Sources.describe(
         #"<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="fr-FR"><title>Le Fil</title><link rel="self" href="/atom.xml"/><link href="/"/><entry><title>Un</title><link href="https://fil.example/1"/><updated>2026-03-04T00:00:00Z</updated></entry></feed>"#,
         "https://fil.example/atom.xml", now)
+    let courierRow = Candidate(url: "https://courier.example/feed")
+    Sources.judge(courierRow, described, [])
+    let filRow = Candidate(url: "https://fil.example/atom.xml")
+    Sources.judge(filRow, atom, [])
     try check(described.title == "Northbrook Courier"
               && described.site == "https://courier.example/"
               && described.language == "en"
@@ -100,6 +104,8 @@ func sourceChecks() throws {
               && !described.stale
               && (try Sources.describe(rss, "https://courier.example/feed", now.addingTimeInterval(60 * 86400))).stale
               && atom.title == "Le Fil" && atom.site == "https://fil.example/" && atom.language == "fr" && atom.dated == 1 && atom.perDay == 0
+              && courierRow.state == "proposed" && courierRow.name == "Northbrook Courier" && courierRow.detail == "~1 a day"
+              && filRow.state == "left" && filRow.name == "Le Fil" && filRow.detail == "not in English"
               && Sources.cadence(1) == "~1 a day"
               && Sources.cadence(2.5) == "~2 a day"
               && Sources.cadence(0.5) == "~4 a week"

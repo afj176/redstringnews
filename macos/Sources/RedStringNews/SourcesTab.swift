@@ -81,7 +81,8 @@ final class SourcesState: ObservableObject {
     var beatLoaded = false
     var beatPlaces: [Place] = []
     var beatTopics: [String] = []
-    var beatLanguages: [String] = []
+    // The wire is English-only for now (sources.md §1.4, §6).
+    let beatLanguages = ["en"]
     var beatFocus = ""
     var proposal: SourceLookup?
     let known = SourceKnown()
@@ -140,7 +141,7 @@ final class SourcesState: ObservableObject {
         lookup = l
         repaint()
         startPainting()
-        app.core.resolve(l, text, languages: beatLanguagesOrSystem(app.core), plainErrors: true) { [weak self] in
+        app.core.resolve(l, text, languages: beatLanguages, plainErrors: true) { [weak self] in
             self?.lookupDirty = true
         }
     }
@@ -216,31 +217,11 @@ final class SourcesState: ObservableObject {
     private func loadBeat(_ core: Core) {
         beatTopics = core.setting("beat-topics").split(separator: ",").map(String.init)
         if beatTopics.isEmpty { beatTopics = ["local-government", "contracts"] }
-        beatLanguages = core.setting("beat-languages").split(separator: ",").map(String.init)
-        if beatLanguages.isEmpty { beatLanguages = Array(SourcesState.systemLanguages().prefix(2)) }
         if beatPlaces.isEmpty { beatPlaces = core.beatPlaces() }
         if beatPlaces.isEmpty, let home = core.homePlace(SourcesState.systemRegion()) { beatPlaces.append(home) }
     }
 
     static func systemRegion() -> String { Locale.current.region?.identifier ?? "" }
-
-    static func systemLanguages() -> [String] {
-        var found: [String] = []
-        for tag in Locale.preferredLanguages where tag.count >= 2 {
-            let two = String(tag.prefix(2)).lowercased()
-            if !found.contains(two) { found.append(two) }
-        }
-        if found.isEmpty { found.append(Locale.current.language.languageCode?.identifier ?? "en") }
-        return found
-    }
-
-    func beatLanguagesOrSystem(_ core: Core) -> [String] {
-        if !beatLoaded {
-            let saved = core.setting("beat-languages").split(separator: ",").map(String.init)
-            return saved.isEmpty ? Array(SourcesState.systemLanguages().prefix(2)) : saved
-        }
-        return beatLanguages
-    }
 
     /// Re-runs the proposal after the answers have been still for a moment.
     func propose(_ core: Core, _ delayMs: Int = 600) {
@@ -308,7 +289,6 @@ final class SourcesState: ObservableObject {
         follow(app, [beatPaste, proposal], uids, before: { [weak self] in
             guard let self else { return }
             core.set("beat-topics", core.beatTopics().filter { self.beatTopics.contains($0.key) }.map(\.key).joined(separator: ","))
-            core.set("beat-languages", self.beatLanguages.joined(separator: ","))
             core.setBeatPlaces(self.beatPlaces)
             self.closeBeat(core)
         }, after: {})
@@ -872,9 +852,6 @@ struct BeatQuestions: View {
         let core = app.core
         let found = find.trimmingCharacters(in: .whitespaces).isEmpty ? [] : core.findPlaces(find)
         let region = core.homePlace(SourcesState.systemRegion())
-        let languages = (SourcesState.systemLanguages() + ["en", "es", "fr", "de", "pt", "ar", "zh"]).reduce(into: [String]()) {
-            if !$0.contains($1) { $0.append($1) }
-        }
         return VStack(alignment: .leading, spacing: 10) {
             Head("What do you cover?", 21)
 
@@ -919,24 +896,13 @@ struct BeatQuestions: View {
                 Txt("Guessed from this Mac's region. Add your town for local outlets and its own pages.", 12, Th.muted)
             }
 
-            Lbl("Languages", Th.muted, 11).padding(.top, 8)
-            Flow(gap: 8) {
-                ForEach(languages, id: \.self) { c in
-                    BeatChip(title: core.sourceLanguage(c), on: s.beatLanguages.contains(c)) {
-                        if let i = s.beatLanguages.firstIndex(of: c) { s.beatLanguages.remove(at: i) } else { s.beatLanguages.append(c) }
-                        s.repaint()
-                        s.propose(core)
-                    }
-                }
-            }
-
             Lbl("Or start from something you have", Th.muted, 11).padding(.top, 8)
             Field(text: $paste, placeholder: "Paste a site you trust, a story or a PDF", accessibleName: "Start from a site you trust", onSubmit: {
                 let t = paste.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !t.isEmpty { s.startFrom(t, core) }
             })
             Txt("What it is, the site it comes from and its neighbours join the list on the right.", 12, Th.muted)
-            Txt("Places, topics and languages stay on this Mac to choose outlets from the atlas. Checking a source asks that source directly; looking up your places asks Wikidata, and searches ask GDELT.", 12, Th.muted)
+            Txt("Places and topics stay on this Mac to choose outlets from the atlas. Checking a source asks that source directly; looking up your places asks Wikidata, and searches ask GDELT.", 12, Th.muted)
                 .padding(.top, 8)
         }
     }

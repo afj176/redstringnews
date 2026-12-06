@@ -72,7 +72,7 @@ keys; a missing key or a parse error reads as `''`.
 | `sources-setup` | `done` once the first-run proposal was used or dismissed (5.1). |
 | `beat-topics` | topic keys (3.3) joined by `,` |
 | `beat-places` | JSON array of `{"Name":…,"Country":…,"Lat":…,"Lon":…}` (Lat/Lon numbers, `null` for a whole country) |
-| `beat-languages` | ISO 639-1 codes joined by `,` |
+| `beat-languages` | no longer written or read: the wire is English-only for now, so the beat's languages are always `["en"]` (an old saved value is ignored) |
 
 ---
 
@@ -339,9 +339,8 @@ else 12.
 - error → state `left`, detail `didn't answer` (network/HTTP error) or `not a feed` (parse error).
 - `Count` = 0 → `left`, `no stories in it`.
 - `Stale` → `left`, `last story {Ago(Newest)}`.
-- else `proposed`; detail parts: `Cadence(PerDay)`, the language name (English names for `en`,
-  `es`, `fr`, `de`, `pt`, `it`, `nl`, `ar`, `zh`, `ru`, `ja`, `uk`, `pl`, `tr`; other codes as
-  written), joined with ` · `; metric `newest {Ago(Newest)}` tone `plain`.
+- `Language` set and not `en` → `left`, `not in English` (checked after the two above).
+- else `proposed`; detail `Cadence(PerDay)`; metric `newest {Ago(Newest)}` tone `plain`.
 
 `others` (titles of articles already on the desk from other hosts, at most 500, newest first, and
 for first run the titles of earlier proposed picks) feeds `Copies`; when `Share ≥ 0.5` and
@@ -420,9 +419,8 @@ as a feed, or discovered when it is not one; all proposed ones checked.
         (unchecked).
      b. **Who covers it** — GDELT:
         `https://api.gdeltproject.org/api/v2/doc/doc?mode=artlist&format=json&maxrecords=250&sort=datedesc&timespan=3m&query={E(q)}`
-        (`q` as 3.6). Count articles per `domain`, only those whose `language` (an English
-        language name) is one of the beat's languages (§6 language names; all when no language is set or
-        the article has none); keep domains with ≥ 2 articles not followed (`FollowsHost`), most
+        (`q` as 3.6). Count articles per `domain`, only those whose `language` is `English`
+        (or empty); keep domains with ≥ 2 articles not followed (`FollowsHost`), most
         first (ties: first seen), at most 8. `Discover` each domain's root (`https://{domain}/`,
         known feed from `Atlas.ByHost`), best feed only, added as soon as it is checked, named
         after the atlas outlet when the feed has no title; why `covered it {n} times`, metric
@@ -452,7 +450,7 @@ earlier answer (same outlet site or plan URL) is reused as it is.
 
 1. Picks = `Atlas.Propose(places, languages)`. A pick whose site host is followed (`FollowsHost`) is
    `yours` (`you already follow it`). Else `Discover(outlet.site)`, keeping only the best feed:
-   name = the outlet's name, detail = `{scope word} · {place or country} · {language name}`
+   name = the outlet's name, detail = `{scope word} · {place or country}`
    (`scope word` ∈ `local`, `regional`, `national`, `wire`) plus its cadence when proposed, meta
    from the outlet (scope, place, country, language, owner, site, atlas id). No feed → `left`,
    `no feed found` (or `didn't answer`).
@@ -537,12 +535,11 @@ pasted PDF address with a `file:` URI through the existing import path.
 
 Two columns, 380 and the rest:
 The beat starts from the saved settings (1.4); with none saved, topics `local-government` and
-`contracts`, the first 2 of the operating system's UI languages, and its country.
+`contracts`, and the operating system's country. The beat's languages are always `["en"]`.
 - **What do you cover?** — Topics: chips from `topics.json` (toggle). Places: chips of chosen places
   (× removes) and a search box (`Add a town, region or country`) that suggests `FindPlaces`; when
-  no place is chosen yet the operating system's country (`Atlas.Home`) is chosen. Languages: chips
-  for the operating system's UI languages plus `en`, `es`, `fr`, `de`, `pt`, `ar`, `zh` (toggle),
-  starting with the system's. Or start from something you have: a box like the add box, whose
+  no place is chosen yet the operating system's country (`Atlas.Home`) is chosen. There is no
+  language choice. Or start from something you have: a box like the add box, whose
   results join this list.
 - **Proposed: {n} sources** — the mix bar and legend, then rows grouped by kind headers
   (`Outlets`, `Records and searches`, `Pages to watch`, `Left out`), then the help text
@@ -563,7 +560,7 @@ metric.
 
 Fixed width 236. Status dot (green: status `Ready`, `Watching…` or contains `new`/`changed`/
 `nothing new`; red: anything else; grey: paused), `SourceName` (1 line), status line (12, muted;
-red when failed), detail line `{scope word} · {place} · {language}` from meta (empty parts dropped)
+red when failed), detail line `{scope word} · {place}` from meta (empty parts dropped)
 and the kind tag at the right. Clicking opens a menu: **Pause** / **Resume**, **Open site**
 (`meta.site`, else the URL), **Remove** (the existing confirmation).
 
@@ -574,9 +571,8 @@ and the kind tag at the right. Clicking opens a menu: **Pause** / **Resume**, **
 All text above in `code font` is verbatim. Kind tags: `Feed`, `Records`, `Search`, `Watch`, `Doc`,
 `Story`, `Place`.
 
-Language names (`Sources.Language(code)`; any other code is shown as itself): `en` English, `es`
-Spanish, `fr` French, `de` German, `pt` Portuguese, `it` Italian, `nl` Dutch, `ar` Arabic, `zh`
-Chinese, `ru` Russian, `ja` Japanese, `uk` Ukrainian, `pl` Polish, `tr` Turkish.
+Language names (`Sources.Language(code)`): `en` English; any other code is shown as itself. The
+wire is English-only for now: no other language is offered, proposed or translated.
 
 `Sources.Cadence`, `Sources.Join(parts)` (non-empty parts joined by ` · `), `Sources.Short(s, n)`
 (`s` when at most `n` long, else its first `n` characters with trailing whitespace removed, plus
