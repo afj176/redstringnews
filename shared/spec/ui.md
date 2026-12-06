@@ -395,7 +395,8 @@ stats line, Stopped `Stopped`, else the status text.
 
 - Lies over the body row (sidebar and workspace) aligned to its bottom, directly above the bar;
   the rest of the body is dimmed by `#080604` at alpha 140, and clicking the dim closes the drawer.
-  Toasts stay above it. Max height min(460, 62% of the body height).
+  Toasts stay above it. Height fixed at min(460, 62% of the body height), not sized to its
+  content (a scroller sized to its content can loop when its scroll bar comes and goes).
 - Opens by sliding up from the bar over 180 ms (cubic ease out) while the dim fades in; closes
   the reverse (ease in). With animations turned off in the OS, it appears and disappears at once.
 - Escape inside the drawer closes it and puts focus on the toggle.

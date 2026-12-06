@@ -127,7 +127,8 @@ public sealed partial class DeskWindow
         // Toasts stay above the drawer.
         if (body.Children.Remove(toast))
             body.Children.Add(toast);
-        body.SizeChanged += (_, e) => drawer.MaxHeight = Math.Min(460, e.NewSize.Height * .62);
+        // A fixed height: a scroller sized to its content cycles when its scroll bar comes and goes.
+        body.SizeChanged += (_, e) => drawer.Height = Math.Min(460, e.NewSize.Height * .62);
         AutomationProperties.SetName(drawer, "Activity");
 
         trayTimer.Tick += (_, _) => DrawActivity();
@@ -263,7 +264,7 @@ public sealed partial class DeskWindow
 
         if (!trayOpen)
             return;
-        var now = string.Join("|", all.Select(e => e.Key + e.State + e.Stop?.GetHashCode() + ":" + string.Concat(e.Parts.Select(p => (int)p.State + (p.CanRetry ? "r" : "")))));
+        var now = string.Join("|", all.Select(e => e.Key + e.State + (e.Stop != null) + ":" + string.Concat(e.Parts.Select(p => (int)p.State + (p.CanRetry ? "r" : "")))));
         if (!rebuild && now == shape)
         {
             foreach (var e in all)
@@ -272,6 +273,13 @@ public sealed partial class DeskWindow
             return;
         }
         shape = now;
+        FillTray(all);
+    }
+
+    void FillTray(List<Entry> all)
+    {
+        if (closing || !trayOpen)
+            return;
         trayUpdaters.Clear();
         trayList.Children.Clear();
         if (all.Count == 0)
@@ -533,25 +541,27 @@ public sealed partial class DeskWindow
         if (state == Step.Failed && !trayOpen)
             trouble = true;
         bool live = active != null || bench != null || line.Count > 0 || transfers.Any(t => t.Running) || updateJobs.Values.Any(j => j.Running);
-        if (!live && !trouble)
+        if (!live && !trouble && !trayOpen)
             doneAt = Environment.TickCount64;
         DrawActivity(true);
     }
 
-    /// <summary>Starts the next waiting job once nothing else holds the engine.</summary>
+    /// <summary>
+    /// Tells the first waiting job it is its turn once nothing else holds the engine. It stays in
+    /// line until it starts, so a job asked for meanwhile still queues behind it.
+    /// </summary>
     void Next()
     {
         if (closing || active != null || bench != null || line.Count == 0)
             return;
-        var q = line[0];
-        line.RemoveAt(0);
-        q.Turn.TrySetResult(true);
+        line[0].Turn.TrySetResult(true);
     }
 
     void Unqueue(Queued q)
     {
         if (line.Remove(q))
             q.Turn.TrySetResult(false);
+        Next();
         DrawActivity(true);
     }
 

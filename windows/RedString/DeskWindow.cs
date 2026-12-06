@@ -161,7 +161,7 @@ public sealed partial class DeskWindow : Window
                         await Discovery.Sweep(desk, models, Report, ct);
                     if (section is DeskSection or LogSection)
                         Draw();
-                });
+                }, "Refresh wire");
         };
         timer.Start();
         Closed += (_, _) =>
@@ -409,8 +409,12 @@ public sealed partial class DeskWindow : Window
             var turn = new Queued(title);
             line.Add(turn);
             DrawActivity(true);
-            if (!await turn.Turn.Task || closing)
+            // Taken out of line after its turn came: it never runs, and the next one goes.
+            if (!await turn.Turn.Task || closing || !line.Remove(turn))
+            {
+                Next();
                 return;
+            }
         }
         active = new();
         activity.Clear();
