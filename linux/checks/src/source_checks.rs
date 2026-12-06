@@ -180,7 +180,7 @@ pub fn source_checks() -> Run<()> {
         desk.watch_seen(watch, "line one\nline two")?;
         let all = desk.feeds()?;
         let mine = all.iter().find(|f| Some(f.id) == courier).cloned().ok_or_else(|| Stop::Error("Sequence contains no matching element".into()))?;
-        let bbc = all.iter().find(|f| f.url == "https://feeds.bbci.co.uk/news/world/rss.xml").cloned().ok_or_else(|| Stop::Error("Sequence contains no matching element".into()))?;
+        let bbc = all.iter().find(|f| f.url == "https://feeds.npr.org/1001/rss.xml").cloned().ok_or_else(|| Stop::Error("Sequence contains no matching element".into()))?;
         let m = sources::read_meta(r#"{"scope":"wire","n":3,"x":"y"}"#);
         pass(
             "Sources keep their kind, name and details",
@@ -201,7 +201,7 @@ pub fn source_checks() -> Run<()> {
                 && bbc.meta.is_empty()
                 && all.iter().find(|f| f.id == watch).is_some_and(|f| f.seen == "line one\nline two")
                 && Desk::source_name(&mine) == "Northbrook Courier"
-                && Desk::source_name(&bbc) == "bbci.co.uk"
+                && Desk::source_name(&bbc) == "npr.org"
                 && sources::write_meta(&meta(&[("why", "its own site"), ("owner", ""), ("scope", "local"), ("atlas", "Q10"), ("place", "Zürich")]))
                     == r#"{"scope":"local","place":"Zürich","why":"its own site","atlas":"Q10"}"#
                 && m.len() == 2
@@ -215,7 +215,7 @@ pub fn source_checks() -> Run<()> {
                 && desk.is_yours("https://northbrook.example/agendas/")?
                 && desk.follows_host("courier.example")?
                 && desk.follows_host("WWW.courier.example")?
-                && desk.follows_host("bbci.co.uk")?
+                && desk.follows_host("npr.org")?
                 && !desk.follows_host("northbrook.example")?
                 && !desk.follows_host("api.gdeltproject.org")?,
         )?;

@@ -1009,7 +1009,7 @@ static void SourceChecks()
         desk.WatchSeen(watch!.Value, "line one\nline two");
         var rows = desk.Feeds();
         var mine = rows.Single(f => f.Id == courier);
-        var bbc = rows.Single(f => f.Url == "https://feeds.bbci.co.uk/news/world/rss.xml");
+        var bbc = rows.Single(f => f.Url == "https://feeds.npr.org/1001/rss.xml");
         Check(
             courier != null && search != null && again == null
                 && mine is { Kind: "feed", Name: "Northbrook Courier", Enabled: true, Status: "Ready" }
@@ -1020,7 +1020,7 @@ static void SourceChecks()
                 && bbc.Meta.Count == 0
                 && rows.Single(f => f.Id == watch).Seen == "line one\nline two"
                 && Desk.SourceName(mine) == "Northbrook Courier"
-                && Desk.SourceName(bbc) == "bbci.co.uk"
+                && Desk.SourceName(bbc) == "npr.org"
                 && Sources.WriteMeta(new Dictionary<string, string> { ["why"] = "its own site", ["owner"] = "", ["scope"] = "local", ["atlas"] = "Q10", ["place"] = "Zürich" })
                     == """{"scope":"local","place":"Zürich","why":"its own site","atlas":"Q10"}"""
                 && Sources.ReadMeta("""{"scope":"wire","n":3,"x":"y"}""") is { Count: 2 } m && m["scope"] == "wire"
@@ -1033,7 +1033,7 @@ static void SourceChecks()
                 && desk.IsYours("https://northbrook.example/agendas/")
                 && desk.FollowsHost("courier.example")
                 && desk.FollowsHost("WWW.courier.example")
-                && desk.FollowsHost("bbci.co.uk")
+                && desk.FollowsHost("npr.org")
                 && !desk.FollowsHost("northbrook.example")
                 && !desk.FollowsHost("api.gdeltproject.org"),
             "Sources keep their kind, name and details"

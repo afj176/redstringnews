@@ -200,18 +200,45 @@ public sealed partial class Desk : IDisposable
         OpenHoldings();
         UpgradePictureReaders(onMac: false);
         if (Setting("feeds-seeded") != "")
+        {
+            SwapUkDefaults();
             return;
-        foreach (
-            var url in new[]
-            {
-                "https://feeds.bbci.co.uk/news/world/rss.xml",
-                "https://www.theguardian.com/world/rss",
-                "https://www.propublica.org/feeds/propublica/main",
-                "https://www.icij.org/feed/",
-            }
-        )
+        }
+        foreach (var url in DefaultFeeds)
             AddFeed(url);
         Set("feeds-seeded", "yes");
+        Set("feeds-us", "yes");
+    }
+
+    /// <summary>The four feeds a new newsroom starts with, in order: American by default.</summary>
+    public static readonly string[] DefaultFeeds =
+    {
+        "https://feeds.npr.org/1001/rss.xml",
+        "https://www.pbs.org/newshour/feeds/rss/headlines",
+        "https://www.propublica.org/feeds/propublica/main",
+        "https://www.icij.org/feed/",
+    };
+
+    /// <summary>The UK world feeds older newsrooms were seeded with, and the US feed that takes each one's place.</summary>
+    static readonly (string Old, string New)[] UkSwaps =
+    {
+        ("https://feeds.bbci.co.uk/news/world/rss.xml", "https://feeds.npr.org/1001/rss.xml"),
+        ("https://www.theguardian.com/world/rss", "https://www.pbs.org/newshour/feeds/rss/headlines"),
+    };
+
+    /// <summary>
+    /// Once, in a newsroom seeded before the defaults were American: each old UK default still
+    /// there is replaced by its US one. One the person removed stays removed, and the stories
+    /// already stored are kept.
+    /// </summary>
+    void SwapUkDefaults()
+    {
+        if (Setting("feeds-us") != "")
+            return;
+        foreach (var (old, fresh) in UkSwaps)
+            if (Exec("DELETE FROM feeds WHERE url=$p0", old) > 0)
+                AddFeed(fresh);
+        Set("feeds-us", "yes");
     }
 
     SqliteCommand Command(string sql, object[] values)

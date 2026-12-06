@@ -469,12 +469,18 @@ CREATE TABLE IF NOT EXISTS vectors(source INTEGER,model TEXT,digest TEXT,data BL
 CREATE TABLE IF NOT EXISTS figures(id INTEGER PRIMARY KEY,case_id INTEGER NOT NULL,name TEXT NOT NULL,kind TEXT NOT NULL,role TEXT DEFAULT '',file TEXT DEFAULT '',credit TEXT DEFAULT '',license TEXT DEFAULT '',page TEXT DEFAULT '',origin TEXT DEFAULT '',confirmed INTEGER DEFAULT 0,UNIQUE(case_id,name));
 ";
 
-/// The four feeds a new newsroom starts with.
+/// The four feeds a new newsroom starts with, in order: American by default.
 pub const DEFAULT_FEEDS: [&str; 4] = [
-    "https://feeds.bbci.co.uk/news/world/rss.xml",
-    "https://www.theguardian.com/world/rss",
+    "https://feeds.npr.org/1001/rss.xml",
+    "https://www.pbs.org/newshour/feeds/rss/headlines",
     "https://www.propublica.org/feeds/propublica/main",
     "https://www.icij.org/feed/",
+];
+
+/// The UK world feeds older newsrooms were seeded with, and the US feed that takes each one's place.
+const UK_SWAPS: [(&str, &str); 2] = [
+    ("https://feeds.bbci.co.uk/news/world/rss.xml", "https://feeds.npr.org/1001/rss.xml"),
+    ("https://www.theguardian.com/world/rss", "https://www.pbs.org/newshour/feeds/rss/headlines"),
 ];
 
 impl Desk {
@@ -540,13 +546,30 @@ impl Desk {
         desk.open_holdings()?;
         desk.upgrade_picture_readers(cfg!(target_os = "macos"))?;
         if !desk.setting("feeds-seeded")?.is_empty() {
+            desk.swap_uk_defaults()?;
             return Ok(desk);
         }
         for url in DEFAULT_FEEDS {
             desk.add_feed(url)?;
         }
         desk.set("feeds-seeded", "yes")?;
+        desk.set("feeds-us", "yes")?;
         Ok(desk)
+    }
+
+    /// Once, in a newsroom seeded before the defaults were American: each old UK default still
+    /// there is replaced by its US one. One the person removed stays removed, and the stories
+    /// already stored are kept.
+    fn swap_uk_defaults(&self) -> Result<()> {
+        if !self.setting("feeds-us")?.is_empty() {
+            return Ok(());
+        }
+        for (old, fresh) in UK_SWAPS {
+            if self.exec("DELETE FROM feeds WHERE url=$p0", &[&old])? > 0 {
+                self.add_feed(fresh)?;
+            }
+        }
+        self.set("feeds-us", "yes")
     }
 
     /// The newsroom folder.

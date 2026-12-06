@@ -157,8 +157,8 @@ CREATE TABLE IF NOT EXISTS snapshots(id INTEGER PRIMARY KEY,article INTEGER NOT 
 --   INSERT OR IGNORE INTO feeds(url) VALUES(<normalised absolute URL>)
 -- then sets feeds-seeded. The URLs below are already in their normalised form.
 -- -------------------------------------------------------------------------------------
--- INSERT OR IGNORE INTO feeds(url) VALUES('https://feeds.bbci.co.uk/news/world/rss.xml');
--- INSERT OR IGNORE INTO feeds(url) VALUES('https://www.theguardian.com/world/rss');
+-- INSERT OR IGNORE INTO feeds(url) VALUES('https://feeds.npr.org/1001/rss.xml');
+-- INSERT OR IGNORE INTO feeds(url) VALUES('https://www.pbs.org/newshour/feeds/rss/headlines');
 -- INSERT OR IGNORE INTO feeds(url) VALUES('https://www.propublica.org/feeds/propublica/main');
 -- INSERT OR IGNORE INTO feeds(url) VALUES('https://www.icij.org/feed/');
 -- INSERT INTO settings VALUES('feeds-seeded','yes') ON CONFLICT(name) DO UPDATE SET value=excluded.value;
