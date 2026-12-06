@@ -13,6 +13,7 @@ pub mod packs;
 pub mod scores;
 pub mod sources;
 pub mod subjects;
+pub mod updates;
 pub mod wire;
 
 use crate::core::{self, CaseFile, Res};
@@ -34,6 +35,7 @@ pub fn draw(s: Section) -> gtk::Widget {
         Section::Archive => archive::draw(),
         Section::Models => models::draw(),
         Section::Log => log::draw(),
+        Section::Updates => updates::draw(),
     };
     w.add_css_class("page");
     w

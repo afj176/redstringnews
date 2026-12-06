@@ -101,9 +101,113 @@ pub mod runtimes {
             .ok_or_else(|| Error::Other(format!("llama.cpp has no build for Linux {}.", crate::machine::arch())))
     }
 
-    /// The install folder: `b12716-{backend}`, plus `-{toolkit}` unless it is "" or 13.5.
+    static ACTIVE: std::sync::RwLock<String> = std::sync::RwLock::new(String::new());
+
+    /// The build in use: the pinned one, or an update the user installed (`updates.md` 5.1).
+    pub fn active() -> String {
+        let a = ACTIVE.read().unwrap_or_else(|e| e.into_inner());
+        if a.is_empty() { BUILD.to_string() } else { a.clone() }
+    }
+
+    pub fn set_active(build: &str) {
+        *ACTIVE.write().unwrap_or_else(|e| e.into_inner()) = build.to_string();
+    }
+
+    /// The install folder of the active build (see [`folder_of`]).
     pub fn folder(m: &Machine) -> String {
-        format!("{BUILD}-{}", m.backend) + if m.toolkit.is_empty() || m.toolkit == "13.5" { String::new() } else { format!("-{}", m.toolkit) }.as_str()
+        folder_of(m, &active())
+    }
+
+    /// `{build}-{backend}`, plus `-{toolkit}` unless it is "" or 13.5.
+    pub fn folder_of(m: &Machine, build: &str) -> String {
+        format!("{build}-{}", m.backend) + if m.toolkit.is_empty() || m.toolkit == "13.5" { String::new() } else { format!("-{}", m.toolkit) }.as_str()
+    }
+
+    /// The pinned packages for this machine, as downloads.
+    pub fn pinned(m: &Machine) -> Result<Vec<crate::updates::Asset>> {
+        Ok(for_machine(m)?
+            .iter()
+            .map(|p| crate::updates::Asset {
+                name: p.name.to_string(),
+                url: format!("https://github.com/ggml-org/llama.cpp/releases/download/{BUILD}/{}", p.name),
+                bytes: p.bytes,
+                sha: p.sha.to_string(),
+            })
+            .collect())
+    }
+
+    /// Downloads a build's packages and unpacks them into `runtime/{folder_of(build)}`
+    /// (`models.md` 1.4). Archives sit at a stable path so an interrupted download resumes.
+    /// `progress(done, total)`; `done < 0` while unpacking. Returns the server path.
+    pub fn install(
+        root: &std::path::Path,
+        build: &str,
+        packages: &[crate::updates::Asset],
+        progress: &dyn Fn(i64, i64),
+        cancel: &crate::Cancel,
+    ) -> Result<std::path::PathBuf> {
+        use std::path::{Path, PathBuf};
+        let machine = Machine::current();
+        let dir = root.join("runtime").join(folder_of(machine, build));
+        let exe = dir.join(SERVER);
+        if exe.is_file() {
+            return Ok(exe);
+        }
+        let total: i64 = packages.iter().map(|p| p.bytes).sum();
+        let archives: Vec<PathBuf> = packages.iter().map(|p| root.join("runtime").join("downloads").join(&p.name)).collect();
+        let mut finished = 0i64;
+        for (p, archive) in packages.iter().zip(&archives) {
+            let before = finished;
+            if !archive.exists() {
+                super::download(&p.url, archive, &p.sha, p.bytes, &|d| progress(before + d, total), cancel)?;
+            }
+            finished += p.bytes;
+        }
+        progress(-1, total);
+        let stage = PathBuf::from(format!("{}-{}", dir.display(), uuid::Uuid::new_v4().hyphenated()));
+        std::fs::create_dir_all(&stage)?;
+        let unpacked = (|| -> Result<()> {
+            let first = stage.join("package");
+            super::untar(&archives[0], &first, cancel)?;
+            let servers: Vec<PathBuf> = super::walk(&first).into_iter().filter(|p| p.file_name().is_some_and(|n| n == SERVER)).collect();
+            let server = match servers.len() {
+                1 => &servers[0],
+                0 => return Err(Error::InvalidOperation("Sequence contains no elements".into())),
+                _ => return Err(Error::InvalidOperation("Sequence contains more than one element".into())),
+            };
+            let home = server.parent().map(Path::to_path_buf).unwrap_or_default();
+            // CUDA libraries ship in a second archive and must sit beside the executable.
+            for archive in archives.iter().skip(1) {
+                let extra = stage.join("extra");
+                super::untar(archive, &extra, cancel)?;
+                for lib in super::walk(&extra).into_iter().filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().contains(".so"))) {
+                    let to = home.join(lib.file_name().unwrap());
+                    if std::fs::symlink_metadata(&to).is_ok() {
+                        std::fs::remove_file(&to)?;
+                    }
+                    std::fs::rename(&lib, &to)?;
+                }
+            }
+            if !dir.exists() {
+                std::fs::rename(&home, &dir)?;
+            }
+            Ok(())
+        })();
+        let _ = std::fs::remove_dir_all(&stage);
+        match unpacked {
+            Err(e @ Error::InvalidData(_)) => {
+                for a in &archives {
+                    let _ = std::fs::remove_file(a);
+                }
+                return Err(e);
+            }
+            Err(e) => return Err(e),
+            Ok(()) => {}
+        }
+        for a in &archives {
+            let _ = std::fs::remove_file(a);
+        }
+        Ok(exe)
     }
 }
 
@@ -276,7 +380,7 @@ type Response = reqwest::blocking::Response;
 
 /// The client for GitHub and Hugging Face: proxy from the environment honoured, redirects
 /// followed, no overall timeout (calls set their own).
-fn web() -> Result<&'static Client> {
+pub(crate) fn web() -> Result<&'static Client> {
     static WEB: LazyLock<std::result::Result<Client, String>> = LazyLock::new(|| {
         Client::builder()
             .user_agent(USER_AGENT)
@@ -324,18 +428,18 @@ fn status_error(code: u16, reason: &str) -> Error {
     Error::http(format!("Response status code does not indicate success: {code} ({reason})."))
 }
 
-fn http_error(e: reqwest::Error) -> Error {
+pub(crate) fn http_error(e: reqwest::Error) -> Error {
     if e.is_timeout() { Error::Timeout(e.to_string()) } else { Error::http(e.to_string()) }
 }
 
 /// The reply when its status is a success, otherwise the .NET-worded status error.
-fn success(r: Response) -> Result<Response> {
+pub(crate) fn success(r: Response) -> Result<Response> {
     let status = r.status();
     if status.is_success() { Ok(r) } else { Err(status_error(status.as_u16(), status.canonical_reason().unwrap_or(""))) }
 }
 
 /// Runs a blocking call on a helper thread so the caller can be cancelled while it waits.
-fn cancellable<T: Send + 'static>(cancel: &Cancel, call: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
+pub(crate) fn cancellable<T: Send + 'static>(cancel: &Cancel, call: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
     cancel.check()?;
     let (tx, rx) = mpsc::channel();
     std::thread::spawn(move || {
@@ -373,7 +477,7 @@ pub fn escape_data(s: &str) -> String {
 }
 
 /// `JsonNode.ToString()` for a value: a string as itself, anything else as JSON.
-fn node_text(v: &serde_json::Value) -> String {
+pub(crate) fn node_text(v: &serde_json::Value) -> String {
     match v {
         serde_json::Value::String(s) => s.clone(),
         other => other.to_string(),
@@ -561,8 +665,10 @@ impl Models {
         }
     }
 
-    /// The model build shown to the user.
-    pub const RUNTIME_BUILD: &'static str = runtimes::BUILD;
+    /// The model build shown to the user: the active one (`updates.md` 5.1).
+    pub fn runtime_build() -> String {
+        runtimes::active()
+    }
 
     pub fn root(&self) -> &Path {
         &self.root
@@ -781,76 +887,36 @@ impl Models {
 
     /// The llama-server executable, downloading and unpacking the runtime the first time.
     fn runtime(&self, progress: &dyn Fn(&str), cancel: &Cancel) -> Result<PathBuf> {
+        // An installed update wins over a runtime shipped beside the app.
+        let exe = self.installation();
+        if runtimes::active() != runtimes::BUILD && exe.is_file() {
+            return Ok(exe);
+        }
         let bundled = Models::bundled();
         if bundled.is_file() {
             return Ok(bundled);
         }
-        let exe = self.installation();
         if exe.is_file() {
             return Ok(exe);
         }
-        let dir = exe.parent().map(Path::to_path_buf).unwrap_or_default();
+        // An update whose folder went missing falls back to the pinned build (updates.md 5.1).
+        runtimes::set_active(runtimes::BUILD);
         let machine = Machine::current();
-        let packages = runtimes::for_machine(machine)?;
-        let total: i64 = packages.iter().map(|p| p.bytes).sum();
         let label = label(&machine.backend);
-        // Archives sit at a stable path so an interrupted download resumes.
-        let archives: Vec<PathBuf> = packages.iter().map(|p| self.root.join("runtime").join("downloads").join(p.name)).collect();
-        let mut finished = 0i64;
-        for (p, archive) in packages.iter().zip(&archives) {
-            let before = finished;
-            if !archive.exists() {
-                let url = format!("https://github.com/ggml-org/llama.cpp/releases/download/{}/{}", runtimes::BUILD, p.name);
-                let report = |d: i64| progress(&format!("Downloading the {label} runtime · {}% of {} MB", (before + d) * 100 / total, n0(total / 1_000_000)));
-                download(&url, archive, p.sha, p.bytes, &report, cancel)?;
-            }
-            finished += p.bytes;
-        }
-        progress(&format!("Unpacking the {label} runtime"));
-        let stage = PathBuf::from(format!("{}-{}", dir.display(), uuid::Uuid::new_v4().hyphenated()));
-        std::fs::create_dir_all(&stage)?;
-        let unpacked = (|| -> Result<()> {
-            let first = stage.join("package");
-            untar(&archives[0], &first, cancel)?;
-            let servers: Vec<PathBuf> = walk(&first).into_iter().filter(|p| p.file_name().is_some_and(|n| n == runtimes::SERVER)).collect();
-            let server = match servers.len() {
-                1 => &servers[0],
-                0 => return Err(Error::InvalidOperation("Sequence contains no elements".into())),
-                _ => return Err(Error::InvalidOperation("Sequence contains more than one element".into())),
-            };
-            let home = server.parent().map(Path::to_path_buf).unwrap_or_default();
-            // CUDA libraries ship in a second archive and must sit beside the executable.
-            for archive in archives.iter().skip(1) {
-                let extra = stage.join("extra");
-                untar(archive, &extra, cancel)?;
-                for lib in walk(&extra).into_iter().filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().contains(".so"))) {
-                    let to = home.join(lib.file_name().unwrap());
-                    if std::fs::symlink_metadata(&to).is_ok() {
-                        std::fs::remove_file(&to)?;
-                    }
-                    std::fs::rename(&lib, &to)?;
+        let packages = runtimes::pinned(machine)?;
+        runtimes::install(
+            &self.root,
+            runtimes::BUILD,
+            &packages,
+            &|done, total| {
+                if done < 0 {
+                    progress(&format!("Unpacking the {label} runtime"));
+                } else {
+                    progress(&format!("Downloading the {label} runtime · {}% of {} MB", done * 100 / total.max(1), n0(total / 1_000_000)));
                 }
-            }
-            if !dir.exists() {
-                std::fs::rename(&home, &dir)?;
-            }
-            Ok(())
-        })();
-        let _ = std::fs::remove_dir_all(&stage);
-        match unpacked {
-            Err(e @ Error::InvalidData(_)) => {
-                for a in &archives {
-                    let _ = std::fs::remove_file(a);
-                }
-                return Err(e);
-            }
-            Err(e) => return Err(e),
-            Ok(()) => {}
-        }
-        for a in &archives {
-            let _ = std::fs::remove_file(a);
-        }
-        Ok(exe)
+            },
+            cancel,
+        )
     }
 
     /// The runtime's own ids for the detected cards; empty when it does not support them.
@@ -912,11 +978,12 @@ impl Models {
     /// Makes sure `model` is loaded with the current settings, launching the server if needed.
     pub fn ready(&mut self, model: &str, progress: &dyn Fn(&str), cancel: &Cancel, embeddings: bool) -> Result<()> {
         let signature = format!(
-            "{model}|{}|{}|{}|{}",
+            "{model}|{}|{}|{}|{}|{}",
             if embeddings { "True" } else { "False" },
             self.context,
             self.gpu_layers.map(|l| l.to_string()).unwrap_or_default(),
-            self.projector
+            self.projector,
+            runtimes::active()
         );
         if self.alive() && self.loaded == signature {
             return Ok(());
@@ -1066,7 +1133,11 @@ impl Models {
             }
             None => -1,
         };
-        let reason = self.console().into_iter().rev().find(|l| text::contains_ignore_case(l, "error"));
+        let lines = self.console();
+        if let Some(need) = crate::support::from_console(&lines) {
+            return Err(crate::updates::too_old(&need));
+        }
+        let reason = crate::support::reason(&lines);
         Err(Error::Io(std::io::Error::other(format!(
             "The runtime exited ({code}). {}",
             reason.unwrap_or_else(|| "Check model compatibility and available memory.".into())

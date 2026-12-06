@@ -111,6 +111,8 @@ fn save_gguf(g: &Gguf) -> Value {
         "hasPooling": g.has_pooling,
         "hasChatTemplate": g.has_chat_template,
         "family": g.family,
+        "tokenizer": g.tokenizer,
+        "pretokenizer": g.pretokenizer,
     })
 }
 
@@ -140,6 +142,8 @@ fn load_gguf(v: Option<&Value>) -> Option<Gguf> {
         has_pooling: b(o, "hasPooling"),
         has_chat_template: b(o, "hasChatTemplate"),
         family: s(o, "family"),
+        tokenizer: s(o, "tokenizer"),
+        pretokenizer: s(o, "pretokenizer"),
     })
 }
 
@@ -263,7 +267,7 @@ impl ModelFinder {
         g.clear();
         let Ok(bytes) = std::fs::read(&self.file) else { return };
         let Ok(Value::Object(root)) = serde_json::from_str::<Value>(&crate::imports::decode_text(&bytes)) else { return };
-        if root.get("version").and_then(|v| v.as_i64()) != Some(1) {
+        if root.get("version").and_then(|v| v.as_i64()) != Some(2) {
             return;
         }
         for p in root.get("places").and_then(|v| v.as_array()).into_iter().flatten() {
@@ -363,7 +367,7 @@ impl ModelFinder {
                 })
             })
             .collect();
-        let root = json!({"version": 1, "places": places, "headers": headers, "sweeps": sweeps});
+        let root = json!({"version": 2, "places": places, "headers": headers, "sweeps": sweeps});
         let file = Path::new(&self.file);
         if let Some(dir) = file.parent() {
             let _ = std::fs::create_dir_all(dir);

@@ -104,6 +104,8 @@ pub(super) fn scan_library(force: bool) {
             return;
         }
         refresh_models();
+        // Which models the llama.cpp in use can read (updates.md 4.3).
+        crate::pages::updates::judge_library(false);
         if again {
             scan_library(false);
         }
