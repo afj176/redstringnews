@@ -178,7 +178,7 @@ const fn build(asset: &'static str, bytes: i64, sha: &'static str, kind: &'stati
     AudioBuild { asset, bytes, sha, kind, backend }
 }
 
-// The whole table is kept on every system (checks.md 60.6 reads all of it).
+// The whole table is kept on every system (checks.md 61.6 reads all of it).
 const WINDOWS_CPU: AudioBuild = build("audio-v0.9.7-bin-windows-x64-cpu-portable.zip", 38205663, "d6eb194ad9e009d962ac0274825bb042e12d9db82976ca992d6c27cbc6bd078f", "cpu", "cpu");
 const WINDOWS_VULKAN: AudioBuild = build("audio-v0.9.7-bin-windows-x64-vulkan-portable.zip", 55515226, "8adbafdc9156f6ed5b5e2d15c9e4ece773f5b21a532ff3e28f106b5e5222ae36", "vulkan", "vulkan");
 const LINUX_CPU: AudioBuild = build("audio-v0.9.7-bin-ubuntu-x64-cpu-portable.tar.gz", 73750946, "32b0e038296de3ebc4aff83d8b24d8cea4f620c9a7420cfacf1914895d7027f5", "cpu", "cpu");

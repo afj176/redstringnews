@@ -24,7 +24,7 @@ Contents
    every database connection and deletes that folder recursively.
 2. **Other temporary paths**, all in the system temp dir, all deleted when the check that made them
    ends (success or failure): `rsn-pack-<32 hex>.zip` (check 37), `rsn-domain-pack-<32 hex>/`
-   (the pack checks of 3c), `rsn-stores-<32 hex>/` (3e), `rsn-files-<32 hex>/`,
+   (the pack checks of 3c), `rsn-stores-<32 hex>/` (3f), `rsn-files-<32 hex>/`,
    `rsn-restore-<32 hex>/`, `rsn-backup-<32 hex>.zip` (checks 48-51). `Backup.Create` itself also
    uses and deletes `rsn-backup-<32 hex>.sqlite3` and `<backup>.partial`.
 3. **Output.** For every check that passes, print exactly `PASS <name>` followed by a newline to
@@ -34,7 +34,7 @@ Contents
 4. **Order.** Checks run and print in the order of section 3. Checks 1-57 always run first; then the
    pattern checks of section 3a, the breaker checks of 3b and the ten checks of 3c; then any
    live modes requested on the command line (section 4), in the fixed order given there; then
-   check 58 (`Persistent archive`), 58a, the ten source checks of 3d, and the six model store checks of 3e last. `--trial`, `--advisor`, and `--pictures … --rest-wikidata`
+   check 58 (`Persistent archive`), 58a, the ten source checks of 3d, the score checks of 3e, and the six model store checks of 3f last. `--trial`, `--advisor`, and `--pictures … --rest-wikidata`
    end the run early, so check 58 is not run in those modes.
 5. **First failure stops the run.** When an assertion is false the runner stops at once (no later
    check runs), writes the failing check's name to standard error, cleans up (rule 1) and exits
@@ -1235,9 +1235,124 @@ The embedded atlas: more than 10,000 outlets, each site starting `http` and each
 more than 150 countries; `Home("us")` is the country entry `United States`; topic keys in order
 `local-government,contracts,courts,environment,health,labor,elections,education,policing,housing,business,technology,transport,energy`.
 
-### 3e. Model store and speech checks (`models.md` 1.11, 2.6, 2.7)
+### 3e. Score checks (`scores.md`)
 
-After 3d, six checks of finding the models already on a computer and of routing recordings, all
+Run after §59. `now` = `2026-06-15T12:00:00Z`, offset zero. `A(id, feed, date, title)` is an
+`Article(id, title, "https://f{feed}.example/{id}", "", date)` with `Feed = feed`;
+`F(id, kind, name)` is a `Feed(id, "https://f{id}.example/rss", true, "Ready")` with that `Kind`
+and `Name`. `R(...)` renders a record as `{Feed}:{Stories}/{round(Own×100)}/{First}/{Held}/{CopiedFrom}`
+(half to even), records joined by a space.
+
+### 60.1 `Wire items keep their outbound links`
+
+`Wire.Parse` of an RSS 2.0 feed (`https://news.example/feed`) with one item, link
+`https://news.example/story`, title `Story`, description
+`<p>See <a href="https://other.example/a#x">this</a>, <a href='/local'>that</a>,
+<a HREF="http://www.city.gov/notice">the notice</a>, <a href="mailto:x@y.z">mail</a> and
+<a href="https://other.example/a">again</a>.</p>` (HTML-escaped in the XML): its `Links` is
+`https://other.example/a\nhttp://www.city.gov/notice`; its body is the plain text as before.
+`Wire.Links("", "https://a.example/")` is empty.
+
+### 60.2 `Articles remember their feed, feeds their health, and research calls are kept`
+
+On a new desk: `f = AddSource("https://courier.example/rss", "feed", "Courier", {})`;
+`AddArticle("A story here", "https://courier.example/1", "b", "2026-06-15T10:00:00.0000000Z", f, "https://x.example/")`
+is true; the stored row has `Feed = f`, a non-empty `Seen`, `Links = "https://x.example/"`.
+`FeedFailed(f)` three times returns 1, 2, 3 and `since` is set and kept; `FeedOk(f)` → fails 0,
+since `''`, `ok` set. `FeedMoved(f, "https://courier.example/rss.xml")` sets `moved`;
+`MoveFeed(f, "https://courier.example/rss.xml")` → that URL, `moved = ''`, status `Ready`.
+`Call("web", true, "", 1)`, `Call("web", false, "check", 1)` → `Calls(now − 1 day)` has 2, the
+second `ok = false`, note `check`. `RunCase` on a new run sets its `case_id`.
+`Scores.Note`: `x asked us to slow down. It will…` → `limit`; `api.example answered 429.` →
+`limit`; `DuckDuckGo asked for a human check.` → `check`; `The operation timed out.` → `down`.
+
+### 60.3 `Copies, stories and track records are counted`
+
+Feeds `F(1,"feed","Courier")`, `F(2,"feed","Wire")`, `F(3,"records","Records")`; articles:
+
+| id | feed | date | title |
+|---|---|---|---|
+| 1 | 1 | 2026-06-01T08:00:00Z | Water authority awards pipe contract to former board member firm |
+| 2 | 2 | 2026-06-01T10:00:00Z | Water authority awards pipe contract to former board member firm |
+| 3 | 3 | 2026-06-02T09:00:00Z | Authority awards pipe contract former board member firm notice |
+| 4 | 1 | 2026-06-03T09:00:00Z | Mayor opens library branch downtown today |
+| 5 | 2 | 2026-06-04T09:00:00Z | Ferry service cancelled after storm damage harbor |
+| 6 | 1 | 2026-06-05T09:00:00Z | Ferry service cancelled after storm damage harbor |
+| 7 | 2 | 2026-06-05T10:00:00Z | Ok |
+| 8 | 1 | 2024-01-01T00:00:00Z | Too old to count anything here |
+
+Article 4 has `Seen = 2026-06-15T11:00:00.0000000Z`. `R(Records(...))` is
+`1:3/67/1/1/2 2:3/67/1/0/1 3:1/0/0/0/1`; record 1's `Today` is 1, `Months[11]` rounds (×100) to 67
+and `Months[10]` is −1; record 1's rank is −1. `Bucket`: −1 `empty`, 0.1 `none`, 0.3 `little`,
+0.5 `some`, 0.7 `most`, 0.9 `nearly all`.
+
+### 60.4 `Alerts say when a source changes hands, stops answering or adds nothing`
+
+Feeds (kind `feed`, enabled unless said): `F(10,"Harbor Daily")`, `F(11,"Pelican Wire")`,
+`F(12,"Bayside Ledger")` with URL `https://bayside.example/feed`, fails 4, since
+`2026-06-15T09:40:00.0000000Z`, moved `https://bayside.example/rss.xml`, status `answered 404`;
+`F(13,"Coastline Today")`; `F(14,"Quiet Paused")` disabled with fails 5. Records (all other
+fields zero, `Months` all −1): 10 with `Before = (0.4, 40)`, `Recent = (0.09, 22)`,
+`CopiedFrom = 11`; 11 with `First = 6`, `Held = 5`; 13 with `Month = (0.03, 30)`, `CopiedFrom = 11`.
+`Alerts(feeds, records, [], now, 0, {})` as `{Kind}|{Title}|{Detail}|{Action}`:
+
+1. `changed|Harbor Daily now reads like Pelican Wire|Own reporting fell from 40% to 9% in three weeks.|Pause it`
+2. `failing|Bayside Ledger, since 09:40|Moved to /rss.xml|Follow the move`
+3. `copies|Coastline Today adds nothing new|97% copies of Pelican Wire|Pause it`
+4. `right|Pelican Wire: 5 of 6 scoops held up|When it reports something first, others and the record agree 83% of the time.|See them`
+
+Keys: `changed:10:2026-06`, `failing:12:2026-06-15T09:40:00.0000000Z`, `copies:13:2026-06`,
+`right:11:2026-06`. With dismissed `{copies:13:2026-06}` there are 3. `When(2026-06-14T09:40:00Z)`
+is `14 Jun 09:40`.
+
+### 60.5 `A subject that went quiet is noticed`
+
+For w = 0..7, article `A(100 + w, 1 + w % 3, now − 9 days − (7w + 3) days, "Authority audit delayed week")`;
+plus `A(200, 1, now − 2 days, "Week ahead in council")`. `Quiet(articles, now)` as
+`{Term} {Days} {Sources}` joined by `|`: `audit 12 3|authority 12 3|delayed 12 3`. `Alerts` with
+these articles and no feeds/records gives one alert:
+`quiet|Nobody has mentioned “audit” in 12 days|3 sources covered it most weeks before.|Open as a lead`.
+
+### 60.6 `Research tiles show answers, limits, failures and cases`
+
+Calls (`tool`, `at`, `ok`, `note`, `run`): `web` answered at now − 1, − 2, − 3 days (run 1); `web`
+failed `check` at now − 1 h and − 2 h; `courts` failed `down` at `2026-06-15T09:40:00Z`, `10:40`,
+`11:40`; `companies` answered at now − 1 day twice (run 2); `donations` failed `limit` at now − 3 h;
+`history` answered at now − 1 day; `spending` answered at now − 20 days. `runCases = {2: 14}`.
+`Research(calls, runCases, now, 0)` has 18 tiles; as `{Name}|{Dot}|{Line1}|{Line2}`, the first six:
+
+1. `Court opinions|red|Not answering since 09:40|Nothing in cases yet`
+2. `Web search|amber|Asked for a human check 2 times|Add a Brave key`
+3. `Campaign donations|amber|Shared limit hit 1 time|Add a free key`
+4. `Company registries|green|2 answers this week|In RSN-014`
+5. `Historic newspapers|green|1 answer this week|Nothing in cases yet`
+6. `Internet Archive|green|1 answer this week|Nothing in cases yet`
+
+and the seventh is `DocumentCloud|green|No questions this week|Nothing in cases yet`.
+
+### 60.7 `Sources your sources cite are found`
+
+Feeds `F(1,"feed","A")`, `F(2,"feed","B")`, `F(3,"feed","C")`, and `F(4,"feed","D")` with URL
+`https://courier.example/rss`. Articles dated now − 1 day, feeds 1, 2, 3 each with `Links`
+`https://city.gov/notice\nhttps://www.youtube.com/watch?v=1\nhttps://courier.example/x`; feed 1
+also `https://city.gov/other`; feeds 1 and 2 also `https://blog.example/p`.
+`Cited(feeds, articles, now)` as `{Host} {Feeds} {Links} {Url}`: `city.gov 3 4 https://city.gov/`
+only.
+
+### 60.8 `Cases leave pages worth watching`
+
+`CasePages(14, read, url => url.Contains("courier.example"))` where `read` is articles with URLs
+(titles): `file:///C:/x.pdf` (X), `https://www.youtube.com/watch?v=2` (Video),
+`https://county.example/agenda` (`Board agenda`), `https://courier.example/story` (Ours),
+`https://www.state.example/procurement` (blank), `https://county.example/minutes` (Minutes),
+`https://a.example/1` (A), `https://b.example/2` (B). As `{Name}|{Url}|{Why}`:
+`Board agenda|https://county.example/agenda|RSN-014 relied on it`,
+`state.example|https://www.state.example/procurement|RSN-014 relied on it`,
+`A|https://a.example/1|RSN-014 relied on it`; all `watch`, checked.
+
+### 3f. Model store and speech checks (`models.md` 1.11, 2.6, 2.7)
+
+After 3e, six checks of finding the models already on a computer and of routing recordings, all
 offline, on a folder tree built from **`shared/fixtures/checks/stores.json`**.
 
 **Setup.** `tmp` = `<system temp dir>/rsn-stores-<32 hex>`, deleted when the section ends (success
@@ -1263,7 +1378,7 @@ name (`Ollama`, `LMStudio`, `HuggingFace`, `Unsloth`, `Library`, `Folder`, `Impo
 Sorting "ordinal ignoring case" is .NET `OrdinalIgnoreCase`: compare UTF-16 code units after
 upper-casing each (so `_` sorts after letters). Use that comparison wherever 2.6 sorts.
 
-### 60.1 `Model stores are read where each app keeps them`
+### 61.1 `Model stores are read where each app keeps them`
 
 `known = Known(env, home, [])` (no system Ollama folders); `library = tmp/rsn/models`;
 `plan = Plan(library, known, [], [tmp/added, "  ", slash + "/hf/hub"], [])`;
@@ -1277,7 +1392,7 @@ upper-casing each (so `_` sorts after letters). Use that comparison wherever 2.6
 - The names start `Ollama,LM Studio,Hugging Face,Unsloth,Red String,`; Auto is true for the first
   five and false for the Folder.
 
-### 60.2 `Ollama names come from its manifests and point at the weights`
+### 61.2 `Ollama names come from its manifests and point at the weights`
 
 `ollama = Ollama(tmp/home/.ollama/models, dirs)` with an empty `dirs`.
 
@@ -1288,7 +1403,7 @@ upper-casing each (so `_` sorts after letters). Use that comparison wherever 2.6
   `notgguf` points at a blob that is not GGUF.)
 - 14 folders were recorded in `dirs`; every item's kind is Ollama.
 
-### 60.3 `Speech models are told apart by their header`
+### 61.3 `Speech models are told apart by their header`
 
 Read the headers of the fixture's Parakeet file, its Kokoro file and `single/picked-Q5_K_M.gguf`.
 
@@ -1299,7 +1414,7 @@ Read the headers of the fixture's Parakeet file, its Kokoro file and `single/pic
 - `Rank(["x/zeta.gguf", "y/moonshine-streaming-tiny-q8_0.gguf", "w/Alpha.gguf", "z/parakeet-tdt-0.6b-v3-q8_0.gguf"])` joined by spaces is `z/parakeet-tdt-0.6b-v3-q8_0.gguf y/moonshine-streaming-tiny-q8_0.gguf w/Alpha.gguf x/zeta.gguf`.
 - `Speech.Name("/m/QWEN3-ASR-1.7B-Q8_0.gguf")` is `Qwen3-ASR 1.7B`.
 
-### 60.4 `A second look only rereads what changed`
+### 61.4 `A second look only rereads what changed`
 
 `cache = tmp/rsn/models-found.json`; `finder = ModelFinder(cache)`, `Load()`; `imports` =
 [`tmp/single/picked-Q5_K_M.gguf`, `tmp/nothing.gguf`, `slash + "/lmdl/lmstudio-community/gemma-3-4b-it-GGUF/gemma-3-4b-it-Q4_K_M.gguf"`];
@@ -1322,7 +1437,7 @@ Read the headers of the fixture's Parakeet file, its Kokoro file and `single/pic
 - `Models.Name(ollama[0].Path)` is `gemma:4b`; `ProjectorsFor(ollama[1].Path)` is [`Blob('b')`];
   `SpeechModels()` is [the Parakeet file].
 
-### 60.5 `Drive sweeps find stores and skip system folders`
+### 61.5 `Drive sweeps find stores and skip system folders`
 
 `swept = Sweep(tmp/drive, 4)`, no budget.
 
@@ -1333,7 +1448,7 @@ Read the headers of the fixture's Parakeet file, its Kokoro file and `single/pic
   counts its weight, not its projector, and is not entered further).
 - `Places(Plan(library, known, swept.Places, [], []))` is `Ollama home/.ollama/models (default) | Ollama drive/tools/store | LMStudio lmdl (LM Studio settings) | LMStudio drive/backup/.lmstudio/models | HuggingFace hf/hub (HF_HOME) | HuggingFace drive/stuff/hub | Unsloth home/.unsloth/studio/exports (Unsloth Studio) | Library rsn/models (Red String downloads)`.
 
-### 60.6 `Recordings go to audio.cpp when a speech model is there`
+### 61.6 `Recordings go to audio.cpp when a speech model is there`
 
 `found` = [`/m/moonshine-streaming-tiny-q8_0.gguf`, `/m/parakeet-tdt-0.6b-v3-q8_0.gguf`].
 `Route(r)` = `{Route} {Path}`, or Route alone when Path is empty.

@@ -342,6 +342,7 @@ final class AppModel: ObservableObject {
         work { [self] in
             let n = try await core.refreshWire(reporter)
             report(str("shell.timer.newArticles", ["n": n]))
+            wire.sources.loadFinds(core)
             if core.setting("commission") == "yes" { try await core.sweep(reporter) }
             if section == .desk || section == .log { draw() }
         }

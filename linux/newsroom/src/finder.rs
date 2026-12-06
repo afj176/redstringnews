@@ -215,7 +215,7 @@ impl ModelFinder {
         self.last.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// Places read again in the last look (for checks 3e).
+    /// Places read again in the last look (for checks 3f).
     pub fn places_read(&self) -> i32 {
         self.last().places_read
     }

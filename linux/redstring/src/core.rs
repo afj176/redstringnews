@@ -54,6 +54,9 @@ pub struct Article {
     pub url: String,
     pub body: String,
     pub date: String,
+    pub feed: i64,
+    pub seen: String,
+    pub links: String,
 }
 
 impl Article {
@@ -610,7 +613,7 @@ fn read<T: Default>(f: impl FnOnce(&Desk) -> newsroom::Result<T>) -> T {
 }
 
 fn art(a: nd::Article) -> Article {
-    Article { id: a.id, title: a.title, url: a.url, body: a.body, date: a.date }
+    Article { id: a.id, title: a.title, url: a.url, body: a.body, date: a.date, feed: a.feed, seen: a.seen, links: a.links }
 }
 
 fn case_of(c: nd::CaseFile) -> CaseFile {
@@ -839,6 +842,62 @@ pub fn sources_backfill(ids: &[i64], report: Report, cancel: &Cancel) -> Res<i64
     cancel.check()?;
     let d = worker_desk()?;
     newsroom::sources::backfill(&d, ids, &|s| report(s), &cancel.0).map(|n| n as i64).map_err(err)
+}
+
+// ---- scores (scores.md) -----------------------------------------------------------------
+
+/// Every source as the engine keeps it (with its feed, seen time and links), newest first.
+pub fn desk_articles() -> Vec<nd::Article> {
+    read(|d| d.articles())
+}
+
+/// The research calls since `since`, oldest first.
+pub fn research_calls(since: chrono::DateTime<chrono::Utc>) -> Vec<newsroom::scores::Call> {
+    read(|d| d.calls(since))
+}
+
+/// Run id → the case it saved.
+pub fn run_cases() -> HashMap<i64, i64> {
+    read(|d| d.run_cases())
+}
+
+/// Desk.MoveFeed(id, url).
+pub fn move_feed(id: i64, url: &str) -> Res<()> {
+    with_desk(|d| d.move_feed(id, url))
+}
+
+/// True when the desk already follows this address.
+pub fn is_yours(url: &str) -> bool {
+    read(|d| d.is_yours(url))
+}
+
+/// Wire.Refresh of some sources only, on a desk of its own.
+pub fn wire_refresh_only(ids: &[i64], report: Report, cancel: &Cancel) -> Res<i64> {
+    cancel.check()?;
+    let d = worker_desk()?;
+    newsroom::wire::refresh_only(&d, &|s| report(s), &cancel.0, Some(ids)).map(|n| n as i64).map_err(err)
+}
+
+/// Sources.Discover(site, others, no watch) for each of `sites`, off the interface thread:
+/// the first proposed feed of each, with the site it was found on.
+pub fn discover_feeds(view: &newsroom::sources::DeskView, sites: &[String], report: Report, cancel: &Cancel) -> Res<Vec<(String, newsroom::sources::Candidate)>> {
+    let mut out = Vec::new();
+    for site in sites {
+        cancel.check()?;
+        report(&format!("Checking {site}"));
+        let host = url::Url::parse(site).ok().and_then(|u| u.host_str().map(str::to_string));
+        let others = view.others(host.as_deref());
+        match newsroom::sources::discover(site, &others, false, &|_| {}, &cancel.0, "") {
+            Ok(found) => {
+                if let Some(c) = found.into_iter().find(|c| c.state == "proposed" && c.checked) {
+                    out.push((site.clone(), c));
+                }
+            }
+            Err(_) if cancel.0.is_cancelled() => return Err(CANCELLED.to_string()),
+            Err(_) => {}
+        }
+    }
+    Ok(out)
 }
 
 /// Research.Resting(host).
@@ -1763,7 +1822,7 @@ fn with_models<T>(f: impl FnOnce(&mut Models) -> newsroom::Result<T>) -> Res<T> 
 }
 
 fn art_to(a: &Article) -> nd::Article {
-    nd::Article { id: a.id, title: a.title.clone(), url: a.url.clone(), body: a.body.clone(), date: a.date.clone() }
+    nd::Article { id: a.id, title: a.title.clone(), url: a.url.clone(), body: a.body.clone(), date: a.date.clone(), feed: a.feed, seen: a.seen.clone(), links: a.links.clone() }
 }
 
 /// A desk of its own for long work off the interface thread (SQLite allows several

@@ -55,9 +55,11 @@ pub fn refresh_only(desk: &Desk, progress: &dyn Fn(&str), cancel: &Cancel, only:
                 Ok(n) => {
                     count += n;
                     ok += 1;
+                    desk.feed_ok(feed.id)?;
                 }
                 Err(e) if !cancel.is_cancelled() => {
                     desk.feed_status(feed.id, &e.to_string())?;
+                    desk.feed_failed(feed.id)?;
                     errors.push(e.to_string());
                 }
                 Err(e) => return Err(e),
@@ -69,7 +71,7 @@ pub fn refresh_only(desk: &Desk, progress: &dyn Fn(&str), cancel: &Cancel, only:
             let rows = parse(&xml, &feed.url)?;
             let mut added = 0;
             for a in rows {
-                if desk.add_article(&a.title, &a.url, &a.body, &a.date)? {
+                if desk.add_article_from(&a.title, &a.url, &a.body, &a.date, feed.id, &a.links)? {
                     added += 1;
                 }
             }
@@ -80,18 +82,63 @@ pub fn refresh_only(desk: &Desk, progress: &dyn Fn(&str), cancel: &Cancel, only:
                 count += added;
                 ok += 1;
                 desk.feed_status(feed.id, &format!("{} · {added} new", research::short_time(chrono::Local::now())))?;
+                desk.feed_ok(feed.id)?;
             }
             Err(e) if !cancel.is_cancelled() => {
                 desk.feed_status(feed.id, &e.to_string())?;
+                desk.feed_failed(feed.id)?;
                 errors.push(e.to_string());
             }
             Err(e) => return Err(e),
         }
     }
+    find_moves(desk, cancel, only)?;
     if ok == 0 && !errors.is_empty() {
         return Err(Error::Io(std::io::Error::other(format!("Feed refresh failed. {}", errors[0]))));
     }
     Ok(count)
+}
+
+/// After a refresh, a feed that has failed three times in a row is looked for again on its site
+/// (`scores.md` 1.4): enabled feeds only (only the given ones when the refresh had a set), at
+/// most three searches, in feed id order; errors are ignored.
+fn find_moves(desk: &Desk, cancel: &Cancel, only: Option<&[i64]>) -> Result<()> {
+    let failing: Vec<crate::desk::Feed> = desk
+        .feeds()?
+        .into_iter()
+        .filter(|f| f.enabled && f.kind == "feed" && f.fails >= 3 && f.moved.is_empty() && only.is_none_or(|o| o.contains(&f.id)))
+        .take(3)
+        .collect();
+    if failing.is_empty() {
+        return Ok(());
+    }
+    let view = crate::sources::DeskView::of(desk)?;
+    let bare = |u: &str| text::lower(u.trim_end_matches('/'));
+    for f in failing {
+        cancel.check()?;
+        let site = match f.meta.get("site").filter(|s| !s.trim().is_empty()) {
+            Some(s) => s.clone(),
+            None => match url::Url::parse(&f.url) {
+                Ok(u) => format!("{}://{}/", u.scheme(), u.host_str().map(|h| match u.port() {
+                    Some(p) => format!("{h}:{p}"),
+                    None => h.to_string(),
+                }).unwrap_or_default()),
+                Err(_) => continue,
+            },
+        };
+        let host = url::Url::parse(&site).ok().and_then(|u| u.host_str().map(str::to_string));
+        let others = view.others(host.as_deref());
+        match crate::sources::discover(&site, &others, false, &|_| {}, cancel, "") {
+            Ok(found) => {
+                if let Some(c) = found.iter().find(|c| c.state == "proposed" && bare(&c.url) != bare(&f.url)) {
+                    desk.feed_moved(f.id, &c.url)?;
+                }
+            }
+            Err(_) if cancel.is_cancelled() => return Err(Error::Cancelled),
+            Err(_) => {}
+        }
+    }
+    Ok(())
 }
 
 /// A watched page: what is new on it since last time becomes a story (`sources.md` 4.7).
@@ -113,11 +160,13 @@ fn watch(desk: &Desk, feed: &crate::desk::Feed, cancel: &Cancel) -> Result<usize
         return Ok(0);
     }
     let now = chrono::Utc::now();
-    let added = desk.add_article(
+    let added = desk.add_article_from(
         &format!("{}: {}", Desk::source_name(feed), crate::sources::short(&lines[0], 90)),
         &change_url(&feed.url, now),
         &text::left16(&lines.join("\n"), 18000),
         &crate::iso(now),
+        feed.id,
+        "",
     )?;
     desk.feed_status(feed.id, &format!("{time} · changed"))?;
     Ok(if added { 1 } else { 0 })
@@ -164,11 +213,73 @@ pub fn parse(xml: &str, feed: &str) -> Result<Vec<Article>> {
         if title.is_empty() {
             continue;
         }
-        let body = plain(&field(&["encoded", "content", "description", "summary"]));
+        let html = field(&["encoded", "content", "description", "summary"]);
+        let found = links(&html, url.as_str());
+        let body = plain(&html);
         let date = research::parse_date_offset(&field(&["pubDate", "published", "updated", "date"])).unwrap_or_else(chrono::Utc::now);
-        result.push(Article::new(0, &title, url.as_str(), &text::left16(&body, 18000), &crate::iso(date)));
+        let mut a = Article::new(0, &title, url.as_str(), &text::left16(&body, 18000), &crate::iso(date));
+        a.links = found.join("\n");
+        result.push(a);
     }
     Ok(result)
+}
+
+/// The outbound links of a wire item's HTML (`scores.md` 1.2): every `<a href>`, resolved
+/// against the item's address, http(s) only, on another host than the item's (`www.` aside),
+/// without fragment, once each, at most 20, in order.
+pub fn links(html: &str, item_url: &str) -> Vec<String> {
+    let Ok(base) = url::Url::parse(item_url) else { return Vec::new() };
+    let bare = |h: &str| -> String {
+        let l = text::lower(h);
+        l.strip_prefix("www.").map(str::to_string).unwrap_or(l)
+    };
+    let own = bare(base.host_str().unwrap_or(""));
+    let mut out: Vec<String> = Vec::new();
+    for c in text::re!(r#"(?is)<a\b[^>]*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')"#).captures_iter(html) {
+        let raw = c.get(1).or_else(|| c.get(2)).map(|m| m.as_str()).unwrap_or("");
+        let target = text::html_decode(raw.trim());
+        let Ok(mut u) = base.join(&target) else { continue };
+        if !(u.scheme() == "http" || u.scheme() == "https") {
+            continue;
+        }
+        let Some(host) = u.host_str() else { continue };
+        if bare(host) == own {
+            continue;
+        }
+        u.set_fragment(None);
+        let s = u.to_string();
+        if !out.contains(&s) {
+            out.push(s);
+            if out.len() == 20 {
+                break;
+            }
+        }
+    }
+    out
+}
+
+/// `DateTime.TryParse` as the index reads dates (UTC, invariant, assume universal); `None`
+/// when it does not parse.
+pub fn parse_when(date: &str) -> Option<chrono::DateTime<chrono::Utc>> {
+    use chrono::{DateTime, NaiveDate, NaiveDateTime, TimeZone, Utc};
+    let v = date.trim();
+    if let Ok(d) = DateTime::parse_from_rfc3339(v) {
+        return Some(d.with_timezone(&Utc));
+    }
+    for f in ["%Y-%m-%dT%H:%M:%S%.f", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M:%S%.f", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"] {
+        if let Ok(n) = NaiveDateTime::parse_from_str(v, f) {
+            return Some(Utc.from_utc_datetime(&n));
+        }
+    }
+    for f in ["%Y-%m-%d", "%Y/%m/%d", "%m/%d/%Y"] {
+        if let Ok(d) = NaiveDate::parse_from_str(v, f) {
+            return Some(Utc.from_utc_datetime(&d.and_hms_opt(0, 0, 0).unwrap_or_default()));
+        }
+    }
+    if let Ok(d) = DateTime::parse_from_rfc2822(v) {
+        return Some(d.with_timezone(&Utc));
+    }
+    None
 }
 
 // ---- The index ----------------------------------------------------------------------------
@@ -206,25 +317,7 @@ pub fn search(rows: &[Article], q: &str, limit: usize) -> Vec<Article> {
 
 /// `DateTime.TryParse(date, Invariant, AdjustToUniversal | AssumeUniversal)`, else 1970.
 fn when(date: &str) -> chrono::DateTime<chrono::Utc> {
-    use chrono::{DateTime, NaiveDate, NaiveDateTime, TimeZone, Utc};
-    let v = date.trim();
-    if let Ok(d) = DateTime::parse_from_rfc3339(v) {
-        return d.with_timezone(&Utc);
-    }
-    for f in ["%Y-%m-%dT%H:%M:%S%.f", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M:%S%.f", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"] {
-        if let Ok(n) = NaiveDateTime::parse_from_str(v, f) {
-            return Utc.from_utc_datetime(&n);
-        }
-    }
-    for f in ["%Y-%m-%d", "%Y/%m/%d", "%m/%d/%Y"] {
-        if let Ok(d) = NaiveDate::parse_from_str(v, f) {
-            return Utc.from_utc_datetime(&d.and_hms_opt(0, 0, 0).unwrap_or_default());
-        }
-    }
-    if let Ok(d) = DateTime::parse_from_rfc2822(v) {
-        return d.with_timezone(&Utc);
-    }
-    DateTime::<Utc>::UNIX_EPOCH
+    parse_when(date).unwrap_or(chrono::DateTime::<chrono::Utc>::UNIX_EPOCH)
 }
 
 /// Clusters recent headlines by TF-IDF similarity across publishers (`Index.Leads`).

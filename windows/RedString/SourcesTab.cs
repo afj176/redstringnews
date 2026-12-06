@@ -45,28 +45,6 @@ public sealed partial class DeskWindow
     bool lookupDirty,
         proposalDirty;
 
-    static readonly (string Name, string Host)[] ResearchSources =
-    [
-        ("Web search", "html.duckduckgo.com"),
-        ("Worldwide news", "api.gdeltproject.org"),
-        ("Federal spending", "api.usaspending.gov"),
-        ("Campaign donations", "api.open.fec.gov"),
-        ("Lobbying", "lda.gov"),
-        ("Company registries", "search.gleif.org"),
-        ("SEC filings", "efts.sec.gov"),
-        ("Offshore leaks", "offshoreleaks.icij.org"),
-        ("Sanctions lists", "sanctionslistservice.ofac.treas.gov"),
-        ("Nonprofit filings", "projects.propublica.org"),
-        ("Court opinions", "www.courtlistener.com"),
-        ("Federal rules", "www.federalregister.gov"),
-        ("DocumentCloud", "api.www.documentcloud.org"),
-        ("Internet Archive", "archive.org"),
-        ("Historic newspapers", "www.loc.gov"),
-        ("Research papers", "eutils.ncbi.nlm.nih.gov"),
-        ("LittleSis", "littlesis.org"),
-        ("Wikidata", "www.wikidata.org"),
-    ];
-
     static readonly SolidColorBrush Tan = Hex(0xC98F5A);
 
     static Brush PartColor(string part) =>
@@ -102,8 +80,11 @@ public sealed partial class DeskWindow
             wireTab = setUp ? "stories" : "sources";
         if (wireTab == "sources" && !setUp && !beatOpen)
             OpenBeat("");
+        EnsureScores();
+        var board = ScoresNow(feeds);
         var tabs = new SelectorBar();
-        foreach (var (key, label) in new[] { ("stories", "Stories"), ("sources", "Sources") })
+        int look = board.ToLookAt;
+        foreach (var (key, label) in new[] { ("stories", "Stories"), ("sources", look > 0 ? $"Sources · {look} to look at" : "Sources") })
             tabs.Items.Add(new SelectorBarItem { Text = label, Tag = key, IsSelected = wireTab == key });
         tabs.SelectionChanged += (s, _) =>
         {
@@ -114,26 +95,66 @@ public sealed partial class DeskWindow
             }
         };
         int following = feeds.Count(f => f.Kind != "doc");
+        string subtitle = $"{following} source{(following == 1 ? "" : "s")} you follow · {Scores.ResearchSources.Length} research sources built in";
+        if (wireTab == "stories")
+        {
+            int sources = feeds.Count(f => f.Enabled && f.Kind != "doc");
+            subtitle = Scores.Date(board.LastOk) is { } ok
+                ? $"{board.Today} stor{(board.Today == 1 ? "y" : "ies")} today from {sources} source{(sources == 1 ? "" : "s")} · checked {Newsroom.Sources.Ago(ok, DateTime.UtcNow)}"
+                : $"{following} source{(following == 1 ? "" : "s")} you follow · not checked yet";
+        }
         return Sheet(
             PageTitle(
                 "Source wire",
-                $"{following} source{(following == 1 ? "" : "s")} you follow · {ResearchSources.Length} research sources built in",
+                subtitle,
                 Act("Settings", () => _ = WireSettings()),
-                Job("Refresh wire", Refresh, true, "")
+                Job("Refresh wire", Refresh, true, "\uE72C")
             ),
             tabs,
-            wireTab == "sources" ? SourcesTab(feeds) : StoriesTab()
+            wireTab == "sources" ? SourcesTab(feeds, board) : StoriesTab(feeds, board)
         );
     }
 
-    UIElement SourcesTab(List<Feed> feeds)
+    UIElement SourcesTab(List<Feed> feeds, ScoreBoard board)
     {
-        var page = Column(18, AddCard(feeds));
+        var page = Column(18, TopRow(feeds, board));
         if (beatOpen)
             page.Children.Add(BeatCard());
-        page.Children.Add(YourSources(feeds));
-        page.Children.Add(ResearchShelf());
+        if (CitedGroup() is { } cited)
+            page.Children.Add(cited);
+        if (CaseGroup() is { } leaned)
+            page.Children.Add(leaned);
+        page.Children.Add(YourSources(feeds, board));
+        page.Children.Add(ResearchSection(board));
         return page;
+    }
+
+    /// <summary>The add box with the first two alerts beside it (scores.md 3.2); stacked when narrow.</summary>
+    UIElement TopRow(List<Feed> feeds, ScoreBoard board)
+    {
+        var add = (FrameworkElement)AddCard(feeds);
+        var cards = board.Alerts.Take(2).Select(a => AlertCard(a)).ToArray();
+        if (cards.Length == 0)
+            return add;
+        var side = Row(16, cards);
+        foreach (var c in cards)
+            c.VerticalAlignment = VerticalAlignment.Stretch;
+        var g = new Grid { ColumnSpacing = 16, RowSpacing = 16 };
+        g.ColumnDefinitions.Add(new() { Width = new GridLength(1, GridUnitType.Star) });
+        g.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        g.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        g.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        add.VerticalAlignment = VerticalAlignment.Stretch;
+        Grid.SetColumn(side, 1);
+        g.Children.Add(add);
+        g.Children.Add(side);
+        g.SizeChanged += (_, e) =>
+        {
+            bool narrow = e.NewSize.Width < 900;
+            Grid.SetColumn(side, narrow ? 0 : 1);
+            Grid.SetRow(side, narrow ? 1 : 0);
+        };
+        return g;
     }
 
     // ---- The add box (5.2, 5.3) ------------------------------------------------------
@@ -508,7 +529,7 @@ public sealed partial class DeskWindow
             return;
         var n = await Newsroom.Sources.Backfill(desk, ids, Report, ct);
         Report(n == 1 ? "1 story from the last 30 days." : $"{n} stories from the last 30 days.");
-        Draw();
+        RescoreAndDraw();
     }
 
     async Task ChooseSourceFile()
@@ -537,122 +558,612 @@ public sealed partial class DeskWindow
         Look();
     }
 
-    // ---- Your sources (5.6) ----------------------------------------------------------
+    // ---- Your sources (5.6, scores.md 4.1) ---------------------------------------------
 
-    UIElement YourSources(List<Feed> feeds)
+    UIElement YourSources(List<Feed> feeds, ScoreBoard board)
     {
-        var shown = feeds.OrderBy(f => f.Enabled ? 0 : 1).ThenBy(f => Order(f)).ThenBy(f => f.Id).ToList();
+        var flagged = board.Alerts.Where(a => a.Kind is "changed" or "copies").Select(a => a.Feed).ToHashSet();
+        var shown = feeds
+            .OrderBy(f => !f.Enabled ? 2 : f.Fails >= 3 ? 0 : 1)
+            .ThenByDescending(f => Scores.Rank(board.Of(f.Id)))
+            .ThenBy(f => Desk.SourceName(f), StringComparer.OrdinalIgnoreCase)
+            .ToList();
         var tiles = Flow(10);
-        foreach (var f in shown)
-            tiles.Children.Add(SourceTile(f));
+        foreach (var f in sourcesAll ? shown : shown.Take(9))
+            tiles.Children.Add(SourceTile(f, board.Of(f.Id), flagged.Contains(f.Id)));
+        if (!sourcesAll && shown.Count > 9)
+            tiles.Children.Add(
+                MoreTile($"+ {shown.Count - 9} more", () =>
+                {
+                    sourcesAll = true;
+                    Draw();
+                })
+            );
         if (shown.Count == 0)
             tiles.Children.Add(Text("You don't follow any sources yet. Paste one above, or let the wire propose them.", 13.5, Muted));
-        return Column(
-            12,
-            SectionTitle($"Your sources · {feeds.Count}", Text("paused ones are dimmed", 12.5, Muted)),
-            tiles
-        );
-
-        static int Order(Feed f) => Array.IndexOf(Newsroom.Sources.Parts, Newsroom.Sources.Part(f));
+        var title = SectionTitle($"Feeds and watches · {feeds.Count}", Text("Sorted by track record", 12.5, Muted));
+        return Column(12, title, tiles);
     }
 
-    UIElement SourceTile(Feed f)
+    /// <summary>A dashed tile that opens the rest of a list.</summary>
+    static FrameworkElement MoreTile(string text, Action click)
     {
-        bool ok =
-            f.Status == "Ready"
-            || f.Status.StartsWith("Watching")
-            || f.Status.Contains(" new")
-            || f.Status.Contains("changed")
-            || f.Status.Contains("nothing new");
-        var dot = Dot(!f.Enabled ? Muted : ok ? Green : Red);
-        var name = Text(Desk.SourceName(f), 14).Clamp(1);
+        var b = Tile(Text(text, 13, Soft), text, click, Clear, Raised, Clear);
+        b.HorizontalContentAlignment = HorizontalAlignment.Center;
+        b.VerticalContentAlignment = VerticalAlignment.Center;
+        var g = new Grid { Width = 236, MinHeight = 84 };
+        g.Children.Add(
+            new Microsoft.UI.Xaml.Shapes.Rectangle
+            {
+                Stroke = Hex(0x5C5040),
+                StrokeThickness = 1,
+                StrokeDashArray = [4, 3],
+                RadiusX = 6,
+                RadiusY = 6,
+            }
+        );
+        b.VerticalAlignment = VerticalAlignment.Stretch;
+        g.Children.Add(b);
+        return g;
+    }
+
+    static readonly SolidColorBrush AmberEdge = Hex(0x5A4A2A),
+        RedEdge = Hex(0x5A2A24);
+
+    /// <summary>
+    /// One followed source (scores.md 4.1): status dot and name; what it did lately; its track
+    /// record; the kind tag. A click opens its history; the menu pauses, opens or removes it.
+    /// </summary>
+    UIElement SourceTile(Feed f, Record? r, bool flagged)
+    {
+        bool failing = f.Fails >= 3,
+            moved = f.Enabled && f.Moved.Length > 0;
+        bool amber = flagged || (f.Fails >= 1 && f.Fails < 3);
+        var dot = Dot(failing ? Red : amber ? Amber : !f.Enabled ? Muted : Green, 7);
+        var name = Text(Desk.SourceName(f), 13.5).Clamp(1);
         name.FontWeight = FontWeights.SemiBold;
-        var status = f.Kind == "doc" ? "Kept as a document" : f.Status == "Ready" ? "Waiting for the first refresh" : f.Status;
-        var meta = f.Meta;
-        var scope = Newsroom.Sources.Part(f) switch
+        string line1;
+        Brush tone1 = Muted;
+        if (f.Kind == "doc")
+            line1 = "Kept as a document";
+        else if (!f.Enabled)
+            line1 = "Paused";
+        else if (moved)
         {
-            "national" => meta.GetValueOrDefault("scope", "") == "" ? "" : "national",
-            var p => p,
-        };
-        var detail = Newsroom.Sources.Join(scope, meta.GetValueOrDefault("place", ""), meta.TryGetValue("language", out var lang) ? Newsroom.Sources.Language(lang) : "");
-        if (detail.Length == 0 && meta.TryGetValue("why", out var why))
-            detail = why;
+            line1 = "Moved to " + Scores.Where(f.Url, f.Moved);
+            tone1 = Red;
+        }
+        else if (failing)
+        {
+            line1 = f.Status;
+            tone1 = Red;
+        }
+        else if (f.Kind == "watch")
+            line1 = f.Status == "Ready" ? "Waiting for the first refresh" : f.Status;
+        else
+            line1 = $"{r?.Today ?? 0} new" + (r is { First: > 0 } ? $" · first on {r.First} stor{(r.First == 1 ? "y" : "ies")}" : "");
+        if (amber && tone1 == Muted && f.Enabled && r is { Before.Count: > 0 })
+        {
+            line1 = $"Own reporting {Math.Round(r.Before.Share * 100)}% → {Math.Round(r.Recent.Share * 100)}%";
+            tone1 = Amber;
+        }
+        UIElement line2;
+        if (moved)
+        {
+            var follow = Link("Follow the move", () => FollowMove(f));
+            follow.Padding = new Thickness(0);
+            follow.FontSize = 12;
+            line2 = follow;
+        }
+        else if (r is { First: >= 3 })
+            line2 = Text($"Held up {r.Held} of {r.First}", 12, r.Held * 5 >= r.First * 4 ? Green : Soft).Clamp(1);
+        else if (r is { Stories: >= 10 })
+            line2 = Text($"{Math.Round(r.Own * 100, MidpointRounding.ToEven)}% own reporting", 12, Soft).Clamp(1);
+        else
+            line2 = Text("Track record starts with its first stories", 12, Muted).Clamp(1);
         var (tag, tone) = KindTag(f.Kind);
         var body = Column(
             3,
             Row(7, dot, name),
-            Text(status, 12, ok || !f.Enabled ? Muted : Red).Clamp(1),
-            Split(Text(detail, 12, Soft).Clamp(1), Chip(tag, tone), 6)
+            Text(line1, 12, tone1).Clamp(1),
+            Split(line2, Chip(tag, tone), 6)
         );
-        var tile = Tile(body, Desk.SourceName(f), () => { });
+        var edge = failing ? RedEdge : amber && f.Enabled ? AmberEdge : null;
+        var tile = Tile(body, Desk.SourceName(f), () => _ = History(f), null, null, edge);
         tile.Width = 236;
         tile.Padding = new Thickness(12, 10, 12, 10);
         tile.HorizontalAlignment = HorizontalAlignment.Left;
         if (!f.Enabled)
-            tile.Opacity = .55;
+            tile.Opacity = .6;
         ToolTipService.SetToolTip(tile, f.Url);
+        var meta = f.Meta;
         var menu = new MenuFlyout();
-        var pause = new MenuFlyoutItem { Text = f.Enabled ? "Pause" : "Resume", Icon = new FontIcon { Glyph = f.Enabled ? "" : "" } };
+        var history = new MenuFlyoutItem { Text = "History", Icon = new FontIcon { Glyph = "\uE81C" } };
+        history.Click += (_, _) => _ = History(f);
+        var pause = new MenuFlyoutItem { Text = f.Enabled ? "Pause" : "Resume", Icon = new FontIcon { Glyph = f.Enabled ? "\uE769" : "\uE768" } };
         pause.Click += (_, _) =>
         {
             desk.FeedEnabled(f.Id, !f.Enabled);
-            Draw();
+            RescoreAndDraw();
         };
-        var site = new MenuFlyoutItem { Text = "Open site", Icon = new FontIcon { Glyph = "" } };
+        var site = new MenuFlyoutItem { Text = "Open site", Icon = new FontIcon { Glyph = "\uE774" } };
         site.Click += (_, _) => Open(meta.GetValueOrDefault("site", f.Url));
-        var remove = new MenuFlyoutItem { Text = "Remove", Icon = new FontIcon { Glyph = "" } };
+        var remove = new MenuFlyoutItem { Text = "Remove", Icon = new FontIcon { Glyph = "\uE74D" } };
         remove.Click += async (_, _) =>
         {
             if (await Confirm("Remove this source?", f.Url + "\n\nStories already collected are kept.", "Remove"))
             {
                 desk.RemoveFeed(f.Id);
-                Draw();
+                RescoreAndDraw();
             }
         };
+        menu.Items.Add(history);
         if (f.Kind != "doc")
             menu.Items.Add(pause);
         menu.Items.Add(site);
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(remove);
-        tile.Flyout = menu;
+        tile.ContextFlyout = menu;
         return tile;
     }
 
-    // ---- Research sources ------------------------------------------------------------
+    // ---- Research sources (scores.md 4.2) ------------------------------------------------
 
-    UIElement ResearchShelf()
+    UIElement ResearchSection(ScoreBoard board)
     {
-        var chips = Flow(8);
-        foreach (var (name, host) in ResearchSources)
-        {
-            bool resting = Research.Resting(host);
-            var chip = new Border
-            {
-                Padding = new Thickness(10, 5, 10, 6),
-                CornerRadius = new CornerRadius(14),
-                BorderBrush = Edge,
-                BorderThickness = new Thickness(1),
-                Background = Surface,
-                Child = Row(6, Dot(resting ? Amber : Green, 6), Text(name, 13, Soft)),
-            };
-            ToolTipService.SetToolTip(
-                chip,
-                resting ? $"{host} asked to slow down; investigators try it again later." : $"Investigators read {host} when a case needs it."
-            );
-            chips.Children.Add(chip);
-        }
-        var key = desk.Setting("brave-key").Length > 0 ? "" : " Web search is steadier with a free Brave key (Settings).";
-        return Column(
+        var all = board.Research;
+        var tiles = Flow(10);
+        foreach (var t in researchAll ? all : all.Take(5))
+            tiles.Children.Add(ResearchTileView(t, board));
+        var col = Column(
             12,
-            SectionTitle($"Research sources · {ResearchSources.Length}", Text("built in, no account", 12.5, Muted)),
-            chips,
-            Text("Investigators use these on every case; the records your beat follows are in your sources above." + key, 12.5, Muted)
+            SectionTitle($"Research sources · {Scores.ResearchSources.Length}, built in, no account", Text("Investigators use these on every case", 12.5, Muted)),
+            tiles
         );
+        if (!researchAll && all.Count > 5)
+        {
+            var rest = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12.5, Foreground = Soft };
+            rest.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = $"+ {all.Count - 5} more working normally: {string.Join(", ", all.Skip(5).Select(t => t.Name))}  " });
+            var show = new Microsoft.UI.Xaml.Documents.Hyperlink { Foreground = Red, UnderlineStyle = Microsoft.UI.Xaml.Documents.UnderlineStyle.None };
+            show.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = "Show all", FontWeight = FontWeights.SemiBold });
+            show.Click += (_, _) =>
+            {
+                researchAll = true;
+                Draw();
+            };
+            rest.Inlines.Add(show);
+            col.Children.Add(rest);
+        }
+        return col;
+    }
+
+    static Brush DotTone(string dot) => dot switch { "red" => Red, "amber" => Amber, _ => Green };
+
+    UIElement ResearchTileView(ResearchTile t, ScoreBoard board)
+    {
+        var name = Text(t.Name, 13.5).Clamp(1);
+        name.FontWeight = FontWeights.SemiBold;
+        UIElement line2;
+        if (t.Line2.StartsWith("Add a"))
+        {
+            var key = Link(t.Line2, () => _ = WireSettings(true));
+            key.Padding = new Thickness(0);
+            key.FontSize = 12;
+            line2 = key;
+        }
+        else
+            line2 = Text(t.Line2, 12, t.Line2.StartsWith("In RSN") ? Soft : Muted).Clamp(1);
+        var body = Column(
+            3,
+            Row(7, Dot(DotTone(t.Dot), 7), name),
+            Text(t.Line1, 12, t.Dot switch { "red" => Red, "amber" => Amber, _ => Muted }).Clamp(1),
+            Split(line2, Chip("Records", Blue), 6)
+        );
+        var tile = Tile(body, t.Name, () => _ = ResearchHistory(t, board), null, null, t.Dot switch { "red" => RedEdge, "amber" => AmberEdge, _ => null });
+        tile.Width = 236;
+        tile.Padding = new Thickness(12, 10, 12, 10);
+        tile.HorizontalAlignment = HorizontalAlignment.Left;
+        return tile;
+    }
+
+    // ---- Alerts (scores.md 3.2) ------------------------------------------------------------
+
+    static Brush AlertTone(string kind) =>
+        kind switch
+        {
+            "changed" or "copies" => Amber,
+            "right" => Green,
+            _ => Red,
+        };
+
+    FrameworkElement AlertCard(Alert a)
+    {
+        var head = Label(Scores.Heading(a.Kind), AlertTone(a.Kind), 10.5);
+        var close = new Button
+        {
+            Content = new FontIcon { Glyph = "\uE711", FontSize = 10 },
+            Padding = new Thickness(5),
+            MinWidth = 0,
+            MinHeight = 0,
+            Background = Clear,
+            BorderThickness = new Thickness(0),
+            VerticalAlignment = VerticalAlignment.Top,
+        };
+        AutomationProperties.SetName(close, "Dismiss: " + a.Title);
+        ToolTipService.SetToolTip(close, "Dismiss");
+        close.Click += (_, _) => Dismiss(a);
+        var title = Text(a.Title, 13.5).Clamp(3);
+        var detail = Text(a.Detail, 12, Muted).Clamp(2);
+        var act = Link(a.Action, () => AlertAction(a));
+        act.Padding = new Thickness(0, 2, 0, 0);
+        act.FontSize = 12.5;
+        var card = Card(Column(4, Split(head, close, 6), title, detail, act), 12);
+        card.Padding = new Thickness(14, 10, 8, 12);
+        card.Width = 250;
+        card.VerticalAlignment = VerticalAlignment.Stretch;
+        return card;
+    }
+
+    void Dismiss(Alert a)
+    {
+        Scores.Dismiss(desk, a.Key);
+        if (scores != null)
+            scores.Alerts.RemoveAll(x => x.Key == a.Key);
+        Draw();
+    }
+
+    void AlertAction(Alert a)
+    {
+        var feed = desk.Feeds().FirstOrDefault(f => f.Id == a.Feed);
+        switch (a.Action)
+        {
+            case "Pause it" when feed != null:
+                desk.FeedEnabled(feed.Id, false);
+                Report($"Paused {Desk.SourceName(feed)}.");
+                RescoreAndDraw();
+                break;
+            case "Follow the move" when feed != null:
+                FollowMove(feed);
+                break;
+            case "Open as a lead":
+                wireTab = "stories";
+                wireQuery = a.Key.Split(':')[1];
+                wireLimit = 30;
+                Draw();
+                break;
+            case "See them" when feed != null:
+                _ = History(feed);
+                break;
+        }
+    }
+
+    /// <summary>Follows a feed to its new address, then refreshes only that feed (scores.md 3.2).</summary>
+    void FollowMove(Feed feed)
+    {
+        if (feed.Moved.Length == 0)
+            return;
+        Try(() => desk.MoveFeed(feed.Id, feed.Moved));
+        RescoreAndDraw();
+        _ = Work(async ct =>
+        {
+            try
+            {
+                var n = await Wire.Refresh(desk, Report, ct, [feed.Id]);
+                Report($"{Desk.SourceName(feed)} answers at its new address · {n} new.");
+            }
+            finally
+            {
+                RescoreAndDraw();
+            }
+        });
+    }
+
+    // ---- Scores (scores.md 1.6) ------------------------------------------------------------
+
+    ScoreBoard? scores;
+    bool scoring,
+        scoresAgain,
+        sourcesAll,
+        researchAll;
+
+    /// <summary>
+    /// The scores, rebuilt when missing, older than ten minutes, or asked for. The desk is read
+    /// here, on the UI thread; the counting runs off it on what was read.
+    /// </summary>
+    void EnsureScores(bool force = false)
+    {
+        if (scoring)
+        {
+            scoresAgain |= force;
+            return;
+        }
+        if (!force && scores != null && DateTime.UtcNow - scores.Built < TimeSpan.FromMinutes(10))
+            return;
+        var now = DateTime.UtcNow;
+        Scores.Inputs input;
+        try
+        {
+            input = Scores.Read(desk, now);
+        }
+        catch (Exception e)
+        {
+            Report("Track records could not be read: " + e.Message);
+            return;
+        }
+        scoring = true;
+        _ = Score(input, now, TimeZoneInfo.Local.GetUtcOffset(now));
+    }
+
+    async Task Score(Scores.Inputs input, DateTime now, TimeSpan offset)
+    {
+        try
+        {
+            scores = await Task.Run(() => Scores.Compute(input, now, offset));
+        }
+        catch (Exception e)
+        {
+            Report("Track records could not be worked out: " + e.Message);
+        }
+        finally
+        {
+            scoring = false;
+        }
+        if (closing)
+            return;
+        if (scoresAgain)
+        {
+            scoresAgain = false;
+            EnsureScores(true);
+            return;
+        }
+        if (section == WireSection)
+            Draw();
+    }
+
+    void RescoreAndDraw()
+    {
+        EnsureScores(true);
+        Draw();
+    }
+
+    /// <summary>The scores to draw with: the last ones built, or until then, the research tiles alone.</summary>
+    ScoreBoard ScoresNow(List<Feed> feeds)
+    {
+        if (scores != null)
+            return scores;
+        var now = DateTime.UtcNow;
+        var offset = TimeZoneInfo.Local.GetUtcOffset(now);
+        return new ScoreBoard
+        {
+            Feeds = feeds,
+            Research = Scores.Research(desk.Calls(now.AddDays(-30)), desk.RunCases(), now, offset),
+            LastOk = feeds.Select(f => f.Ok).Where(o => o.Length > 0).DefaultIfEmpty("").Max() ?? "",
+            Built = DateTime.MinValue,
+            Offset = offset,
+        };
+    }
+
+    // ---- A source's history (scores.md 4.3) ---------------------------------------------------
+
+    static readonly Dictionary<string, Brush> BucketTone = new()
+    {
+        ["none"] = Hex(0x2E2620),
+        ["little"] = Hex(0x4A332A),
+        ["some"] = Hex(0x8A4036),
+        ["most"] = Hex(0xB94A3F),
+        ["nearly all"] = Hex(0xC8302A),
+    };
+
+    static UIElement MonthStrip(double[] months)
+    {
+        var g = new Grid { ColumnSpacing = 4, RowSpacing = 4 };
+        g.RowDefinitions.Add(new() { Height = new GridLength(22) });
+        g.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        var now = DateTime.UtcNow;
+        for (int m = 0; m < 12; m++)
+        {
+            g.ColumnDefinitions.Add(new() { Width = new GridLength(1, GridUnitType.Star) });
+            var bucket = Scores.Bucket(m < months.Length ? months[m] : -1);
+            var cell = new Border
+            {
+                CornerRadius = new CornerRadius(3),
+                Background = BucketTone.GetValueOrDefault(bucket, Clear),
+                BorderBrush = bucket == "empty" ? Edge : Clear,
+                BorderThickness = new Thickness(bucket == "empty" ? 1 : 0),
+            };
+            var month = new DateTime(now.Year, now.Month, 1).AddMonths(m - 11).ToString("MMM", System.Globalization.CultureInfo.InvariantCulture);
+            ToolTipService.SetToolTip(cell, bucket == "empty" ? $"{month}: no stories" : $"{month}: {Math.Round(months[m] * 100)}% own reporting ({bucket})");
+            Grid.SetColumn(cell, m);
+            g.Children.Add(cell);
+            var label = Label(month, Muted, 9.5);
+            Grid.SetColumn(label, m);
+            Grid.SetRow(label, 1);
+            g.Children.Add(label);
+        }
+        return g;
+    }
+
+    static UIElement StripLegend()
+    {
+        var w = Flow(12, Text("Share of its reports with own reporting:", 11.5, Muted));
+        foreach (var (bucket, brush) in BucketTone)
+            w.Children.Add(Row(5, new Border { Width = 14, Height = 10, CornerRadius = new CornerRadius(2), Background = brush }, Text(bucket, 11.5, Muted)));
+        return w;
+    }
+
+    static UIElement Numbers(params (string Label, string Value)[] items)
+    {
+        var w = Flow(22);
+        foreach (var (label, value) in items)
+        {
+            var v = Head(value, 22);
+            w.Children.Add(Column(0, v, Label(label, Muted, 10.5)));
+        }
+        return w;
+    }
+
+    async Task History(Feed f)
+    {
+        var r = scores?.Of(f.Id) ?? new Record(f.Id);
+        var site = f.Meta.GetValueOrDefault("site", f.Url);
+        var added = Scores.Date(f.Added) is { } at ? "added " + at.ToLocalTime().ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture) : "";
+        var host = Uri.TryCreate(site, UriKind.Absolute, out var u) ? u.Host : site;
+        var (tag, _) = KindTag(f.Kind);
+        var status = !f.Enabled ? "Paused" : f.Moved.Length > 0 ? "Moved to " + f.Moved : f.Status == "Ready" ? "Waiting for the first refresh" : f.Status;
+        var col = Column(
+            14,
+            Text(Newsroom.Sources.Join(tag, host, added, status), 13, Soft),
+            Column(6, Label("Last 12 months", Muted, 10.5), MonthStrip(r.Months), StripLegend()),
+            Numbers(
+                ("Stories", r.Stories.ToString()),
+                ("First", r.First.ToString()),
+                ("Held up", r.Held.ToString()),
+                ("Own reporting", r.Stories == 0 ? "–" : $"{Math.Round(r.Own * 100, MidpointRounding.ToEven)}%")
+            )
+        );
+        var stories = desk.Articles().Where(a => a.Feed == f.Id).Take(10).ToList();
+        var list = Column(2, Label(stories.Count == 0 ? "No stories yet" : "Newest stories", Muted, 10.5));
+        foreach (var a in stories)
+        {
+            var title = new HyperlinkButton
+            {
+                Content = Text(a.Title, 13.5, Ink).Clamp(1),
+                Padding = new Thickness(0, 3, 0, 3),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Left,
+            };
+            AutomationProperties.SetName(title, a.Title);
+            var url = a.Url;
+            title.Click += (_, _) => Open(url);
+            list.Children.Add(Split(title, Label(Ago(a.Date))));
+        }
+        col.Children.Add(list);
+        col.Width = 560;
+        var dialog = Dialog(Desk.SourceName(f), col, "Close");
+        dialog.CloseButtonText = "";
+        dialog.Resources["ContentDialogMaxWidth"] = 760.0;
+        await dialog.ShowAsync();
+    }
+
+    async Task ResearchHistory(ResearchTile t, ScoreBoard board)
+    {
+        var now = DateTime.UtcNow;
+        var calls = desk.Calls(now.AddDays(-30)).Where(c => t.Tools.Contains(c.Tool)).Reverse().ToList();
+        var col = Column(
+            12,
+            Row(8, Dot(DotTone(t.Dot), 8), Text(t.Line1, 13.5, t.Dot switch { "red" => Red, "amber" => Amber, _ => Soft })),
+            Text(Newsroom.Sources.Join("Records", "built in, no account", t.Line2), 13, Muted),
+            Label(calls.Count == 0 ? "No questions in the last 30 days" : $"Its {calls.Count} question{(calls.Count == 1 ? "" : "s")} in the last 30 days", Muted, 10.5)
+        );
+        var list = Column(2);
+        foreach (var c in calls.Take(200))
+        {
+            var when = Scores.Date(c.At) is { } at ? Scores.When(at, now, board.Offset) : c.At;
+            var line = Text($"{when} · {(c.Ok ? "answered" : c.Note)}" + (t.Tools.Length > 1 ? $" · {c.Tool}" : ""), 12.5, c.Ok ? Soft : Amber);
+            line.FontFamily = Mono;
+            list.Children.Add(line);
+        }
+        col.Children.Add(list);
+        col.Width = 460;
+        var dialog = Dialog(t.Name, col, "Close");
+        dialog.CloseButtonText = "";
+        dialog.Resources["ContentDialogMaxWidth"] = 760.0;
+        await dialog.ShowAsync();
+    }
+
+    // ---- Sources that find sources (scores.md 5, 6) ---------------------------------------------
+
+    string citedJson = "";
+    List<Candidate> citedRows = [];
+    string casePagesJson = "";
+    long casePagesCase;
+    List<Candidate> casePagesRows = [];
+
+    bool Followed(string url)
+    {
+        try
+        {
+            return desk.IsYours(url);
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
+
+    UIElement? CitedGroup()
+    {
+        var json = desk.Setting("cited", "[]");
+        if (json != citedJson)
+        {
+            citedJson = json;
+            citedRows = Scores.LoadRows(json);
+        }
+        if (citedRows.Count == 0 || citedRows.Any(r => Followed(r.Url)))
+            return null;
+        return ProposalGroup(
+            "Your sources keep citing",
+            "Sites your sources link to again and again, checked for a feed",
+            citedRows,
+            "Follow",
+            null
+        );
+    }
+
+    UIElement? CaseGroup()
+    {
+        var json = desk.Setting("case-pages");
+        if (json != casePagesJson)
+        {
+            casePagesJson = json;
+            (casePagesCase, casePagesRows) = Scores.CasePagesSaved(desk);
+        }
+        if (casePagesCase == 0 || casePagesRows.Count == 0)
+            return null;
+        return ProposalGroup(
+            $"RSN-{casePagesCase:000} leaned on these pages",
+            "Watched for changes, they tell you when the record moves",
+            casePagesRows,
+            "Watch",
+            () =>
+            {
+                desk.Set("case-pages", "");
+                Draw();
+            }
+        );
+    }
+
+    /// <summary>A card of proposal rows (sources.md 5.5) with one button to follow the checked ones.</summary>
+    UIElement ProposalGroup(string title, string help, List<Candidate> rows, string verb, Action? dismiss)
+    {
+        var host = new Border();
+        void Paint()
+        {
+            var list = Column(0);
+            foreach (var c in rows)
+                list.Children.Add(CandidateRow(c, Paint));
+            var on = rows.Where(r => r.Checked && r.State == "proposed").ToList();
+            var go = Act($"{verb} {on.Count}", () => _ = Work(async ct =>
+            {
+                if (dismiss != null)
+                    desk.Set("case-pages", "");
+                await FollowRows(on, () => { }, ct);
+            }), true);
+            go.IsEnabled = on.Count > 0;
+            var buttons = dismiss == null ? Row(8, go) : Row(8, Act("Not now", dismiss), go);
+            var foot = Split(Text(help, 12.5, Muted), buttons, 16);
+            foot.Margin = new Thickness(0, 10, 0, 0);
+            host.Child = Column(0, list, foot);
+        }
+        Paint();
+        var head = Head(title, 18);
+        head.Margin = new Thickness(0, 0, 0, 6);
+        return Card(Column(0, head, host), 16);
     }
 
     // ---- Settings (the old side cards) -----------------------------------------------
 
-    async Task WireSettings()
+    async Task WireSettings(bool keysFirst = false)
     {
         var automatic = new ToggleSwitch { Header = "Refresh every 30 minutes", IsOn = desk.Setting("automatic") == "yes" };
         var commission = new ToggleSwitch { Header = "Grade leads and commission up to one case a day", IsOn = desk.Setting("commission") == "yes" };
@@ -668,12 +1179,14 @@ public sealed partial class DeskWindow
             if (commission.IsOn)
                 automatic.IsOn = true;
         };
-        var body = Column(
-            20,
-            Column(10, SectionTitle("While the app is open"), automatic, commission, TraySettings()),
-            ResearchSettings(),
-            LibrarySettings()
-        );
+        var body = keysFirst
+            ? Column(20, ResearchSettings(), Column(10, SectionTitle("While the app is open"), automatic, commission, TraySettings()), LibrarySettings())
+            : Column(
+                20,
+                Column(10, SectionTitle("While the app is open"), automatic, commission, TraySettings()),
+                ResearchSettings(),
+                LibrarySettings()
+            );
         body.MinWidth = 520;
         var dialog = Dialog("Wire settings", body, "Done");
         dialog.CloseButtonText = "";

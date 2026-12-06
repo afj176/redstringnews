@@ -2067,7 +2067,7 @@ pub fn backfill(desk: &Desk, ids: &[i64], progress: &dyn Fn(&str), cancel: &Canc
                 let copy = fetch(&format!("https://web.archive.org/web/{stamp}id_/{}", f.url), cancel)?;
                 for a in crate::wire::parse(&copy.text, &f.url)? {
                     let dated = chrono::DateTime::parse_from_rfc3339(&a.date).map(|d| d.with_timezone(&chrono::Utc) >= since).unwrap_or(false);
-                    if dated && desk.add_article(&a.title, &a.url, &a.body, &a.date)? {
+                    if dated && desk.add_article_from(&a.title, &a.url, &a.body, &a.date, f.id, &a.links)? {
                         n += 1;
                     }
                 }

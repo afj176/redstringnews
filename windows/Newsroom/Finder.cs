@@ -36,7 +36,7 @@ public sealed class ModelFinder(string file)
     readonly Dictionary<string, string> swept = new(StringComparer.OrdinalIgnoreCase);
     readonly object gate = new();
 
-    /// <summary>Places read again in the last look, and model headers opened (for checks 3e).</summary>
+    /// <summary>Places read again in the last look, and model headers opened (for checks 3f).</summary>
     public int PlacesRead { get; private set; }
     public int HeadersRead { get; private set; }
 

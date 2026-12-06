@@ -20,14 +20,20 @@ struct WirePage: View {
         let feeds = app.core.feeds()
         let s = app.wire.sources
         if s.tab.isEmpty { s.tab = app.core.setting("sources-setup") == "done" ? "stories" : "sources" }
+        // The scores are rebuilt when a tab opens on a cache older than 10 minutes (scores.md 1.6).
+        app.core.scores()
         let following = feeds.filter { $0.kind != "doc" }.count
+        let look = app.core.toLookAt()
+        let subtitle = s.tab == "sources"
+            ? "\(following) source\(following == 1 ? "" : "s") you follow · \(researchSources.count) research sources built in"
+            : app.core.storiesSubtitle(feeds, app.core.articles())
         return Sheet {
-            PageTitle(str("wire.title"),
-                      "\(following) source\(following == 1 ? "" : "s") you follow · \(researchSources.count) research sources built in") {
+            PageTitle(str("wire.title"), subtitle) {
                 Act("Settings") { app.wireSettings() }
                 Job(app, str("desk.refreshWire"), icon: .refresh, primary: true) { try await app.refreshWire() }
             }
-            SelectorBar(items: [("Stories", nil), ("Sources", nil)], selected: s.tab == "sources" ? 1 : 0) { i in
+            SelectorBar(items: [("Stories", nil), (look > 0 ? "Sources · \(look) to look at" : "Sources", nil)],
+                        selected: s.tab == "sources" ? 1 : 0) { i in
                 let key = i == 1 ? "sources" : "stories"
                 if key != s.tab {
                     s.tab = key
@@ -38,31 +44,42 @@ struct WirePage: View {
             if s.tab == "sources" {
                 SourcesTab(s: s, feeds: feeds)
             } else {
-                StoriesTab()
+                StoriesTab(feeds: feeds)
             }
         }
         .onAppear { prepare() }
     }
 
-    /// The first run opens the proposal on the Sources tab until the wire has been set up.
+    /// The first run opens the proposal on the Sources tab until the wire has been set up; the
+    /// Sources tab reads the saved finds (scores.md 5, 6) again.
     func prepare() {
         let s = app.wire.sources
         if s.tab == "sources" && app.core.setting("sources-setup") != "done" && !s.beatOpen { s.openBeat("", app.core) }
+        if s.tab == "sources" { s.loadFinds(app.core) }
     }
 }
 
-/// StoriesTab(): the count, the search and publisher filter, and the stories.
+/// StoriesTab(): the search and publisher filter and the stories, with a side column 340 wide that
+/// stacks under the list below 900 (scores.md 7).
 struct StoriesTab: View {
     @EnvironmentObject var app: AppModel
+    var feeds: [Feed]
 
     var body: some View {
         let articles = app.core.articles()
         var counts: [String: Int] = [:]
         for a in articles { counts[a.domain, default: 0] += 1 }
         let publishers = counts.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
-        return Col(12) {
-            Txt(str("wire.subtitle", ["stories": Fmt.n0(articles.count), "publishers": publishers.count]), 13, Th.muted)
-            WireList(state: app.wire, articles: articles, publishers: publishers)
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 22) {
+                WireList(state: app.wire, articles: articles, publishers: publishers, feeds: feeds)
+                    .frame(minWidth: 538)
+                StoriesSide(feeds: feeds).frame(width: 340)
+            }
+            VStack(alignment: .leading, spacing: 18) {
+                WireList(state: app.wire, articles: articles, publishers: publishers, feeds: feeds)
+                StoriesSide(feeds: feeds)
+            }
         }
     }
 }
@@ -72,6 +89,7 @@ struct WireList: View {
     @ObservedObject var state: WireState
     var articles: [Article]
     var publishers: [(key: String, value: Int)]
+    var feeds: [Feed] = []
 
     var body: some View {
         let scope = state.publisher.isEmpty ? articles : articles.filter { $0.domain == state.publisher }
@@ -99,8 +117,12 @@ struct WireList: View {
                     }
                 } else {
                     let exhibits = app.core.exhibits()
+                    let records = app.core.trackRecords()
+                    let byId = Dictionary(feeds.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
                     ForEach(found.prefix(state.limit)) { a in
-                        StoryCard(article: a, exhibits: exhibits.filter { $0.source == a.id })
+                        let feed = a.feed == 0 ? nil : byId[a.feed]
+                        StoryCard(article: a, exhibits: exhibits.filter { $0.source == a.id }, feed: feed,
+                                  name: feed.map { app.core.sourceName($0) } ?? a.domain, record: records[a.feed])
                     }
                     if found.count > state.limit {
                         Act(str("wire.showMore")) { state.limit += 30 }
@@ -115,10 +137,16 @@ struct StoryCard: View {
     @EnvironmentObject var app: AppModel
     var article: Article
     var exhibits: [Exhibit]
+    var feed: Feed? = nil
+    /// The feed's name when it came from one, else the domain (scores.md 7).
+    var name = ""
+    var record: TrackRecord? = nil
     var body: some View {
         Card(14) {
             Col(6) {
-                Split { Lbl(article.domain, Th.amber) } right: { Lbl(Fmt.ago(article.date)) }
+                Split {
+                    StorySource(article: article, feed: feed, name: name.isEmpty ? article.domain : name, record: record)
+                } right: { Lbl(Fmt.ago(article.date)) }
                 Head(article.title, 18).clamp(3)
                 if !article.body.isEmpty {
                     Text(verbatim: Fmt.prefix16(article.body, 420)).font(Fonts.ui(13.5)).foregroundColor(Th.muted).lineLimit(2)

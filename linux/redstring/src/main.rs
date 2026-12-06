@@ -120,6 +120,17 @@ fn debug_snapshot() {
         pages::memory::st(|s| s.tab = i);
         shell::draw();
     }
+    // REDSTRING_SNAPSHOT_WIRE_TAB=stories or sources.
+    if let Ok(tab) = std::env::var("REDSTRING_SNAPSHOT_WIRE_TAB") {
+        pages::sources::set_tab(&tab);
+        shell::draw();
+    }
+    // REDSTRING_SNAPSHOT_HISTORY=<feed id> opens that source's history.
+    if let Some(id) = std::env::var("REDSTRING_SNAPSHOT_HISTORY").ok().and_then(|v| v.parse::<i64>().ok()) {
+        if let Some(f) = core::feeds().into_iter().find(|f| f.id == id) {
+            pages::spawn(pages::scores::history(f));
+        }
+    }
     if let Some(i) = std::env::var("REDSTRING_SNAPSHOT_MODELS_TAB").ok().and_then(|v| v.parse().ok()) {
         pages::models::set_tab(i);
         shell::draw();

@@ -129,7 +129,7 @@ public final class ModelFinder: @unchecked Sendable {
         return try work()
     }
 
-    /// Places read again in the last look, and model headers opened (for checks 3e).
+    /// Places read again in the last look, and model headers opened (for checks 3f).
     public var placesRead: Int { locked { placesReadValue } }
     public var headersRead: Int { locked { headersReadValue } }
 

@@ -1,9 +1,9 @@
-// checks.md 3e: finding the models already on a computer, and the speech route, offline.
+// checks.md 3f: finding the models already on a computer, and the speech route, offline.
 // windows/Checks/Program.cs `StoreChecks()` and `GgufBytes`.
 import Foundation
 import NewsroomKit
 
-/// A GGUF v3 header with these keys and no tensors (checks.md 3e).
+/// A GGUF v3 header with these keys and no tensors (checks.md 3f).
 func ggufBytes(_ kv: [JSONValue]) -> [UInt8] {
     var out: [UInt8] = []
     func u32(_ v: UInt32) { for i in 0..<4 { out.append(UInt8((v >> (8 * UInt32(i))) & 0xFF)) } }
@@ -76,7 +76,7 @@ func storeChecks() throws {
     for m in fixture["env"]?.members ?? [] { env[m.key] = fill(m.value.string ?? "") }
     let home = at(fixture["home"]?.string ?? "")
 
-    // 60.1
+    // 61.1
     let known = Stores.known(env: { env[$0] }, home: home, system: [])
     let library = at("rsn/models")
     let plan = Stores.plan(library, known, [], [at("added"), "  ", slash + "/hf/hub"], [])
@@ -90,7 +90,7 @@ func storeChecks() throws {
               && plan.map(\.auto) == [true, true, true, true, true, false],
               "Model stores are read where each app keeps them")
 
-    // 60.2
+    // 61.2
     var dirs: [String: Int64] = [:]
     let ollama = Stores.ollama(at("home/.ollama/models"), &dirs)
     func blob(_ c: Character) -> String { "home/.ollama/models/blobs/sha256-" + String(repeating: c, count: 64) }
@@ -101,7 +101,7 @@ func storeChecks() throws {
               && ollama.allSatisfy { $0.kind == .ollama },
               "Ollama names come from its manifests and point at the weights")
 
-    // 60.3
+    // 61.3
     let speech = Gguf.read(at("hf/hub/models--audio-cpp--audio.cpp-gguf/snapshots/680/Parakeet-TDT-0.6B-v3-GGUF/parakeet-tdt-0.6b-v3-q8_0.gguf"))
     let voice = Gguf.read(at("hf/hub/models--audio-cpp--audio.cpp-gguf/snapshots/680/Kokoro-GGUF/kokoro-82m-q8_0.gguf"))
     let chat = Gguf.read(at("single/picked-Q5_K_M.gguf"))
@@ -114,7 +114,7 @@ func storeChecks() throws {
               && Speech.name("/m/QWEN3-ASR-1.7B-Q8_0.gguf") == "Qwen3-ASR 1.7B",
               "Speech models are told apart by their header")
 
-    // 60.4
+    // 61.4
     let cache = at("rsn/models-found.json")
     let finder = ModelFinder(cache)
     finder.load()
@@ -149,7 +149,7 @@ func storeChecks() throws {
               && Models.speechModels().map(rel) == ["hf/hub/models--audio-cpp--audio.cpp-gguf/snapshots/680/Parakeet-TDT-0.6B-v3-GGUF/parakeet-tdt-0.6b-v3-q8_0.gguf"],
               "A second look only rereads what changed")
 
-    // 60.5
+    // 61.5
     let swept = try Stores.sweep(at("drive"), Stores.sweepDepth)
     try check(swept.complete
               && swept.folders == 13
@@ -159,7 +159,7 @@ func storeChecks() throws {
                 == "Ollama home/.ollama/models (default) | Ollama drive/tools/store | LMStudio lmdl (LM Studio settings) | LMStudio drive/backup/.lmstudio/models | HuggingFace hf/hub (HF_HOME) | HuggingFace drive/stuff/hub | Unsloth home/.unsloth/studio/exports (Unsloth Studio) | Library rsn/models (Red String downloads)",
               "Drive sweeps find stores and skip system folders")
 
-    // 60.6
+    // 61.6
     func route(_ r: (route: String, path: String)) -> String { r.path.isEmpty ? r.route : "\(r.route) \(r.path)" }
     let found = ["/m/moonshine-streaming-tiny-q8_0.gguf", "/m/parakeet-tdt-0.6b-v3-q8_0.gguf"]
     func build(_ os: String, _ arch: String, _ backend: String) -> String {

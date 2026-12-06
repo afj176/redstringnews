@@ -4,8 +4,11 @@ import Foundation
 
 public struct Article: Hashable, Sendable, Identifiable {
     public var id: Int64, title: String, url: String, body: String, date: String
-    public init(id: Int64, title: String, url: String, body: String, date: String) {
+    /// The feed that stored it (0 = unknown), when it was first stored, and its outbound links (scores.md 1.1).
+    public var feed: Int64 = 0, seen = "", links = ""
+    public init(id: Int64, title: String, url: String, body: String, date: String, feed: Int64 = 0, seen: String = "", links: String = "") {
         self.id = id; self.title = title; self.url = url; self.body = body; self.date = date
+        self.feed = feed; self.seen = seen; self.links = links
     }
     /// "your files" for file: URLs, else the host without "www.".
     public var domain: String {
@@ -94,10 +97,14 @@ public struct Feed: Hashable, Sendable, Identifiable {
     public var meta: [String: String]
     public var added: String
     public var seen: String
+    /// Health (scores.md 1.3): failures in a row, since when, the last good refresh, and where it moved.
+    public var fails = 0, since = "", ok = "", moved = ""
     public init(id: Int64, url: String, enabled: Bool, status: String, kind: String = "feed", name: String = "",
-                meta: [String: String] = [:], added: String = "", seen: String = "") {
+                meta: [String: String] = [:], added: String = "", seen: String = "",
+                fails: Int = 0, since: String = "", ok: String = "", moved: String = "") {
         self.id = id; self.url = url; self.enabled = enabled; self.status = status
         self.kind = kind; self.name = name; self.meta = meta; self.added = added; self.seen = seen
+        self.fails = fails; self.since = since; self.ok = ok; self.moved = moved
     }
 }
 

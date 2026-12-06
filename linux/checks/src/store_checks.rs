@@ -1,4 +1,4 @@
-//! Checks 3e (checks.md 60.1-60.6): finding the models already on a computer, and the speech
+//! Checks 3f (checks.md 61.1-61.6): finding the models already on a computer, and the speech
 //! route, offline, on a folder tree built from `shared/fixtures/checks/stores.json`.
 
 use super::{Run, Stop, fixture, pass};
@@ -12,7 +12,7 @@ use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-/// A GGUF v3 header with these keys and no tensors (checks.md 3e).
+/// A GGUF v3 header with these keys and no tensors (checks.md 3f).
 fn gguf_bytes(kv: &[Value]) -> Vec<u8> {
     let mut b: Vec<u8> = Vec::new();
     fn s(b: &mut Vec<u8>, t: &str) {
@@ -101,7 +101,7 @@ pub fn store_checks() -> Run<()> {
         fixture["env"].as_object().map(|o| o.iter().map(|(k, v)| (k.clone(), fill(v.as_str().unwrap_or("")))).collect()).unwrap_or_default();
     let home = at(fixture["home"].as_str().unwrap_or(""));
 
-    // 60.1
+    // 61.1
     let lookup = |n: &str| env.get(n).cloned();
     let known = stores::known(&lookup, &home, &[]);
     let library = at("rsn/models");
@@ -121,7 +121,7 @@ pub fn store_checks() -> Run<()> {
             && plan.iter().map(|p| p.auto).collect::<Vec<_>>() == [true, true, true, true, true, false],
     )?;
 
-    // 60.2
+    // 61.2
     let mut dirs = HashMap::new();
     let ollama = stores::ollama(&at("home/.ollama/models"), &mut dirs);
     let blob = |c: char| format!("home/.ollama/models/blobs/sha256-{}", c.to_string().repeat(64));
@@ -137,7 +137,7 @@ pub fn store_checks() -> Run<()> {
             && ollama.iter().all(|f| f.kind == stores::PlaceKind::Ollama),
     )?;
 
-    // 60.3
+    // 61.3
     let speech_ = gguf::read(&at("hf/hub/models--audio-cpp--audio.cpp-gguf/snapshots/680/Parakeet-TDT-0.6B-v3-GGUF/parakeet-tdt-0.6b-v3-q8_0.gguf"));
     let voice = gguf::read(&at("hf/hub/models--audio-cpp--audio.cpp-gguf/snapshots/680/Kokoro-GGUF/kokoro-82m-q8_0.gguf"));
     let chat = gguf::read(&at("single/picked-Q5_K_M.gguf"));
@@ -153,7 +153,7 @@ pub fn store_checks() -> Run<()> {
             && speech::name("/m/QWEN3-ASR-1.7B-Q8_0.gguf") == "Qwen3-ASR 1.7B",
     )?;
 
-    // 60.4
+    // 61.4
     let cache = at("rsn/models-found.json");
     let finder = ModelFinder::new(cache.clone());
     finder.load();
@@ -194,7 +194,7 @@ pub fn store_checks() -> Run<()> {
                 == ["hf/hub/models--audio-cpp--audio.cpp-gguf/snapshots/680/Parakeet-TDT-0.6B-v3-GGUF/parakeet-tdt-0.6b-v3-q8_0.gguf"],
     )?;
 
-    // 60.5
+    // 61.5
     let swept = stores::sweep(&at("drive"), stores::SWEEP_DEPTH, &Cancel::none(), None, None)?;
     pass(
         "Drive sweeps find stores and skip system folders",
@@ -206,7 +206,7 @@ pub fn store_checks() -> Run<()> {
                 == "Ollama home/.ollama/models (default) | Ollama drive/tools/store | LMStudio lmdl (LM Studio settings) | LMStudio drive/backup/.lmstudio/models | HuggingFace hf/hub (HF_HOME) | HuggingFace drive/stuff/hub | Unsloth home/.unsloth/studio/exports (Unsloth Studio) | Library rsn/models (Red String downloads)",
     )?;
 
-    // 60.6
+    // 61.6
     let route = |r: (String, String)| if r.1.is_empty() { r.0 } else { format!("{} {}", r.0, r.1) };
     let found: Vec<String> = vec!["/m/moonshine-streaming-tiny-q8_0.gguf".into(), "/m/parakeet-tdt-0.6b-v3-q8_0.gguf".into()];
     let build = |os: &str, arch: &str, backend: &str| match speech::pick(os, arch, backend) {

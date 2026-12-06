@@ -953,8 +953,14 @@ impl<'a> Investigator<'a> {
         if seeds.len() < 3 {
             log(&format!("web · {topic}"));
             match self.web_search(topic, cancel) {
-                Ok(o) => history.push_str(&format!("\nweb {topic} returned:\n{o}")),
-                Err(e) if !cancel.is_cancelled() => history.push_str(&format!("\nweb search unavailable: {e}")),
+                Ok(o) => {
+                    let _ = desk.call("web", true, "", run);
+                    history.push_str(&format!("\nweb {topic} returned:\n{o}"));
+                }
+                Err(e) if !cancel.is_cancelled() => {
+                    let _ = desk.call("web", false, crate::scores::note(&e.to_string()), run);
+                    history.push_str(&format!("\nweb search unavailable: {e}"));
+                }
                 Err(e) => return Err(e),
             }
         }
@@ -1018,8 +1024,14 @@ impl<'a> Investigator<'a> {
                     log(&format!("Why: {why}"));
                 }
                 let output = match me.use_tool(tool_, arg, progress, cancel) {
-                    Ok(o) => o,
-                    Err(e) if !cancel.is_cancelled() => format!("{tool_} unavailable: {e}"),
+                    Ok(o) => {
+                        let _ = desk.call(tool_, true, "", run);
+                        o
+                    }
+                    Err(e) if !cancel.is_cancelled() => {
+                        let _ = desk.call(tool_, false, crate::scores::note(&e.to_string()), run);
+                        format!("{tool_} unavailable: {e}")
+                    }
                     Err(e) => return Err(e),
                 };
                 history.push_str(&format!("\n{tool_} {arg} returned:\n{output}"));
@@ -1099,7 +1111,9 @@ impl<'a> Investigator<'a> {
             let reply = self.models.chat(&system, &prompt, cancel, Some(&draft_schema), 2600)?;
             match self.save(&reply, &selected, model, log, cancel) {
                 Ok(case_id) => {
+                    desk.run_case(run, case_id)?;
                     desk.finish(run, "Completed")?;
+                    self.leave_pages(case_id);
                     return Ok(case_id);
                 }
                 Err(Error::InvalidData(message)) if attempt < 2 => {
@@ -1110,6 +1124,23 @@ impl<'a> Investigator<'a> {
             }
             attempt += 1;
         }
+    }
+
+    /// The pages a saved case relied on that are worth watching (`scores.md` 6), kept as setting
+    /// `case-pages` for the Sources tab. Nothing is kept when there are none; errors are ignored.
+    fn leave_pages(&self, case_id: i64) {
+        let desk = self.desk;
+        let attempt = (|| -> Result<()> {
+            let read: Vec<Article> = desk.case_sources(case_id)?.into_iter().filter_map(|id| desk.article_by_id(id).ok().flatten()).collect();
+            let followed = crate::sources::Followed::new(desk.feeds()?);
+            let rows = crate::scores::case_pages(case_id, &read, &|url: &str| followed.is_yours(url));
+            if !rows.is_empty() {
+                let saved = serde_json::json!({ "case": case_id, "rows": crate::scores::saved_rows(&rows) });
+                desk.set("case-pages", &saved.to_string())?;
+            }
+            Ok(())
+        })();
+        let _ = attempt;
     }
 
     /// Validates and saves one draft reply, then pins, keeps cited pages and connects.

@@ -120,6 +120,8 @@ final class Core {
     /// The desk database; nil when it could not be opened (`openError` says why).
     private(set) var desk: NewsroomKit.Desk?
     private(set) var openError = ""
+    /// The Source wire's scores, kept in memory (scores.md 1.6; ScoresCore.swift).
+    let scoreCache = ScoreCache()
     /// models.Changed: fired when the engine state changes.
     var onEngineChanged: (() -> Void)?
     /// Settings kept in memory when the desk could not be opened.
@@ -198,8 +200,12 @@ final class Core {
 
     // MARK: conversions
 
-    private func ui(_ a: NewsroomKit.Article) -> Article { Article(id: a.id, title: a.title, url: a.url, body: a.body, date: a.date) }
-    private func kit(_ a: Article) -> NewsroomKit.Article { NewsroomKit.Article(id: a.id, title: a.title, url: a.url, body: a.body, date: a.date) }
+    private func ui(_ a: NewsroomKit.Article) -> Article {
+        Article(id: a.id, title: a.title, url: a.url, body: a.body, date: a.date, feed: a.feed, seen: a.seen, links: a.links)
+    }
+    private func kit(_ a: Article) -> NewsroomKit.Article {
+        NewsroomKit.Article(id: a.id, title: a.title, url: a.url, body: a.body, date: a.date, feed: a.feed, seen: a.seen, links: a.links)
+    }
 
     private func ui(_ m: NewsroomKit.CaseMeta) -> CaseMeta {
         var layout: [String: Spot] = [:]
@@ -310,7 +316,7 @@ final class Core {
         read([]) {
             try $0.feeds().map {
                 Feed(id: $0.id, url: $0.url, enabled: $0.enabled, status: $0.status, kind: $0.kind, name: $0.name,
-                     meta: $0.meta, added: $0.added, seen: $0.seen)
+                     meta: $0.meta, added: $0.added, seen: $0.seen, fails: $0.fails, since: $0.since, ok: $0.ok, moved: $0.moved)
             }
         }
     }
@@ -328,7 +334,9 @@ final class Core {
     }
     /// Wire.Refresh → how many articles were added.
     func refreshWire(_ report: @escaping Report) async throws -> Int {
-        try await NewsroomKit.Wire.refresh(try needDesk(), progress: anyThread(report))
+        let n = try await NewsroomKit.Wire.refresh(try needDesk(), progress: anyThread(report))
+        await afterRefresh()
+        return n
     }
     /// Wire.Extract(url) → the page's readable text.
     func extract(_ url: String) async throws -> String { try await NewsroomKit.Wire.extract(url) }

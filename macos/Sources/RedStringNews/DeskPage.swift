@@ -13,6 +13,7 @@ extension AppModel {
     func refreshWire() async throws {
         let n = try await core.refreshWire(reporter)
         report(n == 1 ? str("wire.refresh.one") : str("wire.refresh.other", ["n": n]))
+        wire.sources.loadFinds(core)
         if section == .desk || section == .wire { draw() }
     }
 
