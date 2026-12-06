@@ -1,0 +1,484 @@
+{
+ "about": "Folders laid out as Ollama, LM Studio, Hugging Face and Unsloth keep models, for checks 3e (checks.md). Each item is a file (gguf: a GGUF v3 header with these keys, no tensors; text: UTF-8 text) or an empty dir, under the temporary folder; {tmp} in text is that folder with / separators. Every folder and file gets the last-write time 2026-01-01T00:00:00Z.",
+ "stamp": "2026-01-01T00:00:00Z",
+ "env": {
+  "OLLAMA_MODELS": "  ",
+  "HF_HOME": "{tmp}/hf",
+  "LLAMA_CACHE": "{tmp}/no-such-cache"
+ },
+ "home": "home",
+ "files": [
+  {
+   "path": "home/.ollama/models/blobs/sha256-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "gguf": [
+    [
+     "general.architecture",
+     "llama"
+    ],
+    [
+     "llama.context_length",
+     4096
+    ],
+    [
+     "general.name",
+     "LLaVA"
+    ],
+    [
+     "tokenizer.chat_template",
+     "{{ messages }}"
+    ]
+   ]
+  },
+  {
+   "path": "home/.ollama/models/blobs/sha256-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "gguf": [
+    [
+     "general.architecture",
+     "clip"
+    ]
+   ]
+  },
+  {
+   "path": "home/.ollama/models/blobs/sha256-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "text": "{\"model_format\": \"gguf\", \"model_family\": \"llama\"}"
+  },
+  {
+   "path": "home/.ollama/models/blobs/sha256-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+   "text": "{\"remote_host\": \"https://ollama.com:443\", \"remote_model\": \"big\"}"
+  },
+  {
+   "path": "home/.ollama/models/blobs/sha256-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+   "gguf": [
+    [
+     "general.architecture",
+     "qwen3"
+    ],
+    [
+     "qwen3.context_length",
+     4096
+    ],
+    [
+     "tokenizer.chat_template",
+     "{{ messages }}"
+    ]
+   ]
+  },
+  {
+   "path": "home/.ollama/models/blobs/sha256-ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "text": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.docker.distribution.manifest.v2+json\",\"config\":{\"mediaType\":\"application/vnd.docker.container.image.v1+json\",\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":1},\"layers\":[{\"mediaType\":\"application/vnd.ollama.image.model\",\"digest\":\"sha256:0000000000000000000000000000000000000000000000000000000000000000\",\"size\":1}]}"
+  },
+  {
+   "path": "home/.ollama/models/blobs/sha256-0000000000000000000000000000000000000000000000000000000000000000",
+   "gguf": [
+    [
+     "general.architecture",
+     "gemma3"
+    ],
+    [
+     "gemma3.context_length",
+     4096
+    ],
+    [
+     "tokenizer.chat_template",
+     "{{ messages }}"
+    ]
+   ]
+  },
+  {
+   "path": "home/.ollama/models/blobs/sha256-1111111111111111111111111111111111111111111111111111111111111111",
+   "text": "not a model"
+  },
+  {
+   "path": "home/.ollama/models/manifests/registry.ollama.ai/library/llava/7b",
+   "text": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.docker.distribution.manifest.v2+json\",\"config\":{\"mediaType\":\"application/vnd.docker.container.image.v1+json\",\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":1},\"layers\":[{\"mediaType\":\"application/vnd.ollama.image.model\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":1},{\"mediaType\":\"application/vnd.ollama.image.projector\",\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":1},{\"mediaType\":\"application/vnd.ollama.image.template\",\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":1}]}"
+  },
+  {
+   "path": "home/.ollama/models/manifests/registry.ollama.ai/library/llava/latest",
+   "text": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.docker.distribution.manifest.v2+json\",\"config\":{\"mediaType\":\"application/vnd.docker.container.image.v1+json\",\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":1},\"layers\":[{\"mediaType\":\"application/vnd.ollama.image.model\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":1},{\"mediaType\":\"application/vnd.ollama.image.projector\",\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":1}]}"
+  },
+  {
+   "path": "home/.ollama/models/manifests/registry.ollama.ai/library/cloudy/latest",
+   "text": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.docker.distribution.manifest.v2+json\",\"config\":{\"mediaType\":\"application/vnd.docker.container.image.v1+json\",\"digest\":\"sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"size\":1},\"layers\":[{\"mediaType\":\"application/vnd.ollama.image.model\",\"digest\":\"sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"size\":1}]}"
+  },
+  {
+   "path": "home/.ollama/models/manifests/registry.ollama.ai/acme/split/q4",
+   "text": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.docker.distribution.manifest.v2+json\",\"config\":{\"mediaType\":\"application/vnd.docker.container.image.v1+json\",\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":1},\"layers\":[{\"mediaType\":\"application/vnd.ollama.image.model\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":1},{\"mediaType\":\"application/vnd.ollama.image.model\",\"digest\":\"sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"size\":1}]}"
+  },
+  {
+   "path": "home/.ollama/models/manifests/registry.ollama.ai/library/st/latest",
+   "text": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.docker.distribution.manifest.v2+json\",\"config\":{\"mediaType\":\"application/vnd.docker.container.image.v1+json\",\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":1},\"layers\":[{\"mediaType\":\"application/vnd.ollama.image.model\",\"digest\":\"sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"size\":1}],\"format\":\"safetensors\"}"
+  },
+  {
+   "path": "home/.ollama/models/manifests/registry.ollama.ai/library/notgguf/latest",
+   "text": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.docker.distribution.manifest.v2+json\",\"config\":{\"mediaType\":\"application/vnd.docker.container.image.v1+json\",\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":1},\"layers\":[{\"mediaType\":\"application/vnd.ollama.image.model\",\"digest\":\"sha256:1111111111111111111111111111111111111111111111111111111111111111\",\"size\":1}]}"
+  },
+  {
+   "path": "home/.ollama/models/manifests/registry.ollama.ai/library/gemma/4b",
+   "text": "{\"schemaVersion\": 2, \"mediaType\": \"application/vnd.ollama.manifest.list.v2+json\", \"manifests\": [{\"mediaType\": \"application/vnd.docker.distribution.manifest.v2+json\", \"digest\": \"sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\", \"format\": \"safetensors\", \"runner\": \"mlx\"}, {\"mediaType\": \"application/vnd.docker.distribution.manifest.v2+json\", \"digest\": \"sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\", \"format\": \"gguf\", \"runner\": \"llamacpp\"}]}"
+  },
+  {
+   "path": "home/.ollama/models/manifests-v2/localhost%3A11434/team/qwen/8b",
+   "text": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.docker.distribution.manifest.v2+json\",\"config\":{\"mediaType\":\"application/vnd.docker.container.image.v1+json\",\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":1},\"layers\":[{\"mediaType\":\"application/vnd.ollama.image.model\",\"digest\":\"sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"size\":1}]}"
+  },
+  {
+   "path": "home/.lmstudio-home-pointer",
+   "text": "{tmp}/lms\n"
+  },
+  {
+   "path": "lms/settings.json",
+   "text": "﻿{\"downloadsFolder\": \"{tmp}/lmdl\", \"other\": 1}"
+  },
+  {
+   "path": "lmdl/lmstudio-community/gemma-3-4b-it-GGUF/gemma-3-4b-it-Q4_K_M.gguf",
+   "gguf": [
+    [
+     "general.architecture",
+     "gemma3"
+    ],
+    [
+     "gemma3.context_length",
+     4096
+    ],
+    [
+     "tokenizer.chat_template",
+     "{{ messages }}"
+    ]
+   ]
+  },
+  {
+   "path": "lmdl/lmstudio-community/gemma-3-4b-it-GGUF/mmproj-gemma-3-4b-it-F16.gguf",
+   "gguf": [
+    [
+     "general.architecture",
+     "clip"
+    ]
+   ]
+  },
+  {
+   "path": "hf/hub/models--unsloth--Qwen3-4B-GGUF/snapshots/abc/Qwen3-4B-Q4_K_M.gguf",
+   "gguf": [
+    [
+     "general.architecture",
+     "qwen3"
+    ],
+    [
+     "qwen3.context_length",
+     4096
+    ],
+    [
+     "tokenizer.chat_template",
+     "{{ messages }}"
+    ]
+   ]
+  },
+  {
+   "path": "hf/hub/models--audio-cpp--audio.cpp-gguf/snapshots/680/Parakeet-TDT-0.6B-v3-GGUF/parakeet-tdt-0.6b-v3-q8_0.gguf",
+   "gguf": [
+    [
+     "general.architecture",
+     "audiocpp"
+    ],
+    [
+     "audiocpp.model_spec.family",
+     "parakeet_tdt"
+    ]
+   ]
+  },
+  {
+   "path": "hf/hub/models--audio-cpp--audio.cpp-gguf/snapshots/680/Kokoro-GGUF/kokoro-82m-q8_0.gguf",
+   "gguf": [
+    [
+     "general.architecture",
+     "audiocpp"
+    ],
+    [
+     "audiocpp.model_spec.family",
+     "kokoro_tts"
+    ]
+   ]
+  },
+  {
+   "path": "hf/hub/models--bartowski--Phi-4-GGUF/snapshots/def/Phi-4-Q4_K_M-00001-of-00002.gguf",
+   "gguf": [
+    [
+     "general.architecture",
+     "phi3"
+    ],
+    [
+     "phi3.context_length",
+     4096
+    ],
+    [
+     "tokenizer.chat_template",
+     "{{ messages }}"
+    ]
+   ]
+  },
+  {
+   "path": "hf/hub/models--bartowski--Phi-4-GGUF/snapshots/def/Phi-4-Q4_K_M-00002-of-00002.gguf",
+   "text": "second part"
+  },
+  {
+   "path": "hf/hub/models--bartowski--Gone-GGUF/snapshots/def/Gone-Q4_K_M-00001-of-00002.gguf",
+   "gguf": [
+    [
+     "general.architecture",
+     "llama"
+    ],
+    [
+     "llama.context_length",
+     4096
+    ],
+    [
+     "tokenizer.chat_template",
+     "{{ messages }}"
+    ]
+   ]
+  },
+  {
+   "path": "hf/hub/version.txt",
+   "text": "1"
+  },
+  {
+   "path": "home/.unsloth/studio/exports/my_model_gguf/my_model.Q8_0.gguf",
+   "gguf": [
+    [
+     "general.architecture",
+     "llama"
+    ],
+    [
+     "llama.context_length",
+     4096
+    ],
+    [
+     "tokenizer.chat_template",
+     "{{ messages }}"
+    ]
+   ]
+  },
+  {
+   "path": "home/.unsloth/studio/exports/.unsloth_gguf_convert_1/half.gguf",
+   "gguf": [
+    [
+     "general.architecture",
+     "llama"
+    ],
+    [
+     "llama.context_length",
+     4096
+    ],
+    [
+     "tokenizer.chat_template",
+     "{{ messages }}"
+    ]
+   ]
+  },
+  {
+   "path": "added/notes/old-model-Q4_0.gguf",
+   "gguf": [
+    [
+     "general.architecture",
+     "llama"
+    ],
+    [
+     "llama.context_length",
+     4096
+    ]
+   ]
+  },
+  {
+   "path": "added/notes/imatrix_old-model.gguf",
+   "text": "helper"
+  },
+  {
+   "path": "single/picked-Q5_K_M.gguf",
+   "gguf": [
+    [
+     "general.architecture",
+     "mistral"
+    ],
+    [
+     "mistral.context_length",
+     4096
+    ],
+    [
+     "tokenizer.chat_template",
+     "{{ messages }}"
+    ]
+   ]
+  },
+  {
+   "dir": "rsn/models"
+  },
+  {
+   "path": "drive/Windows/System32/sys-Q4_0.gguf",
+   "gguf": [
+    [
+     "general.architecture",
+     "llama"
+    ],
+    [
+     "llama.context_length",
+     4096
+    ],
+    [
+     "tokenizer.chat_template",
+     "{{ messages }}"
+    ]
+   ]
+  },
+  {
+   "path": "drive/node_modules/pkg/npm-Q4_0.gguf",
+   "gguf": [
+    [
+     "general.architecture",
+     "llama"
+    ],
+    [
+     "llama.context_length",
+     4096
+    ],
+    [
+     "tokenizer.chat_template",
+     "{{ messages }}"
+    ]
+   ]
+  },
+  {
+   "path": "drive/.secret/hidden-Q4_0.gguf",
+   "gguf": [
+    [
+     "general.architecture",
+     "llama"
+    ],
+    [
+     "llama.context_length",
+     4096
+    ],
+    [
+     "tokenizer.chat_template",
+     "{{ messages }}"
+    ]
+   ]
+  },
+  {
+   "path": "drive/Work/models/mistral-7b-Q4_K_M.gguf",
+   "gguf": [
+    [
+     "general.architecture",
+     "mistral"
+    ],
+    [
+     "mistral.context_length",
+     4096
+    ],
+    [
+     "tokenizer.chat_template",
+     "{{ messages }}"
+    ]
+   ]
+  },
+  {
+   "path": "drive/Work/models/mmproj-mistral-F16.gguf",
+   "gguf": [
+    [
+     "general.architecture",
+     "clip"
+    ]
+   ]
+  },
+  {
+   "path": "drive/Work/models/deeper/skip-Q4_0.gguf",
+   "gguf": [
+    [
+     "general.architecture",
+     "llama"
+    ],
+    [
+     "llama.context_length",
+     4096
+    ],
+    [
+     "tokenizer.chat_template",
+     "{{ messages }}"
+    ]
+   ]
+  },
+  {
+   "path": "drive/tools/store/blobs/sha256-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "text": "x"
+  },
+  {
+   "path": "drive/tools/store/manifests/registry.ollama.ai/library/x/latest",
+   "text": "{}"
+  },
+  {
+   "path": "drive/stuff/hub/models--x--y/snapshots/1/y-Q4_0.gguf",
+   "gguf": [
+    [
+     "general.architecture",
+     "llama"
+    ],
+    [
+     "llama.context_length",
+     4096
+    ],
+    [
+     "tokenizer.chat_template",
+     "{{ messages }}"
+    ]
+   ]
+  },
+  {
+   "path": "drive/backup/.lmstudio/models/pub/repo/r-Q4_0.gguf",
+   "gguf": [
+    [
+     "general.architecture",
+     "llama"
+    ],
+    [
+     "llama.context_length",
+     4096
+    ],
+    [
+     "tokenizer.chat_template",
+     "{{ messages }}"
+    ]
+   ]
+  },
+  {
+   "path": "drive/a/b/c/d/four-Q4_0.gguf",
+   "gguf": [
+    [
+     "general.architecture",
+     "llama"
+    ],
+    [
+     "llama.context_length",
+     4096
+    ],
+    [
+     "tokenizer.chat_template",
+     "{{ messages }}"
+    ]
+   ]
+  },
+  {
+   "path": "drive/a/b/c/d/e/five-Q4_0.gguf",
+   "gguf": [
+    [
+     "general.architecture",
+     "llama"
+    ],
+    [
+     "llama.context_length",
+     4096
+    ],
+    [
+     "tokenizer.chat_template",
+     "{{ messages }}"
+    ]
+   ]
+  }
+ ]
+}

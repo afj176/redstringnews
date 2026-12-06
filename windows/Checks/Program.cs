@@ -541,6 +541,7 @@ try
         );
     }
     SourceChecks();
+    StoreChecks();
 }
 catch (CheckFailed failed)
 {
@@ -570,6 +571,199 @@ static void Reject(Action a)
         return;
     }
     throw new CheckFailed("Expected rejection");
+}
+
+// checks.md 3e: finding the models already on a computer, and the speech route, offline.
+static void StoreChecks()
+{
+    var fixture = Fixture("checks/stores.json");
+    var tmp = Path.Combine(Path.GetTempPath(), "rsn-stores-" + Guid.NewGuid().ToString("N"));
+    var slash = tmp.Replace('\\', '/');
+    string At(string rel) => Path.Combine(tmp, rel.Replace('/', Path.DirectorySeparatorChar));
+    string Rel(string path) => Path.GetRelativePath(tmp, path).Replace('\\', '/');
+    string Fill(string text) => text.Replace("{tmp}", slash);
+    try
+    {
+        var stamp = DateTime.Parse((string)fixture["stamp"]!, null, System.Globalization.DateTimeStyles.AdjustToUniversal);
+        Directory.CreateDirectory(tmp);
+        foreach (var item in fixture["files"]!.AsArray())
+        {
+            if (item!["dir"] is { } dir)
+            {
+                Directory.CreateDirectory(At((string)dir!));
+                continue;
+            }
+            var path = At((string)item["path"]!);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            if (item["gguf"] is System.Text.Json.Nodes.JsonArray kv)
+                File.WriteAllBytes(path, GgufBytes(kv));
+            else
+                File.WriteAllText(path, Fill((string)item["text"]!));
+        }
+        foreach (var f in Directory.EnumerateFiles(tmp, "*", SearchOption.AllDirectories))
+            File.SetLastWriteTimeUtc(f, stamp);
+        foreach (var d in Directory.EnumerateDirectories(tmp, "*", SearchOption.AllDirectories).Append(tmp))
+            Directory.SetLastWriteTimeUtc(d, stamp);
+        var env = fixture["env"]!.AsObject().ToDictionary(e => e.Key, e => Fill((string)e.Value!));
+        var home = At((string)fixture["home"]!);
+
+        // 60.1
+        var known = Stores.Known(n => env.GetValueOrDefault(n), home, []);
+        var library = At("rsn/models");
+        var plan = Stores.Plan(library, known, [], [At("added"), "  ", slash + "/hf/hub"], []);
+        var hidden = Stores.Plan(library, known, [], [], [slash + "/lmdl/"]);
+        string Places(IEnumerable<Place> ps) => string.Join(" | ", ps.Select(p => $"{p.Kind} {Rel(p.Path)}" + (p.Why.StartsWith("found in ") ? "" : $" ({p.Why})")));
+        Check(
+            Places(plan) == "Ollama home/.ollama/models (default) | LMStudio lmdl (LM Studio settings) | HuggingFace hf/hub (HF_HOME) | Unsloth home/.unsloth/studio/exports (Unsloth Studio) | Library rsn/models (Red String downloads) | Folder added (added)"
+                && Places(hidden) == "Ollama home/.ollama/models (default) | HuggingFace hf/hub (HF_HOME) | Unsloth home/.unsloth/studio/exports (Unsloth Studio) | Library rsn/models (Red String downloads)"
+                && string.Join(",", plan.Select(p => p.Name)).StartsWith("Ollama,LM Studio,Hugging Face,Unsloth,Red String,")
+                && plan.Select(p => p.Auto).SequenceEqual([true, true, true, true, true, false]),
+            "Model stores are read where each app keeps them"
+        );
+
+        // 60.2
+        var dirs = new Dictionary<string, long>();
+        var ollama = Stores.Ollama(At("home/.ollama/models"), dirs);
+        string Blob(char c) => "home/.ollama/models/blobs/sha256-" + new string(c, 64);
+        Check(
+            string.Join(" | ", ollama.Select(f => $"{f.Title} {Rel(f.Path)} [{f.Publisher}] {string.Join(",", f.Projectors.Select(Rel))}".TrimEnd()))
+                == $"gemma:4b {Blob('0')} [] | llava:7b {Blob('a')} [] {Blob('b')} | localhost:11434/team/qwen:8b {Blob('e')} [team]"
+                && dirs.Count == 14
+                && ollama.All(f => f.Kind == PlaceKind.Ollama),
+            "Ollama names come from its manifests and point at the weights"
+        );
+
+        // 60.3
+        var speech = Gguf.Read(At("hf/hub/models--audio-cpp--audio.cpp-gguf/snapshots/680/Parakeet-TDT-0.6B-v3-GGUF/parakeet-tdt-0.6b-v3-q8_0.gguf"));
+        var voice = Gguf.Read(At("hf/hub/models--audio-cpp--audio.cpp-gguf/snapshots/680/Kokoro-GGUF/kokoro-82m-q8_0.gguf"));
+        var chat = Gguf.Read(At("single/picked-Q5_K_M.gguf"));
+        Check(
+            speech is { IsAudio: true, IsSpeech: true, Family: "parakeet_tdt", IsEmbedding: false }
+                && voice is { IsAudio: true, IsSpeech: false, Family: "kokoro_tts" }
+                && chat is { IsAudio: false, IsSpeech: false, Family: "", HasChatTemplate: true, ContextLength: 4096 }
+                && Speech.Families.Count == 41
+                && string.Join(" ", Speech.Rank(["x/zeta.gguf", "y/moonshine-streaming-tiny-q8_0.gguf", "w/Alpha.gguf", "z/parakeet-tdt-0.6b-v3-q8_0.gguf"])) == "z/parakeet-tdt-0.6b-v3-q8_0.gguf y/moonshine-streaming-tiny-q8_0.gguf w/Alpha.gguf x/zeta.gguf"
+                && Speech.Name("/m/QWEN3-ASR-1.7B-Q8_0.gguf") == "Qwen3-ASR 1.7B",
+            "Speech models are told apart by their header"
+        );
+
+        // 60.4
+        var cache = At("rsn/models-found.json");
+        var finder = new ModelFinder(cache);
+        finder.Load();
+        string[] imports = [At("single/picked-Q5_K_M.gguf"), At("nothing.gguf"), slash + "/lmdl/lmstudio-community/gemma-3-4b-it-GGUF/gemma-3-4b-it-Q4_K_M.gguf"];
+        var none = new HashSet<string>();
+        var first = finder.Look(plan, imports, none, null, CancellationToken.None);
+        string Rows(IEnumerable<LocalModel> ms) => string.Join(" | ", ms.Select(m => $"{m.Origin}: {m.Title} [{m.Publisher}] {m.Quant} {m.Bytes} {m.Projectors.Length}{(m.IsSpeech ? " speech" : "")}"));
+        var firstRead = (finder.PlacesRead, finder.HeadersRead, finder.New.Count);
+        var reports = string.Join(" ", finder.Reports.Select(r => $"{r.State}/{r.Models}/{r.New}"));
+        var again = new ModelFinder(cache);
+        again.Load();
+        var remembered = again.Remembered(plan, imports);
+        var second = again.Look(plan, imports, none, null, CancellationToken.None);
+        var secondRead = (again.PlacesRead, again.HeadersRead, again.New.Count);
+        File.WriteAllBytes(At("added/notes/new-model-Q6_K.gguf"), GgufBytes(fixture["files"]!.AsArray().First(f => (string?)f!["path"] == "single/picked-Q5_K_M.gguf")!["gguf"]!.AsArray()));
+        var third = again.Look(plan, imports, none, null, CancellationToken.None);
+        Check(
+            Rows(first) == "Ollama: gemma:4b []  164 0 | Ollama: llava:7b []  199 1 | Ollama: localhost:11434/team/qwen:8b [team]  162 0 | LM Studio: gemma-3-4b-it-Q4_K_M [lmstudio-community] Q4_K_M 164 1 | Hugging Face cache: parakeet-tdt-0.6b-v3-q8_0 [audio-cpp] Q8_0 130 0 speech | Hugging Face cache: Phi-4-Q4_K_M [bartowski] Q4_K_M 171 0 | Unsloth: Qwen3-4B-Q4_K_M [unsloth] Q4_K_M 162 0 | Unsloth: my_model.Q8_0 [] Q8_0 162 0 | Added folder: old-model-Q4_0 [] Q4_0 105 0 | Imported: picked-Q5_K_M [] Q5_K_M 166 0"
+                && firstRead == (6, 12, 0)
+                && reports == "ok/3/0 ok/1/0 ok/3/0 ok/1/0 ok/0/0 ok/1/0"
+                && Rows(remembered) == Rows(first)
+                && Rows(second) == Rows(first)
+                && secondRead == (0, 0, 0)
+                && (again.PlacesRead, again.HeadersRead) == (1, 1)
+                && string.Join(",", again.New.Select(Rel)) == "added/notes/new-model-Q6_K.gguf"
+                && third.Count == 11
+                && third[8].Title == "new-model-Q6_K"
+                && Models.Name(ollama[0].Path) == "gemma:4b"
+                && Models.ProjectorsFor(ollama[1].Path).Select(Rel).SequenceEqual([Blob('b')])
+                && Models.SpeechModels().Select(Rel).SequenceEqual(["hf/hub/models--audio-cpp--audio.cpp-gguf/snapshots/680/Parakeet-TDT-0.6B-v3-GGUF/parakeet-tdt-0.6b-v3-q8_0.gguf"]),
+            "A second look only rereads what changed"
+        );
+
+        // 60.5
+        var swept = Stores.Sweep(At("drive"), Stores.SweepDepth, CancellationToken.None);
+        Check(
+            swept.Complete
+                && swept.Folders == 13
+                && Places(swept.Places) == "LMStudio drive/backup/.lmstudio/models | HuggingFace drive/stuff/hub | Ollama drive/tools/store"
+                && string.Join(" | ", swept.Suggestions.Select(x => $"{Rel(x.Path)} {x.Files} {x.Bytes}")) == "drive/a/b/c/d 1 162 | drive/Work/models 1 166"
+                && Places(Stores.Plan(library, known, swept.Places, [], [])) == "Ollama home/.ollama/models (default) | Ollama drive/tools/store | LMStudio lmdl (LM Studio settings) | LMStudio drive/backup/.lmstudio/models | HuggingFace hf/hub (HF_HOME) | HuggingFace drive/stuff/hub | Unsloth home/.unsloth/studio/exports (Unsloth Studio) | Library rsn/models (Red String downloads)",
+            "Drive sweeps find stores and skip system folders"
+        );
+
+        // 60.6
+        string Route((string Route, string Path) r) => r.Path.Length > 0 ? $"{r.Route} {r.Path}" : r.Route;
+        string[] found = ["/m/moonshine-streaming-tiny-q8_0.gguf", "/m/parakeet-tdt-0.6b-v3-q8_0.gguf"];
+        string Build(string os, string arch, string backend) =>
+            AudioRuntimes.Pick(os, arch, backend) is { } b ? $"{b.Asset} {b.Bytes} {b.Sha[..8]} {b.Folder} {b.Backend}" : "none";
+        Check(
+            string.Join(" | ", new[]
+            {
+                Route(Speech.Choose("", found, true, true)),
+                Route(Speech.Choose("", found, false, true)),
+                Route(Speech.Choose("", [], true, false)),
+                Route(Speech.Choose("model", found, true, true)),
+                Route(Speech.Choose("model", found, true, false)),
+                Route(Speech.Choose("off", found, true, true)),
+                Route(Speech.Choose("/x/mine.gguf", found, true, false)),
+                Route(Speech.Choose("/x/mine.gguf", found, false, true)),
+            }) == "audio.cpp /m/parakeet-tdt-0.6b-v3-q8_0.gguf | model | none | model | none | none | audio.cpp /x/mine.gguf | model"
+                && string.Join(", ", new[] { ("best", 12L << 30), ("best", (12L << 30) - 1), ("balanced", 24L << 30), ("quick", 0L) }.Select(t => Speech.Pair(t.Item1, t.Item2).Name)) == "Qwen3-ASR 1.7B, Parakeet TDT 0.6B v3, Parakeet TDT 0.6B v3, Parakeet TDT 0.6B v3"
+                && Build("windows", "x64", "cpu") == "audio-v0.9.7-bin-windows-x64-cpu-portable.zip 38205663 d6eb194a audio-v0.9.7-cpu cpu"
+                && Build("windows", "x64", "cuda") == "audio-v0.9.7-bin-windows-x64-vulkan-portable.zip 55515226 8adbafdc audio-v0.9.7-vulkan vulkan"
+                && Build("windows", "x64", "vulkan") == Build("windows", "x64", "cuda")
+                && Build("windows", "arm64", "cpu") == "none"
+                && Build("linux", "x64", "cpu") == "audio-v0.9.7-bin-ubuntu-x64-cpu-portable.tar.gz 73750946 32b0e038 audio-v0.9.7-cpu cpu"
+                && Build("linux", "x64", "cuda") == "audio-v0.9.7-bin-ubuntu-x64-vulkan-portable.tar.gz 87567326 31b238ae audio-v0.9.7-vulkan vulkan"
+                && Build("linux", "arm64", "vulkan") == "none"
+                && Build("macos", "arm64", "metal") == "audio-v0.9.7-bin-macos-arm64-metal.tar.gz 42090031 10a56675 audio-v0.9.7-metal metal"
+                && Build("macos", "x64", "cpu") == "audio-v0.9.7-bin-macos-x64-metal.tar.gz 44567786 0f9a802e audio-v0.9.7-metal cpu"
+                && string.Join(" ", AudioRuntimes.Args(AudioRuntimes.Pick("linux", "x64", "vulkan")!, 8123, "/m/p.gguf", "parakeet_tdt")) == "--host 127.0.0.1 --port 8123 --backend vulkan --no-ui --model /m/p.gguf --family parakeet_tdt --model-id speech --task asr --mode offline --max-loaded-models 1"
+                && AudioRuntimes.Pick("macos", "arm64", "metal")!.Url == "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.7/audio-v0.9.7-bin-macos-arm64-metal.tar.gz"
+                && Speech.Memory(915735472) == 1144669340
+                && Speech.Parakeet.Weight.Parts.Single() is { Bytes: 915735472, Hash: "50d4acd0c99b71cd16a8521c3ffc14aa95fc7363b85df8e7cb5dae0c6c5c1b06" }
+                && Speech.Parakeet.Weight.Revision == "680397a54fcb7164b8bbcbb6c124b15f225f0806",
+            "Recordings go to audio.cpp when a speech model is there"
+        );
+    }
+    finally
+    {
+        Directory.Delete(tmp, true);
+    }
+}
+
+/// <summary>A GGUF v3 header with these keys and no tensors (checks.md 3e).</summary>
+static byte[] GgufBytes(System.Text.Json.Nodes.JsonArray kv)
+{
+    using var stream = new MemoryStream();
+    using var w = new BinaryWriter(stream);
+    void Str(string s)
+    {
+        var b = System.Text.Encoding.UTF8.GetBytes(s);
+        w.Write((ulong)b.Length);
+        w.Write(b);
+    }
+    w.Write("GGUF"u8);
+    w.Write(3u);
+    w.Write(0ul);
+    w.Write((ulong)kv.Count);
+    foreach (var pair in kv)
+    {
+        Str((string)pair![0]!);
+        if (pair[1]!.GetValueKind() == System.Text.Json.JsonValueKind.String)
+        {
+            w.Write(8u);
+            Str((string)pair[1]!);
+        }
+        else
+        {
+            w.Write(4u);
+            w.Write((uint)pair[1]!);
+        }
+    }
+    w.Flush();
+    return stream.ToArray();
 }
 
 // checks.md §59: finding, checking and following sources (sources.md), offline.

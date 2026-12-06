@@ -56,7 +56,7 @@ public sealed partial class DeskWindow
         bool confidential = secret.IsChecked == true;
         await Work(async ct =>
         {
-            var readers = WindowsReaders.For(models, () => desk.Setting("model"));
+            var readers = WindowsReaders.For(models, hearing, () => desk.Setting("model"), () => desk.Setting("speech"));
             var results = await Task.Run(() => Imports.Bring(desk, paths, confidential, readers, Report, ct), ct);
             var added = results.Where(r => r.Added).ToList();
             Report($"Brought in {added.Count} of {results.Count} files.");

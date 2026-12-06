@@ -14,12 +14,12 @@ namespace RedString;
 /// </summary>
 static class WindowsReaders
 {
-    public static Readers For(Models models, Func<string> model) =>
+    public static Readers For(Models models, Hearing hearing, Func<string> model, Func<string> speech) =>
         new()
         {
             Picture = Picture,
             PdfPage = PdfPage,
-            Speech = (path, progress, ct) => Speech(models, model(), path, progress, ct),
+            Speech = (path, progress, ct) => Speech(models, hearing, model(), speech(), path, progress, ct),
         };
 
     static OcrEngine Engine() =>
@@ -73,15 +73,24 @@ static class WindowsReaders
     }
 
     /// <summary>
-    /// Transcribes a recording with the loaded model, when its projector hears audio. The
-    /// recording is converted to 16 kHz mono and sent in half-minute pieces, with times marked.
+    /// Transcribes a recording (data.md 14.5): with the speech model on audio.cpp when there is
+    /// one, else with the investigation model when its projector hears audio. The recording is
+    /// converted to 16 kHz mono and sent in half-minute pieces, with times marked.
     /// </summary>
-    static async Task<string> Speech(Models models, string model, string path, Action<string> progress, CancellationToken ct)
+    static async Task<string> Speech(Models models, Hearing hearing, string model, string setting, string path, Action<string> progress, CancellationToken ct)
     {
-        if (!File.Exists(model))
-            throw new InvalidOperationException("Transcribing needs a model. Choose one on the Models page.");
-        if (models.Projector.Length == 0)
+        var hears = File.Exists(model) && models.Projector.Length > 0;
+        var (route, speech) = Newsroom.Speech.Choose(setting, Models.SpeechModels(), AudioRuntimes.Current != null, hears);
+        if (route == "none")
+        {
+            if (setting == "off")
+                throw new InvalidOperationException("Recordings are turned off. Choose a speech model under Recordings on the Models page.");
+            if (!File.Exists(model))
+                throw new InvalidOperationException("Transcribing needs a model. Choose one on the Models page.");
             throw new InvalidOperationException("Transcribing needs a model that hears audio, with its projector. Choose one on the Models page; recordings can be brought in again afterwards.");
+        }
+        if (route == "audio.cpp" && !File.Exists(speech))
+            throw new InvalidOperationException("The speech model for recordings is missing. Choose another under Recordings on the Models page.");
         var wav = Path.Combine(Path.GetTempPath(), $"rsn-{Guid.NewGuid():N}.wav");
         try
         {
@@ -99,7 +108,10 @@ static class WindowsReaders
             var pcm = Samples(await File.ReadAllBytesAsync(wav, ct));
             const int second = 16000 * 2;
             const int piece = 30 * second;
-            await models.Ready(model, progress, ct);
+            if (route == "audio.cpp")
+                await hearing.Ready(speech, progress, ct);
+            else
+                await models.Ready(model, progress, ct);
             var text = new System.Text.StringBuilder();
             int pieces = (pcm.Length + piece - 1) / piece;
             for (int i = 0; i < pieces; i++)
@@ -111,7 +123,9 @@ static class WindowsReaders
                 // Skip near-silence rather than asking the model to imagine words.
                 if (Loudness(chunk) < 120)
                     continue;
-                var said = await models.Describe("audio/wav", Wave(chunk), ct);
+                var said = route == "audio.cpp"
+                    ? await hearing.Transcribe(Wave(chunk), ct)
+                    : await models.Describe("audio/wav", Wave(chunk), ct);
                 var t = TimeSpan.FromSeconds(i * 30);
                 text.AppendLine($"[{(int)t.TotalMinutes:00}:{t.Seconds:00}] {said.Trim()}");
             }
@@ -120,6 +134,9 @@ static class WindowsReaders
         finally
         {
             File.Delete(wav);
+            // The speech model gives its memory back as soon as the recording is written out.
+            if (route == "audio.cpp")
+                hearing.Stop();
         }
     }
 

@@ -15,13 +15,20 @@ public sealed record Gguf(
     long Heads,
     long KvHeads,
     bool HasPooling,
-    bool HasChatTemplate
+    bool HasChatTemplate,
+    string Family = ""
 )
 {
     static readonly ConcurrentDictionary<string, Gguf?> cache = new();
 
     public bool IsEmbedding =>
         HasPooling || Architecture.Contains("bert", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>An audio.cpp package (any task: speech, voices, music).</summary>
+    public bool IsAudio => Architecture == "audiocpp";
+
+    /// <summary>An audio.cpp package that turns speech into text.</summary>
+    public bool IsSpeech => IsAudio && Speech.Families.Contains(Family);
 
     /// <summary>Approximate bytes used by a 16-bit KV cache at the given context.</summary>
     public long KvBytes(long context)
@@ -104,7 +111,8 @@ public sealed record Gguf(
                 N("attention.head_count"),
                 N("attention.head_count_kv"),
                 number.ContainsKey(arch + ".pooling_type"),
-                text.ContainsKey("tokenizer.chat_template")
+                text.ContainsKey("tokenizer.chat_template"),
+                text.GetValueOrDefault("audiocpp.model_spec.family", "")
             );
         }
         catch (Exception e)
@@ -184,10 +192,12 @@ public sealed record LocalModel(
     long Bytes,
     bool Managed,
     Gguf? Info,
-    string[] Projectors
+    string[] Projectors,
+    string Place = ""
 )
 {
     public bool IsEmbedding => Info?.IsEmbedding == true;
+    public bool IsSpeech => Info?.IsSpeech == true;
 
     public static string Clean(string path) =>
         Regex.Replace(System.IO.Path.GetFileNameWithoutExtension(path), @"-\d{5}-of-\d{5}$", "");
