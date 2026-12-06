@@ -158,7 +158,7 @@ Launch:
 9. Progress `Loading {file name}`.
 10. Health loop, with a **5-minute** timeout: while the process has not exited, `GET http://127.0.0.1:{port}/health`. Any 2xx means ready: store the signature, state `Ready`, `LoadedModel = model`. Connection errors are ignored. Sleep **300 ms** between tries.
     - Timeout: `The model did not load within five minutes.` (TimeoutException)
-    - Process exited: `The runtime exited ({exit code}). ` followed by the last console line that contains `error` (ci), or else `Check model compatibility and available memory.`
+    - Process exited: if `Support.FromConsole(console)` finds a Need, a **RuntimeTooOld** error (`updates.md` 4.3). Otherwise `The runtime exited ({exit code}). ` followed by `Support.Reason(console)` (`updates.md` 2.3), or else `Check model compatibility and available memory.`
 
 Defaults: `Context = 8192`, `GpuLayers = null`, `Projector = ""`. The desktop window reads settings `context` (int, default 8192) and `gpu-layers` (int, or empty for null). The projector comes from the `projector:{model path}` setting (section 9.3).
 
@@ -515,15 +515,16 @@ Headers are kept by path with the file's size and last-write time (Unix ms); a h
 (3) only when either differs. The file, written to `{path}.tmp` then moved over (compact JSON):
 
 ```json
-{"version":1,
+{"version":2,
  "places":[{"place":{"kind":"Ollama","path":"…","auto":true,"why":"default"},"state":"ok","checked":"<UTC ISO O>",
    "dirs":{"<folder>":<unix ms>},
    "files":[{"path":"…","title":"…","publisher":"…","projectors":["…"],"kind":"Ollama"}]}],
- "headers":{"<path>":{"size":<n>,"stamp":<unix ms>,"gguf":{"architecture":"…","name":"…","sizeLabel":"…","contextLength":0,"layers":0,"embedding":0,"heads":0,"kvHeads":0,"hasPooling":false,"hasChatTemplate":false,"family":""}|null}},
+ "headers":{"<path>":{"size":<n>,"stamp":<unix ms>,"gguf":{"architecture":"…","name":"…","sizeLabel":"…","contextLength":0,"layers":0,"embedding":0,"heads":0,"kvHeads":0,"hasPooling":false,"hasChatTemplate":false,"family":"","tokenizer":"","pretokenizer":""}|null}},
  "sweeps":[{"root":"…","checked":"<UTC ISO O>","complete":true,"folders":<n>,"places":[<place>],"suggestions":[{"path":"…","files":<n>,"bytes":<n>}]}]}
 ```
 
-A missing, unreadable or other-version file means nothing is known yet.
+A missing, unreadable or other-version file means nothing is known yet. (Version 2 added
+`tokenizer` and `pretokenizer`, `updates.md` 2.2, so older files are read again once.)
 
 #### 2.6.9 Names and projectors from the last look
 

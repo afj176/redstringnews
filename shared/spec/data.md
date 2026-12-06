@@ -237,6 +237,11 @@ Table `settings(name TEXT PRIMARY KEY, value TEXT)`.
 | `projector:{model path}` | `auto`, `""` (off), or an absolute path to an `mmproj` GGUF | `auto` (explicit fallback) | Multimodal projector for that model. `auto` = the first file in the model's folder whose name contains `mmproj` (case-insensitive), in ordinal sort order, or none. The key includes the full model path. |
 | `context` | `4096`, `8192`, `16384`, `32768`, `65536`, `131072` (UI choices; any int parses) | `8192` | llama-server `--ctx-size` for chat models. (The embedder always uses 2048.) |
 | `gpu-layers` | `""` (Automatic), `999` (All layers), `32`, `16`, `0` (None) | `""` → null → no `--n-gpu-layers` flag | GPU offload. Ignored when the backend is CPU. |
+| `llama-build` / `llama-previous` | a llama.cpp build tag (`b12977`) or `""` | `""` → the pinned build | The llama.cpp build in use and the one before it (`updates.md` 5). |
+| `audio-build` / `audio-previous` | an audio.cpp tag (`v0.9.8`) or `""` | `""` → the pinned build | Same for audio.cpp. |
+| `updates-check` | `off` or `""` | on | `off` stops the daily look for updates (`updates.md` 3.8). |
+| `updates-checked` | ISO 8601 UTC | never | When the last look for updates finished. |
+| `updates-skip-app` / `updates-skip-llama` / `updates-skip-audio` | a version | `""` | A version the user chose to skip. |
 | `automatic` | `yes` / `no` | off (anything but `yes`) | "Refresh every 30 minutes": a 30-minute timer refreshes feeds while idle. Turning it off also turns `commission` off. |
 | `commission` | `yes` / `no` | off | "Grade leads and commission up to one case a day". Turning it on also turns `automatic` on. |
 | `commission-day` | local date `yyyy-MM-dd` | missing | The day the automatic investigation last ran (one per day). |

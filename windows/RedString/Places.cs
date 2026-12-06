@@ -153,6 +153,7 @@ public sealed partial class DeskWindow
                     DispatcherQueue.TryEnqueue(() =>
                     {
                         library = found;
+                        _ = JudgeLibrary();
                         lookNew = f.New.Count;
                         lookedAt = DateTime.Now;
                     });

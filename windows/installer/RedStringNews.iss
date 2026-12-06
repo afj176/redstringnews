@@ -55,3 +55,11 @@ Name: "{autodesktop}\Red String News"; Filename: "{app}\RedString.exe"; Tasks: d
 
 [Run]
 Filename: "{app}\RedString.exe"; Description: "{cm:LaunchProgram,Red String News}"; Flags: nowait postinstall skipifsilent
+; An update from inside the app (updates.md 6.2) runs silently with /RELAUNCH=yes and opens the app again.
+Filename: "{app}\RedString.exe"; Flags: nowait; Check: Relaunch
+
+[Code]
+function Relaunch: Boolean;
+begin
+  Result := ExpandConstant('{param:RELAUNCH|no}') = 'yes';
+end;
