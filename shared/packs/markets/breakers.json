@@ -1,0 +1,30 @@
+{
+ "group": "markets",
+ "breakers": [
+  {
+   "id": "markets.trading-plan",
+   "weight": 0.8,
+   "text": "{f.subject} may not have chosen this trade: the record says it was made under a set plan, a blind trust or a fund.",
+   "each": "fact",
+   "where": [
+    "f.relation in acquired or invested_in or sold",
+    {
+     "any": [
+      [
+       "f.role has trading plan or blind trust or index fund or managed account or automatic"
+      ],
+      [
+       "f.value has trading plan or blind trust or index fund or managed account or automatic"
+      ],
+      [
+       "f.quote has trading plan or blind trust or index fund or managed account or automatic"
+      ]
+     ]
+    }
+   ],
+   "patterns": [
+    "markets."
+   ]
+  }
+ ]
+}

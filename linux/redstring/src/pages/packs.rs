@@ -94,12 +94,45 @@ pub fn tab() -> gtk::Widget {
             12,
         ));
     }
+    let follows = core::follows_enforcement();
     if schemes.is_empty() {
-        harvested.append(&text(&tx("packs.harvest.none", "None yet. Harvesting reads enforcement press releases as they reach the wire."), 13.0, "muted"));
+        harvested.append(&text(
+            &if follows {
+                tx(
+                    "packs.harvest.none.following",
+                    "None yet. After each refresh, with a model chosen, enforcement press releases on the wire are read for the scheme they describe.",
+                )
+            } else {
+                tx(
+                    "packs.harvest.none.follow",
+                    "None yet. Follow enforcement news and, after each refresh, its press releases are read for the scheme they describe. Cases that use such a record teach its scheme too.",
+                )
+            },
+            13.0,
+            "muted",
+        ));
     }
     let export_harvest = act(&tx("packs.export", "Export as a pack…"), false, Some(G::Export), || spawn(export_pack(true)));
     export_harvest.set_sensitive(!schemes.is_empty());
-    harvested.append(&row(8, &[export_harvest.upcast()]));
+    if follows {
+        harvested.append(&row(8, &[export_harvest.upcast()]));
+    } else {
+        // Follow enforcement news (harvest.md 7.1): its feeds join the wire in one step.
+        let follow = act(&tx("packs.harvest.follow", "Follow enforcement news"), schemes.is_empty(), Some(G::Add), || {
+            match core::follow_enforcement() {
+                Ok(n) => shell::toast(
+                    &tx("packs.harvest.following.title", "Following enforcement news"),
+                    &fill(
+                        &tx("packs.harvest.following.body", "{sources} added to the wire: {names}."),
+                        &[("sources", &many(n, "source", "sources")), ("names", &core::enforcement_feed_names().join(", "))],
+                    ),
+                ),
+                Err(e) => shell::fail(&e),
+            }
+            shell::draw();
+        });
+        harvested.append(&row(8, &[follow.upcast(), export_harvest.upcast()]));
+    }
     page.append(&harvested);
     page.upcast()
 }

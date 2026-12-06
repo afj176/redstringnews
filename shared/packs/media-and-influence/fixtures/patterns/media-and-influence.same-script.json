@@ -1,0 +1,84 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Varn Valley Courier",
+      "subjectKind": "organization",
+      "relation": "shared_talking_points_with",
+      "object": 2,
+      "objectName": "Pikeford Sentinel",
+      "objectKind": "organization",
+      "date": "2023-05-10",
+      "source": 1,
+      "quote": "Varn Valley Courier shared talking points with Pikeford Sentinel."
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Meridian Digital",
+      "subjectKind": "organization",
+      "relation": "funded",
+      "object": 1,
+      "objectName": "Varn Valley Courier",
+      "objectKind": "organization",
+      "date": "2023",
+      "source": 2,
+      "quote": "Meridian Digital funded Varn Valley Courier."
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Meridian Digital",
+      "subjectKind": "organization",
+      "relation": "funded",
+      "object": 2,
+      "objectName": "Pikeford Sentinel",
+      "objectKind": "organization",
+      "date": "2023",
+      "source": 3,
+      "quote": "Meridian Digital funded Pikeford Sentinel."
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "Varn Valley Courier",
+      "subjectKind": "organization",
+      "relation": "shared_talking_points_with",
+      "object": 4,
+      "objectName": "Marlby Herald",
+      "objectKind": "organization",
+      "date": "2023-05-10",
+      "source": 4,
+      "quote": "Varn Valley Courier shared talking points with Marlby Herald."
+    },
+    {
+      "id": 5,
+      "subject": 5,
+      "subjectName": "Crown Carpets",
+      "subjectKind": "organization",
+      "relation": "advertised_with",
+      "object": 4,
+      "objectName": "Marlby Herald",
+      "objectKind": "organization",
+      "date": "2023",
+      "source": 5,
+      "quote": "Crown Carpets advertised with Marlby Herald."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:media-and-influence.same-script:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "chain:media-and-influence.same-script:1-2-3",
+      "title": "Varn Valley Courier and Pikeford Sentinel ran the same wording (2023-05-10), and Meridian Digital is behind both",
+      "score": 0.672
+    }
+  ]
+}

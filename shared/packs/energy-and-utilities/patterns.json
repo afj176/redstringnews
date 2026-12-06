@@ -1,0 +1,187 @@
+{
+ "kind": "chain",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "energy-and-utilities.paid-voice",
+   "title": "{u} {a.phrase} {v}, and {v} {b.phrase} {reg}, which oversees {u}",
+   "why": "A utility that pays a group to speak to its regulator is buying a voice that looks independent.",
+   "strength": 1.2,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "funded",
+      "paid",
+      "donated_to",
+      "funded_think_tank",
+      "astroturfed",
+      "transferred_to"
+     ],
+     "subject": "u",
+     "object": "v",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "testified_before",
+      "lobbied"
+     ],
+     "subject": "v",
+     "object": "reg",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "regulates"
+     ],
+     "subject": "reg",
+     "object": "u",
+     "party": true
+    }
+   ],
+   "where": [
+    "u is not v",
+    "v is not reg"
+   ],
+   "fixture": "patterns/energy-and-utilities.paid-voice.json"
+  },
+  {
+   "id": "energy-and-utilities.sister-company-deal",
+   "title": "{u}, which {reg} oversees, {a.phrase} {y}; both belong to {h}",
+   "why": "A utility that buys from a sister company can overpay, moving money from customers' bills to its owner where the regulator does not look.",
+   "strength": 1.2,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "buys_from",
+      "contracted_with",
+      "awarded_contract_to",
+      "paid"
+     ],
+     "subject": "u",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "subsidiary_of",
+      "part_of",
+      "owns",
+      "parent_company_of",
+      "controls"
+     ],
+     "subject": "u",
+     "object": "h",
+     "party": true,
+     "either": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "subsidiary_of",
+      "part_of",
+      "owns",
+      "parent_company_of",
+      "controls"
+     ],
+     "subject": "y",
+     "object": "h",
+     "party": true,
+     "either": true
+    },
+    {
+     "as": "d",
+     "relation": [
+      "regulates"
+     ],
+     "subject": "reg",
+     "object": "u",
+     "party": true
+    }
+   ],
+   "where": [
+    "u is not y",
+    {
+     "any": [
+      [
+       "b.relation in subsidiary_of or part_of",
+       "b.subject is u"
+      ],
+      [
+       "b.relation in owns or parent_company_of or controls",
+       "b.object is u"
+      ]
+     ]
+    },
+    {
+     "any": [
+      [
+       "c.relation in subsidiary_of or part_of",
+       "c.subject is y"
+      ],
+      [
+       "c.relation in owns or parent_company_of or controls",
+       "c.object is y"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/energy-and-utilities.sister-company-deal.json"
+  },
+  {
+   "id": "energy-and-utilities.paid-the-other-side",
+   "title": "{x} {b.phrase} {r}, who speaks for {l} in its dealings with {x}",
+   "why": "Whoever speaks for landowners or customers should be paid by them; money from the company on the other side puts that loyalty in doubt.",
+   "strength": 1.3,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "represented"
+     ],
+     "subject": "r",
+     "object": "l",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "paid",
+      "paid_salary_to",
+      "gave_gift_to",
+      "paid_travel_for",
+      "transferred_to"
+     ],
+     "subject": "x",
+     "object": "r",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "acquired",
+      "leases",
+      "contracted_with",
+      "settled_with",
+      "sued"
+     ],
+     "subject": "x",
+     "object": "l",
+     "party": true,
+     "either": true
+    }
+   ],
+   "where": [
+    "x is not l",
+    "x is not r"
+   ],
+   "fixture": "patterns/energy-and-utilities.paid-the-other-side.json"
+  }
+ ]
+}

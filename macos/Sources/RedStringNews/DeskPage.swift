@@ -16,6 +16,14 @@ extension AppModel {
         report(n == 1 ? str("wire.refresh.one") : str("wire.refresh.other", ["n": n]))
         wire.sources.loadFinds(core)
         if section == .desk || section == .wire { draw() }
+        try await harvestWire()
+    }
+
+    /// HarvestWire (harvest.md 7.2): after every refresh the enforcement records waiting on the wire
+    /// are read for their schemes; what was kept is said in a toast.
+    func harvestWire() async throws {
+        let kept = try await core.harvestWire(reporter)
+        if kept > 0 { notify(plural("harvest.wire.title", kept), str("harvest.wire.body")) }
     }
 
     /// Investigate(topic) (§6).

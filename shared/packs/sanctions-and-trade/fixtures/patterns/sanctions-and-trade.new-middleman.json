@@ -1,0 +1,97 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Meridian Sanctions Office",
+      "subjectKind": "organization",
+      "relation": "sanctioned",
+      "object": 2,
+      "objectName": "Volkhar Steel",
+      "objectKind": "organization",
+      "date": "2022-03-10",
+      "source": 1,
+      "quote": "Meridian Sanctions Office sanctioned Volkhar Steel."
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Tessaly Trading",
+      "subjectKind": "organization",
+      "relation": "registered_in",
+      "object": 4,
+      "objectName": "Azmara Free Zone",
+      "objectKind": "place",
+      "date": "2022-08-01",
+      "source": 2,
+      "quote": "Tessaly Trading is registered in Azmara Free Zone."
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Tessaly Trading",
+      "subjectKind": "organization",
+      "relation": "imports_from",
+      "object": 2,
+      "objectName": "Volkhar Steel",
+      "objectKind": "organization",
+      "date": "2022-11-05",
+      "source": 3,
+      "quote": "Tessaly Trading imports from Volkhar Steel."
+    },
+    {
+      "id": 4,
+      "subject": 5,
+      "subjectName": "Old Quay Metals",
+      "subjectKind": "organization",
+      "relation": "registered_in",
+      "object": 4,
+      "objectName": "Azmara Free Zone",
+      "objectKind": "place",
+      "date": "2009-05-01",
+      "source": 4,
+      "quote": "Old Quay Metals is registered in Azmara Free Zone."
+    },
+    {
+      "id": 5,
+      "subject": 5,
+      "subjectName": "Old Quay Metals",
+      "subjectKind": "organization",
+      "relation": "imports_from",
+      "object": 2,
+      "objectName": "Volkhar Steel",
+      "objectKind": "organization",
+      "date": "2022-12-01",
+      "source": 5,
+      "quote": "Old Quay Metals imports from Volkhar Steel."
+    },
+    {
+      "id": 6,
+      "subject": 6,
+      "subjectName": "Brisa Novelty Ltd",
+      "subjectKind": "organization",
+      "relation": "registered_in",
+      "object": 4,
+      "objectName": "Azmara Free Zone",
+      "objectKind": "place",
+      "date": "2022-09-12",
+      "source": 6,
+      "quote": "Brisa Novelty Ltd is registered in Azmara Free Zone."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:sanctions-and-trade.new-middleman:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "chain:sanctions-and-trade.new-middleman:1-2-3",
+      "title": "Tessaly Trading was set up (2022-08-01) after Meridian Sanctions Office sanctioned Volkhar Steel (2022-03-10), and it trades with Volkhar Steel",
+      "score": 1.066
+    }
+  ]
+}

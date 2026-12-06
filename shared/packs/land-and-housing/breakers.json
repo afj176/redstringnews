@@ -1,0 +1,18 @@
+{
+ "group": "land-and-housing",
+ "breakers": [
+  {
+   "id": "land-and-housing.open-to-all",
+   "weight": 0.6,
+   "text": "{s} gave the same kind of break to at least 4 others, so it may be a scheme open to all.",
+   "each": "fact",
+   "where": [
+    "f.relation in granted_subsidy_to or waived_rule_for or rezoned_for",
+    "count(=f, s, any, objects) >= 5"
+   ],
+   "patterns": [
+    "land-and-housing."
+   ]
+  }
+ ]
+}

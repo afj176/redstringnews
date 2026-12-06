@@ -74,8 +74,41 @@ final class SourceLookup {
 extension Core {
     // MARK: the atlas
 
-    /// Atlas.Topics, in order.
-    func beatTopics() -> [BeatTopic] { NewsroomKit.Atlas.topics.map { BeatTopic(key: $0.key, label: $0.label) } }
+    /// desk.AllTopics(): the app's topics, then the editor's own (sources.md 3.3a).
+    func beatTopics() -> [BeatTopic] { allTopics().map { BeatTopic(key: $0.key, label: $0.label) } }
+
+    /// desk.AllTopics(), or the app's topics when the desk could not be opened.
+    private func allTopics() -> [NewsroomKit.Topic] {
+        guard let desk, let all = try? desk.allTopics() else { return NewsroomKit.Atlas.topics }
+        return all
+    }
+
+    /// desk.AddOwnTopic(text): the topic, the one already there with its key, or nil when the label makes none.
+    func addOwnTopic(_ text: String) -> BeatTopic? {
+        guard let desk else { return nil }
+        do {
+            guard let t = try desk.addOwnTopic(text) else { return nil }
+            return BeatTopic(key: t.key, label: t.label)
+        } catch {
+            CrashLog.write(NewsroomKit.errorMessage(error))
+            return nil
+        }
+    }
+
+    /// desk.RemoveOwnTopic(key): the topic leaves the beat too.
+    func removeOwnTopic(_ key: String) {
+        guard let desk else { return }
+        do { try desk.removeOwnTopic(key) } catch { CrashLog.write(NewsroomKit.errorMessage(error)) }
+    }
+
+    /// desk.SuggestedTopics(): what the newsroom's own cases are about, offered as topics.
+    func suggestedTopics() -> [BeatTopic] {
+        guard let desk, let found = try? desk.suggestedTopics() else { return [] }
+        return found.map { BeatTopic(key: $0.key, label: $0.label) }
+    }
+
+    /// Topics.Label(text).
+    func topicLabel(_ text: String) -> String { NewsroomKit.Topics.label(text) }
 
     /// Atlas.FindPlaces(query).
     func findPlaces(_ query: String) -> [Place] { NewsroomKit.Atlas.findPlaces(query).map(SourceLookup.place) }
@@ -151,7 +184,7 @@ extension Core {
     func propose(_ p: SourceLookup, places: [Place], topics: [String], languages: [String], known: SourceKnown,
                  then: @escaping @MainActor () -> Void) {
         let beat = NewsroomKit.Sources.Beat(places.map(SourceLookup.area),
-                                            NewsroomKit.Atlas.topics.filter { topics.contains($0.key) },
+                                            allTopics().filter { topics.contains($0.key) },
                                             languages)
         p.task = Task { @MainActor [weak self] in
             do {

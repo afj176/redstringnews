@@ -70,7 +70,8 @@ keys; a missing key or a parse error reads as `''`.
 | Name | Value |
 |---|---|
 | `sources-setup` | `done` once the first-run proposal was used or dismissed (5.1). |
-| `beat-topics` | topic keys (3.3) joined by `,` |
+| `beat-topics` | topic keys (3.3, 3.3a) joined by `,` |
+| `own-topics` | JSON array of the labels of the editor's own topics (3.3a), in the order added |
 | `beat-places` | JSON array of `{"Name":…,"Country":…,"Lat":…,"Lon":…}` (Lat/Lon numbers, `null` for a whole country) |
 | `beat-languages` | no longer written or read: the wire is English-only for now, so the beat's languages are always `["en"]` (an old saved value is ignored) |
 
@@ -246,6 +247,36 @@ An array, in display order, of objects: `key`, `label`, `terms` (search words, a
 (watch-link words, a regex alternation without the outer group), `federal` (Federal Register
 agency slugs, an array), `courts` (true when court opinions matter), `govuk` (GOV.UK search
 keywords, a string or `""`).
+
+### 3.3a Own and suggested topics
+
+The app's topics are a short list; an editor adds their own, and the newsroom's cases suggest more.
+
+- `Topics.Label(text)`: every run of whitespace (`\s`) one space, trimmed; when longer than 40
+  UTF-16 units, its first 40 with trailing whitespace trimmed.
+- `Topics.Slug(label)`: lower case (`ToLowerInvariant`), every run of characters other than `a`–`z`
+  and `0`–`9` one `-`, trimmed of `-`.
+- `Topics.Own(text) → Topic or none`: `label = Label(text)`, `slug = Slug(label)`. None when the
+  slug is empty, or when one of the app's topics has the slug as its `key` or the label as its
+  `label` ignoring case (ordinal). Otherwise the topic `key` `own-<slug>`, `label`, `terms`
+  `[label]`, `watch` the slug with each `-` replaced by `\s+`, `federal` empty, `courts` false,
+  `govuk` the label.
+- `Desk.OwnTopics()`: `Own` of each label of the setting `own-topics` (not JSON, or not an array of
+  texts: none), those that make a topic, each key once, in order. `Desk.AllTopics()`: the app's
+  topics, then the own ones. Everything that takes the beat's topics (`Plans`, `WatchWords`, the
+  saved `beat-topics`) takes them from `AllTopics()`.
+- `Desk.AddOwnTopic(text)`: none when `Own(text)` is none; the topic already there when one of
+  `OwnTopics()` has its key; else the topic, after `own-topics` is saved with its label added last.
+- `Desk.RemoveOwnTopic(key)`: `own-topics` saved without the topic of that key, and `beat-topics`
+  without the key.
+- `Topics.Suggest(industries, have)`: `Own` of each text; those that make a topic whose key is
+  not a key of `have`; grouped by key (the first of a group is kept, its count the size of the
+  group); ordered by count, high first, then label (ordinal); the first 6.
+- `Desk.SuggestedTopics()`: `Suggest` of the industries the newsroom's facts name, with
+  `AllTopics()`. The industries are, for every fact of relation `in_industry` that is not rejected
+  and whose source is not confidential, in fact id order, the object's name when the fact has an
+  object, else its value. (A confidential source never suggests a topic: a topic becomes a public
+  search.)
 
 ### 3.4 Proposing outlets: `Atlas.Propose(places, languages) → [Pick]`
 
@@ -502,8 +533,10 @@ The loop is unchanged except:
 
 ### 5.1 When the first-run proposal shows
 
-On the Sources tab when `sources-setup` ≠ `done`, and whenever Fill a gap or a `place` row opens
-it. **Not now** sets `sources-setup` = `done` and closes it; **Start** does too.
+On the Sources tab when `sources-setup` ≠ `done`, and whenever **Your beat**, Fill a gap or a
+`place` row opens it. **Your beat** is a link to the left of Fill a gap in the add card (Row(16) of
+the two; tooltip `The topics and places you cover, and sources proposed for them`): it opens the
+card with no focus, so the beat is always one click away. **Not now** sets `sources-setup` = `done` and closes it; **Start** does too.
 
 ### 5.2 Layout
 
@@ -513,7 +546,7 @@ SOURCE WIRE                                                    [Settings] [⟳ R
  Stories    Sources
 +-- Add card ------------------------------------------------------------------------------+
 | [Paste a site, feed, article, PDF or a name                     ] [📄] [Look it up]       |
-| ███████▒▒▒▒▓▓░░░░  9 local · 6 regional · … · 12 watches and documents      Fill a gap     |
+| ███████▒▒▒▒▓▓░░░░  9 local · 6 regional · … · 12 watches and documents  Your beat  Fill a gap |
 | (results panel, 5.3, when a lookup is open)                                               |
 +------------------------------------------------------------------------------------------+
 (first-run card, 5.4, when it shows)
@@ -538,7 +571,14 @@ pasted PDF address with a `file:` URI through the existing import path.
 Two columns, 380 and the rest:
 The beat starts from the saved settings (1.4); with none saved, topics `local-government` and
 `contracts`, and the operating system's country. The beat's languages are always `["en"]`.
-- **What do you cover?** — Topics: chips from `topics.json` (toggle). Places: chips of chosen places
+- **What do you cover?** — Topics: chips of `AllTopics()` (toggle); an own topic's chip is followed
+  by an IconButton U+E711 `Remove the topic {label}` → `RemoveOwnTopic`, redraw, propose again.
+  Under them a text box `Add your own topic` (at most 40 characters; Enter adds) with an IconButton
+  U+E710 `Add this topic` → `AddOwnTopic(text)`: the topic is chosen, the card redrawn and the
+  proposal run again; when it makes none and the label is not empty, the informational toast **That
+  topic is already there** / `Pick it from the list above.` Then, when `SuggestedTopics()` is not
+  empty, Label 11 muted `Suggested by your cases` and a Flow(8) of Acts (U+E710, the label;
+  accessible name `Add the suggested topic {label}`), each adding it the same way. Places: chips of chosen places
   (× removes) and a search box (`Add a town, region or country`) that suggests `FindPlaces`; when
   no place is chosen yet the operating system's country (`Atlas.Home`) is chosen. There is no
   language choice. Or start from something you have: a box like the add box, whose

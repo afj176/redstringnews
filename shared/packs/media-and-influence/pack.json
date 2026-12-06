@@ -1,0 +1,48 @@
+{
+ "id": "media-and-influence",
+ "name": "Media and influence operations",
+ "version": "1",
+ "author": "Red String News",
+ "about": "How a message is made to look like many voices: outlets that seem separate but have one hand behind them, praise from people paid by those they praise, and sites that run the same words for the same backer.",
+ "sources": [
+  "Claire Wardle and Hossein Derakhshan, Information Disorder: Toward an Interdisciplinary Framework for Research and Policy Making, Council of Europe (2017)",
+  "Priyanjana Bengani, Hundreds of 'pink slime' local news outlets are distributing algorithmic stories and conservative talking points, Columbia Journalism Review (2019)",
+  "Federal Trade Commission, Guides Concerning the Use of Endorsements and Testimonials in Advertising (16 CFR Part 255)"
+ ],
+ "patterns": [
+  "patterns.json"
+ ],
+ "breakers": [
+  "breakers.json"
+ ],
+ "domains": [
+  {
+   "id": "media-and-influence.news-site",
+   "group": "institution",
+   "name": "local news site",
+   "words": "local news sites",
+   "when": [
+    "name has courier",
+    "name has herald",
+    "name has sentinel",
+    "name has chronicle",
+    "name has tribune",
+    "name has daily news"
+   ]
+  }
+ ],
+ "lenses": [
+  {
+   "id": "media-and-influence.paid-voices",
+   "ask": "Which outlets and commentators has {party} paid or owned, and did they say so?",
+   "kinds": [
+    "organization"
+   ],
+   "groups": [
+    "institution"
+   ],
+   "tool": "web",
+   "argument": "{party} paid media sponsored content"
+  }
+ ]
+}

@@ -1,0 +1,27 @@
+{
+ "group": "lobbying-and-influence",
+ "breakers": [
+  {
+   "id": "lobbying-and-influence.on-the-register",
+   "weight": 0.6,
+   "text": "The lobbying was declared in public: {f.subject} {f.phrase} {f.target}.",
+   "each": "fact",
+   "where": [
+    "f.relation is lobbied",
+    {
+     "any": [
+      [
+       "f.role has lobbying register or transparency register or disclosure report"
+      ],
+      [
+       "f.quote has lobbying register or transparency register or disclosure report"
+      ]
+     ]
+    }
+   ],
+   "patterns": [
+    "lobbying-and-influence."
+   ]
+  }
+ ]
+}

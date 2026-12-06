@@ -23,6 +23,18 @@ public enum Learned {
         return s.isEmpty ? "link" : s
     }
 
+    /// Where a link's pattern came from, for the reader (learn.md 2.1): what this newsroom
+    /// learned or named, the public record, a pack by its name, or "" for the app's own library.
+    public static func origin(_ pattern: String, _ packs: [Packs.Pack]) -> String {
+        if DotnetText.startsWithOrdinal(pattern, "learned.") { return "Learned here" }
+        if DotnetText.startsWithOrdinal(pattern, "named.") { return "Named here" }
+        if DotnetText.startsWithOrdinal(pattern, "harvest.") { return "From the public record" }
+        let units = Array(pattern.utf16)
+        guard let dot = units.firstIndex(of: 0x2E), dot > 0 else { return "" }
+        let id = DotnetText.string(units[..<dot])
+        return packs.first { DotnetText.ordinalEquals($0.id, id) }?.name ?? ""
+    }
+
     /// The pattern learned from an accepted link's facts, or nil when there are none. Its id is
     /// `learned.` and the link's pattern (or kind) made a slug; `taken` are ids in use.
     public static func pattern(_ link: Link, _ facts: [Fact], _ taken: Set<String>) -> JSONValue? {

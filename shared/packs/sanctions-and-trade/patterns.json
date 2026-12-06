@@ -1,0 +1,151 @@
+{
+ "kind": "chain",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "sanctions-and-trade.new-middleman",
+   "title": "{m} was set up ({n.date}) after {g} {s.phrase} {t} ({s.date}), and it trades with {t}",
+   "why": "A company formed soon after a ban and trading with the banned party may be a go-between that lets the banned trade carry on.",
+   "strength": 1.3,
+   "match": [
+    {
+     "as": "s",
+     "relation": [
+      "sanctioned",
+      "banned",
+      "blacklisted_party"
+     ],
+     "subject": "g",
+     "object": "t",
+     "party": true
+    },
+    {
+     "as": "n",
+     "relation": [
+      "registered_in",
+      "founded"
+     ],
+     "subject": "m",
+     "either": true
+    },
+    {
+     "as": "r",
+     "relation": [
+      "exports_to",
+      "supplies",
+      "imports_from",
+      "buys_from"
+     ],
+     "subject": "m",
+     "object": "t",
+     "party": true,
+     "either": true
+    }
+   ],
+   "where": [
+    "n after s",
+    "within(s, n, 2)",
+    "m is not t",
+    "m is not g",
+    "kind(m) is organization"
+   ],
+   "fixture": "patterns/sanctions-and-trade.new-middleman.json"
+  },
+  {
+   "id": "sanctions-and-trade.paper-owner",
+   "title": "{x} passed from {p} to {q}, who is close to {p}, around when {g} {s.phrase} {p} ({s.date}, {b.date})",
+   "why": "When a banned person's company moves to a relative or friend around the date of the ban, the change may be on paper only.",
+   "strength": 1.3,
+   "match": [
+    {
+     "as": "s",
+     "relation": [
+      "sanctioned",
+      "banned",
+      "blacklisted_party"
+     ],
+     "subject": "g",
+     "object": "p",
+     "party": true
+    },
+    {
+     "as": "a",
+     "relation": [
+      "owns",
+      "beneficial_owner_of",
+      "shareholder_of",
+      "controls"
+     ],
+     "subject": "p",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "owns",
+      "beneficial_owner_of",
+      "shareholder_of",
+      "controls"
+     ],
+     "subject": "q",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "k",
+     "relation": [
+      "under:kinship",
+      "under:social",
+      "nominee_for",
+      "front_for",
+      "works_for"
+     ],
+     "subject": "q",
+     "object": "p",
+     "party": true,
+     "either": true
+    }
+   ],
+   "where": [
+    "q is not p",
+    "within(s, b, 1)"
+   ],
+   "fixture": "patterns/sanctions-and-trade.paper-owner.json"
+  },
+  {
+   "id": "sanctions-and-trade.renamed-after-listing",
+   "title": "{x} {b.phrase} {b.target} ({b.date}) soon after {g} {a.phrase} it ({a.date})",
+   "why": "A ship or company that takes a new name soon after it is banned may be trying to slip past checks that look for the old name.",
+   "strength": 1.2,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "sanctioned",
+      "banned",
+      "blacklisted_party"
+     ],
+     "subject": "g",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "renamed_to",
+      "reincorporated_as"
+     ],
+     "subject": "x"
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 1)"
+   ],
+   "fixture": "patterns/sanctions-and-trade.renamed-after-listing.json"
+  }
+ ]
+}

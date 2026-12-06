@@ -57,11 +57,19 @@ public static class Harvest
     /// <summary>Hosts of the public record (<c>shared/harvest/sources.json</c>); their subdomains count too.</summary>
     public static readonly IReadOnlyList<string> Domains;
 
+    /// <summary>The feeds of enforcement news an editor can follow in one step (harvest.md 7.1).</summary>
+    public static readonly IReadOnlyList<(string Name, string Url)> Feeds;
+
+    /// <summary>How many records of the wire are read after one refresh (harvest.md 7.2).</summary>
+    public const int EachRefresh = 5;
+
     static readonly JsonNode schema;
 
     static Harvest()
     {
-        Domains = JsonNode.Parse(Resource("harvest.sources.json"))!["domains"]!.AsArray().Select(d => d!.ToString()).ToList();
+        var sources = JsonNode.Parse(Resource("harvest.sources.json"))!;
+        Domains = sources["domains"]!.AsArray().Select(d => d!.ToString()).ToList();
+        Feeds = sources["feeds"]!.AsArray().Select(f => (f!["name"]!.ToString(), f["url"]!.ToString())).ToList();
         schema = JsonNode.Parse(Resource("prompts.harvest-schema.json"))!;
     }
 
@@ -314,6 +322,41 @@ public static class Harvest
     static string Prompt(string file) => Resource("prompts." + file);
 
     /// <summary>
+    /// The wire's records of enforcement not read yet (harvest.md 7.2): newest first, as the wire
+    /// lists them, at most <paramref name="most"/>.
+    /// </summary>
+    public static List<Article> Waiting(Desk desk, int most = EachRefresh) =>
+        desk.Articles().Where(a => IsRecord(a.Url) && !desk.Harvested(a.Id)).Take(most).ToList();
+
+    /// <summary>
+    /// After a refresh: reads the records waiting on the wire. A wire item often holds only a
+    /// summary, so a body under 1500 characters is replaced by the page's own text when the page
+    /// opens and says more. Returns how many templates were kept.
+    /// </summary>
+    public static async Task<int> Wire(Desk desk, Models models, Action<string> log, CancellationToken ct)
+    {
+        var waiting = Waiting(desk);
+        if (waiting.Count == 0)
+            return 0;
+        await models.Ready(desk.Setting("model"), log, ct);
+        var full = new List<Article>();
+        foreach (var a in waiting)
+        {
+            var text = a.Body;
+            if (text.Length < 1500)
+                try
+                {
+                    var page = await Research.Open(a.Url, ct);
+                    if (page.Body.Length > text.Length)
+                        text = page.Body;
+                }
+                catch (Exception e) when (e is HttpRequestException or InvalidDataException or IOException or ArgumentException or TaskCanceledException && !ct.IsCancellationRequested) { }
+            full.Add(a with { Body = text });
+        }
+        return await Run(desk, models, full, log, ct);
+    }
+
+    /// <summary>
     /// Reads the sources of the public record not read before (harvest.md 7), and keeps each one's
     /// template, or that it has none. Returns how many templates were kept.
     /// </summary>
@@ -349,6 +392,30 @@ public sealed partial class Desk
             "INSERT INTO harvests(source,template,key) VALUES($p0,$p1,$p2) ON CONFLICT(source) DO UPDATE SET template=excluded.template,key=excluded.key",
             source, template == null ? "" : Harvest.ToJson(template), template?.Key ?? ""
         );
+
+    /// <summary>Whether every feed of enforcement news is on the wire (harvest.md 7.1).</summary>
+    public bool FollowsEnforcement()
+    {
+        var have = Feeds().Select(f => f.Url).ToHashSet(StringComparer.Ordinal);
+        return Harvest.Feeds.All(f => have.Contains(WebUrl(f.Url).AbsoluteUri));
+    }
+
+    /// <summary>Adds the feeds of enforcement news not on the wire yet, named; returns how many were added.</summary>
+    public int FollowEnforcement()
+    {
+        var have = Feeds().Select(f => f.Url).ToHashSet(StringComparer.Ordinal);
+        var added = 0;
+        foreach (var (name, url) in Harvest.Feeds)
+        {
+            var address = WebUrl(url).AbsoluteUri;
+            if (have.Contains(address))
+                continue;
+            AddFeed(address);
+            Exec("UPDATE feeds SET name=$p1 WHERE url=$p0 AND ifnull(name,'')=''", address, name);
+            added++;
+        }
+        return added;
+    }
 
     /// <summary>Whether a source was read by the harvester.</summary>
     public bool Harvested(long source) => Read("SELECT 1 FROM harvests WHERE source=$p0", r => 1, source).Count > 0;

@@ -1,0 +1,105 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Lumen Harbor",
+      "subjectKind": "organization",
+      "relation": "lent_to",
+      "object": 2,
+      "objectName": "Tidewater Research",
+      "objectKind": "organization",
+      "date": "2022-05-10",
+      "source": 1,
+      "quote": "Lumen Harbor lent to Tidewater Research.",
+      "amount": "$400 million",
+      "role": "customer deposits"
+    },
+    {
+      "id": 2,
+      "subject": 4,
+      "subjectName": "Dario Venn",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 1,
+      "objectName": "Lumen Harbor",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Dario Venn owns or owned Lumen Harbor."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Dario Venn",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 2,
+      "objectName": "Tidewater Research",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Dario Venn owns or owned Tidewater Research."
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "Lumen Harbor",
+      "subjectKind": "organization",
+      "relation": "lent_to",
+      "object": 3,
+      "objectName": "Osprey Lending",
+      "objectKind": "organization",
+      "date": "2022-06-01",
+      "source": 4,
+      "quote": "Lumen Harbor lent to Osprey Lending.",
+      "amount": "$20 million",
+      "role": "customer deposits"
+    },
+    {
+      "id": 5,
+      "subject": 5,
+      "subjectName": "Mabel Stroud",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 3,
+      "objectName": "Osprey Lending",
+      "objectKind": "organization",
+      "date": "",
+      "source": 5,
+      "quote": "Mabel Stroud owns or owned Osprey Lending."
+    },
+    {
+      "id": 6,
+      "subject": 1,
+      "subjectName": "Lumen Harbor",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Tidewater Research",
+      "objectKind": "organization",
+      "date": "2022-02-01",
+      "source": 6,
+      "quote": "Lumen Harbor paid Tidewater Research.",
+      "amount": "$2 million",
+      "role": "office rent"
+    }
+  ],
+  "case": [
+    1,
+    4,
+    6
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:digital-currency.customers-money:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "chain:digital-currency.customers-money:1-2-3",
+      "title": "Lumen Harbor moved $400 million of its customers' money to Tidewater Research, and Dario Venn is behind both",
+      "score": 0.654
+    }
+  ]
+}

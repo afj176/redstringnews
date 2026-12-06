@@ -96,11 +96,31 @@ public sealed partial class DeskWindow
                     12
                 )
             );
+        var follows = desk.FollowsEnforcement();
         if (schemes.Count == 0)
-            harvested.Children.Add(Text("None yet. Harvesting reads enforcement press releases as they reach the wire.", 13, Muted));
+            harvested.Children.Add(
+                Text(
+                    follows
+                        ? "None yet. After each refresh, with a model chosen, enforcement press releases on the wire are read for the scheme they describe."
+                        : "None yet. Follow enforcement news and, after each refresh, its press releases are read for the scheme they describe. Cases that use such a record teach its scheme too.",
+                    13,
+                    Muted
+                )
+            );
         var exportHarvest = Act("Export as a pack…", () => _ = ExportPackFolder(true), icon: "");
         exportHarvest.IsEnabled = schemes.Count > 0;
-        harvested.Children.Add(Row(exportHarvest));
+        var followAct = Act(
+            "Follow enforcement news",
+            () =>
+            {
+                var n = desk.FollowEnforcement();
+                Notify("Following enforcement news", $"{Many(n, "source")} added to the wire: {string.Join(", ", Harvest.Feeds.Select(f => f.Name))}.");
+                Draw();
+            },
+            !follows && schemes.Count == 0,
+            ""
+        );
+        harvested.Children.Add(follows ? Row(exportHarvest) : Row(8, followAct, exportHarvest));
         page.Children.Add(harvested);
         return page;
     }

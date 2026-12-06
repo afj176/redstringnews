@@ -1,0 +1,101 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 3,
+      "subjectName": "Linden Quay Developments",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 1,
+      "objectName": "Coldwater Children's Fund",
+      "objectKind": "organization",
+      "date": "2021-02-10",
+      "source": 1,
+      "quote": "Linden Quay Developments donated to Coldwater Children's Fund.",
+      "amount": "$150,000"
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Hester Brandt",
+      "subjectKind": "person",
+      "relation": "founded",
+      "object": 1,
+      "objectName": "Coldwater Children's Fund",
+      "objectKind": "organization",
+      "date": "2015",
+      "source": 2,
+      "quote": "Hester Brandt founded Coldwater Children's Fund."
+    },
+    {
+      "id": 3,
+      "subject": 2,
+      "subjectName": "Hester Brandt",
+      "subjectKind": "person",
+      "relation": "leads",
+      "object": 4,
+      "objectName": "Marlby Town Council",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 3,
+      "quote": "Hester Brandt leads or led Marlby Town Council."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Marlby Town Council",
+      "subjectKind": "organization",
+      "relation": "granted_permit_to",
+      "object": 3,
+      "objectName": "Linden Quay Developments",
+      "objectKind": "organization",
+      "date": "2021-06-01",
+      "source": 4,
+      "quote": "Marlby Town Council granted a permit to Linden Quay Developments."
+    },
+    {
+      "id": 5,
+      "subject": 5,
+      "subjectName": "Petrel Homes",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 1,
+      "objectName": "Coldwater Children's Fund",
+      "objectKind": "organization",
+      "date": "2021-09-01",
+      "source": 5,
+      "quote": "Petrel Homes donated to Coldwater Children's Fund.",
+      "amount": "$40,000"
+    },
+    {
+      "id": 6,
+      "subject": 4,
+      "subjectName": "Marlby Town Council",
+      "subjectKind": "organization",
+      "relation": "granted_permit_to",
+      "object": 5,
+      "objectName": "Petrel Homes",
+      "objectKind": "organization",
+      "date": "2021-03-01",
+      "source": 6,
+      "quote": "Marlby Town Council granted a permit to Petrel Homes."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "1": "organization/charity"
+  },
+  "intend": [
+    "chain:charities-and-nonprofits.gift-then-decision:1-2-4"
+  ],
+  "expect": [
+    {
+      "signature": "chain:charities-and-nonprofits.gift-then-decision:1-2-4",
+      "title": "Linden Quay Developments gave $150,000 to Coldwater Children's Fund, a charity of Hester Brandt (2021-02-10), then Marlby Town Council granted a permit to Linden Quay Developments (2021-06-01)",
+      "score": 0.78
+    }
+  ]
+}

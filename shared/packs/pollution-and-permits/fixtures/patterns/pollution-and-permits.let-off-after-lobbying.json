@@ -1,0 +1,132 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Varnholt Group",
+      "subjectKind": "organization",
+      "relation": "lobbied",
+      "object": 2,
+      "objectName": "Kessock Environment Agency",
+      "objectKind": "organization",
+      "date": "2021-02-10",
+      "source": 1,
+      "quote": "Varnholt Group lobbied Kessock Environment Agency."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Varnholt Group",
+      "subjectKind": "organization",
+      "relation": "owns",
+      "object": 3,
+      "objectName": "Redmire Smelter",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Varnholt Group owns or owned Redmire Smelter."
+    },
+    {
+      "id": 3,
+      "subject": 2,
+      "subjectName": "Kessock Environment Agency",
+      "subjectKind": "organization",
+      "relation": "waived_rule_for",
+      "object": 3,
+      "objectName": "Redmire Smelter",
+      "objectKind": "organization",
+      "date": "2021-09-01",
+      "source": 3,
+      "quote": "Kessock Environment Agency waived the rules for Redmire Smelter.",
+      "role": "sulphur limit"
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Dunmore Holdings",
+      "subjectKind": "organization",
+      "relation": "owns",
+      "object": 5,
+      "objectName": "Oxley Tannery",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Dunmore Holdings owns or owned Oxley Tannery."
+    },
+    {
+      "id": 5,
+      "subject": 2,
+      "subjectName": "Kessock Environment Agency",
+      "subjectKind": "organization",
+      "relation": "waived_rule_for",
+      "object": 5,
+      "objectName": "Oxley Tannery",
+      "objectKind": "organization",
+      "date": "2021-10-01",
+      "source": 5,
+      "quote": "Kessock Environment Agency waived the rules for Oxley Tannery.",
+      "role": "discharge limit"
+    },
+    {
+      "id": 6,
+      "subject": 6,
+      "subjectName": "Brask Industries",
+      "subjectKind": "organization",
+      "relation": "lobbied",
+      "object": 2,
+      "objectName": "Kessock Environment Agency",
+      "objectKind": "organization",
+      "date": "2014-03-01",
+      "source": 6,
+      "quote": "Brask Industries lobbied Kessock Environment Agency."
+    },
+    {
+      "id": 7,
+      "subject": 6,
+      "subjectName": "Brask Industries",
+      "subjectKind": "organization",
+      "relation": "owns",
+      "object": 7,
+      "objectName": "Pellow Cement Works",
+      "objectKind": "organization",
+      "date": "",
+      "source": 7,
+      "quote": "Brask Industries owns or owned Pellow Cement Works."
+    },
+    {
+      "id": 8,
+      "subject": 2,
+      "subjectName": "Kessock Environment Agency",
+      "subjectKind": "organization",
+      "relation": "granted_permit_to",
+      "object": 7,
+      "objectName": "Pellow Cement Works",
+      "objectKind": "organization",
+      "date": "2021-11-01",
+      "source": 8,
+      "quote": "Kessock Environment Agency granted a permit to Pellow Cement Works."
+    }
+  ],
+  "case": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:pollution-and-permits.let-off-after-lobbying:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "chain:pollution-and-permits.let-off-after-lobbying:1-2-3",
+      "title": "Varnholt Group lobbied Kessock Environment Agency (2021-02-10); Kessock Environment Agency then waived the rules for Redmire Smelter, which Varnholt Group owns (2021-09-01)",
+      "score": 0.845
+    }
+  ]
+}

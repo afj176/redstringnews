@@ -1,0 +1,116 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Granhurst Foods",
+      "subjectKind": "organization",
+      "relation": "acquired",
+      "object": 2,
+      "objectName": "Peldon Packing",
+      "objectKind": "organization",
+      "date": "2019-04-01",
+      "source": 1,
+      "quote": "Granhurst Foods acquired Peldon Packing."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Granhurst Foods",
+      "subjectKind": "organization",
+      "relation": "acquired",
+      "object": 3,
+      "objectName": "Marrow Creek Meats",
+      "objectKind": "organization",
+      "date": "2021-02-01",
+      "source": 2,
+      "quote": "Granhurst Foods acquired Marrow Creek Meats."
+    },
+    {
+      "id": 3,
+      "subject": 2,
+      "subjectName": "Peldon Packing",
+      "subjectKind": "organization",
+      "relation": "buys_from",
+      "object": 4,
+      "objectName": "Tarn Valley Cattle Growers",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Peldon Packing buys from Tarn Valley Cattle Growers."
+    },
+    {
+      "id": 4,
+      "subject": 3,
+      "subjectName": "Marrow Creek Meats",
+      "subjectKind": "organization",
+      "relation": "buys_from",
+      "object": 4,
+      "objectName": "Tarn Valley Cattle Growers",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Marrow Creek Meats buys from Tarn Valley Cattle Growers."
+    },
+    {
+      "id": 5,
+      "subject": 1,
+      "subjectName": "Granhurst Foods",
+      "subjectKind": "organization",
+      "relation": "acquired",
+      "object": 5,
+      "objectName": "Oskel Trucking",
+      "objectKind": "organization",
+      "date": "2020-06-01",
+      "source": 5,
+      "quote": "Granhurst Foods acquired Oskel Trucking."
+    },
+    {
+      "id": 6,
+      "subject": 6,
+      "subjectName": "Linfield Meats",
+      "subjectKind": "organization",
+      "relation": "buys_from",
+      "object": 4,
+      "objectName": "Tarn Valley Cattle Growers",
+      "objectKind": "organization",
+      "date": "",
+      "source": 6,
+      "quote": "Linfield Meats buys from Tarn Valley Cattle Growers."
+    },
+    {
+      "id": 7,
+      "subject": 5,
+      "subjectName": "Oskel Trucking",
+      "subjectKind": "organization",
+      "relation": "buys_from",
+      "object": 7,
+      "objectName": "Dray Fuel Depot",
+      "objectKind": "organization",
+      "date": "",
+      "source": 7,
+      "quote": "Oskel Trucking buys from Dray Fuel Depot."
+    }
+  ],
+  "case": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:farming-and-food.buyers-bought-up:1-2-3-4"
+  ],
+  "expect": [
+    {
+      "signature": "chain:farming-and-food.buyers-bought-up:1-2-3-4",
+      "title": "Granhurst Foods bought Peldon Packing (2019-04-01) and Marrow Creek Meats (2021-02-01), and Tarn Valley Cattle Growers sells to both",
+      "score": 0.672
+    }
+  ]
+}

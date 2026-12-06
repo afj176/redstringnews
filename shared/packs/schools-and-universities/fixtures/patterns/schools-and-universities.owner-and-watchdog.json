@@ -1,0 +1,99 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 2,
+      "subjectName": "Hugo Stroud",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 1,
+      "objectName": "Vantage Career College",
+      "objectKind": "organization",
+      "date": "",
+      "source": 1,
+      "quote": "Hugo Stroud owns or owned Vantage Career College."
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Northern Colleges Accrediting Board",
+      "subjectKind": "organization",
+      "relation": "certified",
+      "object": 1,
+      "objectName": "Vantage Career College",
+      "objectKind": "organization",
+      "date": "2020-06",
+      "source": 2,
+      "quote": "Northern Colleges Accrediting Board certified Vantage Career College."
+    },
+    {
+      "id": 3,
+      "subject": 2,
+      "subjectName": "Hugo Stroud",
+      "subjectKind": "person",
+      "relation": "board_member_of",
+      "object": 3,
+      "objectName": "Northern Colleges Accrediting Board",
+      "objectKind": "organization",
+      "date": "2018",
+      "source": 3,
+      "quote": "Hugo Stroud sits on the board of Northern Colleges Accrediting Board."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Summit Student Finance",
+      "subjectKind": "organization",
+      "relation": "lent_to",
+      "object": 1,
+      "objectName": "Vantage Career College",
+      "objectKind": "organization",
+      "date": "2021",
+      "source": 4,
+      "quote": "Summit Student Finance lent to Vantage Career College."
+    },
+    {
+      "id": 5,
+      "subject": 5,
+      "subjectName": "Bea Lorne",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 1,
+      "objectName": "Vantage Career College",
+      "objectKind": "organization",
+      "date": "2019",
+      "source": 5,
+      "quote": "Bea Lorne works or worked for Vantage Career College."
+    },
+    {
+      "id": 6,
+      "subject": 5,
+      "subjectName": "Bea Lorne",
+      "subjectKind": "person",
+      "relation": "board_member_of",
+      "object": 4,
+      "objectName": "Summit Student Finance",
+      "objectKind": "organization",
+      "date": "2020",
+      "source": 6,
+      "quote": "Bea Lorne sits on the board of Summit Student Finance."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "1": "organization/university"
+  },
+  "intend": [
+    "chain:schools-and-universities.owner-and-watchdog:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "chain:schools-and-universities.owner-and-watchdog:1-2-3",
+      "title": "Northern Colleges Accrediting Board certified Vantage Career College; Hugo Stroud, who is behind Vantage Career College, also sits on the board of Northern Colleges Accrediting Board",
+      "score": 0.78
+    }
+  ]
+}

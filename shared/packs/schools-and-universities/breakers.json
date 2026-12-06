@@ -1,0 +1,35 @@
+{
+ "group": "schools-and-universities",
+ "breakers": [
+  {
+   "id": "schools-and-universities.declared",
+   "weight": 0.6,
+   "text": "This was declared openly: {g.subject} {g.phrase} {g.target} ({g.date}).",
+   "each": "party",
+   "match": [
+    {
+     "as": "g",
+     "relation": [
+      "disclosed"
+     ],
+     "subject": "p"
+    }
+   ],
+   "where": [
+    {
+     "any": [
+      [
+       "g.value has interest or related party or gift or donation or conflict"
+      ],
+      [
+       "g.quote has interest or related party or gift or donation or conflict"
+      ]
+     ]
+    }
+   ],
+   "patterns": [
+    "schools-and-universities."
+   ]
+  }
+ ]
+}

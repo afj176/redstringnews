@@ -1,0 +1,90 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Varley Labour Inspectorate",
+      "subjectKind": "organization",
+      "relation": "fined",
+      "object": 2,
+      "objectName": "Sunrow Harvest Crews",
+      "objectKind": "organization",
+      "date": "2021-08-15",
+      "source": 1,
+      "quote": "Varley Labour Inspectorate fined Sunrow Harvest Crews.",
+      "amount": "$85,000",
+      "role": "unpaid wages and unsafe housing"
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Sunrow Harvest Crews",
+      "subjectKind": "organization",
+      "relation": "contracted_staff_to",
+      "object": 3,
+      "objectName": "Ketter Brook Orchards",
+      "objectKind": "organization",
+      "date": "2022-05-01",
+      "source": 2,
+      "quote": "Sunrow Harvest Crews supplied staff to Ketter Brook Orchards."
+    },
+    {
+      "id": 3,
+      "subject": 2,
+      "subjectName": "Sunrow Harvest Crews",
+      "subjectKind": "organization",
+      "relation": "contracted_staff_to",
+      "object": 4,
+      "objectName": "Aldwin Berry Farm",
+      "objectKind": "organization",
+      "date": "2020-05-01",
+      "source": 3,
+      "quote": "Sunrow Harvest Crews supplied staff to Aldwin Berry Farm."
+    },
+    {
+      "id": 4,
+      "subject": 5,
+      "subjectName": "Marlpit Field Hands",
+      "subjectKind": "organization",
+      "relation": "contracted_staff_to",
+      "object": 3,
+      "objectName": "Ketter Brook Orchards",
+      "objectKind": "organization",
+      "date": "2022-05-01",
+      "source": 4,
+      "quote": "Marlpit Field Hands supplied staff to Ketter Brook Orchards."
+    },
+    {
+      "id": 5,
+      "subject": 2,
+      "subjectName": "Sunrow Harvest Crews",
+      "subjectKind": "organization",
+      "relation": "contracted_staff_to",
+      "object": 6,
+      "objectName": "Pell Hollow Vineyard",
+      "objectKind": "organization",
+      "date": "2026-05-01",
+      "source": 5,
+      "quote": "Sunrow Harvest Crews supplied staff to Pell Hollow Vineyard."
+    }
+  ],
+  "case": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:farming-and-food.contractor-after-penalty:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "chain:farming-and-food.contractor-after-penalty:1-2",
+      "title": "Varley Labour Inspectorate fined Sunrow Harvest Crews (2021-08-15), and Sunrow Harvest Crews then supplied workers to Ketter Brook Orchards (2022-05-01)",
+      "score": 0.516
+    }
+  ]
+}

@@ -1,0 +1,198 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Harlow Homes",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Mayor Aldith Crane",
+      "objectKind": "person",
+      "date": "2020-09-10",
+      "source": 1,
+      "quote": "Harlow Homes donated to Mayor Aldith Crane.",
+      "amount": "$20,000"
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Thornbury Town Council",
+      "subjectKind": "organization",
+      "relation": "granted_subsidy_to",
+      "object": 1,
+      "objectName": "Harlow Homes",
+      "objectKind": "organization",
+      "date": "2021-06-01",
+      "source": 2,
+      "quote": "Thornbury Town Council granted a subsidy to Harlow Homes.",
+      "amount": "$3 million",
+      "role": "ten year property tax break"
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Thornbury Town Council",
+      "subjectKind": "organization",
+      "relation": "granted_subsidy_to",
+      "object": 4,
+      "objectName": "Pike Street Builders",
+      "objectKind": "organization",
+      "date": "2021-06-01",
+      "source": 3,
+      "quote": "Thornbury Town Council granted a subsidy to Pike Street Builders.",
+      "role": "ten year property tax break"
+    },
+    {
+      "id": 4,
+      "subject": 3,
+      "subjectName": "Thornbury Town Council",
+      "subjectKind": "organization",
+      "relation": "granted_subsidy_to",
+      "object": 5,
+      "objectName": "Sedge Lane Homes",
+      "objectKind": "organization",
+      "date": "2021-06-01",
+      "source": 4,
+      "quote": "Thornbury Town Council granted a subsidy to Sedge Lane Homes.",
+      "role": "ten year property tax break"
+    },
+    {
+      "id": 5,
+      "subject": 3,
+      "subjectName": "Thornbury Town Council",
+      "subjectKind": "organization",
+      "relation": "granted_subsidy_to",
+      "object": 6,
+      "objectName": "Orrin Brothers Construction",
+      "objectKind": "organization",
+      "date": "2021-06-01",
+      "source": 5,
+      "quote": "Thornbury Town Council granted a subsidy to Orrin Brothers Construction.",
+      "role": "ten year property tax break"
+    },
+    {
+      "id": 6,
+      "subject": 3,
+      "subjectName": "Thornbury Town Council",
+      "subjectKind": "organization",
+      "relation": "granted_subsidy_to",
+      "object": 7,
+      "objectName": "Wren Hill Developments",
+      "objectKind": "organization",
+      "date": "2021-06-01",
+      "source": 6,
+      "quote": "Thornbury Town Council granted a subsidy to Wren Hill Developments.",
+      "role": "ten year property tax break"
+    },
+    {
+      "id": 7,
+      "subject": 8,
+      "subjectName": "Marlow Borough Council",
+      "subjectKind": "organization",
+      "relation": "granted_subsidy_to",
+      "object": 1,
+      "objectName": "Harlow Homes",
+      "objectKind": "organization",
+      "date": "2022-06-01",
+      "source": 7,
+      "quote": "Marlow Borough Council granted a subsidy to Harlow Homes.",
+      "amount": "$2 million",
+      "role": "ten year property tax break"
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2023-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2023-01-01",
+      "confidential": false
+    },
+    {
+      "id": 3,
+      "title": "Report 3",
+      "url": "https://outlet3.example/story",
+      "date": "2023-01-01",
+      "confidential": false
+    },
+    {
+      "id": 4,
+      "title": "Report 4",
+      "url": "https://outlet4.example/story",
+      "date": "2023-01-01",
+      "confidential": false
+    },
+    {
+      "id": 5,
+      "title": "Report 5",
+      "url": "https://outlet5.example/story",
+      "date": "2023-01-01",
+      "confidential": false
+    },
+    {
+      "id": 6,
+      "title": "Report 6",
+      "url": "https://outlet6.example/story",
+      "date": "2023-01-01",
+      "confidential": false
+    },
+    {
+      "id": 7,
+      "title": "Report 7",
+      "url": "https://outlet7.example/story",
+      "date": "2023-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {},
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "chain",
+      "pattern": "land-and-housing.gift-then-tax-break",
+      "facts": [
+        1,
+        2
+      ]
+    },
+    {
+      "kind": "chain",
+      "pattern": "land-and-housing.gift-then-tax-break",
+      "facts": [
+        1,
+        7
+      ]
+    },
+    {
+      "kind": "chain",
+      "pattern": "money.subsidy-and-donation",
+      "facts": [
+        2,
+        1
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0,
+    0
+  ],
+  "expect": [
+    [
+      "Thornbury Town Council gave the same kind of break to at least 4 others, so it may be a scheme open to all."
+    ],
+    [],
+    []
+  ]
+}

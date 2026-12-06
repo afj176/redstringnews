@@ -1,0 +1,27 @@
+{
+ "group": "media-and-influence",
+ "breakers": [
+  {
+   "id": "media-and-influence.agency-copy",
+   "weight": 0.7,
+   "text": "The shared wording may be ordinary agency copy: {f.subject} {f.phrase} {f.target}.",
+   "each": "fact",
+   "where": [
+    "f.relation in under:coordination",
+    {
+     "any": [
+      [
+       "f.role has news agency or wire service or syndicated or press release"
+      ],
+      [
+       "f.quote has news agency or wire service or syndicated or press release"
+      ]
+     ]
+    }
+   ],
+   "patterns": [
+    "media-and-influence."
+   ]
+  }
+ ]
+}

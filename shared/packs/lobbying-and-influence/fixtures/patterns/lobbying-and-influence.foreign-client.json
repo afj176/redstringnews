@@ -1,0 +1,62 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 3,
+      "subjectName": "Ostrelian State Gas Company",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Harrow and Vance Public Affairs",
+      "objectKind": "organization",
+      "date": "2022-01-15",
+      "source": 1,
+      "quote": "Ostrelian State Gas Company, a foreign client, paid Harrow and Vance Public Affairs.",
+      "amount": "$600,000",
+      "role": "retainer"
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Harrow and Vance Public Affairs",
+      "subjectKind": "organization",
+      "relation": "lobbied",
+      "object": 1,
+      "objectName": "Norvale Energy Ministry",
+      "objectKind": "organization",
+      "date": "2022-03-01",
+      "source": 2,
+      "quote": "Harrow and Vance Public Affairs lobbied Norvale Energy Ministry."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Norvale Bakers Guild",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Harrow and Vance Public Affairs",
+      "objectKind": "organization",
+      "date": "2022-02-01",
+      "source": 3,
+      "quote": "Norvale Bakers Guild paid Harrow and Vance Public Affairs.",
+      "amount": "$20,000",
+      "role": "retainer"
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:lobbying-and-influence.foreign-client:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "chain:lobbying-and-influence.foreign-client:1-2",
+      "title": "Harrow and Vance Public Affairs lobbied Norvale Energy Ministry (2022-03-01) while paid by Ostrelian State Gas Company, a foreign client",
+      "score": 0.902
+    }
+  ]
+}

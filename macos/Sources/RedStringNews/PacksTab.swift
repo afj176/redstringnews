@@ -13,6 +13,7 @@ struct PacksTab: View {
         let packs = core.packs()
         let shapes = core.learnedShapes()
         let schemes = core.harvestLibrary()
+        let follows = core.followsEnforcement()
         let mine = shapes.named + shapes.learned
         return Col(18) {
             Split {
@@ -77,13 +78,26 @@ struct PacksTab: View {
                         }
                     }
                 }
-                if schemes.isEmpty { Txt(str("packs.harvest.none"), 13, Th.muted) }
+                if schemes.isEmpty { Txt(str(follows ? "packs.harvest.none.following" : "packs.harvest.none.follow"), 13, Th.muted) }
                 Row(8) {
+                    if !follows {
+                        Act(str("packs.harvest.follow"), icon: .add, primary: schemes.isEmpty) { followEnforcement() }
+                    }
                     Act(str("packs.export"), icon: .export) { Task { await exportPack(harvest: true) } }
                         .disabled(schemes.isEmpty)
                 }
             }
         }
+    }
+
+    /// Follow enforcement news (harvest.md 7.1): the feeds not on the wire yet are added, and named.
+    func followEnforcement() {
+        app.attempt {
+            let n = try app.core.followEnforcement()
+            app.notify(str("packs.harvest.following.title"),
+                       plural("packs.harvest.following.body", n, ["names": app.core.enforcementFeedNames.joined(separator: ", ")]))
+        }
+        app.draw()
     }
 
     /// Import a pack…: a folder → desk.ImportPack; a refused pack says why.

@@ -1,0 +1,224 @@
+{
+ "kind": "chain",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "work-and-supply-chains.through-a-middleman",
+   "title": "{brand} buys through {middle} from {supplier}, which {v.subject} {v.phrase} ({v.date})",
+   "why": "Buying through a go-between lets a brand sell goods from a supplier penalised over its workers without the supplier's name on its list.",
+   "strength": 1.2,
+   "match": [
+    {
+     "as": "c",
+     "relation": [
+      "supplies",
+      "sole_supplier_to",
+      "exports_to",
+      "buys_from",
+      "imports_from",
+      "subcontracts_to"
+     ],
+     "subject": "middle",
+     "object": "brand",
+     "party": true,
+     "either": true
+    },
+    {
+     "as": "a",
+     "relation": [
+      "supplies",
+      "sole_supplier_to",
+      "exports_to",
+      "buys_from",
+      "imports_from",
+      "subcontracts_to"
+     ],
+     "subject": "supplier",
+     "object": "middle",
+     "party": true,
+     "either": true
+    },
+    {
+     "as": "v",
+     "relation": [
+      "fined",
+      "sanctioned",
+      "banned",
+      "suspended",
+      "convicted",
+      "blacklisted_party"
+     ],
+     "object": "supplier",
+     "party": true
+    }
+   ],
+   "where": [
+    "brand is not supplier",
+    {
+     "any": [
+      [
+       "c.relation in supplies or sole_supplier_to or exports_to",
+       "c.subject is middle"
+      ],
+      [
+       "c.relation in buys_from or imports_from or subcontracts_to",
+       "c.object is middle"
+      ]
+     ]
+    },
+    {
+     "any": [
+      [
+       "a.relation in supplies or sole_supplier_to or exports_to",
+       "a.subject is supplier"
+      ],
+      [
+       "a.relation in buys_from or imports_from or subcontracts_to",
+       "a.object is supplier"
+      ]
+     ]
+    },
+    {
+     "any": [
+      [
+       "v.role has wage or pay or labour or labor or worker or overtime or child or safety"
+      ],
+      [
+       "v.quote has wage or pay or labour or labor or worker or overtime or child or safety"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/work-and-supply-chains.through-a-middleman.json"
+  },
+  {
+   "id": "work-and-supply-chains.new-name-same-owner",
+   "title": "{v.subject} {v.phrase} {old} ({v.date}), then {p}, who was behind it, turned up behind {new} ({o2.date})",
+   "why": "An owner who starts a new firm after the old one is penalised over pay may be leaving the debts behind and carrying on as before.",
+   "strength": 1.2,
+   "match": [
+    {
+     "as": "v",
+     "relation": [
+      "fined",
+      "sanctioned",
+      "banned",
+      "sued",
+      "convicted",
+      "complained_about"
+     ],
+     "object": "old",
+     "party": true
+    },
+    {
+     "as": "o1",
+     "relation": [
+      "owns",
+      "beneficial_owner_of",
+      "shareholder_of",
+      "leads",
+      "founded",
+      "controls",
+      "officer_of"
+     ],
+     "subject": "p",
+     "object": "old",
+     "party": true
+    },
+    {
+     "as": "o2",
+     "relation": [
+      "owns",
+      "beneficial_owner_of",
+      "shareholder_of",
+      "leads",
+      "founded",
+      "controls",
+      "officer_of"
+     ],
+     "subject": "p",
+     "object": "new",
+     "party": true
+    }
+   ],
+   "where": [
+    "o2 after v",
+    "old is not new",
+    "kind(p) is person",
+    {
+     "any": [
+      [
+       "v.role has wage or pay or labour or labor or worker or overtime or child or safety"
+      ],
+      [
+       "v.quote has wage or pay or labour or labor or worker or overtime or child or safety"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/work-and-supply-chains.new-name-same-owner.json"
+  },
+  {
+   "id": "work-and-supply-chains.one-owner-chain",
+   "title": "{x} passes work to {y}, which passes it on to {z}; {p} is behind both {y} and {z}",
+   "why": "A chain of subcontractors with one owner adds layers between the workers and the firm that profits, with no new business reason for them.",
+   "strength": 1.1,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "subcontracts_to"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "subcontracts_to"
+     ],
+     "subject": "y",
+     "object": "z",
+     "party": true
+    },
+    {
+     "as": "o1",
+     "relation": [
+      "owns",
+      "beneficial_owner_of",
+      "shareholder_of",
+      "leads",
+      "founded",
+      "controls",
+      "officer_of"
+     ],
+     "subject": "p",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "o2",
+     "relation": [
+      "owns",
+      "beneficial_owner_of",
+      "shareholder_of",
+      "leads",
+      "founded",
+      "controls",
+      "officer_of"
+     ],
+     "subject": "p",
+     "object": "z",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not z",
+    "p is not x"
+   ],
+   "fixture": "patterns/work-and-supply-chains.one-owner-chain.json"
+  }
+ ]
+}

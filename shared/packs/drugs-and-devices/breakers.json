@@ -1,0 +1,28 @@
+{
+ "group": "drugs-and-devices",
+ "breakers": [
+  {
+   "id": "drugs-and-devices.declared",
+   "weight": 0.6,
+   "text": "{o} declared the money from {s} in public ({g.date}).",
+   "each": "fact",
+   "match": [
+    {
+     "as": "g",
+     "relation": [
+      "disclosed"
+     ],
+     "subject": "o",
+     "object": "s",
+     "party": true
+    }
+   ],
+   "where": [
+    "f.relation in under:money or sponsored_research_by"
+   ],
+   "patterns": [
+    "drugs-and-devices."
+   ]
+  }
+ ]
+}

@@ -1,0 +1,152 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Aldermoor Police",
+      "subjectKind": "organization",
+      "relation": "fired",
+      "object": 2,
+      "objectName": "Cal Draper",
+      "objectKind": "person",
+      "date": "2018-05-14",
+      "source": 1,
+      "quote": "Aldermoor Police fired Cal Draper."
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Pikeford Police",
+      "subjectKind": "organization",
+      "relation": "hired",
+      "object": 2,
+      "objectName": "Cal Draper",
+      "objectKind": "person",
+      "date": "2019-01-07",
+      "source": 2,
+      "quote": "Pikeford Police hired Cal Draper."
+    },
+    {
+      "id": 3,
+      "subject": 7,
+      "subjectName": "Aldermoor Conduct Board",
+      "subjectKind": "organization",
+      "relation": "cleared",
+      "object": 2,
+      "objectName": "Cal Draper",
+      "objectKind": "person",
+      "date": "2018-11-02",
+      "source": 3,
+      "quote": "Aldermoor Conduct Board cleared Cal Draper."
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "Aldermoor Police",
+      "subjectKind": "organization",
+      "relation": "fired",
+      "object": 4,
+      "objectName": "Nell Ashby",
+      "objectKind": "person",
+      "date": "2019-03-01",
+      "source": 4,
+      "quote": "Aldermoor Police fired Nell Ashby."
+    },
+    {
+      "id": 5,
+      "subject": 3,
+      "subjectName": "Pikeford Police",
+      "subjectKind": "organization",
+      "relation": "hired",
+      "object": 4,
+      "objectName": "Nell Ashby",
+      "objectKind": "person",
+      "date": "2019-10-01",
+      "source": 5,
+      "quote": "Pikeford Police hired Nell Ashby."
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 3,
+      "title": "Report 3",
+      "url": "https://outlet3.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 4,
+      "title": "Report 4",
+      "url": "https://outlet4.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 5,
+      "title": "Report 5",
+      "url": "https://outlet5.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {
+    "1": "organization/police force",
+    "3": "organization/police force"
+  },
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "chain",
+      "pattern": "policing-and-courts.moved-on",
+      "facts": [
+        1,
+        2
+      ]
+    },
+    {
+      "kind": "chain",
+      "pattern": "policing-and-courts.moved-on",
+      "facts": [
+        4,
+        5
+      ]
+    },
+    {
+      "kind": "chain",
+      "pattern": "identity.phoenix-company",
+      "facts": [
+        1,
+        2
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0,
+    0
+  ],
+  "expect": [
+    [
+      "Aldermoor Conduct Board looked into Cal Draper and cleared them (2018-11-02)."
+    ],
+    [],
+    []
+  ]
+}

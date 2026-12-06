@@ -1,0 +1,130 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Varnholt Group",
+      "subjectKind": "organization",
+      "relation": "lobbied",
+      "object": 2,
+      "objectName": "Kessock Environment Agency",
+      "objectKind": "organization",
+      "date": "2021-02-10",
+      "source": 1,
+      "quote": "Varnholt Group lobbied Kessock Environment Agency."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Varnholt Group",
+      "subjectKind": "organization",
+      "relation": "owns",
+      "object": 3,
+      "objectName": "Redmire Smelter",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Varnholt Group owns or owned Redmire Smelter."
+    },
+    {
+      "id": 3,
+      "subject": 2,
+      "subjectName": "Kessock Environment Agency",
+      "subjectKind": "organization",
+      "relation": "waived_rule_for",
+      "object": 3,
+      "objectName": "Redmire Smelter",
+      "objectKind": "organization",
+      "date": "2021-09-01",
+      "source": 3,
+      "quote": "Kessock Environment Agency waived the rules for Redmire Smelter.",
+      "role": "sulphur limit, after a public hearing"
+    },
+    {
+      "id": 4,
+      "subject": 2,
+      "subjectName": "Kessock Environment Agency",
+      "subjectKind": "organization",
+      "relation": "waived_rule_for",
+      "object": 4,
+      "objectName": "Oxley Tannery",
+      "objectKind": "organization",
+      "date": "2021-10-01",
+      "source": 4,
+      "quote": "Kessock Environment Agency waived the rules for Oxley Tannery.",
+      "role": "discharge limit"
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2023-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2023-01-01",
+      "confidential": false
+    },
+    {
+      "id": 3,
+      "title": "Report 3",
+      "url": "https://outlet3.example/story",
+      "date": "2023-01-01",
+      "confidential": false
+    },
+    {
+      "id": 4,
+      "title": "Report 4",
+      "url": "https://outlet4.example/story",
+      "date": "2023-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {},
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "chain",
+      "pattern": "pollution-and-permits.let-off-after-lobbying",
+      "facts": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "kind": "chain",
+      "pattern": "pollution-and-permits.let-off-after-lobbying",
+      "facts": [
+        4
+      ]
+    },
+    {
+      "kind": "chain",
+      "pattern": "rule.waiver-pattern",
+      "facts": [
+        3
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0,
+    0
+  ],
+  "expect": [
+    [
+      "The decision was taken in the open, after the public had its say: Kessock Environment Agency waived the rules for Redmire Smelter."
+    ],
+    [],
+    []
+  ]
+}

@@ -1,0 +1,174 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Brellin Pharma",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Dr Ina Morrow",
+      "objectKind": "person",
+      "date": "2021-03-10",
+      "source": 1,
+      "quote": "Brellin Pharma paid Dr Ina Morrow.",
+      "amount": "$48,000",
+      "role": "speaking fees"
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Dr Ina Morrow",
+      "subjectKind": "person",
+      "relation": "recommended",
+      "object": 3,
+      "objectName": "Cardovex",
+      "objectKind": "thing",
+      "date": "2021-06-02",
+      "source": 2,
+      "quote": "Dr Ina Morrow recommended Cardovex."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Brellin Pharma",
+      "subjectKind": "organization",
+      "relation": "makes",
+      "object": 3,
+      "objectName": "Cardovex",
+      "objectKind": "thing",
+      "date": "",
+      "source": 3,
+      "quote": "Brellin Pharma makes Cardovex."
+    },
+    {
+      "id": 4,
+      "subject": 2,
+      "subjectName": "Dr Ina Morrow",
+      "subjectKind": "person",
+      "relation": "disclosed",
+      "object": 1,
+      "objectName": "Brellin Pharma",
+      "objectKind": "organization",
+      "date": "2021-05-01",
+      "source": 4,
+      "quote": "Dr Ina Morrow listed her fees from Brellin Pharma in the journal's conflict of interest statement."
+    },
+    {
+      "id": 5,
+      "subject": 1,
+      "subjectName": "Brellin Pharma",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 4,
+      "objectName": "Dr Osric Vane",
+      "objectKind": "person",
+      "date": "2021-04-01",
+      "source": 5,
+      "quote": "Brellin Pharma paid Dr Osric Vane.",
+      "amount": "$12,000",
+      "role": "advisory board"
+    },
+    {
+      "id": 6,
+      "subject": 4,
+      "subjectName": "Dr Osric Vane",
+      "subjectKind": "person",
+      "relation": "recommended",
+      "object": 3,
+      "objectName": "Cardovex",
+      "objectKind": "thing",
+      "date": "2021-07-15",
+      "source": 6,
+      "quote": "Dr Osric Vane recommended Cardovex."
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2023-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2023-01-01",
+      "confidential": false
+    },
+    {
+      "id": 3,
+      "title": "Report 3",
+      "url": "https://outlet3.example/story",
+      "date": "2023-01-01",
+      "confidential": false
+    },
+    {
+      "id": 4,
+      "title": "Report 4",
+      "url": "https://outlet4.example/story",
+      "date": "2023-01-01",
+      "confidential": false
+    },
+    {
+      "id": 5,
+      "title": "Report 5",
+      "url": "https://outlet5.example/story",
+      "date": "2023-01-01",
+      "confidential": false
+    },
+    {
+      "id": 6,
+      "title": "Report 6",
+      "url": "https://outlet6.example/story",
+      "date": "2023-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {},
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "chain",
+      "pattern": "drugs-and-devices.paid-prescriber",
+      "facts": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "kind": "chain",
+      "pattern": "drugs-and-devices.paid-prescriber",
+      "facts": [
+        5,
+        6,
+        3
+      ]
+    },
+    {
+      "kind": "chain",
+      "pattern": "money.round-sums",
+      "facts": [
+        1
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0,
+    0
+  ],
+  "expect": [
+    [
+      "Dr Ina Morrow declared the money from Brellin Pharma in public (2021-05-01)."
+    ],
+    [],
+    []
+  ]
+}

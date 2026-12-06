@@ -22,7 +22,7 @@ everywhere in these specs.
 
 | Path | What |
 |---|---|
-| `shared/harvest/sources.json` | `{"note": text, "domains": [host …]}`: the hosts of the public record (§2) |
+| `shared/harvest/sources.json` | `{"note": text, "domains": [host …], "feeds": [{"name", "url"} …]}`: the hosts of the public record (§2) and the feeds of enforcement news (§7.1) |
 | `shared/prompts/harvest-system.txt` | the system prompt |
 | `shared/prompts/harvest-extract.txt` | the user prompt, with `{{title}}`, `{{date}}` and `{{text}}` |
 | `shared/prompts/harvest-schema.json` | the answer's JSON schema (§3.1) |
@@ -176,6 +176,36 @@ from the public record (§2) not yet `Harvested` is read once:
 When any template was kept, the log line `<n> scheme harvested from the public record.` (`schemes`
 when `n` is not 1). When the model cannot be reached, `Schemes could not be read: <message>`, and
 the case goes on.
+
+### 7.1 Following enforcement news
+
+`Harvest.Feeds` are the `feeds` of `sources.json`, in order, each a name and an address on a host
+of the public record: the Justice Department's press releases, the SEC's press releases and the
+CFTC's enforcement releases.
+
+- `Desk.FollowsEnforcement()`: every feed's address (as `AddFeed` stores it: `WebUrl(url)`'s
+  absolute form) is among the desk's feeds.
+- `Desk.FollowEnforcement()`: for each feed in order whose address is not among the desk's feeds,
+  `AddFeed(address)` and its `name` set when the row's name is empty; returns how many were added.
+
+### 7.2 Reading the wire
+
+Records also teach their schemes without a case. `Harvest.Waiting(desk, most = 5)`: the desk's
+articles (`Articles()`, newest first) that are from the public record (§2) and not yet `Harvested`,
+the first `most`.
+
+After every wire refresh (by hand or on the timer), once the refresh has said how many articles it
+brought in (so the reading's own lines are what stay on the status line), when the chosen model's
+file exists and `Waiting(desk)` is not empty, `Harvest.Wire` reads them: the model is made ready
+first (`models.Ready`, as an investigation does); a wire item often holds only a summary, so for a body under 1500
+characters the page is opened (`Research.Open`) and its text is used when it is longer (a page that
+does not open leaves the body as it is; nothing is stored); then each is read as in §7. When any
+template was kept: the same log line as §7, and the toast **A scheme was harvested** (or **{n}
+schemes were harvested**) / `Read from enforcement records on the wire. Every case is now checked
+for the same shape.` When none was kept, the log line `<n> enforcement record read. None described
+a new scheme.` (`records` when `n`, the number that were waiting, is not 1). When the model cannot
+be reached, `Schemes could not be read: <message>`.
+At most 5 records are read after one refresh; the rest wait for the next.
 
 ---
 

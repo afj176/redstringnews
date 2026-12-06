@@ -10,24 +10,28 @@ struct RootView: View {
     @FocusState private var activityToggle: Bool
 
     var body: some View {
-        GeometryReader { geo in
+        // Full screen for the board (§9.2): the title bar, the sidebar and the activity bar are hidden.
+        let full = app.boardFull
+        return GeometryReader { geo in
             VStack(spacing: 0) {
-                TitleBar()
+                if !full { TitleBar() }
                 ZStack {
                     VStack(spacing: 0) {
                         GeometryReader { area in
                             ZStack(alignment: .bottom) {
                                 HStack(spacing: 0) {
-                                    Sidebar()
+                                    if !full { Sidebar() }
                                     Workspace()
                                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                                         .opacity(app.locked ? 0 : 1)
                                         .accessibilityHidden(app.locked)
                                 }
                                 // The activity drawer lies over the body row (sidebar and workspace).
-                                DrawerLayer(drawer: app.drawer, live: app.live, height: min(460, area.size.height * 0.62),
-                                            toggleFocus: $activityToggle)
-                                    .accessibilityHidden(app.locked)
+                                if !full {
+                                    DrawerLayer(drawer: app.drawer, live: app.live, height: min(460, area.size.height * 0.62),
+                                                toggleFocus: $activityToggle)
+                                        .accessibilityHidden(app.locked)
+                                }
                             }
                             .clipped()
                             // Toasts stay above the drawer, over the workspace's top-right corner.
@@ -37,7 +41,7 @@ struct RootView: View {
                                     .accessibilityHidden(app.locked)
                             }
                         }
-                        ActivityBar(drawer: app.drawer, live: app.live, toggleFocus: $activityToggle)
+                        if !full { ActivityBar(drawer: app.drawer, live: app.live, toggleFocus: $activityToggle) }
                     }
                     if app.locked { LockOverlay() }
                 }

@@ -1,0 +1,220 @@
+{
+ "kind": "chain",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "media-and-influence.one-hand",
+   "title": "{p} is behind {m1}, {m2} and {m3}, which present themselves as separate outlets",
+   "why": "Outlets that look independent but have one owner or operator can make one voice sound like many.",
+   "strength": 1.2,
+   "key": [
+    "p"
+   ],
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "owns_media",
+      "owns",
+      "controls",
+      "leads",
+      "founded",
+      "beneficial_owner_of",
+      "registered_agent_of"
+     ],
+     "subject": "p",
+     "object": "m1",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "owns_media",
+      "owns",
+      "controls",
+      "leads",
+      "founded",
+      "beneficial_owner_of",
+      "registered_agent_of"
+     ],
+     "subject": "p",
+     "object": "m2",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "owns_media",
+      "owns",
+      "controls",
+      "leads",
+      "founded",
+      "beneficial_owner_of",
+      "registered_agent_of"
+     ],
+     "subject": "p",
+     "object": "m3",
+     "party": true
+    }
+   ],
+   "where": [
+    "m1 is not m2",
+    "m1 is not m3",
+    "m2 is not m3",
+    {
+     "any": [
+      [
+       "fine(m1) is organization/media outlet"
+      ],
+      [
+       "fine(m1) is platform"
+      ],
+      [
+       "fine(m1) is identifier/web domain"
+      ]
+     ]
+    },
+    {
+     "any": [
+      [
+       "fine(m2) is organization/media outlet"
+      ],
+      [
+       "fine(m2) is platform"
+      ],
+      [
+       "fine(m2) is identifier/web domain"
+      ]
+     ]
+    },
+    {
+     "any": [
+      [
+       "fine(m3) is organization/media outlet"
+      ],
+      [
+       "fine(m3) is platform"
+      ],
+      [
+       "fine(m3) is identifier/web domain"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/media-and-influence.one-hand.json"
+  },
+  {
+   "id": "media-and-influence.paid-praise",
+   "title": "{c} {a.phrase} {x} ({a.date}); {x} {m.phrase} {c}, and no disclosure is on record",
+   "why": "Praise from someone the praised party pays, with nothing telling the audience so, is advertising passed off as opinion.",
+   "strength": 1.2,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "praised",
+      "endorsed",
+      "endorsed_person",
+      "campaigned_for"
+     ],
+     "subject": "c",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "m",
+     "relation": [
+      "paid",
+      "paid_salary_to",
+      "funded",
+      "gave_gift_to",
+      "paid_travel_for",
+      "transferred_to"
+     ],
+     "subject": "x",
+     "object": "c",
+     "party": true
+    },
+    {
+     "as": "d",
+     "relation": [
+      "disclosed"
+     ],
+     "subject": "c",
+     "absent": true
+    }
+   ],
+   "where": [
+    {
+     "any": [
+      [
+       "d.object is x"
+      ],
+      [
+       "d.value has paid or payment or sponsor or fee or funded or funding"
+      ],
+      [
+       "d.quote has paid or payment or sponsor or fee or funded or funding"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/media-and-influence.paid-praise.json"
+  },
+  {
+   "id": "media-and-influence.same-script",
+   "title": "{m1} and {m2} ran the same wording ({a.date}), and {x} is behind both",
+   "why": "Outlets that publish the same words and share a backer may be passing on the backer's message as their own reporting.",
+   "strength": 1.2,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "shared_talking_points_with",
+      "co_signed",
+      "acted_with"
+     ],
+     "subject": "m1",
+     "object": "m2",
+     "party": true,
+     "either": true
+    },
+    {
+     "as": "f1",
+     "relation": [
+      "funded",
+      "paid",
+      "owns_media",
+      "owns",
+      "controls",
+      "acquired",
+      "advertised_with"
+     ],
+     "subject": "x",
+     "object": "m1",
+     "party": true
+    },
+    {
+     "as": "f2",
+     "relation": [
+      "funded",
+      "paid",
+      "owns_media",
+      "owns",
+      "controls",
+      "acquired",
+      "advertised_with"
+     ],
+     "subject": "x",
+     "object": "m2",
+     "party": true
+    }
+   ],
+   "where": [
+    "m1 is not m2"
+   ],
+   "fixture": "patterns/media-and-influence.same-script.json"
+  }
+ ]
+}

@@ -590,6 +590,7 @@ var status: Int32 = 0
     try storeChecks()
     try updateChecks()
     try await pieceChecks()
+    try learningChecks()
 }
 
 do {
@@ -858,7 +859,7 @@ func refused(_ db: Desk) throws {
     folders = []
     let badCode = ((db.root as NSString).appendingPathComponent("packs") as NSString).appendingPathComponent("bad-code")
     try check(count == 5 && (try db.importedPacks()).isEmpty && !FileManager.default.fileExists(atPath: badCode)
-              && Packs.builtin.map(\.id) == ["shells", "public-contracts", "campaign-money"],
+              && Packs.builtin.map(\.id) == ["shells", "public-contracts", "campaign-money", "lobbying-and-influence", "charities-and-nonprofits", "markets", "buyouts", "digital-currency", "sanctions-and-trade", "tech-infrastructure", "data-and-surveillance", "energy-and-utilities", "pollution-and-permits", "land-and-housing", "farming-and-food", "drugs-and-devices", "health-billing", "work-and-supply-chains", "policing-and-courts", "schools-and-universities", "media-and-influence"],
               "A pack that would run code or break a rule is refused")
 }
 
@@ -899,10 +900,10 @@ func asked(_ db: Desk, _ berth: Int64) throws {
         "spending|Tern Logistics|What public money has Tern Logistics received?",
         "web|Friends of Orrin Marsh foreign investor|Is there foreign money behind Friends of Orrin Marsh?",
     ]
-    if asked != want || crossing != 10390 || added != 8 || again != 0 {
+    if asked != want || crossing != 12942 || added != 8 || again != 0 {
         FileHandle.standardError.write(Data("crossing \(crossing), added \(added), again \(again)\n\(asked.joined(separator: "\n"))\n".utf8))
     }
-    try check(crossing == 10390 && added == 8 && again == 0 && asked.count == want.count && zip(asked, want).allSatisfy { DotnetText.ordinalEquals($0, $1) },
+    try check(crossing == 12942 && added == 8 && again == 0 && asked.count == want.count && zip(asked, want).allSatisfy { DotnetText.ordinalEquals($0, $1) },
               "Lenses cross every domain, and a case's questions become research steps")
 }
 

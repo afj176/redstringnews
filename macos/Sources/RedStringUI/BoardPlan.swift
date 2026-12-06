@@ -35,6 +35,8 @@ public struct BoardString: Hashable, Sendable {
 public struct BoardPlan: Sendable {
     public static let wide: Double = 1210
     public static let minZoom = 0.35, maxZoom = 1.6, fitMaxZoom = 1.15
+    /// Fit's upper clamp in full screen, so the cork fills a wide screen (ui.md 9.2).
+    public static let fullFitMaxZoom = 1.6
 
     public var nodes: [BoardNode] = []
     public var strings: [BoardString] = []
@@ -172,12 +174,14 @@ public struct BoardPlan: Sendable {
         return d
     }
 
-    /// Fit zoom: clamp(viewer width / 1210, 0.35, 1.15).
-    public static func fitZoom(viewerWidth: Double) -> Double { clamp(viewerWidth / wide, minZoom, fitMaxZoom) }
+    /// Fit zoom: clamp(viewer width / 1210, 0.35, top); top is 1.15, or 1.6 in full screen.
+    public static func fitZoom(viewerWidth: Double, full: Bool = false) -> Double {
+        clamp(viewerWidth / wide, minZoom, full ? fullFitMaxZoom : fitMaxZoom)
+    }
 
     /// Cover: the canvas reaches the bottom of the viewer.
-    public mutating func cover(viewerWidth: Double, viewerHeight: Double) {
-        canvasHeight = max(canvasHeight, viewerHeight / BoardPlan.fitZoom(viewerWidth: viewerWidth))
+    public mutating func cover(viewerWidth: Double, viewerHeight: Double, full: Bool = false) {
+        canvasHeight = max(canvasHeight, viewerHeight / BoardPlan.fitZoom(viewerWidth: viewerWidth, full: full))
     }
 
     /// Quadratic curve with the control point at the midpoint shifted down by the sag.

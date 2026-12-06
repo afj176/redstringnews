@@ -1,0 +1,88 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Amara Quill",
+      "subjectKind": "person",
+      "relation": "decided",
+      "object": 2,
+      "objectName": "Tolland Bail Bonds",
+      "objectKind": "organization",
+      "date": "2021-05-03",
+      "source": 1,
+      "quote": "Amara Quill decided on Tolland Bail Bonds."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Tolland Bail Bonds",
+      "subjectKind": "organization",
+      "relation": "paid_salary_to",
+      "object": 3,
+      "objectName": "Rhys Quill",
+      "objectKind": "person",
+      "date": "2021",
+      "source": 2,
+      "quote": "Tolland Bail Bonds paid a salary to Rhys Quill.",
+      "amount": "$70,000"
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Rhys Quill",
+      "subjectKind": "person",
+      "relation": "spouse_of",
+      "object": 1,
+      "objectName": "Amara Quill",
+      "objectKind": "person",
+      "date": "",
+      "source": 3,
+      "quote": "Rhys Quill is married to Amara Quill."
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "Amara Quill",
+      "subjectKind": "person",
+      "relation": "decided",
+      "object": 4,
+      "objectName": "Corbin Detention Services",
+      "objectKind": "organization",
+      "date": "2021-07-12",
+      "source": 4,
+      "quote": "Amara Quill decided on Corbin Detention Services."
+    },
+    {
+      "id": 5,
+      "subject": 4,
+      "subjectName": "Corbin Detention Services",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 5,
+      "objectName": "Ivo Lark",
+      "objectKind": "person",
+      "date": "2021",
+      "source": 5,
+      "quote": "Corbin Detention Services paid Ivo Lark.",
+      "amount": "$15,000"
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "1": "person/judge"
+  },
+  "intend": [
+    "chain:policing-and-courts.paid-by-party:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "chain:policing-and-courts.paid-by-party:1-2",
+      "title": "Amara Quill decided on Tolland Bail Bonds (2021-05-03); Tolland Bail Bonds paid a salary to Rhys Quill, in Amara Quill's own circle",
+      "score": 0.728
+    }
+  ]
+}

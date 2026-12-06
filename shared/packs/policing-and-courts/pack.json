@@ -1,0 +1,47 @@
+{
+ "id": "policing-and-courts",
+ "name": "Policing and courts",
+ "version": "1",
+ "author": "Red String News",
+ "about": "Where the justice system fails to police itself: officers who lose one badge and get another, claims paid again and again with nobody disciplined, and judges or prosecutors who rule on those who pay them or their families.",
+ "sources": [
+  "Ben Grunwald and John Rappaport, The Wandering Officer, Yale Law Journal (2020)",
+  "Joanna C. Schwartz, Police Indemnification, New York University Law Review (2014)",
+  "American Bar Association, Model Code of Judicial Conduct (2007)"
+ ],
+ "patterns": [
+  "patterns.json"
+ ],
+ "breakers": [
+  "breakers.json"
+ ],
+ "domains": [
+  {
+   "id": "policing-and-courts.oversight-body",
+   "group": "institution",
+   "name": "police or court oversight body",
+   "words": "police and court oversight bodies",
+   "when": [
+    "name has conduct board",
+    "name has police complaints",
+    "name has civilian review",
+    "name has internal affairs",
+    "name has judicial conduct"
+   ]
+  }
+ ],
+ "lenses": [
+  {
+   "id": "policing-and-courts.payouts",
+   "ask": "What has {party} paid to settle claims against its own staff, and was anyone disciplined?",
+   "kinds": [
+    "organization"
+   ],
+   "groups": [
+    "institution"
+   ],
+   "tool": "courts",
+   "argument": "{party} settlement misconduct"
+  }
+ ]
+}

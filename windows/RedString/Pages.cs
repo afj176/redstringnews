@@ -293,6 +293,7 @@ public sealed partial class DeskWindow
         Report(n == 1 ? "1 new article." : $"{n} new articles.");
         if (section is DeskSection or WireSection)
             Draw();
+        await HarvestWire(ct);
     }
 
     /// <summary>
@@ -310,6 +311,35 @@ public sealed partial class DeskWindow
             Report("Could not check what your sources cite: " + e.Message);
         }
         EnsureScores(true);
+    }
+
+    /// <summary>
+    /// After every refresh, when a model is chosen: the enforcement records waiting on the wire
+    /// are read for the schemes they describe (harvest.md 7.2). It comes after the refresh has
+    /// said what it brought in, so what the reading says is what stays on the status line.
+    /// </summary>
+    async Task HarvestWire(CancellationToken ct)
+    {
+        var read = Harvest.Waiting(desk).Count;
+        if (!File.Exists(desk.Setting("model")) || read == 0)
+            return;
+        try
+        {
+            var kept = await Harvest.Wire(desk, models, Report, ct);
+            if (kept > 0)
+            {
+                Report($"{kept} scheme{(kept == 1 ? "" : "s")} harvested from the public record.");
+                DispatcherQueue.TryEnqueue(() => Notify(
+                    kept == 1 ? "A scheme was harvested" : $"{kept} schemes were harvested",
+                    "Read from enforcement records on the wire. Every case is now checked for the same shape."));
+            }
+            else
+                Report($"{read} enforcement record{(read == 1 ? "" : "s")} read. None described a new scheme.");
+        }
+        catch (Exception e) when (e is HttpRequestException or InvalidDataException or System.Text.Json.JsonException or InvalidOperationException or IOException && !ct.IsCancellationRequested)
+        {
+            Report("Schemes could not be read: " + e.Message);
+        }
     }
 
     // ---- Wire ----------------------------------------------------------------------

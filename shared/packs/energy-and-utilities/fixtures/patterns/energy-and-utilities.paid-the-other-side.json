@@ -1,0 +1,125 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Garrick Hume",
+      "subjectKind": "person",
+      "relation": "represented",
+      "object": 2,
+      "objectName": "Asker Valley Landowners Group",
+      "objectKind": "organization",
+      "date": "2021-04-01",
+      "source": 1,
+      "quote": "Garrick Hume represented Asker Valley Landowners Group.",
+      "role": "lawyer in the pipeline talks"
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Norvane Pipeline",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 1,
+      "objectName": "Garrick Hume",
+      "objectKind": "person",
+      "date": "2021-08-20",
+      "source": 2,
+      "quote": "Norvane Pipeline paid Garrick Hume.",
+      "amount": "$75,000",
+      "role": "consulting"
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Norvane Pipeline",
+      "subjectKind": "organization",
+      "relation": "leases",
+      "object": 2,
+      "objectName": "Asker Valley Landowners Group",
+      "objectKind": "organization",
+      "date": "2021-10-01",
+      "source": 3,
+      "quote": "Norvane Pipeline leases Asker Valley Landowners Group.",
+      "role": "pipeline right of way"
+    },
+    {
+      "id": 4,
+      "subject": 2,
+      "subjectName": "Asker Valley Landowners Group",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 1,
+      "objectName": "Garrick Hume",
+      "objectKind": "person",
+      "date": "2021-05-01",
+      "source": 4,
+      "quote": "Asker Valley Landowners Group paid Garrick Hume.",
+      "amount": "$12,000",
+      "role": "legal fees"
+    },
+    {
+      "id": 5,
+      "subject": 4,
+      "subjectName": "Sunniva Rask",
+      "subjectKind": "person",
+      "relation": "represented",
+      "object": 2,
+      "objectName": "Asker Valley Landowners Group",
+      "objectKind": "organization",
+      "date": "2021-04-01",
+      "source": 5,
+      "quote": "Sunniva Rask represented Asker Valley Landowners Group.",
+      "role": "surveyor"
+    },
+    {
+      "id": 6,
+      "subject": 3,
+      "subjectName": "Norvane Pipeline",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 5,
+      "objectName": "Lorcan Wye",
+      "objectKind": "person",
+      "date": "2021-08-20",
+      "source": 6,
+      "quote": "Norvane Pipeline paid Lorcan Wye.",
+      "amount": "$40,000",
+      "role": "consulting"
+    },
+    {
+      "id": 7,
+      "subject": 5,
+      "subjectName": "Lorcan Wye",
+      "subjectKind": "person",
+      "relation": "represented",
+      "object": 6,
+      "objectName": "Stonebridge Anglers Club",
+      "objectKind": "organization",
+      "date": "2021-04-01",
+      "source": 7,
+      "quote": "Lorcan Wye represented Stonebridge Anglers Club."
+    }
+  ],
+  "case": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:energy-and-utilities.paid-the-other-side:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "chain:energy-and-utilities.paid-the-other-side:1-2-3",
+      "title": "Norvane Pipeline paid Garrick Hume, who speaks for Asker Valley Landowners Group in its dealings with Norvane Pipeline",
+      "score": 0.728
+    }
+  ]
+}

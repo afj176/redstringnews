@@ -1,0 +1,178 @@
+{
+ "kind": "chain",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "land-and-housing.bought-before-rezoning",
+   "title": "{x} bought {l} ({a.date}) shortly before {g} rezoned it ({r.date}); {p} of {g} is tied to {x}",
+   "why": "Land bought just before a rezoning that raises its value, by someone tied to an official who decides, suggests the buyer was told first.",
+   "strength": 1.3,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "acquired"
+     ],
+     "subject": "x",
+     "object": "l",
+     "party": true
+    },
+    {
+     "as": "r",
+     "relation": [
+      "rezoned_for"
+     ],
+     "subject": "g"
+    },
+    {
+     "as": "t",
+     "relation": [
+      "member_of",
+      "works_for",
+      "leads",
+      "chairs",
+      "holds_office",
+      "board_member_of"
+     ],
+     "subject": "p",
+     "object": "g",
+     "party": true
+    },
+    {
+     "as": "k",
+     "relation": [
+      "under:kinship",
+      "under:social",
+      "under:employment",
+      "under:ownership",
+      "under:governance"
+     ],
+     "subject": "p",
+     "object": "x",
+     "party": true,
+     "either": true
+    }
+   ],
+   "where": [
+    {
+     "any": [
+      [
+       "r.object is l"
+      ],
+      [
+       "r.object is x"
+      ]
+     ]
+    },
+    "a before r",
+    "within(a, r, 1)",
+    "kind(p) is person",
+    "p is not x"
+   ],
+   "fixture": "patterns/land-and-housing.bought-before-rezoning.json"
+  },
+  {
+   "id": "land-and-housing.gift-then-tax-break",
+   "title": "{d} {a.phrase} {p} ({a.date}), then {g} gave {d} a tax break ({b.date})",
+   "why": "A builder given a tax break by people it gave money to may have paid for the favour, and the public gives up the tax.",
+   "strength": 1.2,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "donated_to",
+      "raised_money_for",
+      "gave_gift_to"
+     ],
+     "subject": "d",
+     "object": "p",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "granted_subsidy_to",
+      "waived_rule_for"
+     ],
+     "subject": "g",
+     "object": "d",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 3)",
+    "circle(g) has p",
+    {
+     "any": [
+      [
+       "b.role has tax"
+      ],
+      [
+       "b.quote has tax"
+      ],
+      [
+       "b.value has tax"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/land-and-housing.gift-then-tax-break.json"
+  },
+  {
+   "id": "land-and-housing.one-owner-many-evictions",
+   "title": "{x} and {y} both put tenants out ({a.date}, {b.date}), and {o} owns both",
+   "why": "A landlord who evicts through separate companies hides how many families one owner is putting out.",
+   "strength": 1.1,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "evicted"
+     ],
+     "subject": "x"
+    },
+    {
+     "as": "b",
+     "relation": [
+      "evicted"
+     ],
+     "subject": "y"
+    },
+    {
+     "as": "c",
+     "relation": [
+      "owns",
+      "beneficial_owner_of",
+      "shareholder_of",
+      "controls",
+      "parent_company_of"
+     ],
+     "subject": "o",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "d",
+     "relation": [
+      "owns",
+      "beneficial_owner_of",
+      "shareholder_of",
+      "controls",
+      "parent_company_of"
+     ],
+     "subject": "o",
+     "object": "y",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not y",
+    "b after a"
+   ],
+   "fixture": "patterns/land-and-housing.one-owner-many-evictions.json"
+  }
+ ]
+}

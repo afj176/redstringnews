@@ -1,0 +1,121 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Redmire Smelter",
+      "subjectKind": "organization",
+      "relation": "polluted",
+      "object": 2,
+      "objectName": "the River Asker",
+      "objectKind": "place",
+      "date": "2020-07-04",
+      "source": 1,
+      "quote": "Redmire Smelter polluted the River Asker."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Redmire Smelter",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 3,
+      "objectName": "Calder Water Monitoring",
+      "objectKind": "organization",
+      "date": "2020-09-01",
+      "source": 2,
+      "quote": "Redmire Smelter paid Calder Water Monitoring.",
+      "amount": "$240,000",
+      "role": "river sampling"
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Calder Water Monitoring",
+      "subjectKind": "organization",
+      "relation": "cleared",
+      "object": 1,
+      "objectName": "Redmire Smelter",
+      "objectKind": "organization",
+      "date": "2021-01-15",
+      "source": 3,
+      "quote": "Calder Water Monitoring cleared Redmire Smelter."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Kessock Public Laboratory",
+      "subjectKind": "organization",
+      "relation": "cleared",
+      "object": 1,
+      "objectName": "Redmire Smelter",
+      "objectKind": "organization",
+      "date": "2021-02-01",
+      "source": 4,
+      "quote": "Kessock Public Laboratory cleared Redmire Smelter."
+    },
+    {
+      "id": 5,
+      "subject": 1,
+      "subjectName": "Redmire Smelter",
+      "subjectKind": "organization",
+      "relation": "funded",
+      "object": 5,
+      "objectName": "Asker Valley Rowing Club",
+      "objectKind": "organization",
+      "date": "2020-10-01",
+      "source": 5,
+      "quote": "Redmire Smelter funded Asker Valley Rowing Club.",
+      "amount": "$5,000"
+    },
+    {
+      "id": 6,
+      "subject": 6,
+      "subjectName": "Oxley Tannery",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 3,
+      "objectName": "Calder Water Monitoring",
+      "objectKind": "organization",
+      "date": "2020-09-01",
+      "source": 6,
+      "quote": "Oxley Tannery paid Calder Water Monitoring.",
+      "amount": "$90,000",
+      "role": "river sampling"
+    },
+    {
+      "id": 7,
+      "subject": 3,
+      "subjectName": "Calder Water Monitoring",
+      "subjectKind": "organization",
+      "relation": "cleared",
+      "object": 6,
+      "objectName": "Oxley Tannery",
+      "objectKind": "organization",
+      "date": "2021-01-20",
+      "source": 7,
+      "quote": "Calder Water Monitoring cleared Oxley Tannery."
+    }
+  ],
+  "case": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:pollution-and-permits.pays-its-own-checker:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "chain:pollution-and-permits.pays-its-own-checker:1-2-3",
+      "title": "Redmire Smelter polluted the River Asker; it also paid Calder Water Monitoring, the body that cleared it",
+      "score": 0.556
+    }
+  ]
+}

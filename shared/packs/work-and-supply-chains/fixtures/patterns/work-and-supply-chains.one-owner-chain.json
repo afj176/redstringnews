@@ -1,0 +1,110 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Brannock Construction",
+      "subjectKind": "organization",
+      "relation": "subcontracts_to",
+      "object": 2,
+      "objectName": "Tessel Site Services",
+      "objectKind": "organization",
+      "date": "2022",
+      "source": 1,
+      "quote": "Brannock Construction subcontracts to Tessel Site Services."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Tessel Site Services",
+      "subjectKind": "organization",
+      "relation": "subcontracts_to",
+      "object": 3,
+      "objectName": "Tessel Crew Hire",
+      "objectKind": "organization",
+      "date": "2022",
+      "source": 2,
+      "quote": "Tessel Site Services subcontracts to Tessel Crew Hire."
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Milo Garrick",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 2,
+      "objectName": "Tessel Site Services",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Milo Garrick owns or owned Tessel Site Services."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Milo Garrick",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 3,
+      "objectName": "Tessel Crew Hire",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Milo Garrick owns or owned Tessel Crew Hire."
+    },
+    {
+      "id": 5,
+      "subject": 1,
+      "subjectName": "Brannock Construction",
+      "subjectKind": "organization",
+      "relation": "subcontracts_to",
+      "object": 5,
+      "objectName": "Underhill Groundworks",
+      "objectKind": "organization",
+      "date": "2022",
+      "source": 5,
+      "quote": "Brannock Construction subcontracts to Underhill Groundworks."
+    },
+    {
+      "id": 6,
+      "subject": 5,
+      "subjectName": "Underhill Groundworks",
+      "subjectKind": "organization",
+      "relation": "subcontracts_to",
+      "object": 6,
+      "objectName": "Stone and Wick Labour",
+      "objectKind": "organization",
+      "date": "2022",
+      "source": 6,
+      "quote": "Underhill Groundworks subcontracts to Stone and Wick Labour."
+    },
+    {
+      "id": 7,
+      "subject": 7,
+      "subjectName": "Ada Finch",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 5,
+      "objectName": "Underhill Groundworks",
+      "objectKind": "organization",
+      "date": "",
+      "source": 7,
+      "quote": "Ada Finch owns or owned Underhill Groundworks."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:work-and-supply-chains.one-owner-chain:1-2-3-4"
+  ],
+  "expect": [
+    {
+      "signature": "chain:work-and-supply-chains.one-owner-chain:1-2-3-4",
+      "title": "Brannock Construction passes work to Tessel Site Services, which passes it on to Tessel Crew Hire; Milo Garrick is behind both Tessel Site Services and Tessel Crew Hire",
+      "score": 0.715
+    }
+  ]
+}

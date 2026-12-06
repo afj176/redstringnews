@@ -30,6 +30,11 @@ pub fn set_tab(i: usize) {
     TAB.with(|t| t.set(i.min(4)));
 }
 
+/// The chosen case tab.
+pub fn tab() -> usize {
+    TAB.with(|t| t.get())
+}
+
 /// The article for a source id, or the "no longer on the wire" stand-in.
 pub fn source(id: i64) -> Article {
     core::article(id).unwrap_or_else(|| Article {
@@ -131,6 +136,13 @@ pub fn draw(_archive: bool) -> gtk::Widget {
     }
     let sel = cases.iter().find(|c| c.id == a.selected.get()).cloned().unwrap_or_else(|| cases[0].clone());
     a.selected.set(sel.id);
+    // Full screen (ui.md 9.2): the page is the board alone, with its frame and toolbar.
+    if shell::board_full() {
+        let b = crate::pages::board::draw(&sel, Some(true));
+        b.set_vexpand(true);
+        b.set_hexpand(true);
+        return b;
+    }
 
     // Left list.
     let listcol = vbox(8);
@@ -268,7 +280,8 @@ pub fn case_view(c: &CaseFile, archive: bool) -> gtk::Widget {
 
     // Body.
     if chosen == 0 {
-        let b = crate::pages::board::draw(c);
+        // Open cases can put the board on the whole screen; the Archive cannot.
+        let b = crate::pages::board::draw(c, if archive { None } else { Some(false) });
         b.set_vexpand(true);
         grid.append(&b);
     } else {
@@ -975,13 +988,14 @@ fn link_card(case: i64, l: &Link, known: &HashMap<i64, Fact>, asked: &[(String, 
     };
     let meta_label = label(&meta, if dismissed { "muted" } else { &tone }, 11.5).nowrap();
     meta_label.set_valign(gtk::Align::Center);
-    let header = column(
-        4,
-        &[
-            text(&l.title, 15.0, if dismissed { "muted" } else { "ink" }).lines(2).upcast(),
-            pane::flow(6, &[chip(&layer.name, &tone, false).upcast(), meta_label.upcast()]).upcast(),
-        ],
-    );
+    // Where the link's pattern came from (learn.md 2.1): nothing for the app's own library.
+    let origin = core::link_origin(&l.pattern);
+    let mut chips: Vec<gtk::Widget> = vec![chip(&layer.name, &tone, false).upcast()];
+    if !origin.is_empty() {
+        chips.push(chip(&origin, "amber", false).upcast());
+    }
+    chips.push(meta_label.upcast());
+    let header = column(4, &[text(&l.title, 15.0, if dismissed { "muted" } else { "ink" }).lines(2).upcast(), pane::flow(6, &chips).upcast()]);
     let body = vbox(6);
     if let Some(first) = l.detail.split('\n').next() {
         if !first.contains("[fact ") && !first.is_empty() {
@@ -1042,8 +1056,17 @@ fn link_card(case: i64, l: &Link, known: &HashMap<i64, Fact>, asked: &[(String, 
     } else {
         let accepted = l.status == "accepted";
         let pursue = act(&t(if accepted { "connections.link.pursued" } else { "connections.link.pursue" }), accepted, Some(G::CheckMark), move || {
+            let before = core::learned_patterns().len();
             shell::try_(|| core::judge_link(lid, if accepted { "new" } else { "accepted" }));
+            // Learning is said out loud (learn.md 2.1).
+            let learned = core::learned_patterns().len() > before;
             shell::draw();
+            if learned {
+                shell::toast(
+                    &tx("connections.link.learned.title", "Pattern learned"),
+                    &tx("connections.link.learned.body", "Connections of this shape are now looked for on every case. See Memory, Packs."),
+                );
+            }
         });
         let dismiss = drop_down_button(&t("connections.link.dismiss"), Some(G::Cancel), move || {
             core::dismiss_reasons()

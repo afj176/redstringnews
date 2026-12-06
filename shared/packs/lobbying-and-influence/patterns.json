@@ -1,0 +1,144 @@
+{
+ "kind": "chain",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "lobbying-and-influence.hired-insider",
+   "title": "{p} worked for {o} until {a.until}, then for {x}, which lobbied {o} ({c.date})",
+   "why": "A firm that lobbies an office through someone who used to work there is buying that person's access and inside knowledge.",
+   "strength": 1.2,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "works_for",
+      "advised",
+      "interned_at",
+      "seconded_to"
+     ],
+     "subject": "p",
+     "object": "o",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "works_for",
+      "consulted_for",
+      "advised",
+      "represented",
+      "officer_of",
+      "board_member_of"
+     ],
+     "subject": "p",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "lobbied"
+     ],
+     "subject": "x",
+     "object": "o",
+     "party": true
+    }
+   ],
+   "where": [
+    "a ended-before c",
+    "x is not o",
+    "kind(p) is person"
+   ],
+   "fixture": "patterns/lobbying-and-influence.hired-insider.json"
+  },
+  {
+   "id": "lobbying-and-influence.funded-witness",
+   "title": "{g} testified before {o} ({a.date}); it is funded by {x}, which lobbied {o}",
+   "why": "A group that speaks as an independent voice is paid by a firm lobbying the same body, so it may be speaking for the firm.",
+   "strength": 1.2,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "testified_before"
+     ],
+     "subject": "g",
+     "object": "o",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "funded",
+      "donated_to",
+      "funded_think_tank",
+      "paid",
+      "astroturfed"
+     ],
+     "subject": "x",
+     "object": "g",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "lobbied"
+     ],
+     "subject": "x",
+     "object": "o",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not g",
+    "x is not o"
+   ],
+   "fixture": "patterns/lobbying-and-influence.funded-witness.json"
+  },
+  {
+   "id": "lobbying-and-influence.foreign-client",
+   "title": "{l} lobbied {o} ({b.date}) while paid by {f}, a foreign client",
+   "why": "A foreign client that pays a local firm to lobby can press its case without its own name appearing.",
+   "strength": 1.1,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "paid",
+      "funded",
+      "contracted_with",
+      "hired",
+      "transferred_to"
+     ],
+     "subject": "f",
+     "object": "l",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "lobbied"
+     ],
+     "subject": "l",
+     "object": "o",
+     "party": true
+    }
+   ],
+   "where": [
+    "f is not o",
+    {
+     "any": [
+      [
+       "a.role has foreign"
+      ],
+      [
+       "a.quote has foreign"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/lobbying-and-influence.foreign-client.json"
+  }
+ ]
+}

@@ -1,0 +1,48 @@
+{
+ "id": "markets",
+ "name": "Stock markets and insider dealing",
+ "version": "1",
+ "author": "Red String News",
+ "about": "Trading on what the public does not yet know: people paid to talk up a stock, friends and family who buy just before a takeover, and officials who buy shares before their own office helps the company.",
+ "sources": [
+  "Securities Exchange Act of 1934, section 10(b), and SEC Rule 10b-5",
+  "Stop Trading on Congressional Knowledge (STOCK) Act of 2012",
+  "IOSCO, Insider Trading: How Jurisdictions Regulate It (2003)"
+ ],
+ "patterns": [
+  "patterns.json"
+ ],
+ "breakers": [
+  "breakers.json"
+ ],
+ "domains": [
+  {
+   "id": "markets.trading-firm",
+   "group": "industry",
+   "name": "broker or trading firm",
+   "words": "brokers, traders and investment firms",
+   "when": [
+    "industry securities and brokerage",
+    "industry hedge funds",
+    "industry investment management",
+    "name has securities",
+    "name has brokerage",
+    "name has stockbrokers"
+   ]
+  }
+ ],
+ "lenses": [
+  {
+   "id": "markets.insider-trades",
+   "ask": "Which trades by {party} or its people came just before big news, and who else knew?",
+   "kinds": [
+    "organization"
+   ],
+   "groups": [
+    "industry"
+   ],
+   "tool": "filings",
+   "argument": "{party} insider trades"
+  }
+ ]
+}

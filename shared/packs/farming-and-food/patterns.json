@@ -1,0 +1,142 @@
+{
+ "kind": "chain",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "farming-and-food.aid-at-one-address",
+   "title": "{g} gave farm aid to {x} and {y}, which share the address {addr}",
+   "why": "Farm aid is capped for each farm; several companies collecting it at one address may be one farm split up to get round the cap.",
+   "strength": 1.2,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "granted_subsidy_to"
+     ],
+     "subject": "g",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "granted_subsidy_to"
+     ],
+     "subject": "g",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "has_address",
+      "headquartered_at"
+     ],
+     "subject": "x",
+     "object": "addr",
+     "party": true
+    },
+    {
+     "as": "d",
+     "relation": [
+      "has_address",
+      "headquartered_at"
+     ],
+     "subject": "y",
+     "object": "addr",
+     "party": true
+    }
+   ],
+   "where": [
+    "x is not y"
+   ],
+   "fixture": "patterns/farming-and-food.aid-at-one-address.json"
+  },
+  {
+   "id": "farming-and-food.buyers-bought-up",
+   "title": "{x} bought {y} ({a.date}) and {z} ({b.date}), and {f} sells to both",
+   "why": "When one company buys up the buyers that farmers sell to, farmers can no longer shop around and can be paid less.",
+   "strength": 1.2,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "acquired"
+     ],
+     "subject": "x",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "acquired"
+     ],
+     "subject": "x",
+     "object": "z",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "buys_from"
+     ],
+     "subject": "y",
+     "object": "f",
+     "party": true
+    },
+    {
+     "as": "d",
+     "relation": [
+      "buys_from"
+     ],
+     "subject": "z",
+     "object": "f",
+     "party": true
+    }
+   ],
+   "where": [
+    "y is not z",
+    "b after a"
+   ],
+   "fixture": "patterns/farming-and-food.buyers-bought-up.json"
+  },
+  {
+   "id": "farming-and-food.contractor-after-penalty",
+   "title": "{g} {a.phrase} {k} ({a.date}), and {k} then supplied workers to {f} ({b.date})",
+   "why": "A labour contractor punished for how it treats workers that goes on supplying farms may be doing the same again, with the farm looking away.",
+   "strength": 1.1,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "banned",
+      "suspended",
+      "sanctioned",
+      "fined",
+      "convicted"
+     ],
+     "subject": "g",
+     "object": "k",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "contracted_staff_to"
+     ],
+     "subject": "k",
+     "object": "f",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 3)"
+   ],
+   "fixture": "patterns/farming-and-food.contractor-after-penalty.json"
+  }
+ ]
+}

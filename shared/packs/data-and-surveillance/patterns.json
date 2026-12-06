@@ -1,0 +1,188 @@
+{
+ "kind": "chain",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "data-and-surveillance.free-trial",
+   "title": "{v} gave {g} a free trial ({a.date}), then {g} {b.phrase} {v} ({b.date})",
+   "why": "A free trial or gift of a tracking tool can turn into a paid contract without anyone else being asked to bid.",
+   "strength": 1.1,
+   "dated": true,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "gave_gift_to",
+      "supplies",
+      "licenses_technology_to"
+     ],
+     "subject": "v",
+     "object": "g",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "awarded_contract_to",
+      "contracted_with",
+      "buys_from",
+      "paid"
+     ],
+     "subject": "g",
+     "object": "v",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 2)",
+    {
+     "any": [
+      [
+       "a.role has free or trial or pilot or no cost or no charge or donat"
+      ],
+      [
+       "a.value has free or trial or pilot or no cost or no charge or donat"
+      ],
+      [
+       "a.quote has free or trial or pilot or no cost or no charge or donat"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/data-and-surveillance.free-trial.json"
+  },
+  {
+   "id": "data-and-surveillance.app-to-agency",
+   "title": "{g} {a.phrase} {k}, which gets its data from {app}",
+   "why": "A public body bought from a broker that gets people's data from an app, so it may hold data it could not lawfully collect itself.",
+   "strength": 1.2,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "awarded_contract_to",
+      "contracted_with",
+      "buys_from",
+      "paid"
+     ],
+     "subject": "g",
+     "object": "k",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "supplies",
+      "licenses_technology_to"
+     ],
+     "subject": "app",
+     "object": "k",
+     "party": true
+    }
+   ],
+   "where": [
+    "app is not g",
+    {
+     "any": [
+      [
+       "b.role has data or location or records"
+      ],
+      [
+       "b.value has data or location or records"
+      ],
+      [
+       "b.quote has data or location or records"
+      ]
+     ]
+    },
+    {
+     "any": [
+      [
+       "fine(g) is organization/agency"
+      ],
+      [
+       "fine(g) is organization/police force"
+      ],
+      [
+       "fine(g) is organization/intelligence service"
+      ],
+      [
+       "fine(g) is organization/military unit"
+      ],
+      [
+       "fine(g) is organization/ministry"
+      ],
+      [
+       "fine(g) is organization/local government"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/data-and-surveillance.app-to-agency.json"
+  },
+  {
+   "id": "data-and-surveillance.official-to-vendor",
+   "title": "{p} worked for {g}, then for {v} ({c.date}), which sells tracking or data tools to {g}",
+   "why": "Someone who left a public body now works for the firm that sells it tracking or data tools, and may have helped it win the business.",
+   "strength": 1.1,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "awarded_contract_to",
+      "contracted_with",
+      "buys_from"
+     ],
+     "subject": "g",
+     "object": "v",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "works_for",
+      "leads",
+      "officer_of",
+      "advised"
+     ],
+     "subject": "p",
+     "object": "g",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "works_for",
+      "consulted_for",
+      "advised",
+      "board_member_of",
+      "joined"
+     ],
+     "subject": "p",
+     "object": "v",
+     "party": true
+    }
+   ],
+   "where": [
+    "kind(p) is person",
+    "c after b",
+    {
+     "any": [
+      [
+       "a.role has surveillance or data or tracking or camera or spyware or plate reader or face matching or facial or phone"
+      ],
+      [
+       "a.value has surveillance or data or tracking or camera or spyware or plate reader or face matching or facial or phone"
+      ],
+      [
+       "a.quote has surveillance or data or tracking or camera or spyware or plate reader or face matching or facial or phone"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/data-and-surveillance.official-to-vendor.json"
+  }
+ ]
+}

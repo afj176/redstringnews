@@ -1,0 +1,184 @@
+{
+ "kind": "chain",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "markets.paid-tout",
+   "title": "{payer} {a.phrase} {p} ({a.date}), and {p} {b.phrase} {x} to investors ({b.date}) with no disclosure on record",
+   "why": "Someone who talks up a stock while being paid by the company, and does not say so, may be helping to push the price up.",
+   "strength": 1.2,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "paid",
+      "gave_gift_to",
+      "transferred_to"
+     ],
+     "subject": "payer",
+     "object": "p",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "praised",
+      "recommended",
+      "endorsed",
+      "pushed_for"
+     ],
+     "subject": "p",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "d",
+     "relation": [
+      "disclosed"
+     ],
+     "subject": "p",
+     "absent": true
+    }
+   ],
+   "where": [
+    "circle(x) has payer",
+    "within-days(a, b, 180)",
+    {
+     "any": [
+      [
+       "b.role has stock or share or ticker or investor"
+      ],
+      [
+       "b.value has stock or share or ticker or investor"
+      ],
+      [
+       "b.quote has stock or share or ticker or investor"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/markets.paid-tout.json"
+  },
+  {
+   "id": "markets.tip-before-deal",
+   "title": "{p} bought into {x} ({a.date}) weeks before {y} {b.phrase} it ({b.date}); {p} is close to {q}, an insider at {z}",
+   "why": "A relative or friend of an insider bought shares just before a takeover was made public, which may mean they were tipped off.",
+   "strength": 1.3,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "acquired",
+      "invested_in"
+     ],
+     "subject": "p",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "acquired",
+      "merged_with"
+     ],
+     "subject": "y",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "under:kinship",
+      "under:social"
+     ],
+     "subject": "p",
+     "object": "q",
+     "party": true,
+     "either": true
+    },
+    {
+     "as": "d",
+     "relation": [
+      "under:employment",
+      "under:governance"
+     ],
+     "subject": "q",
+     "object": "z",
+     "party": true
+    }
+   ],
+   "where": [
+    "a before b",
+    "within-days(a, b, 60)",
+    "p is not y",
+    "q is not p",
+    "kind(p) is person",
+    {
+     "any": [
+      [
+       "z is x"
+      ],
+      [
+       "z is y"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/markets.tip-before-deal.json"
+  },
+  {
+   "id": "markets.traded-before-award",
+   "title": "{p}, of {g}, bought into {x} ({a.date}) weeks before {g} {b.phrase} {x} ({b.date})",
+   "why": "Someone inside a public body bought shares in a company shortly before that body gave it a contract or approval that could lift the price.",
+   "strength": 1.3,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "acquired",
+      "invested_in"
+     ],
+     "subject": "p",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "awarded_contract_to",
+      "approved",
+      "granted_licence_to",
+      "granted_permit_to",
+      "granted_subsidy_to",
+      "cleared"
+     ],
+     "subject": "g",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "c",
+     "relation": [
+      "works_for",
+      "leads",
+      "chairs",
+      "member_of",
+      "board_member_of",
+      "officer_of",
+      "advised"
+     ],
+     "subject": "p",
+     "object": "g",
+     "party": true
+    }
+   ],
+   "where": [
+    "a before b",
+    "within-days(a, b, 90)",
+    "kind(p) is person"
+   ],
+   "fixture": "patterns/markets.traded-before-award.json"
+  }
+ ]
+}

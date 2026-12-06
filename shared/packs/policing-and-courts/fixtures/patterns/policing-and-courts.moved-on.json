@@ -1,0 +1,103 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Aldermoor Police",
+      "subjectKind": "organization",
+      "relation": "fired",
+      "object": 2,
+      "objectName": "Cal Draper",
+      "objectKind": "person",
+      "date": "2018-05-14",
+      "source": 1,
+      "quote": "Aldermoor Police fired Cal Draper.",
+      "role": "excessive force"
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Pikeford Police",
+      "subjectKind": "organization",
+      "relation": "hired",
+      "object": 2,
+      "objectName": "Cal Draper",
+      "objectKind": "person",
+      "date": "2019-01-07",
+      "source": 2,
+      "quote": "Pikeford Police hired Cal Draper."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Aldermoor Police",
+      "subjectKind": "organization",
+      "relation": "suspended",
+      "object": 4,
+      "objectName": "Nell Ashby",
+      "objectKind": "person",
+      "date": "2020-03-01",
+      "source": 3,
+      "quote": "Aldermoor Police suspended Nell Ashby."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Nell Ashby",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 3,
+      "objectName": "Pikeford Police",
+      "objectKind": "organization",
+      "date": "2017",
+      "source": 4,
+      "quote": "Nell Ashby works or worked for Pikeford Police."
+    },
+    {
+      "id": 5,
+      "subject": 1,
+      "subjectName": "Aldermoor Police",
+      "subjectKind": "organization",
+      "relation": "fired",
+      "object": 6,
+      "objectName": "Tom Reyes",
+      "objectKind": "person",
+      "date": "2018-08-01",
+      "source": 5,
+      "quote": "Aldermoor Police fired Tom Reyes."
+    },
+    {
+      "id": 6,
+      "subject": 5,
+      "subjectName": "Brenmoor Haulage",
+      "subjectKind": "organization",
+      "relation": "hired",
+      "object": 6,
+      "objectName": "Tom Reyes",
+      "objectKind": "person",
+      "date": "2019-02-01",
+      "source": 6,
+      "quote": "Brenmoor Haulage hired Tom Reyes."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "1": "organization/police force",
+    "3": "organization/police force",
+    "2": "person/police officer",
+    "4": "person/police officer"
+  },
+  "intend": [
+    "chain:policing-and-courts.moved-on:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "chain:policing-and-courts.moved-on:1-2",
+      "title": "Aldermoor Police fired Cal Draper (2018-05-14), then Pikeford Police took Cal Draper on (2019-01-07)",
+      "score": 0.672
+    }
+  ]
+}

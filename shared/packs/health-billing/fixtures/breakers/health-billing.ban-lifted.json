@@ -1,0 +1,190 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Ardale Health Board",
+      "subjectKind": "organization",
+      "relation": "banned",
+      "object": 2,
+      "objectName": "Brightwell Home Care",
+      "objectKind": "organization",
+      "date": "2018-03-12",
+      "source": 1,
+      "quote": "Ardale Health Board banned Brightwell Home Care."
+    },
+    {
+      "id": 2,
+      "subject": 3,
+      "subjectName": "Silas Thorne",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 2,
+      "objectName": "Brightwell Home Care",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Silas Thorne owns or owned Brightwell Home Care."
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Silas Thorne",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 4,
+      "objectName": "Elmhurst Nursing Services",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Silas Thorne owns or owned Elmhurst Nursing Services."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Elmhurst Nursing Services",
+      "subjectKind": "organization",
+      "relation": "billed",
+      "object": 5,
+      "objectName": "Corran County Health Fund",
+      "objectKind": "organization",
+      "date": "2019-06-30",
+      "source": 4,
+      "quote": "Elmhurst Nursing Services billed Corran County Health Fund.",
+      "amount": "$2.1 million"
+    },
+    {
+      "id": 5,
+      "subject": 6,
+      "subjectName": "Ardale Appeals Tribunal",
+      "subjectKind": "organization",
+      "relation": "cleared",
+      "object": 2,
+      "objectName": "Brightwell Home Care",
+      "objectKind": "organization",
+      "date": "2018-11-05",
+      "source": 5,
+      "quote": "Ardale Appeals Tribunal cleared Brightwell Home Care."
+    },
+    {
+      "id": 6,
+      "subject": 1,
+      "subjectName": "Ardale Health Board",
+      "subjectKind": "organization",
+      "relation": "banned",
+      "object": 7,
+      "objectName": "Fernside Hospice",
+      "objectKind": "organization",
+      "date": "2018-04-02",
+      "source": 6,
+      "quote": "Ardale Health Board banned Fernside Hospice."
+    },
+    {
+      "id": 7,
+      "subject": 6,
+      "subjectName": "Ardale Appeals Tribunal",
+      "subjectKind": "organization",
+      "relation": "cleared",
+      "object": 7,
+      "objectName": "Fernside Hospice",
+      "objectKind": "organization",
+      "date": "2017-01-09",
+      "source": 7,
+      "quote": "Ardale Appeals Tribunal cleared Fernside Hospice."
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2023-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2023-01-01",
+      "confidential": false
+    },
+    {
+      "id": 3,
+      "title": "Report 3",
+      "url": "https://outlet3.example/story",
+      "date": "2023-01-01",
+      "confidential": false
+    },
+    {
+      "id": 4,
+      "title": "Report 4",
+      "url": "https://outlet4.example/story",
+      "date": "2023-01-01",
+      "confidential": false
+    },
+    {
+      "id": 5,
+      "title": "Report 5",
+      "url": "https://outlet5.example/story",
+      "date": "2023-01-01",
+      "confidential": false
+    },
+    {
+      "id": 6,
+      "title": "Report 6",
+      "url": "https://outlet6.example/story",
+      "date": "2023-01-01",
+      "confidential": false
+    },
+    {
+      "id": 7,
+      "title": "Report 7",
+      "url": "https://outlet7.example/story",
+      "date": "2023-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {},
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "chain",
+      "pattern": "health-billing.barred-then-billing",
+      "facts": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "kind": "chain",
+      "pattern": "health-billing.barred-then-billing",
+      "facts": [
+        6
+      ]
+    },
+    {
+      "kind": "chain",
+      "pattern": "absent.no-penalty",
+      "facts": [
+        1
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0,
+    0
+  ],
+  "expect": [
+    [
+      "Ardale Appeals Tribunal later cleared Brightwell Home Care (2018-11-05), so the penalty did not stand."
+    ],
+    [],
+    []
+  ]
+}

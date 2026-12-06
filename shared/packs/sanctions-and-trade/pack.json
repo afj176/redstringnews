@@ -1,0 +1,48 @@
+{
+ "id": "sanctions-and-trade",
+ "name": "Sanctions and trade evasion",
+ "version": "1",
+ "author": "Red String News",
+ "about": "Ways around a trade ban: a new go-between company that appears after the ban, a banned owner replaced on paper by a relative or friend, and ships or firms that change their name once they are listed.",
+ "sources": [
+  "U.S. Departments of State and the Treasury and U.S. Coast Guard, Sanctions Advisory for the Maritime Industry, Energy and Metals Sectors, and Related Communities (2020)",
+  "FinCEN and Bureau of Industry and Security, Joint Alert: Increased Vigilance for Potential Russian and Belarusian Export Control Evasion Attempts (2022)",
+  "FATF, Guidance on Proliferation Financing Risk Assessment and Mitigation (2021)"
+ ],
+ "patterns": [
+  "patterns.json"
+ ],
+ "breakers": [
+  "breakers.json"
+ ],
+ "domains": [
+  {
+   "id": "sanctions-and-trade.trader",
+   "group": "industry",
+   "name": "trading or shipping firm",
+   "words": "trading houses, shippers and freight agents",
+   "when": [
+    "industry commodity trading",
+    "industry shipping and ports",
+    "industry wholesale trade",
+    "name has trading",
+    "name has shipping",
+    "name has freight"
+   ]
+  }
+ ],
+ "lenses": [
+  {
+   "id": "sanctions-and-trade.listed",
+   "ask": "Is {party}, its owners or its ships on a sanctions list, and did any of them change name or owner around that date?",
+   "kinds": [
+    "organization"
+   ],
+   "groups": [
+    "industry"
+   ],
+   "tool": "sanctions",
+   "argument": "{party}"
+  }
+ ]
+}

@@ -1,0 +1,49 @@
+{
+ "id": "tech-infrastructure",
+ "name": "Technology infrastructure",
+ "version": "1",
+ "author": "Red String News",
+ "about": "Data centres, cloud, telecoms and chip plants, and the public help they get: tax breaks for a company hidden behind a new name, cheap water or power after lobbying, and officials who approve a project and then join the firm.",
+ "sources": [
+  "Good Jobs First, Money Lost to the Cloud: How Data Centers Benefit from State and Local Government Subsidies (2016)",
+  "Timothy J. Bartik, Making Sense of Incentives: Taming Business Incentives to Promote Prosperity (2019)",
+  "OECD, Preventing Policy Capture: Integrity in Public Decision Making (2017)"
+ ],
+ "patterns": [
+  "patterns.json"
+ ],
+ "breakers": [
+  "breakers.json"
+ ],
+ "domains": [
+  {
+   "id": "tech-infrastructure.operator",
+   "group": "industry",
+   "name": "data centre or network operator",
+   "words": "data centre, cloud and telecoms operators",
+   "when": [
+    "industry cloud and data centres",
+    "industry telecommunications",
+    "industry semiconductors",
+    "name has data centre",
+    "name has data center",
+    "name has cloud",
+    "name has telecom"
+   ]
+  }
+ ],
+ "lenses": [
+  {
+   "id": "tech-infrastructure.public-help",
+   "ask": "What tax breaks, land, water or power has {party} been given, and who agreed to it?",
+   "kinds": [
+    "organization"
+   ],
+   "groups": [
+    "industry"
+   ],
+   "tool": "spending",
+   "argument": "{party} subsidy tax break"
+  }
+ ]
+}

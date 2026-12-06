@@ -1,0 +1,42 @@
+{
+ "group": "farming-and-food",
+ "breakers": [
+  {
+   "id": "farming-and-food.deal-cleared",
+   "weight": 0.6,
+   "text": "{r} {g.phrase} the purchase of {o} by {s} ({g.date}).",
+   "each": "fact",
+   "match": [
+    {
+     "as": "g",
+     "relation": [
+      "approved",
+      "cleared"
+     ],
+     "subject": "r",
+     "object": "o",
+     "party": true
+    }
+   ],
+   "where": [
+    "f.relation is acquired",
+    {
+     "any": [
+      [
+       "g.role has purchase or merger or takeover or acquisition"
+      ],
+      [
+       "g.quote has purchase or merger or takeover or acquisition"
+      ],
+      [
+       "g.value has purchase or merger or takeover or acquisition"
+      ]
+     ]
+    }
+   ],
+   "patterns": [
+    "farming-and-food."
+   ]
+  }
+ ]
+}

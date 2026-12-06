@@ -121,6 +121,11 @@ struct CasesPage: View {
             }
         } else {
             let c = cases.first(where: { $0.id == app.selectedCase }) ?? cases[0]
+            if app.boardFull {
+                // Full screen (§9.2): the Case files page is the board alone, with its frame and toolbar.
+                BoardView(file: c, full: true, setFull: { app.setBoardFull($0) })
+                    .onAppear { app.selectedCase = c.id }
+            } else {
             GeometryReader { g in
                 let compact = Layouts.caseListHidden(width: Double(g.size.width))
                 HStack(spacing: 0) {
@@ -149,6 +154,7 @@ struct CasesPage: View {
                 }
             }
             .onAppear { app.selectedCase = c.id }
+            }
         }
     }
 }
@@ -201,7 +207,7 @@ struct CaseView: View {
                 .padding(.leading, -10)
             Group {
                 if state.tab == 0 {
-                    BoardView(file: c)
+                    BoardView(file: c, setFull: archive ? nil : { app.setBoardFull($0) })
                 } else {
                     ScrollView(.vertical) {
                         Group {

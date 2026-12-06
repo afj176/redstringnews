@@ -1,0 +1,75 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Meridian Sanctions Office",
+      "subjectKind": "organization",
+      "relation": "sanctioned",
+      "object": 2,
+      "objectName": "Seabird Nine",
+      "objectKind": "thing",
+      "date": "2023-02-01",
+      "source": 1,
+      "quote": "Meridian Sanctions Office sanctioned Seabird Nine."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Seabird Nine",
+      "subjectKind": "thing",
+      "relation": "renamed_to",
+      "object": 3,
+      "objectName": "Pale Heron",
+      "objectKind": "thing",
+      "date": "2023-05-20",
+      "source": 2,
+      "quote": "Seabird Nine was renamed to Pale Heron."
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Meridian Sanctions Office",
+      "subjectKind": "organization",
+      "relation": "sanctioned",
+      "object": 4,
+      "objectName": "Calder Bay Shipping",
+      "objectKind": "organization",
+      "date": "2023-02-01",
+      "source": 3,
+      "quote": "Meridian Sanctions Office sanctioned Calder Bay Shipping."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Calder Bay Shipping",
+      "subjectKind": "organization",
+      "relation": "renamed_to",
+      "object": 5,
+      "objectName": "Calder Marine",
+      "objectKind": "organization",
+      "date": "2019-01-15",
+      "source": 4,
+      "quote": "Calder Bay Shipping was renamed to Calder Marine."
+    }
+  ],
+  "case": [
+    1,
+    3
+  ],
+  "board": [],
+  "fine": {
+    "2": "asset/vessel",
+    "3": "asset/vessel"
+  },
+  "intend": [
+    "chain:sanctions-and-trade.renamed-after-listing:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "chain:sanctions-and-trade.renamed-after-listing:1-2",
+      "title": "Seabird Nine was renamed to Pale Heron (2023-05-20) soon after Meridian Sanctions Office sanctioned it (2023-02-01)",
+      "score": 0.624
+    }
+  ]
+}

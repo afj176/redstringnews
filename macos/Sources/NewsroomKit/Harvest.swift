@@ -64,6 +64,20 @@ public enum Harvest {
         }
     }()
 
+    /// The feeds of enforcement news an editor can follow in one step (harvest.md 7.1).
+    public static let feeds: [(name: String, url: String)] = {
+        do {
+            return (try Shared.json("harvest/sources.json")["feeds"]?.array ?? []).map {
+                (name: $0["name"]?.text ?? "", url: $0["url"]?.text ?? "")
+            }
+        } catch {
+            fatalError("The feeds of enforcement news cannot be read: \(error)")
+        }
+    }()
+
+    /// How many records of the wire are read after one refresh (harvest.md 7.2).
+    public static let eachRefresh = 5
+
     /// Whether a source is from the public record of enforcement (harvest.md 2).
     public static func isRecord(_ url: String) -> Bool {
         let host = Breakers.domain(url)
@@ -333,6 +347,49 @@ public enum Harvest {
         try Patterns.named(schemes.map(pattern))
     }
 
+    /// The wire's records of enforcement not read yet (harvest.md 7.2): newest first, as the wire
+    /// lists them, at most `most`.
+    public static func waiting(_ desk: Desk, _ most: Int = eachRefresh) throws -> [Article] {
+        var found: [Article] = []
+        for a in try desk.articles() where isRecord(a.url) {
+            if found.count >= most { break }
+            if try !desk.harvested(a.id) { found.append(a) }
+        }
+        return found
+    }
+
+    /// After a refresh: reads the records waiting on the wire, the model made ready first. A wire
+    /// item often holds only a summary, so a body under 1500 characters is replaced by the page's
+    /// own text when the page opens and says more. Returns how many templates were kept.
+    public static func wire(_ desk: Desk, _ models: any ChatModel, log: @escaping @Sendable (String) -> Void) async throws -> Int {
+        let records = try waiting(desk)
+        if records.isEmpty { return 0 }
+        try await models.ready(try desk.setting("model"), progress: log)
+        var full: [Article] = []
+        for a in records {
+            var text = a.body
+            if DotnetText.length(text) < 1500 {
+                do {
+                    let page = try await Research.open(a.url)
+                    if DotnetText.length(page.body) > DotnetText.length(text) { text = page.body }
+                } catch let e as NewsroomError where Harvest.unopened(e) && !Task.isCancelled {
+                    // A page that does not open leaves the body as it is.
+                }
+            }
+            full.append(Article(id: a.id, title: a.title, url: a.url, body: text, date: a.date, feed: a.feed, seen: a.seen, links: a.links))
+        }
+        return try await run(desk, models, full, log: log)
+    }
+
+    /// `HttpRequestException or InvalidDataException or IOException or ArgumentException`, and a
+    /// request that timed out: the page did not open.
+    static func unopened(_ e: NewsroomError) -> Bool {
+        switch e {
+        case .http, .invalidData, .io, .argument, .timeout: return true
+        default: return false
+        }
+    }
+
     /// Reads the sources of the public record not read before (harvest.md 7), and keeps each one's
     /// template, or that it has none. Returns how many templates were kept.
     public static func run(_ desk: Desk, _ models: any ChatModel, _ sources: [Article], log: (String) -> Void) async throws -> Int {
@@ -366,6 +423,30 @@ extension Desk {
             "INSERT INTO harvests(source,template,key) VALUES($p0,$p1,$p2) ON CONFLICT(source) DO UPDATE SET template=excluded.template,key=excluded.key",
             source, template.map(Harvest.toJson) ?? "", template?.key ?? ""
         )
+    }
+
+    /// Whether every feed of enforcement news is on the wire (harvest.md 7.1).
+    public func followsEnforcement() throws -> Bool {
+        let have = Set(try feeds().map { Units($0.url) })
+        for f in Harvest.feeds {
+            if !have.contains(Units(try Desk.webUrl(f.url).absoluteUri)) { return false }
+        }
+        return true
+    }
+
+    /// Adds the feeds of enforcement news not on the wire yet, named; returns how many were added.
+    @discardableResult
+    public func followEnforcement() throws -> Int {
+        let have = Set(try feeds().map { Units($0.url) })
+        var added = 0
+        for f in Harvest.feeds {
+            let address = try Desk.webUrl(f.url).absoluteUri
+            if have.contains(Units(address)) { continue }
+            try addFeed(address)
+            try exec("UPDATE feeds SET name=$p1 WHERE url=$p0 AND ifnull(name,'')=''", address, f.name)
+            added += 1
+        }
+        return added
     }
 
     /// Whether a source was read by the harvester.

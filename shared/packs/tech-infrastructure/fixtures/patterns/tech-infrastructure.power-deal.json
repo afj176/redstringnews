@@ -1,0 +1,102 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Northgate Cloud",
+      "subjectKind": "organization",
+      "relation": "lobbied",
+      "object": 2,
+      "objectName": "Piers Aldane",
+      "objectKind": "person",
+      "date": "2022-09-01",
+      "source": 1,
+      "quote": "Northgate Cloud lobbied Piers Aldane."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Piers Aldane",
+      "subjectKind": "person",
+      "relation": "member_of",
+      "object": 3,
+      "objectName": "Halvern Utilities District",
+      "objectKind": "organization",
+      "date": "",
+      "source": 2,
+      "quote": "Piers Aldane is or was a member of Halvern Utilities District."
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Halvern Utilities District",
+      "subjectKind": "organization",
+      "relation": "contracted_with",
+      "object": 1,
+      "objectName": "Northgate Cloud",
+      "objectKind": "organization",
+      "date": "2023-04-01",
+      "source": 3,
+      "quote": "Halvern Utilities District had a contract with Northgate Cloud.",
+      "role": "cut-price water for cooling"
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "Northgate Cloud",
+      "subjectKind": "organization",
+      "relation": "lobbied",
+      "object": 4,
+      "objectName": "Senna Roake",
+      "objectKind": "person",
+      "date": "2022-09-01",
+      "source": 4,
+      "quote": "Northgate Cloud lobbied Senna Roake."
+    },
+    {
+      "id": 5,
+      "subject": 3,
+      "subjectName": "Halvern Utilities District",
+      "subjectKind": "organization",
+      "relation": "contracted_with",
+      "object": 1,
+      "objectName": "Northgate Cloud",
+      "objectKind": "organization",
+      "date": "2023-05-01",
+      "source": 5,
+      "quote": "Halvern Utilities District had a contract with Northgate Cloud.",
+      "role": "office cleaning"
+    },
+    {
+      "id": 6,
+      "subject": 1,
+      "subjectName": "Northgate Cloud",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 2,
+      "objectName": "Piers Aldane",
+      "objectKind": "person",
+      "date": "2024-01-15",
+      "source": 6,
+      "quote": "Northgate Cloud donated to Piers Aldane.",
+      "amount": "$5,000"
+    }
+  ],
+  "case": [
+    1,
+    4,
+    6
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:tech-infrastructure.power-deal:1-3"
+  ],
+  "expect": [
+    {
+      "signature": "chain:tech-infrastructure.power-deal:1-3",
+      "title": "Northgate Cloud lobbied Piers Aldane (2022-09-01), then got a water or power deal from Halvern Utilities District (2023-04-01)",
+      "score": 0.322
+    }
+  ]
+}

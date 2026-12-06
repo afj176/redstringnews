@@ -1,0 +1,103 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 2,
+      "subjectName": "Wessel Family Foundation",
+      "subjectKind": "organization",
+      "relation": "donated_to",
+      "object": 1,
+      "objectName": "Harbour Lights Relief",
+      "objectKind": "organization",
+      "date": "2022-01",
+      "source": 1,
+      "quote": "Wessel Family Foundation donated to Harbour Lights Relief.",
+      "amount": "$400,000"
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Harbour Lights Relief",
+      "subjectKind": "organization",
+      "relation": "transferred_to",
+      "object": 3,
+      "objectName": "Harbour Lights Events Ltd",
+      "objectKind": "organization",
+      "date": "2022-03",
+      "source": 2,
+      "quote": "Harbour Lights Relief transferred money to Harbour Lights Events Ltd.",
+      "amount": "$320,000"
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Harbour Lights Events Ltd",
+      "subjectKind": "organization",
+      "relation": "same_address_as",
+      "object": 1,
+      "objectName": "Harbour Lights Relief",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Harbour Lights Events Ltd shares an address with Harbour Lights Relief."
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "Harbour Lights Relief",
+      "subjectKind": "organization",
+      "relation": "funded",
+      "object": 4,
+      "objectName": "Dunmore Food Bank",
+      "objectKind": "organization",
+      "date": "2022-04",
+      "source": 4,
+      "quote": "Harbour Lights Relief funded Dunmore Food Bank.",
+      "amount": "$300,000"
+    },
+    {
+      "id": 5,
+      "subject": 1,
+      "subjectName": "Harbour Lights Relief",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 5,
+      "objectName": "Harbour Lights Outreach",
+      "objectKind": "organization",
+      "date": "2022-05",
+      "source": 5,
+      "quote": "Harbour Lights Relief paid Harbour Lights Outreach.",
+      "amount": "$20,000"
+    },
+    {
+      "id": 6,
+      "subject": 5,
+      "subjectName": "Harbour Lights Outreach",
+      "subjectKind": "organization",
+      "relation": "part_of",
+      "object": 1,
+      "objectName": "Harbour Lights Relief",
+      "objectKind": "organization",
+      "date": "",
+      "source": 6,
+      "quote": "Harbour Lights Outreach is part of Harbour Lights Relief."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {
+    "1": "organization/charity"
+  },
+  "intend": [
+    "chain:charities-and-nonprofits.passed-on:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "chain:charities-and-nonprofits.passed-on:1-2-3",
+      "title": "Harbour Lights Relief took in $400,000 from Wessel Family Foundation and passed $320,000 on to Harbour Lights Events Ltd, a body it is tied to",
+      "score": 0.902
+    }
+  ]
+}

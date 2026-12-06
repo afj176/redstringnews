@@ -1,0 +1,28 @@
+{
+ "group": "policing-and-courts",
+ "breakers": [
+  {
+   "id": "policing-and-courts.cleared",
+   "weight": 0.7,
+   "text": "{g.subject} looked into {p} and {g.phrase} them ({g.date}).",
+   "each": "party",
+   "match": [
+    {
+     "as": "g",
+     "relation": [
+      "cleared",
+      "acquitted"
+     ],
+     "object": "p",
+     "party": true
+    }
+   ],
+   "where": [
+    "kind(p) is person"
+   ],
+   "patterns": [
+    "policing-and-courts."
+   ]
+  }
+ ]
+}

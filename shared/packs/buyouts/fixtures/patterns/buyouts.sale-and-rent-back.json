@@ -1,0 +1,103 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Carrow Peak Partners",
+      "subjectKind": "organization",
+      "relation": "acquired",
+      "object": 2,
+      "objectName": "Fennick Stores",
+      "objectKind": "organization",
+      "date": "2017-04-01",
+      "source": 1,
+      "quote": "Carrow Peak Partners acquired Fennick Stores."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Fennick Stores",
+      "subjectKind": "organization",
+      "relation": "transferred_ownership_to",
+      "object": 3,
+      "objectName": "Larchgate Properties",
+      "objectKind": "organization",
+      "date": "2017-09-01",
+      "source": 2,
+      "quote": "Fennick Stores transferred ownership of its 40 shop buildings to Larchgate Properties.",
+      "amount": "$220 million",
+      "role": "its 40 shop buildings"
+    },
+    {
+      "id": 3,
+      "subject": 2,
+      "subjectName": "Fennick Stores",
+      "subjectKind": "organization",
+      "relation": "leases",
+      "object": 3,
+      "objectName": "Larchgate Properties",
+      "objectKind": "organization",
+      "date": "2017-09-01",
+      "source": 3,
+      "quote": "Fennick Stores leases its shops from Larchgate Properties.",
+      "role": "its shops"
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "Carrow Peak Partners",
+      "subjectKind": "organization",
+      "relation": "owns",
+      "object": 3,
+      "objectName": "Larchgate Properties",
+      "objectKind": "organization",
+      "date": "",
+      "source": 4,
+      "quote": "Carrow Peak Partners owns or owned Larchgate Properties."
+    },
+    {
+      "id": 5,
+      "subject": 2,
+      "subjectName": "Fennick Stores",
+      "subjectKind": "organization",
+      "relation": "transferred_ownership_to",
+      "object": 4,
+      "objectName": "Mossbank Estates",
+      "objectKind": "organization",
+      "date": "2018-01-10",
+      "source": 5,
+      "quote": "Fennick Stores transferred ownership of a warehouse to Mossbank Estates.",
+      "amount": "$9 million",
+      "role": "a warehouse"
+    },
+    {
+      "id": 6,
+      "subject": 2,
+      "subjectName": "Fennick Stores",
+      "subjectKind": "organization",
+      "relation": "leases",
+      "object": 4,
+      "objectName": "Mossbank Estates",
+      "objectKind": "organization",
+      "date": "2018-01-10",
+      "source": 6,
+      "quote": "Fennick Stores leases a warehouse from Mossbank Estates.",
+      "role": "a warehouse"
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:buyouts.sale-and-rent-back:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "chain:buyouts.sale-and-rent-back:1-2-3",
+      "title": "Fennick Stores, owned by Carrow Peak Partners, sold its property to Larchgate Properties (2017-09-01) and now rents it back; Larchgate Properties is also tied to Carrow Peak Partners",
+      "score": 0.78
+    }
+  ]
+}

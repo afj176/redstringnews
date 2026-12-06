@@ -1,0 +1,46 @@
+{
+ "id": "pollution-and-permits",
+ "name": "Pollution and permits",
+ "version": "1",
+ "author": "Red String News",
+ "about": "How polluters get round the rules: plants let off after their owners lobbied or gave money, polluters that pay for their own monitoring, and permits from officials who used to work for the applicant.",
+ "sources": [
+  "EPA Office of Inspector General, EPA Must Improve Oversight of State Enforcement (2011)",
+  "GAO, Environmental Protection: EPA-State Enforcement Partnership Has Improved, but EPA's Oversight Needs Further Enhancement (GAO-07-883, 2007)",
+  "OECD, Ensuring Environmental Compliance: Trends and Good Practices (2009)"
+ ],
+ "patterns": [
+  "patterns.json"
+ ],
+ "breakers": [
+  "breakers.json"
+ ],
+ "domains": [
+  {
+   "id": "pollution-and-permits.environment-agency",
+   "group": "institution",
+   "name": "environment agency",
+   "words": "environment agencies",
+   "when": [
+    "name has environment agency",
+    "name has environmental protection",
+    "name has environmental quality",
+    "name has pollution control"
+   ]
+  }
+ ],
+ "lenses": [
+  {
+   "id": "pollution-and-permits.let-off",
+   "ask": "Which permits and waivers has {party} given, to whom, and which breaches did it leave unpunished?",
+   "kinds": [
+    "organization"
+   ],
+   "groups": [
+    "institution"
+   ],
+   "tool": "government",
+   "argument": "{party} permit waiver violation"
+  }
+ ]
+}

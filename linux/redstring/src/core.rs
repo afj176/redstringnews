@@ -1685,6 +1685,74 @@ pub fn harvest_library() -> Vec<SchemeInfo> {
         .collect()
 }
 
+/// desk.FollowsEnforcement(): every feed of enforcement news is on the wire (harvest.md 7.1).
+pub fn follows_enforcement() -> bool {
+    read(|d| d.follows_enforcement())
+}
+
+/// desk.FollowEnforcement() → how many feeds were added.
+pub fn follow_enforcement() -> Res<i64> {
+    with_desk(|d| d.follow_enforcement()).map(|n| n as i64)
+}
+
+/// The names of Harvest.Feeds, in order.
+pub fn enforcement_feed_names() -> Vec<String> {
+    newsroom::harvest::feeds().map(|f| f.iter().map(|(name, _)| name.clone()).collect()).unwrap_or_default()
+}
+
+/// Harvest.Waiting(desk).Count: the enforcement records on the wire not read yet.
+pub fn harvest_waiting() -> i64 {
+    read(|d| newsroom::harvest::waiting(d, newsroom::harvest::EACH_REFRESH)).len() as i64
+}
+
+/// Harvest.Wire → how many templates were kept; `None` when the schemes could not be read
+/// (the line `Schemes could not be read: <message>` was reported).
+pub fn harvest_wire(report: Report, cancel: &Cancel) -> Res<Option<i64>> {
+    use newsroom::Error as E;
+    with_worker(|d, m| match newsroom::harvest::wire(d, m, &|s| report(s), &cancel.0) {
+        Ok(kept) => Ok(Some(kept as i64)),
+        Err(e @ (E::Http(..) | E::InvalidData(_) | E::InvalidOperation(_) | E::Io(_) | E::Other(_))) if !cancel.is_cancelled() => {
+            report(&format!("Schemes could not be read: {e}"));
+            Ok(None)
+        }
+        Err(e) => Err(e),
+    })
+}
+
+/// Learned.Origin(pattern, desk.AllPacks()): where a link's pattern came from, or "".
+pub fn link_origin(pattern: &str) -> String {
+    read(|d| Ok(newsroom::learn::origin(pattern, d.all_packs()?.iter().map(|p| p.as_ref()))))
+}
+
+// ---- own and suggested topics (sources.md 3.3a) ----------------------------------------
+
+pub use newsroom::atlas::Topic;
+
+/// desk.AllTopics(): the app's topics, then the editor's own.
+pub fn all_topics() -> Vec<Topic> {
+    with_desk(|d| d.all_topics()).unwrap_or_else(|_| newsroom::atlas::topics().to_vec())
+}
+
+/// desk.AddOwnTopic(text): the topic, the one already there, or `None` when the label makes none.
+pub fn add_own_topic(text: &str) -> Option<Topic> {
+    read(|d| d.add_own_topic(text))
+}
+
+/// desk.RemoveOwnTopic(key).
+pub fn remove_own_topic(key: &str) -> Res<()> {
+    with_desk(|d| d.remove_own_topic(key))
+}
+
+/// desk.SuggestedTopics().
+pub fn suggested_topics() -> Vec<Topic> {
+    read(|d| d.suggested_topics())
+}
+
+/// Topics.Label(text).
+pub fn topic_label(text: &str) -> String {
+    newsroom::topics::label(text)
+}
+
 /// desk.ImportPack(folder) → the pack's name.
 pub fn import_pack(folder: &Path) -> Res<String> {
     with_desk(|d| d.import_pack(folder)).map(|p| p.name)

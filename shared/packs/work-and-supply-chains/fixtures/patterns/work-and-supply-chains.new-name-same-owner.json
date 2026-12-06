@@ -1,0 +1,101 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 4,
+      "subjectName": "Eastmark Wage Board",
+      "subjectKind": "organization",
+      "relation": "fined",
+      "object": 1,
+      "objectName": "Corran Cleaning Ltd",
+      "objectKind": "organization",
+      "date": "2020-05-01",
+      "source": 1,
+      "quote": "Eastmark Wage Board fined Corran Cleaning Ltd.",
+      "amount": "$60,000",
+      "role": "unpaid wages"
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Dale Imber",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 1,
+      "objectName": "Corran Cleaning Ltd",
+      "objectKind": "organization",
+      "date": "2014",
+      "source": 2,
+      "quote": "Dale Imber owns or owned Corran Cleaning Ltd."
+    },
+    {
+      "id": 3,
+      "subject": 2,
+      "subjectName": "Dale Imber",
+      "subjectKind": "person",
+      "relation": "founded",
+      "object": 3,
+      "objectName": "Corran Facilities Ltd",
+      "objectKind": "organization",
+      "date": "2021-02-01",
+      "source": 3,
+      "quote": "Dale Imber founded Corran Facilities Ltd."
+    },
+    {
+      "id": 4,
+      "subject": 2,
+      "subjectName": "Dale Imber",
+      "subjectKind": "person",
+      "relation": "founded",
+      "object": 5,
+      "objectName": "Imber Farms",
+      "objectKind": "organization",
+      "date": "2012",
+      "source": 4,
+      "quote": "Dale Imber founded Imber Farms."
+    },
+    {
+      "id": 5,
+      "subject": 4,
+      "subjectName": "Eastmark Wage Board",
+      "subjectKind": "organization",
+      "relation": "fined",
+      "object": 7,
+      "objectName": "Venn Catering",
+      "objectKind": "organization",
+      "date": "2020-07-01",
+      "source": 5,
+      "quote": "Eastmark Wage Board fined Venn Catering.",
+      "amount": "$9,000",
+      "role": "unpaid wages"
+    },
+    {
+      "id": 6,
+      "subject": 6,
+      "subjectName": "Rosa Venn",
+      "subjectKind": "person",
+      "relation": "owns",
+      "object": 7,
+      "objectName": "Venn Catering",
+      "objectKind": "organization",
+      "date": "2016",
+      "source": 6,
+      "quote": "Rosa Venn owns or owned Venn Catering."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:work-and-supply-chains.new-name-same-owner:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "chain:work-and-supply-chains.new-name-same-owner:1-2-3",
+      "title": "Eastmark Wage Board fined Corran Cleaning Ltd (2020-05-01), then Dale Imber, who was behind it, turned up behind Corran Facilities Ltd (2021-02-01)",
+      "score": 0.78
+    }
+  ]
+}

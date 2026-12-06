@@ -1,0 +1,105 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Argus Lattice",
+      "subjectKind": "organization",
+      "relation": "gave_gift_to",
+      "object": 2,
+      "objectName": "Marsh County Sheriff's Office",
+      "objectKind": "organization",
+      "date": "2021-02-01",
+      "source": 1,
+      "quote": "Argus Lattice gave a gift to Marsh County Sheriff's Office.",
+      "role": "free trial of face matching software"
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Marsh County Sheriff's Office",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 1,
+      "objectName": "Argus Lattice",
+      "objectKind": "organization",
+      "date": "2021-11-01",
+      "source": 2,
+      "quote": "Marsh County Sheriff's Office awarded a contract to Argus Lattice.",
+      "amount": "$1.2 million"
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Argus Lattice",
+      "subjectKind": "organization",
+      "relation": "gave_gift_to",
+      "object": 3,
+      "objectName": "Dunmere Police Department",
+      "objectKind": "organization",
+      "date": "2021-02-01",
+      "source": 3,
+      "quote": "Argus Lattice gave a gift to Dunmere Police Department.",
+      "role": "free trial of face matching software"
+    },
+    {
+      "id": 4,
+      "subject": 3,
+      "subjectName": "Dunmere Police Department",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 1,
+      "objectName": "Argus Lattice",
+      "objectKind": "organization",
+      "date": "2019-05-01",
+      "source": 4,
+      "quote": "Dunmere Police Department awarded a contract to Argus Lattice.",
+      "amount": "$300,000"
+    },
+    {
+      "id": 5,
+      "subject": 4,
+      "subjectName": "Kestrel Signal",
+      "subjectKind": "organization",
+      "relation": "supplies",
+      "object": 2,
+      "objectName": "Marsh County Sheriff's Office",
+      "objectKind": "organization",
+      "date": "2021-03-01",
+      "source": 5,
+      "quote": "Kestrel Signal supplies Marsh County Sheriff's Office.",
+      "role": "radio sets"
+    },
+    {
+      "id": 6,
+      "subject": 2,
+      "subjectName": "Marsh County Sheriff's Office",
+      "subjectKind": "organization",
+      "relation": "awarded_contract_to",
+      "object": 4,
+      "objectName": "Kestrel Signal",
+      "objectKind": "organization",
+      "date": "2022-01-10",
+      "source": 6,
+      "quote": "Marsh County Sheriff's Office awarded a contract to Kestrel Signal.",
+      "amount": "$90,000"
+    }
+  ],
+  "case": [
+    1,
+    3,
+    5
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:data-and-surveillance.free-trial:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "chain:data-and-surveillance.free-trial:1-2",
+      "title": "Argus Lattice gave Marsh County Sheriff's Office a free trial (2021-02-01), then Marsh County Sheriff's Office awarded a contract to Argus Lattice (2021-11-01)",
+      "score": 0.316
+    }
+  ]
+}

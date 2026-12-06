@@ -104,6 +104,28 @@ pub async fn refresh_wire(ctx: Ctx) -> Res<()> {
     if s == Section::Desk || s == Section::Wire {
         shell::draw();
     }
+    harvest_wire(&ctx).await
+}
+
+/// After every refresh, when a model is chosen: the enforcement records waiting on the wire are
+/// read for the schemes they describe (harvest.md 7.2). It comes after the refresh has said what
+/// it brought in, so what the reading says is what stays on the status line.
+pub async fn harvest_wire(ctx: &Ctx) -> Res<()> {
+    let read = core::harvest_waiting();
+    if model_file().is_none() || read == 0 {
+        return Ok(());
+    }
+    // `None`: the schemes could not be read, and the line saying so was reported.
+    let Some(kept) = ctx.bg(|c, r| core::harvest_wire(r, c)).await? else { return Ok(()) };
+    if kept > 0 {
+        ctx.report(&format!("{kept} scheme{} harvested from the public record.", if kept == 1 { "" } else { "s" }));
+        shell::toast(
+            &if kept == 1 { "A scheme was harvested".to_string() } else { format!("{kept} schemes were harvested") },
+            "Read from enforcement records on the wire. Every case is now checked for the same shape.",
+        );
+    } else {
+        ctx.report(&format!("{read} enforcement record{} read. None described a new scheme.", if read == 1 { "" } else { "s" }));
+    }
     Ok(())
 }
 

@@ -1,0 +1,206 @@
+{
+ "kind": "chain",
+ "limit": 5,
+ "order": "score",
+ "patterns": [
+  {
+   "id": "schools-and-universities.founder-paid",
+   "title": "{c}, funded by {gov}, {a.phrase} {y}, a company of {p}, who helps run {c}",
+   "why": "A school that spends its public money with a company owned by the person who runs it can turn money for teaching into private profit.",
+   "strength": 1.2,
+   "match": [
+    {
+     "as": "g",
+     "relation": [
+      "funded",
+      "granted_subsidy_to",
+      "awarded_contract_to",
+      "paid"
+     ],
+     "subject": "gov",
+     "object": "c",
+     "party": true
+    },
+    {
+     "as": "a",
+     "relation": [
+      "paid",
+      "leases",
+      "contracted_with",
+      "awarded_contract_to",
+      "transferred_to"
+     ],
+     "subject": "c",
+     "object": "y",
+     "party": true
+    },
+    {
+     "as": "t",
+     "relation": [
+      "founded",
+      "leads",
+      "chairs",
+      "board_member_of",
+      "trustee_of"
+     ],
+     "subject": "p",
+     "object": "c",
+     "party": true
+    },
+    {
+     "as": "o",
+     "relation": [
+      "owns",
+      "beneficial_owner_of",
+      "shareholder_of",
+      "founded",
+      "leads"
+     ],
+     "subject": "p",
+     "object": "y",
+     "party": true
+    }
+   ],
+   "where": [
+    "gov is not y",
+    "kind(p) is person",
+    {
+     "any": [
+      [
+       "fine(c) is organization/school"
+      ],
+      [
+       "fine(c) is organization/university"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/schools-and-universities.founder-paid.json"
+  },
+  {
+   "id": "schools-and-universities.gift-then-place",
+   "title": "{d} gave {a.amount} to {u} ({a.date}), then {r}, family of {d}, {b.phrase} {u} ({b.date})",
+   "why": "A place or a job for a giver's relative soon after a gift suggests the gift bought it.",
+   "strength": 1.1,
+   "match": [
+    {
+     "as": "a",
+     "relation": [
+      "donated_to",
+      "funded",
+      "funded_chair_at",
+      "gave_gift_to"
+     ],
+     "subject": "d",
+     "object": "u",
+     "party": true
+    },
+    {
+     "as": "k",
+     "relation": [
+      "under:kinship"
+     ],
+     "subject": "d",
+     "object": "r",
+     "party": true,
+     "either": true
+    },
+    {
+     "as": "b",
+     "relation": [
+      "studied_at",
+      "works_for",
+      "taught_at",
+      "fellow_of",
+      "interned_at"
+     ],
+     "subject": "r",
+     "object": "u",
+     "party": true
+    }
+   ],
+   "where": [
+    "b after a",
+    "within(a, b, 2)",
+    {
+     "any": [
+      [
+       "fine(u) is organization/school"
+      ],
+      [
+       "fine(u) is organization/university"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/schools-and-universities.gift-then-place.json"
+  },
+  {
+   "id": "schools-and-universities.owner-and-watchdog",
+   "title": "{w} {v.phrase} {x}; {p}, who is behind {x}, also {t.phrase} {w}",
+   "why": "A college owner with a role at the body that approves it or lends to it can help decide its own case.",
+   "strength": 1.2,
+   "match": [
+    {
+     "as": "o",
+     "relation": [
+      "owns",
+      "beneficial_owner_of",
+      "shareholder_of",
+      "founded",
+      "leads"
+     ],
+     "subject": "p",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "v",
+     "relation": [
+      "certified",
+      "cleared",
+      "approved",
+      "lent_to",
+      "guaranteed",
+      "granted_licence_to"
+     ],
+     "subject": "w",
+     "object": "x",
+     "party": true
+    },
+    {
+     "as": "t",
+     "relation": [
+      "board_member_of",
+      "officer_of",
+      "leads",
+      "chairs",
+      "works_for",
+      "owns",
+      "shareholder_of",
+      "advised",
+      "consulted_for",
+      "trustee_of"
+     ],
+     "subject": "p",
+     "object": "w",
+     "party": true
+    }
+   ],
+   "where": [
+    "kind(p) is person",
+    {
+     "any": [
+      [
+       "fine(x) is organization/school"
+      ],
+      [
+       "fine(x) is organization/university"
+      ]
+     ]
+    }
+   ],
+   "fixture": "patterns/schools-and-universities.owner-and-watchdog.json"
+  }
+ ]
+}

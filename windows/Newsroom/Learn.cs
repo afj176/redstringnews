@@ -12,6 +12,25 @@ namespace Newsroom;
 public static class Learned
 {
     /// <summary>
+    /// Where a link's pattern came from, for the reader (learn.md 2.1): what this newsroom
+    /// learned or named, the public record, a pack by its name, or "" for the app's own library.
+    /// </summary>
+    public static string Origin(string pattern, IEnumerable<Packs.Pack> packs)
+    {
+        if (pattern.StartsWith("learned.", StringComparison.Ordinal))
+            return "Learned here";
+        if (pattern.StartsWith("named.", StringComparison.Ordinal))
+            return "Named here";
+        if (pattern.StartsWith("harvest.", StringComparison.Ordinal))
+            return "From the public record";
+        var dot = pattern.IndexOf('.');
+        if (dot <= 0)
+            return "";
+        var id = pattern[..dot];
+        return packs.FirstOrDefault(p => p.Id == id)?.Name ?? "";
+    }
+
+    /// <summary>
     /// The pattern learned from an accepted link's facts, or null when there are none. Its id is
     /// <c>learned.</c> and the link's pattern (or kind) made a slug; <paramref name="taken"/> are ids in use.
     /// </summary>

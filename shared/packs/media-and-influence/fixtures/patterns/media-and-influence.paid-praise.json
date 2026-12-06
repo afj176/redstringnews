@@ -1,0 +1,100 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Dara Voss",
+      "subjectKind": "person",
+      "relation": "praised",
+      "object": 2,
+      "objectName": "Kestrel Energy",
+      "objectKind": "organization",
+      "date": "2022-04-02",
+      "source": 1,
+      "quote": "Dara Voss praised Kestrel Energy."
+    },
+    {
+      "id": 2,
+      "subject": 2,
+      "subjectName": "Kestrel Energy",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 1,
+      "objectName": "Dara Voss",
+      "objectKind": "person",
+      "date": "2022-03",
+      "source": 2,
+      "quote": "Kestrel Energy paid Dara Voss.",
+      "amount": "$30,000"
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Piers Halloran",
+      "subjectKind": "person",
+      "relation": "praised",
+      "object": 2,
+      "objectName": "Kestrel Energy",
+      "objectKind": "organization",
+      "date": "2022-04-09",
+      "source": 3,
+      "quote": "Piers Halloran praised Kestrel Energy."
+    },
+    {
+      "id": 4,
+      "subject": 2,
+      "subjectName": "Kestrel Energy",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 3,
+      "objectName": "Piers Halloran",
+      "objectKind": "person",
+      "date": "2022-03",
+      "source": 4,
+      "quote": "Kestrel Energy paid Piers Halloran.",
+      "amount": "$10,000"
+    },
+    {
+      "id": 5,
+      "subject": 3,
+      "subjectName": "Piers Halloran",
+      "subjectKind": "person",
+      "relation": "disclosed",
+      "object": 0,
+      "objectName": "",
+      "objectKind": "",
+      "date": "2022-04-09",
+      "source": 5,
+      "quote": "Piers Halloran disclosed that Kestrel Energy paid him a speaking fee.",
+      "value": "a speaking fee from Kestrel Energy"
+    },
+    {
+      "id": 6,
+      "subject": 1,
+      "subjectName": "Dara Voss",
+      "subjectKind": "person",
+      "relation": "praised",
+      "object": 4,
+      "objectName": "Sable Wind Co",
+      "objectKind": "organization",
+      "date": "2022-05-01",
+      "source": 6,
+      "quote": "Dara Voss praised Sable Wind Co."
+    }
+  ],
+  "case": [
+    1
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:media-and-influence.paid-praise:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "chain:media-and-influence.paid-praise:1-2",
+      "title": "Dara Voss praised Kestrel Energy (2022-04-02); Kestrel Energy paid Dara Voss, and no disclosure is on record",
+      "score": 0.672
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Maren Tolliver",
+      "subjectKind": "person",
+      "relation": "approved",
+      "object": 2,
+      "objectName": "Quiet Meadow LLC",
+      "objectKind": "organization",
+      "date": "2022-03-10",
+      "source": 1,
+      "quote": "Maren Tolliver approved Quiet Meadow LLC.",
+      "role": "site plan for a data centre"
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Maren Tolliver",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 3,
+      "objectName": "Northgate Cloud",
+      "objectKind": "organization",
+      "date": "2023-02-01",
+      "source": 2,
+      "quote": "Maren Tolliver works or worked for Northgate Cloud."
+    },
+    {
+      "id": 3,
+      "subject": 3,
+      "subjectName": "Northgate Cloud",
+      "subjectKind": "organization",
+      "relation": "owns",
+      "object": 2,
+      "objectName": "Quiet Meadow LLC",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Northgate Cloud owns or owned Quiet Meadow LLC."
+    },
+    {
+      "id": 4,
+      "subject": 4,
+      "subjectName": "Odell Pryce",
+      "subjectKind": "person",
+      "relation": "approved",
+      "object": 3,
+      "objectName": "Northgate Cloud",
+      "objectKind": "organization",
+      "date": "2022-03-10",
+      "source": 4,
+      "quote": "Odell Pryce approved Northgate Cloud.",
+      "role": "site plan for a data centre"
+    },
+    {
+      "id": 5,
+      "subject": 4,
+      "subjectName": "Odell Pryce",
+      "subjectKind": "person",
+      "relation": "works_for",
+      "object": 3,
+      "objectName": "Northgate Cloud",
+      "objectKind": "organization",
+      "date": "2015-01-01",
+      "source": 5,
+      "quote": "Odell Pryce works or worked for Northgate Cloud.",
+      "until": "2018-06-30"
+    },
+    {
+      "id": 6,
+      "subject": 1,
+      "subjectName": "Maren Tolliver",
+      "subjectKind": "person",
+      "relation": "approved",
+      "object": 5,
+      "objectName": "Halvern Bakery",
+      "objectKind": "organization",
+      "date": "2022-04-01",
+      "source": 6,
+      "quote": "Maren Tolliver approved Halvern Bakery.",
+      "role": "shop sign"
+    },
+    {
+      "id": 7,
+      "subject": 1,
+      "subjectName": "Maren Tolliver",
+      "subjectKind": "person",
+      "relation": "advised",
+      "object": 5,
+      "objectName": "Halvern Bakery",
+      "objectKind": "organization",
+      "date": "2023-05-01",
+      "source": 7,
+      "quote": "Maren Tolliver advised Halvern Bakery."
+    }
+  ],
+  "case": [
+    1,
+    4,
+    6
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:tech-infrastructure.approver-joined:1-2"
+  ],
+  "expect": [
+    {
+      "signature": "chain:tech-infrastructure.approver-joined:1-2",
+      "title": "Maren Tolliver approved Quiet Meadow LLC (2022-03-10), then took a job with Northgate Cloud (2023-02-01)",
+      "score": 0.315
+    }
+  ]
+}

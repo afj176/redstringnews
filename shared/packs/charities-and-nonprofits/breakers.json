@@ -1,0 +1,27 @@
+{
+ "group": "charities-and-nonprofits",
+ "breakers": [
+  {
+   "id": "charities-and-nonprofits.at-arms-length",
+   "weight": 0.6,
+   "text": "The payment was declared or approved by people with no stake in it: {f.subject} {f.phrase} {f.target}.",
+   "each": "fact",
+   "where": [
+    "f.relation in family:money",
+    {
+     "any": [
+      [
+       "f.role has related party or independent trustees or arm's length or market rate"
+      ],
+      [
+       "f.quote has related party or independent trustees or arm's length or market rate"
+      ]
+     ]
+    }
+   ],
+   "patterns": [
+    "charities-and-nonprofits."
+   ]
+  }
+ ]
+}

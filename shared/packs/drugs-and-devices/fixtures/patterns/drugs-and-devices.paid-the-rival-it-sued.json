@@ -1,0 +1,136 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Brellin Pharma",
+      "subjectKind": "organization",
+      "relation": "sued",
+      "object": 2,
+      "objectName": "Sarn Generics",
+      "objectKind": "organization",
+      "date": "2018-02-14",
+      "source": 1,
+      "quote": "Brellin Pharma sued Sarn Generics."
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Brellin Pharma",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 2,
+      "objectName": "Sarn Generics",
+      "objectKind": "organization",
+      "date": "2019-07-01",
+      "source": 2,
+      "quote": "Brellin Pharma paid Sarn Generics.",
+      "amount": "$90 million",
+      "role": "settlement"
+    },
+    {
+      "id": 3,
+      "subject": 2,
+      "subjectName": "Sarn Generics",
+      "subjectKind": "organization",
+      "relation": "competes_with",
+      "object": 1,
+      "objectName": "Brellin Pharma",
+      "objectKind": "organization",
+      "date": "",
+      "source": 3,
+      "quote": "Sarn Generics competes with Brellin Pharma."
+    },
+    {
+      "id": 4,
+      "subject": 1,
+      "subjectName": "Brellin Pharma",
+      "subjectKind": "organization",
+      "relation": "sued",
+      "object": 3,
+      "objectName": "Ostrava Remedies",
+      "objectKind": "organization",
+      "date": "2018-05-03",
+      "source": 4,
+      "quote": "Brellin Pharma sued Ostrava Remedies."
+    },
+    {
+      "id": 5,
+      "subject": 3,
+      "subjectName": "Ostrava Remedies",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 1,
+      "objectName": "Brellin Pharma",
+      "objectKind": "organization",
+      "date": "2019-09-12",
+      "source": 5,
+      "quote": "Ostrava Remedies paid Brellin Pharma.",
+      "amount": "$4 million",
+      "role": "damages"
+    },
+    {
+      "id": 6,
+      "subject": 1,
+      "subjectName": "Brellin Pharma",
+      "subjectKind": "organization",
+      "relation": "competes_with",
+      "object": 3,
+      "objectName": "Ostrava Remedies",
+      "objectKind": "organization",
+      "date": "",
+      "source": 6,
+      "quote": "Brellin Pharma competes with Ostrava Remedies."
+    },
+    {
+      "id": 7,
+      "subject": 1,
+      "subjectName": "Brellin Pharma",
+      "subjectKind": "organization",
+      "relation": "sued",
+      "object": 4,
+      "objectName": "Wickfield Print",
+      "objectKind": "organization",
+      "date": "2018-06-01",
+      "source": 7,
+      "quote": "Brellin Pharma sued Wickfield Print."
+    },
+    {
+      "id": 8,
+      "subject": 1,
+      "subjectName": "Brellin Pharma",
+      "subjectKind": "organization",
+      "relation": "paid",
+      "object": 4,
+      "objectName": "Wickfield Print",
+      "objectKind": "organization",
+      "date": "2019-01-20",
+      "source": 8,
+      "quote": "Brellin Pharma paid Wickfield Print.",
+      "amount": "$30,000",
+      "role": "packaging"
+    }
+  ],
+  "case": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "board": [],
+  "fine": {},
+  "intend": [
+    "chain:drugs-and-devices.paid-the-rival-it-sued:1-2-3"
+  ],
+  "expect": [
+    {
+      "signature": "chain:drugs-and-devices.paid-the-rival-it-sued:1-2-3",
+      "title": "Brellin Pharma sued its rival Sarn Generics (2018-02-14), then paid Sarn Generics $90 million (2019-07-01)",
+      "score": 0.47
+    }
+  ]
+}

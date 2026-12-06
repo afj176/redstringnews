@@ -1,0 +1,130 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subjectName": "Halvern County Board",
+      "subjectKind": "organization",
+      "relation": "granted_subsidy_to",
+      "object": 2,
+      "objectName": "Quiet Meadow LLC",
+      "objectKind": "organization",
+      "date": "2023-06-15",
+      "source": 1,
+      "quote": "Halvern County Board granted a subsidy to Quiet Meadow LLC.",
+      "amount": "$38 million"
+    },
+    {
+      "id": 2,
+      "subject": 1,
+      "subjectName": "Halvern County Board",
+      "subjectKind": "organization",
+      "relation": "granted_subsidy_to",
+      "object": 3,
+      "objectName": "Stonebrook Hosting",
+      "objectKind": "organization",
+      "date": "2023-07-01",
+      "source": 2,
+      "quote": "Halvern County Board granted a subsidy to Stonebrook Hosting.",
+      "amount": "$4 million"
+    },
+    {
+      "id": 3,
+      "subject": 1,
+      "subjectName": "Halvern County Board",
+      "subjectKind": "organization",
+      "relation": "granted_subsidy_to",
+      "object": 4,
+      "objectName": "Pinewater Mills",
+      "objectKind": "organization",
+      "date": "2022-02-01",
+      "source": 3,
+      "quote": "Halvern County Board granted a subsidy to Pinewater Mills.",
+      "amount": "$2 million"
+    },
+    {
+      "id": 4,
+      "subject": 5,
+      "subjectName": "Dunmere Town Council",
+      "subjectKind": "organization",
+      "relation": "granted_subsidy_to",
+      "object": 6,
+      "objectName": "Larkfield Data LLC",
+      "objectKind": "organization",
+      "date": "2023-03-01",
+      "source": 4,
+      "quote": "Dunmere Town Council granted a subsidy to Larkfield Data LLC.",
+      "amount": "$20 million"
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "title": "Report 1",
+      "url": "https://outlet1.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 2,
+      "title": "Report 2",
+      "url": "https://outlet2.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 3,
+      "title": "Report 3",
+      "url": "https://outlet3.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    },
+    {
+      "id": 4,
+      "title": "Report 4",
+      "url": "https://outlet4.example/story",
+      "date": "2020-01-01",
+      "confidential": false
+    }
+  ],
+  "fine": {},
+  "case": [
+    1
+  ],
+  "rulings": [],
+  "links": [
+    {
+      "kind": "chain",
+      "pattern": "tech-infrastructure.hidden-behind-llc",
+      "facts": [
+        1
+      ]
+    },
+    {
+      "kind": "chain",
+      "pattern": "tech-infrastructure.hidden-behind-llc",
+      "facts": [
+        4
+      ]
+    },
+    {
+      "kind": "chain",
+      "pattern": "money.round-sums",
+      "facts": [
+        1
+      ]
+    }
+  ],
+  "intend": [
+    1,
+    0,
+    0
+  ],
+  "expect": [
+    [
+      "Halvern County Board did the same for at least 3 companies: this may be a standing programme open to all, not a special deal."
+    ],
+    [],
+    []
+  ]
+}

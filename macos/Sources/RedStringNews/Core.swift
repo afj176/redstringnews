@@ -343,6 +343,40 @@ final class Core {
         await afterRefresh()
         return n
     }
+    /// HarvestWire (harvest.md 7.2): after every refresh, when the chosen model's file exists, the
+    /// enforcement records waiting on the wire are read for the schemes they describe. It comes
+    /// after the refresh has said what it brought in, so what the reading says is what stays on
+    /// the status line. Returns how many schemes were kept; the caller shows the toast.
+    func harvestWire(_ report: @escaping Report) async throws -> Int {
+        guard let desk else { return 0 }
+        let model = setting("model")
+        var directory: ObjCBool = false
+        guard !model.isEmpty, FileManager.default.fileExists(atPath: model, isDirectory: &directory), !directory.boolValue else { return 0 }
+        let read = ((try? NewsroomKit.Harvest.waiting(desk)) ?? []).count
+        if read == 0 { return 0 }
+        do {
+            let kept = try await NewsroomKit.Harvest.wire(desk, engine, log: anyThread(report))
+            if kept > 0 {
+                report("\(kept) scheme\(kept == 1 ? "" : "s") harvested from the public record.")
+            } else {
+                report("\(read) enforcement record\(read == 1 ? "" : "s") read. None described a new scheme.")
+            }
+            return kept
+        } catch {
+            // HttpRequestException, InvalidDataException, JsonException, InvalidOperationException
+            // or IOException, and not cancelled: said in the log, and the refresh goes on.
+            var readable = error is NewsroomKit.JSONError
+            if let e = error as? NewsroomKit.NewsroomError {
+                switch e {
+                case .http, .invalidData, .invalidOperation, .io: readable = true
+                default: break
+                }
+            }
+            guard readable && !Task.isCancelled else { throw error }
+            report("Schemes could not be read: " + NewsroomKit.errorMessage(error))
+            return 0
+        }
+    }
     /// Wire.Extract(url) → the page's readable text.
     func extract(_ url: String) async throws -> String { try await NewsroomKit.Wire.extract(url) }
     /// Index.Leads(articles).
@@ -876,6 +910,23 @@ final class Core {
             return try desk.exportPack(folder, id, name, author, about).name
         }
     }
+    /// desk.FollowsEnforcement: every feed of enforcement news is on the wire (harvest.md 7.1).
+    func followsEnforcement() -> Bool { read(false) { try $0.followsEnforcement() } }
+    /// desk.FollowEnforcement → how many feeds were added.
+    func followEnforcement() throws -> Int { try write { try $0.followEnforcement() } }
+    /// The names of Harvest.Feeds, in order.
+    var enforcementFeedNames: [String] { NewsroomKit.Harvest.feeds.map(\.name) }
+    /// Learned.Origin(pattern, desk.AllPacks()) for each pattern: where a link's pattern came from (learn.md 2.1).
+    func linkOrigins(_ patterns: [String]) -> [String: String] {
+        read([:]) { desk in
+            let packs = try desk.allPacks()
+            var origins: [String: String] = [:]
+            for p in patterns where origins[p] == nil { origins[p] = NewsroomKit.Learned.origin(p, packs) }
+            return origins
+        }
+    }
+    /// desk.LearnedPatterns().Count.
+    func learnedCount() -> Int { read(0) { try $0.learnedPatterns().count } }
     /// desk.NamedPatterns and desk.LearnedPatterns, each by id and why.
     func learnedShapes() -> (named: [LearnedShape], learned: [LearnedShape]) {
         func shape(_ p: NewsroomKit.JSONValue) -> LearnedShape { LearnedShape(id: p["id"]?.text ?? "", why: p["why"]?.text ?? "") }

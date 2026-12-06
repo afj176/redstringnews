@@ -1,0 +1,174 @@
+{
+  "facts": [
+    {
+      "id": 1,
+      "subject": 2,
+      "subjectName": "Cal Draper",
+      "subjectKind": "person",
+      "relation": "injured",
+      "object": 3,
+      "objectName": "Jo Tanner",
+      "objectKind": "person",
+      "date": "2017-04-09",
+      "source": 1,
+      "quote": "Cal Draper injured Jo Tanner."
+    },
+    {
+      "id": 2,
+      "subject": 5,
+      "subjectName": "City of Aldermoor",
+      "subjectKind": "organization",
+      "relation": "settled_with",
+      "object": 3,
+      "objectName": "Jo Tanner",
+      "objectKind": "person",
+      "date": "2018-02-01",
+      "source": 2,
+      "quote": "City of Aldermoor settled with Jo Tanner.",
+      "amount": "$120,000"
+    },
+    {
+      "id": 3,
+      "subject": 4,
+      "subjectName": "Sam Iqbal",
+      "subjectKind": "person",
+      "relation": "sued",
+      "object": 2,
+      "objectName": "Cal Draper",
+      "objectKind": "person",
+      "date": "2019-06-11",
+      "source": 3,
+      "quote": "Sam Iqbal sued Cal Draper."
+    },
+    {
+      "id": 4,
+      "subject": 5,
+      "subjectName": "City of Aldermoor",
+      "subjectKind": "organization",
+      "relation": "settled_with",
+      "object": 4,
+      "objectName": "Sam Iqbal",
+      "objectKind": "person",
+      "date": "2020-01-20",
+      "source": 4,
+      "quote": "City of Aldermoor settled with Sam Iqbal.",
+      "amount": "$200,000"
+    },
+    {
+      "id": 5,
+      "subject": 6,
+      "subjectName": "Nell Ashby",
+      "subjectKind": "person",
+      "relation": "injured",
+      "object": 7,
+      "objectName": "Ravi Poole",
+      "objectKind": "person",
+      "date": "2018-03-02",
+      "source": 5,
+      "quote": "Nell Ashby injured Ravi Poole."
+    },
+    {
+      "id": 6,
+      "subject": 5,
+      "subjectName": "City of Aldermoor",
+      "subjectKind": "organization",
+      "relation": "settled_with",
+      "object": 7,
+      "objectName": "Ravi Poole",
+      "objectKind": "person",
+      "date": "2019-01-15",
+      "source": 6,
+      "quote": "City of Aldermoor settled with Ravi Poole.",
+      "amount": "$90,000"
+    },
+    {
+      "id": 7,
+      "subject": 8,
+      "subjectName": "Dee Marlin",
+      "subjectKind": "person",
+      "relation": "complained_about",
+      "object": 6,
+      "objectName": "Nell Ashby",
+      "objectKind": "person",
+      "date": "2019-05-05",
+      "source": 7,
+      "quote": "Dee Marlin complained about Nell Ashby."
+    },
+    {
+      "id": 8,
+      "subject": 5,
+      "subjectName": "City of Aldermoor",
+      "subjectKind": "organization",
+      "relation": "settled_with",
+      "object": 8,
+      "objectName": "Dee Marlin",
+      "objectKind": "person",
+      "date": "2020-02-10",
+      "source": 8,
+      "quote": "City of Aldermoor settled with Dee Marlin.",
+      "amount": "$45,000"
+    },
+    {
+      "id": 9,
+      "subject": 1,
+      "subjectName": "Aldermoor Police",
+      "subjectKind": "organization",
+      "relation": "suspended",
+      "object": 6,
+      "objectName": "Nell Ashby",
+      "objectKind": "person",
+      "date": "2020-06-01",
+      "source": 9,
+      "quote": "Aldermoor Police suspended Nell Ashby."
+    },
+    {
+      "id": 10,
+      "subject": 9,
+      "subjectName": "Finn Oakes",
+      "subjectKind": "person",
+      "relation": "arrested",
+      "object": 10,
+      "objectName": "Lou Carver",
+      "objectKind": "person",
+      "date": "2019-09-09",
+      "source": 10,
+      "quote": "Finn Oakes arrested Lou Carver."
+    },
+    {
+      "id": 11,
+      "subject": 5,
+      "subjectName": "City of Aldermoor",
+      "subjectKind": "organization",
+      "relation": "settled_with",
+      "object": 10,
+      "objectName": "Lou Carver",
+      "objectKind": "person",
+      "date": "2020-08-01",
+      "source": 11,
+      "quote": "City of Aldermoor settled with Lou Carver.",
+      "amount": "$30,000"
+    }
+  ],
+  "case": [
+    1,
+    5,
+    10
+  ],
+  "board": [],
+  "fine": {
+    "1": "organization/police force",
+    "2": "person/police officer",
+    "6": "person/police officer",
+    "9": "person/police officer"
+  },
+  "intend": [
+    "chain:policing-and-courts.paid-out-kept-on:2"
+  ],
+  "expect": [
+    {
+      "signature": "chain:policing-and-courts.paid-out-kept-on:2",
+      "title": "City of Aldermoor paid to settle claims by Jo Tanner and Sam Iqbal over Cal Draper, and no discipline of Cal Draper is on record",
+      "score": 0.78
+    }
+  ]
+}

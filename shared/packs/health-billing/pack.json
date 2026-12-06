@@ -1,0 +1,47 @@
+{
+ "id": "health-billing",
+ "name": "Healthcare billing",
+ "version": "1",
+ "author": "Red String News",
+ "about": "How money leaks out of public health programmes: providers that pay for patients to be sent to them, owners who pay their own companies out of care money, and providers shut out in one place that bill again under a new name.",
+ "sources": [
+  "HHS Office of Inspector General, A Roadmap for New Physicians: Avoiding Medicare and Medicaid Fraud and Abuse (2010)",
+  "GAO, Health Care Fraud: Types of Providers Involved in Medicare, Medicaid, and the Children's Health Insurance Program Cases (GAO-12-820, 2012)",
+  "Transparency International, Global Corruption Report 2006: Corruption and Health (2006)"
+ ],
+ "patterns": [
+  "patterns.json"
+ ],
+ "breakers": [
+  "breakers.json"
+ ],
+ "domains": [
+  {
+   "id": "health-billing.provider",
+   "group": "institution",
+   "name": "care provider",
+   "words": "clinics, care homes and other care providers",
+   "when": [
+    "name has clinic",
+    "name has care home",
+    "name has nursing home",
+    "name has home care",
+    "name has hospice"
+   ]
+  }
+ ],
+ "lenses": [
+  {
+   "id": "health-billing.billed",
+   "ask": "What has {party} billed public health programmes, and has it or its owner been shut out of one before?",
+   "kinds": [
+    "organization"
+   ],
+   "groups": [
+    "institution"
+   ],
+   "tool": "spending",
+   "argument": "{party} health programme payments"
+  }
+ ]
+}
