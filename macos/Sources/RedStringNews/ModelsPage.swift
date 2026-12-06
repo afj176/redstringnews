@@ -116,9 +116,10 @@ extension AppModel {
         notify(str("library.semanticOn.title"), title)
     }
 
-    /// Retune(setting, value): stop the engine, save, apply.
-    func retune(_ name: String, _ value: String) {
-        guard available() else { return }
+    /// Retune(setting, value): stop the engine, save, apply. False when other work is running.
+    @discardableResult
+    func retune(_ name: String, _ value: String) -> Bool {
+        guard available() else { return false }
         let wasLoaded = core.engineState == .ready
         core.stopEngine()
         core.set(name, value)
@@ -127,6 +128,50 @@ extension AppModel {
         core.projector = ModelsState.projectorSetting(core, modelPath)
         report(wasLoaded ? str("models.retune.savedUnloaded") : str("models.retune.saved"))
         draw()
+        return true
+    }
+
+    /// A setting changed by hand on the Models page (a combo or "Use it"): Retune, then once it is
+    /// saved the editor has chosen their own settings for that model (`tuned:{model}` = `own`, ui.md 11.3).
+    func retuneOwn(_ model: String, _ name: String, _ value: String) {
+        guard retune(name, value) else { return }
+        if !model.isEmpty { core.set("tuned:" + model, "own") }
+        draw()
+    }
+
+    // MARK: recommended settings (models.md 6.9, ui.md 11.3)
+
+    /// Library.cs RecommendedProjector: the picture reader a recommendation turns on, the one beside the model, or none.
+    func recommendedProjector(_ model: String, _ s: RecommendedSetup) -> String {
+        s.pictures ? core.projectorSiblings(model).first ?? "" : ""
+    }
+
+    /// The settings that differ from the recommendation, named as the set-up note names them.
+    func differences(_ m: LocalModel, _ s: RecommendedSetup) -> [String] {
+        var differ: [String] = []
+        if core.context != s.context { differ.append(str("setup.field.context")) }
+        if core.backend != "cpu" && core.gpuLayers != s.gpuLayers { differ.append(str("setup.field.offload")) }
+        if ModelsState.projectorSetting(core, m.path) != recommendedProjector(m.path, s) { differ.append(str("setup.field.projector")) }
+        return differ
+    }
+
+    /// UseRecommended: applies every recommended setting at once. The running model is stopped so they take effect.
+    /// The projector is stored the macOS way: "" (automatic) or "off".
+    @discardableResult
+    func useRecommended(_ m: LocalModel, _ s: RecommendedSetup) -> Bool {
+        guard available() else { return false }
+        core.stopEngine()
+        core.set("context", String(s.context))
+        core.context = s.context
+        if core.backend != "cpu" {
+            core.set("gpu-layers", s.gpuLayers.map(String.init) ?? "")
+            core.gpuLayers = s.gpuLayers
+        }
+        core.set("projector:" + m.path, s.pictures || core.projectorSiblings(m.path).isEmpty ? "" : "off")
+        core.projector = ModelsState.projectorSetting(core, m.path)
+        core.set("tuned:" + m.path, "recommended")
+        report(str("setup.done"))
+        return true
     }
 
     /// Import a GGUF file (Add GGUF file… / Choose a GGUF file…).
@@ -280,18 +325,20 @@ struct ModelHero: View {
                     }
                 } else {
                     if let info {
-                        let needed = ModelFit.needed(size: info.bytes, kvBytesPerToken: info.kvBytesPerToken, context: core.context)
+                        let reader = core.fileBytes(ModelsState.projectorSetting(core, path))
+                        let needed = core.needed(path, bytes: info.bytes, context: core.context, projector: reader)
                         Flow(gap: 6) {
                             ForEach([info.architecture, info.sizeLabel, info.quant, Fmt.bytes(info.bytes),
                                      info.maxContext > 0 ? str("models.hero.maxContext", ["n": Fmt.short(info.maxContext)]) : "",
                                      core.projector.isEmpty ? "" : str("models.hero.visionAudio")].filter { !$0.isEmpty }, id: \.self) { Chip($0, Th.soft) }
                         }
-                        MemoryMeter(size: info.bytes, needed: needed, machine: core.machine, context: core.context)
+                        MemoryMeter(size: info.bytes, needed: needed, machine: core.machine, context: core.context, reader: reader)
                         if !info.chatTemplate { Txt(str("models.hero.noTemplate"), 13, Th.amber) }
                         if info.embedding { Txt(str("models.hero.embedding"), 13, Th.red) }
                     } else {
                         Txt(m.scanning ? str("models.hero.readingDetails") : path, 13, Th.muted)
                     }
+                    if let listed = m.library.first(where: { $0.path == path }) { SetUpNote(model: listed) }
                     InferenceSettings(model: info)
                     if !core.gpuProblem.isEmpty { Txt(core.gpuProblem, 13, Th.amber) }
                     Group {
@@ -319,17 +366,20 @@ struct MemoryMeter: View {
     var needed: Double
     var machine: MachineInfo
     var context: Int
+    /// The size of the active picture reader (projector) file, or 0.
+    var reader: Int64 = 0
 
     var body: some View {
         let total = Double(machine.gpuBackend ? machine.gpuMemory : machine.ram)
         let verdict = ModelFit.judge(needed: needed, machine: machine)
         let tone = verdictTone(verdict)
-        let seg = ModelFit.segments(size: size, needed: needed, total: total)
+        let seg = ModelFit.segments(size: size, needed: needed, total: total, reader: reader)
         return Col(5) {
             GeometryReader { g in
                 HStack(spacing: 0) {
                     Rectangle().fill(tone).frame(width: g.size.width * seg.weights)
                     Rectangle().fill(tone.opacity(0.45)).frame(width: g.size.width * seg.working)
+                    Rectangle().fill(Th.blue).frame(width: g.size.width * seg.pictures)
                     Spacer(minLength: 0)
                 }
             }
@@ -339,7 +389,7 @@ struct MemoryMeter: View {
             Split {
                 Txt(str("models.meter.text", ["needed": Fmt.bytes(needed), "total": Fmt.bytes(total),
                                               "place": machine.gpuBackend ? str("models.meter.placeGpu") : str("models.meter.placeRam"),
-                                              "context": Fmt.n0(context)]), 12.5, Th.soft)
+                                              "context": Fmt.n0(context)]) + (reader > 0 ? str("models.meter.pictures") : ""), 12.5, Th.soft)
             } right: {
                 Lbl(ModelFit.verdictText(verdict), tone)
             }
@@ -402,37 +452,189 @@ struct InferenceSettings: View {
             : str("inference.runtime.cpu")
         if !m.runtimeBuild.isEmpty { runtime += str("inference.runtime.build", ["build": m.runtimeBuild]) }
         if !m.runtimeInstalled && m.runtimeDownloadMB > 0 { runtime += str("inference.runtime.download", ["mb": Fmt.n0(m.runtimeDownloadMB)]) }
+        // Each setting says whether it is the recommended one, and offers it when it is not (ui.md 11.3):
+        // for a chat model in the library only.
+        let listed = app.modelsState.library.first { $0.path == path && !$0.embedding }
+        let s = listed.map { core.recommended($0.path, bytes: $0.bytes) }
+        let resolved = ModelsState.projectorSetting(core, path)
+        let wanted = s.map { app.recommendedProjector(path, $0) } ?? ""
+        let contextOk = s.map { core.context == $0.context } ?? true
+        let offloadOk = s.map { !m.gpuBackend || core.gpuLayers == $0.gpuLayers } ?? true
+        let noReader = siblings.isEmpty && resolved.isEmpty
+        let projectorOk = s == nil || noReader || resolved == wanted
+        /// "Use it": that one setting, and the editor has chosen their own.
+        func use(_ name: String, _ value: String) { app.retuneOwn(path, name, value) }
         return Col(8) {
             Flow(gap: 12) {
-                Combo(header: str("inference.context.header"), items: contextItems, selected: contexts.firstIndex(of: core.context) ?? 1,
-                      minWidth: 180, accessibleName: str("inference.context.header"), tooltip: str("inference.context.tooltip")) { i in
-                    app.retune("context", String(contexts[i]))
-                }
-                .fixedSize()
-                Combo(header: str("inference.offload.header"), items: offloads.map { str($0.key) }, selected: offloadIndex,
-                      minWidth: 150, accessibleName: str("inference.offload.header")) { i in
-                    app.retune("gpu-layers", offloads[i].value.map(String.init) ?? "")
-                }
-                .fixedSize()
-                .disabled(!m.gpuBackend)
-                Combo(header: str("inference.projector.header"), items: projectorItems, selected: projectorIndex, minWidth: 180, maxWidth: 300,
-                      accessibleName: str("inference.projector.header"), tooltip: str("inference.projector.tooltip")) { i in
-                    if i == projectorItems.count - 1 {
-                        Task {
-                            if let file = await Panels.open(extensions: ["gguf"]).first { app.retune("projector:" + path, file) } else { app.draw() }
+                VStack(alignment: .leading, spacing: 6) {
+                    Combo(header: str("inference.context.header"), items: contextItems, selected: contexts.firstIndex(of: core.context) ?? 1,
+                          minWidth: 180, accessibleName: str("inference.context.header"), tooltip: str("inference.context.tooltip"),
+                          border: contextOk ? nil : Th.amber) { i in
+                        app.retuneOwn(path, "context", String(contexts[i]))
+                    }
+                    .fixedSize()
+                    if let s {
+                        RecommendationMark(recommended: contextOk, value: str("inference.context.item", ["n": Fmt.n0(s.context)])) {
+                            use("context", String(s.context))
                         }
-                    } else if i == 0 {
-                        app.retune("projector:" + path, "")
-                    } else if i == 1 {
-                        app.retune("projector:" + path, "off")
-                    } else if i - 2 < siblings.count {
-                        app.retune("projector:" + path, siblings[i - 2])
+                    }
+                }
+                .fixedSize()
+                VStack(alignment: .leading, spacing: 6) {
+                    Combo(header: str("inference.offload.header"), items: offloads.map { str($0.key) }, selected: offloadIndex,
+                          minWidth: 150, accessibleName: str("inference.offload.header"), border: offloadOk ? nil : Th.amber) { i in
+                        app.retuneOwn(path, "gpu-layers", offloads[i].value.map(String.init) ?? "")
+                    }
+                    .fixedSize()
+                    .disabled(!m.gpuBackend)
+                    if let s, m.gpuBackend {
+                        RecommendationMark(recommended: offloadOk,
+                                           value: str(offloads.first(where: { $0.value == s.gpuLayers })?.key ?? "inference.offload.auto")) {
+                            use("gpu-layers", s.gpuLayers.map(String.init) ?? "")
+                        }
+                    }
+                }
+                .fixedSize()
+                VStack(alignment: .leading, spacing: 6) {
+                    projectorCombo(path: path, items: projectorItems, selected: projectorIndex, siblings: siblings, border: projectorOk ? nil : Th.amber)
+                    if let s {
+                        if noReader {
+                            Txt(str("inference.projector.none"), 12.5, Th.muted)
+                        } else {
+                            RecommendationMark(recommended: projectorOk,
+                                               value: s.pictures ? str("inference.projector.auto", ["file": (wanted as NSString).lastPathComponent])
+                                                   : str("inference.projector.off")) {
+                                use("projector:" + path, s.pictures ? "" : "off")
+                            }
+                        }
                     }
                 }
                 .fixedSize()
             }
             Txt(runtime, 12.5, Th.muted)
         }
+    }
+
+    /// The Vision / audio combo: Automatic, Off, each sibling projector, a chosen file, Choose projector file….
+    func projectorCombo(path: String, items projectorItems: [String], selected projectorIndex: Int, siblings: [String], border: Color?) -> some View {
+        Combo(header: str("inference.projector.header"), items: projectorItems, selected: projectorIndex, minWidth: 180, maxWidth: 300,
+              accessibleName: str("inference.projector.header"), tooltip: str("inference.projector.tooltip"), border: border) { i in
+            if i == projectorItems.count - 1 {
+                Task {
+                    if let file = await Panels.open(extensions: ["gguf"]).first { app.retuneOwn(path, "projector:" + path, file) } else { app.draw() }
+                }
+            } else if i == 0 {
+                app.retuneOwn(path, "projector:" + path, "")
+            } else if i == 1 {
+                app.retuneOwn(path, "projector:" + path, "off")
+            } else if i - 2 < siblings.count {
+                app.retuneOwn(path, "projector:" + path, siblings[i - 2])
+            }
+        }
+        .fixedSize()
+    }
+}
+
+/// The line under a setting (ui.md 11.3): recommended, or what is recommended and a way to use it.
+struct RecommendationMark: View {
+    var recommended: Bool
+    var value: String
+    var use: () -> Void
+
+    var body: some View {
+        if recommended {
+            Row(6) {
+                Glyph(.starFill, 12, Th.green)
+                Txt(str("inference.recommended"), 12.5, Th.green)
+            }
+        } else {
+            Row(4) {
+                Txt(str("inference.recommended.other", ["value": value]), 12.5, Th.muted)
+                Button(action: use) {
+                    Text(verbatim: str("inference.recommended.use")).font(Fonts.ui(12.5)).foregroundColor(Th.red).winLine(12.5)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(str("inference.recommended.use"))
+            }
+        }
+    }
+}
+
+// MARK: set-up note (§11.3.1)
+
+/// Nothing when the settings are the recommended ones; a banner offering them until the editor
+/// chooses their own; then a line saying which settings are their own, with a way back.
+struct SetUpNote: View {
+    @EnvironmentObject var app: AppModel
+    var model: LocalModel
+
+    var body: some View {
+        let core = app.core
+        let s = core.recommended(model.path, bytes: model.bytes)
+        let differ = model.embedding ? [] : app.differences(model, s)
+        if differ.isEmpty {
+            EmptyView()
+        } else if core.setting("tuned:" + model.path) == "own" {
+            Split {
+                Row(6) {
+                    Txt(str("setup.custom"), 13.5, Th.amber)
+                    Txt(str("setup.changed", ["fields": differ.joined(separator: ", ")]), 13, Th.muted)
+                }
+            } right: {
+                Act(str("setup.back")) {
+                    if app.useRecommended(model, s) { app.draw() }
+                }
+            }
+        } else {
+            banner(s)
+        }
+    }
+
+    func banner(_ s: RecommendedSetup) -> some View {
+        let core = app.core
+        let machine = core.machine
+        let gpu = machine.gpuBackend
+        let reader = app.recommendedProjector(model.path, s)
+        let need = core.needed(model.path, bytes: model.bytes, context: s.context, projector: core.fileBytes(reader))
+        let total = Double(max(1, gpu ? machine.gpuMemory : machine.ram))
+        let offload = !gpu ? str("setup.offload.cpu") : s.gpuLayers == 999 ? str("setup.offload.all") : str("setup.offload.auto")
+        let path = model.path
+        return Split(gap: 20) {
+            Col(8) {
+                Row(8) {
+                    Glyph(.starFill, 15, Th.amber)
+                    Head(str("setup.title"), 18)
+                }
+                Flow(gap: 6) {
+                    Chip(str("setup.context", ["n": Fmt.n0(s.context)]), Th.soft)
+                    Chip(offload, Th.soft)
+                    if s.pictures { Chip(str("setup.pictures"), Th.blue) }
+                }
+                Txt(str("setup.need", ["needed": Fmt.bytes(need), "total": Fmt.bytes(total),
+                                       "place": gpu ? str("models.meter.placeGpu") : str("models.meter.placeRam"),
+                                       "pictures": s.pictures ? str("models.meter.pictures") : ""]), 12.5, Th.soft)
+            }
+        } right: {
+            VStack(spacing: 8) {
+                Act(str("setup.use"), icon: .play, primary: true, fill: true) {
+                    guard app.useRecommended(model, s) else { return }
+                    app.draw()
+                    app.work {
+                        let seconds = try await core.ready(path, app.reporter)
+                        app.report(str("models.hero.loaded", ["seconds": Fmt.fixed(seconds, 1)]))
+                    }
+                }
+                Act(str("setup.own"), fill: true) {
+                    core.set("tuned:" + path, "own")
+                    app.draw()
+                }
+            }
+            .frame(width: 200)
+        }
+        .padding(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color(RGBA(hex: "#241C12") ?? .missing)))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color(RGBA(hex: "#6B4A1E") ?? .missing), lineWidth: 1))
+        .frame(maxWidth: 720, alignment: .leading)
     }
 }
 
@@ -1070,7 +1272,8 @@ struct ModelRow: View {
     var body: some View {
         let core = app.core
         let x = model
-        let needed = ModelFit.needed(size: x.bytes, kvBytesPerToken: x.kvBytesPerToken, context: core.context)
+        let needed = core.needed(x.path, bytes: x.bytes, context: core.context,
+                                 projector: core.fileBytes(ModelsState.projectorSetting(core, x.path)))
         let action = x.embedding && current ? str("library.turnOff") : current ? str("library.selected") : str("library.use")
         let content = Split(gap: 16) {
             Col(6) {

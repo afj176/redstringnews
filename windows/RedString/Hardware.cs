@@ -13,9 +13,9 @@ enum Fit
 /// <summary>Whether a model fits this computer.</summary>
 static class Hardware
 {
-    /// <summary>Weights, context cache and working buffers.</summary>
-    public static long Needed(long bytes, Gguf? info, int context) =>
-        bytes + (info?.KvBytes(context) ?? bytes / 12) + (700L << 20);
+    /// <summary>Weights, context cache and working buffers, and the picture reader when it is on.</summary>
+    public static long Needed(long bytes, Gguf? info, int context, long projector = 0) =>
+        Advisor.Needed(bytes, info, context, projector);
 
     public static Fit Judge(long needed, string backend)
     {

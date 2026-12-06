@@ -396,6 +396,12 @@ public struct Picture: Hashable, Sendable {
 
 public enum EngineState: Sendable { case stopped, loading, ready }
 
+/// Advisor.Setup (models.md 6.9): the settings recommended for a model on this Mac.
+public struct RecommendedSetup: Hashable, Sendable {
+    public var context: Int, gpuLayers: Int?, pictures: Bool
+    public init(context: Int, gpuLayers: Int?, pictures: Bool) { self.context = context; self.gpuLayers = gpuLayers; self.pictures = pictures }
+}
+
 public struct LocalModel: Hashable, Sendable, Identifiable {
     public var path: String, title: String, publisher: String, origin: String, architecture: String
     public var sizeLabel: String, quant: String, bytes: Int64, maxContext: Int64, chatTemplate: Bool

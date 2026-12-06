@@ -557,6 +557,19 @@ With `gb = 1 << 30`: `big = Advisor.Pick(24*gb, 64*gb, gpu: true)`, `cpu = Advis
 (Windows picks: big = quick Qwen3 8B, balanced Mistral Small 3.2 24B, best Qwen3 32B;
 cpu = quick Qwen3 4B, balanced Qwen3 4B, best Qwen3 8B.)
 
+### 46a. `Settings are recommended for the model and the PC`
+
+With `gb = 1 << 30`, `mistral = Gguf("llama", "", "24B", 131072, 40, 5120, 32, 8, false, true)`,
+`qwen = Gguf("qwen3", "", "8B", 40960, 36, 4096, 32, 8, false, true)` (fields: Architecture, Name, SizeLabel, ContextLength, Layers, Embedding, Heads, KvHeads,
+HasPooling, HasChatTemplate), all hold:
+
+- `Tune(14_300_000_000, mistral, 900_000_000, gpu: true, 24*gb, 64*gb) == (32768, 999, true)`
+- `Tune(14_300_000_000, mistral, 900_000_000, gpu: false, 0, 16*gb) == (4096, null, false)`
+- `Tune(5_400_000_000, qwen, 0, gpu: true, 8*gb, 32*gb) == (8192, 999, false)`
+- `Tune(5_400_000_000, qwen, 0, gpu: false, 0, 32*gb) == (16384, null, false)`
+- `Tune(5_400_000_000, null, 0, gpu: true, 24*gb, 64*gb) == (65536, 999, false)`
+- `Needed(1 << 30, null, 8192, 1 << 20) == (1 << 30) + (1 << 30) / 12 + (700 << 20) + (1 << 20)`
+
 ### 47. `A model tuned for code is pointed out`
 
 - `Advisor.Caution("Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf", info: null)` contains `code`

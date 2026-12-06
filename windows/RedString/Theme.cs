@@ -422,7 +422,8 @@ sealed partial class Wrap : Panel
             if (!arrange)
                 child.Measure(new(width, double.PositiveInfinity));
             var size = child.DesiredSize;
-            if (x > 0 && x + size.Width > width)
+            // Layout rounding can arrange a hair narrower than was measured; that must not wrap a line.
+            if (x > 0 && x + size.Width > width + 1)
             {
                 Place();
                 x = 0;

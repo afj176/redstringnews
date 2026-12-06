@@ -925,6 +925,35 @@ final class Core {
     /// Models.ProjectorsFor(model): projector files beside a model.
     func projectorSiblings(_ model: String) -> [String] { model.isEmpty ? [] : NewsroomKit.Models.projectorsFor(model) }
 
+    // MARK: recommended settings (models.md 6.9, ui.md 11.3)
+
+    /// A file's size in bytes, or 0 when there is no such file (Library.cs FileBytes).
+    func fileBytes(_ path: String) -> Int64 {
+        var directory: ObjCBool = false
+        guard !path.isEmpty, FileManager.default.fileExists(atPath: path, isDirectory: &directory), !directory.boolValue else { return 0 }
+        let target = URL(fileURLWithPath: path).resolvingSymlinksInPath().path
+        return ((try? FileManager.default.attributesOfItem(atPath: target))?[.size] as? NSNumber)?.int64Value ?? 0
+    }
+
+    /// Library.cs OnGraphicsCard: whether recommendations are sized from graphics memory. On a Mac
+    /// the Metal chip counts although its memory is shared, and its memory is the chip's working
+    /// set (`recommendedMaxWorkingSetSize`): the same rule the Recommended tab sizes picks by
+    /// (Advisor.usesGpu, decisions.md "Model advice on Apple Silicon").
+    var onGraphicsCard: Bool { advisorGpu }
+
+    /// Advisor.Needed for a model file: weights, KV cache from its header, buffers and the picture reader.
+    func needed(_ path: String, bytes: Int64, context: Int, projector: Int64 = 0) -> Double {
+        Double(NewsroomKit.Advisor.needed(weights: bytes, info: kitModel(path)?.info, context: context, projector: projector))
+    }
+
+    /// Library.cs Recommended: Advisor.Tune for a model on this Mac, with the first sibling projector.
+    func recommended(_ path: String, bytes: Int64) -> RecommendedSetup {
+        let m = NewsroomKit.Machine.current
+        let s = NewsroomKit.Advisor.tune(weights: bytes, info: kitModel(path)?.info, projector: fileBytes(projectorSiblings(path).first ?? ""),
+                                         gpu: onGraphicsCard, gpuMemory: m.gpuMemory, ram: m.ram)
+        return RecommendedSetup(context: s.context, gpuLayers: s.gpuLayers, pictures: s.pictures)
+    }
+
     /// models.Ready(model) → seconds it took.
     func ready(_ model: String, _ report: @escaping Report) async throws -> Double {
         let started = Date()

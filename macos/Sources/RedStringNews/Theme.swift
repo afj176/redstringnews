@@ -254,6 +254,7 @@ struct Icon: Hashable {
     static let refresh = Icon(name: "arrow.clockwise")
     static let lock = Icon(name: "lock")
     static let star = Icon(name: "star")
+    static let starFill = Icon(name: "star.fill")
     static let checkbox = Icon(name: "checkmark.square")
     static let check = Icon(name: "checkmark")
     static let delete = Icon(name: "trash")

@@ -403,8 +403,8 @@ pub struct GgufInfo {
     pub has_template: bool,
     pub is_embedding: bool,
     pub readable: bool,
-    /// KV-cache bytes per token of context.
-    pub kv_per_token: i64,
+    /// The header itself, for the memory estimate and the recommended settings.
+    pub gguf: newsroom::gguf::Gguf,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -1688,6 +1688,7 @@ pub fn keep_picture(path: &Path) -> Res<String> {
 // ---- models ----------------------------------------------------------------------------
 
 use newsroom::models::{self as nm, Models};
+pub use newsroom::advisor::Setup;
 
 /// The engine. Long calls (load, stream, trial) hold the lock, so reads from the interface
 /// use `try_lock` and fall back to the last values seen.
@@ -1904,7 +1905,7 @@ fn info_of(g: &newsroom::gguf::Gguf) -> GgufInfo {
         has_template: g.has_chat_template,
         is_embedding: g.is_embedding(),
         readable: true,
-        kv_per_token: g.kv_bytes(1),
+        gguf: g.clone(),
     }
 }
 
@@ -2093,13 +2094,31 @@ pub fn delete_model(path: &str) -> Res<i64> {
     Ok(lm.bytes)
 }
 
-/// Memory a model needs at a context (size + KV cache + 700 MiB).
-pub fn needed(model: Option<&LocalModel>, size: i64, context: i64) -> i64 {
-    let kv = match model.and_then(|m| m.info.as_ref()) {
-        Some(i) if i.kv_per_token > 0 => i.kv_per_token.wrapping_mul(context),
-        _ => size / 12,
-    };
-    size + kv + (700i64 << 20)
+/// Memory a model needs at a context, with its picture reader when `projector` (the reader's
+/// size in bytes) is above 0 (Advisor.Needed).
+pub fn needed(model: Option<&LocalModel>, size: i64, context: i64, projector: i64) -> i64 {
+    newsroom::advisor::needed(size, model.and_then(|m| m.info.as_ref()).map(|i| &i.gguf), context as i32, projector)
+}
+
+/// The size of a file in bytes, or 0 when the path is empty or missing.
+pub fn file_bytes(path: &str) -> i64 {
+    if path.is_empty() {
+        return 0;
+    }
+    std::fs::metadata(path).map(|m| if m.is_file() { m.len() as i64 } else { 0 }).unwrap_or(0)
+}
+
+/// Whether models run on a graphics card with memory of its own.
+pub fn on_graphics_card() -> bool {
+    let m = newsroom::machine::Machine::current();
+    nm::backend() != "cpu" && m.gpu_memory() > 0 && !m.shared_memory()
+}
+
+/// The settings recommended for a model on this computer (Advisor.Tune, `models.md` 6.9).
+pub fn recommended(model: &LocalModel) -> newsroom::advisor::Setup {
+    let m = newsroom::machine::Machine::current();
+    let reader = file_bytes(Models::projectors_for(&model.path).first().map(String::as_str).unwrap_or(""));
+    newsroom::advisor::tune(model.bytes, model.info.as_ref().map(|i| &i.gguf), reader, on_graphics_card(), m.gpu_memory(), m.ram)
 }
 
 /// Hardware.Judge(needed).

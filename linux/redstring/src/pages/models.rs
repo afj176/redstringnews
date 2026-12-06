@@ -2,7 +2,7 @@
 //! the Recommended, Library and Discover tabs.
 
 use super::*;
-use crate::core::{self, Adapter, AdapterKind, Cancel, EngineState, HubFiles, HubRepo, LocalModel, Pick, Resolved, Verdict, Weight};
+use crate::core::{self, Adapter, AdapterKind, Cancel, EngineState, HubFiles, HubRepo, LocalModel, Pick, Resolved, Setup, Verdict, Weight};
 use crate::dialogs;
 use crate::fmt;
 use crate::pane;
@@ -287,6 +287,9 @@ fn hero() -> gtk::Widget {
             if lm.is_embedding() {
                 col.append(&text(&t("models.hero.embedding"), 13.0, "red"));
             }
+            if let Some(note) = set_up_note(&lm) {
+                col.append(&note);
+            }
         }
         None => {
             let s = if st(|s| s.scanning) { t("models.hero.readingDetails") } else { model.clone() };
@@ -325,22 +328,24 @@ fn hero() -> gtk::Widget {
 
 fn memory_meter(lm: &LocalModel) -> gtk::Widget {
     let ctx = context();
-    let needed = core::needed(Some(lm), lm.bytes, ctx);
+    let reader = core::file_bytes(&core::projector_for(&lm.path));
+    let needed = core::needed(Some(lm), lm.bytes, ctx, reader);
     let v = core::judge(needed);
     let tone = verdict_tone(v);
     let m = core::machine();
     let gpu = m.is_gpu();
     let total = if gpu { m.gpu_memory() } else { core::installed_ram().max(m.ram) }.max(1);
     let weights = (lm.bytes as f64 / total as f64).min(1.0);
-    let working = (1.0 - weights).min((needed - lm.bytes) as f64 / total as f64).max(0.0);
-    let bar = segment_bar(8, 4.0, "edge", vec![(weights, hex(tone)), (working, with_alpha(tone, 0.45))], None);
+    let working = (1.0 - weights).min((needed - lm.bytes - reader) as f64 / total as f64).max(0.0);
+    let pictures = (1.0 - weights - working).min(reader as f64 / total as f64).max(0.0);
+    let bar = segment_bar(8, 4.0, "edge", vec![(weights, hex(tone)), (working, with_alpha(tone, 0.45)), (pictures, hex("blue"))], None);
     bar.set_size_request(460, -1);
     let place = t(if gpu { "models.meter.placeGpu" } else { "models.meter.placeRam" });
-    let line = text(
-        &tf("models.meter.text", &[("needed", &fmt::bytes(needed)), ("total", &fmt::bytes(total)), ("place", &place), ("context", &fmt::n0(ctx))]),
-        12.5,
-        "soft",
-    );
+    let mut line = tf("models.meter.text", &[("needed", &fmt::bytes(needed)), ("total", &fmt::bytes(total)), ("place", &place), ("context", &fmt::n0(ctx))]);
+    if reader > 0 {
+        line.push_str(&t("models.meter.pictures"));
+    }
+    let line = text(&line, 12.5, "soft");
     let s = split(&line, &label(&verdict_text(v), tone, 11.0), 12);
     let col = column(5, &[bar.upcast(), s.upcast()]);
     let c = pane::clamp(&col, 560, false);
@@ -365,9 +370,10 @@ fn inference(model: &str) -> gtk::Widget {
         })
         .collect();
     let sel = CONTEXTS.iter().position(|n| *n == ctx).unwrap_or(1);
-    let cx = combo(&items, sel, 180, &t("inference.context.header"), |i| {
+    let m1 = model.to_string();
+    let cx = combo(&items, sel, 180, &t("inference.context.header"), move |i| {
         let n = CONTEXTS[i];
-        retune("context", &n.to_string(), move || core::set_context(n));
+        retune_own(&m1, "context", &n.to_string(), move || core::set_context(n));
     });
     cx.set_tooltip_text(Some(&t("inference.context.tooltip")));
 
@@ -375,9 +381,10 @@ fn inference(model: &str) -> gtk::Widget {
     let names: Vec<String> = ["auto", "all", "32", "16", "none"].iter().map(|k| t(&format!("inference.offload.{k}"))).collect();
     let current = core::setting("gpu-layers").parse::<i64>().ok();
     let lsel = layers.iter().position(|l| *l == current).unwrap_or(0);
+    let m3 = model.to_string();
     let off = combo(&names, lsel, 150, &t("inference.offload.header"), move |i| {
         let v = layers[i];
-        retune("gpu-layers", &v.map(|n| n.to_string()).unwrap_or_default(), move || core::set_gpu_layers(v));
+        retune_own(&m3, "gpu-layers", &v.map(|n| n.to_string()).unwrap_or_default(), move || core::set_gpu_layers(v));
     });
     let m = core::machine();
     off.set_sensitive(m.is_gpu());
@@ -414,20 +421,69 @@ fn inference(model: &str) -> gtk::Widget {
         };
         if i >= pv.len() {
             open_files(&["gguf"], false, move |paths| match paths.first() {
-                Some(p) => retune(&key, &p.to_string_lossy(), apply),
+                Some(p) => retune_own(&model, &key, &p.to_string_lossy(), apply),
                 None => redraw(),
             });
         } else {
-            retune(&key, &pv[i], apply);
+            retune_own(&model, &key, &pv[i], apply);
         }
     });
     proj.set_tooltip_text(Some(&t("inference.projector.tooltip")));
     let proj_w = pane::clamp_min(&proj, 180, 300);
 
-    let combos = pane::flow(
-        12,
-        &[with_header(&t("inference.context.header"), &cx).upcast(), with_header(&t("inference.offload.header"), &off).upcast(), with_header(&t("inference.projector.header"), &proj_w).upcast()],
-    );
+    let cx_h = with_header(&t("inference.context.header"), &cx);
+    let off_h = with_header(&t("inference.offload.header"), &off);
+    let proj_h = with_header(&t("inference.projector.header"), &proj_w);
+    let combos = match lm.as_ref().filter(|l| !l.is_embedding()) {
+        None => pane::flow(12, &[cx_h.upcast(), off_h.upcast(), proj_h.upcast()]),
+        Some(l) => {
+            // Each setting says whether it is the recommended one, and offers it when it is not.
+            let s = core::recommended(l);
+            let tuned = format!("tuned:{model}");
+            let mut kids: Vec<gtk::Widget> = Vec::new();
+            let n = s.context as i64;
+            let own = tuned.clone();
+            let use_context = move || {
+                if save("context", &n.to_string(), move || core::set_context(n)) {
+                    core::set_setting(&own, "own");
+                }
+                redraw();
+            };
+            kids.push(column(6, &[cx_h.upcast(), mark(&cx, ctx == n, &tf("inference.context.item", &[("n", &fmt::n0(n))]), use_context)]).upcast());
+            if !m.is_gpu() {
+                kids.push(off_h.upcast());
+            } else {
+                let v = s.gpu_layers.map(i64::from);
+                let name = layers.iter().position(|l| *l == v).map(|i| names[i].clone()).unwrap_or_default();
+                let own = tuned.clone();
+                let use_layers = move || {
+                    if save("gpu-layers", &v.map(|n| n.to_string()).unwrap_or_default(), move || core::set_gpu_layers(v)) {
+                        core::set_setting(&own, "own");
+                    }
+                    redraw();
+                };
+                kids.push(column(6, &[off_h.upcast(), mark(&off, current == v, &name, use_layers)]).upcast());
+            }
+            let wanted = recommended_projector(model, &s);
+            let resolved = core::projector_for(model);
+            if siblings.is_empty() && resolved.is_empty() {
+                kids.push(column(6, &[proj_h.upcast(), text(&t("inference.projector.none"), 12.5, "muted").upcast()]).upcast());
+            } else {
+                let value = if s.pictures { tf("inference.projector.auto", &[("file", &fmt::file_name(&wanted))]) } else { t("inference.projector.off") };
+                let model = model.to_string();
+                let pictures = s.pictures;
+                let use_projector = move || {
+                    let m = model.clone();
+                    if save(&format!("projector:{model}"), if pictures { "auto" } else { "" }, move || core::set_projector(Some(core::projector_for(&m)))) {
+                        core::set_setting(&tuned, "own");
+                    }
+                    redraw();
+                };
+                kids.push(column(6, &[proj_h.upcast(), mark(&proj, resolved == wanted, &value, use_projector)]).upcast());
+            }
+            pane::flow(12, &kids)
+        }
+    };
     let mut line = if m.is_gpu() {
         tf("inference.runtime.gpu", &[("gpus", &core::runtime_gpu_names().join(", ")), ("backend", &core::backend())])
     } else {
@@ -441,19 +497,170 @@ fn inference(model: &str) -> gtk::Widget {
     column(8, &[combos.upcast(), text(&line, 12.5, "muted").upcast()]).upcast()
 }
 
-/// Retune(key, value): needs nothing running; stops the engine, saves, applies, redraws.
-fn retune(key: &str, value: &str, apply: impl FnOnce()) {
+/// Retune a model's setting by hand: once saved, the settings are the editor's own (ui.md 11.3).
+fn retune_own(model: &str, key: &str, value: &str, apply: impl FnOnce()) {
+    if save(key, value, apply) {
+        core::set_setting(&format!("tuned:{model}"), "own");
+    }
+    redraw();
+}
+
+/// Retune without the redraw: false (after the busy toast) when work is running.
+fn save(key: &str, value: &str, apply: impl FnOnce()) -> bool {
     if shell::busy() {
         shell::busy_toast();
-        redraw();
-        return;
+        return false;
     }
     let was = core::engine_state() != EngineState::Idle;
     core::models_stop();
     core::set_setting(key, value);
     apply();
     shell::report(&t(if was { "models.retune.savedUnloaded" } else { "models.retune.saved" }));
-    redraw();
+    true
+}
+
+// ---- recommended settings (models.md 6.9, ui.md 11.3) ----------------------------------
+
+/// The `gpu-layers` setting (None: automatic).
+fn gpu_layers() -> Option<i64> {
+    core::setting("gpu-layers").parse().ok()
+}
+
+/// The picture reader a recommendation turns on: the one beside the model, or none.
+fn recommended_projector(model: &str, s: &Setup) -> String {
+    if s.pictures { core::sibling_projectors(model).into_iter().next().unwrap_or_default() } else { String::new() }
+}
+
+/// The settings that differ from the recommendation, named as the summary line names them.
+fn differences(lm: &LocalModel, s: &Setup) -> Vec<String> {
+    let mut differ = Vec::new();
+    if context() != s.context as i64 {
+        differ.push(t("setup.field.context"));
+    }
+    if core::machine().is_gpu() && gpu_layers() != s.gpu_layers.map(i64::from) {
+        differ.push(t("setup.field.offload"));
+    }
+    if core::projector_for(&lm.path) != recommended_projector(&lm.path, s) {
+        differ.push(t("setup.field.projector"));
+    }
+    differ
+}
+
+/// Applies every recommended setting at once. The running model is stopped so they take effect.
+fn use_recommended(lm: &LocalModel, s: &Setup) -> bool {
+    if shell::busy() {
+        shell::busy_toast();
+        return false;
+    }
+    core::models_stop();
+    core::set_setting("context", &s.context.to_string());
+    core::set_context(s.context as i64);
+    if core::machine().is_gpu() {
+        let v = s.gpu_layers.map(i64::from);
+        core::set_setting("gpu-layers", &v.map(|n| n.to_string()).unwrap_or_default());
+        core::set_gpu_layers(v);
+    }
+    let auto = s.pictures || core::sibling_projectors(&lm.path).is_empty();
+    core::set_setting(&format!("projector:{}", lm.path), if auto { "auto" } else { "" });
+    core::set_projector(Some(core::projector_for(&lm.path)));
+    core::set_setting(&format!("tuned:{}", lm.path), "recommended");
+    shell::report(&t("setup.done"));
+    true
+}
+
+/// The set-up note above the settings (ui.md 11.3.1): nothing when the settings are the
+/// recommended ones; a banner offering them until the editor chooses their own; then a line
+/// saying which settings are their own, with a way back.
+fn set_up_note(lm: &LocalModel) -> Option<gtk::Widget> {
+    if lm.is_embedding() {
+        return None;
+    }
+    let s = core::recommended(lm);
+    let differ = differences(lm, &s);
+    if differ.is_empty() {
+        return None;
+    }
+    if core::setting(&format!("tuned:{}", lm.path)) == "own" {
+        let l = lm.clone();
+        let back = act(&t("setup.back"), false, None, move || {
+            if use_recommended(&l, &s) {
+                redraw();
+            }
+        });
+        let what = row(6, &[text(&t("setup.custom"), 13.5, "amber").upcast(), text(&tf("setup.changed", &[("fields", &differ.join(", "))]), 13.0, "muted").upcast()]);
+        return Some(split(&what, &back, 12).upcast());
+    }
+    let gpu = core::machine().is_gpu();
+    let offload = if !gpu {
+        "setup.offload.cpu"
+    } else if s.gpu_layers == Some(999) {
+        "setup.offload.all"
+    } else {
+        "setup.offload.auto"
+    };
+    let mut chips: Vec<gtk::Widget> = vec![chip(&tf("setup.context", &[("n", &fmt::n0(s.context as i64))]), "soft", false).upcast(), chip(&t(offload), "soft", false).upcast()];
+    if s.pictures {
+        chips.push(chip(&t("setup.pictures"), "blue", false).upcast());
+    }
+    let reader = recommended_projector(&lm.path, &s);
+    let need = core::needed(Some(lm), lm.bytes, s.context as i64, core::file_bytes(&reader));
+    let m = core::machine();
+    let total = if gpu { m.gpu_memory() } else { core::installed_ram().max(m.ram) }.max(1);
+    let place = t(if gpu { "models.meter.placeGpu" } else { "models.meter.placeRam" });
+    let pictures = if s.pictures { t("models.meter.pictures") } else { String::new() };
+    let need_line = tf("setup.need", &[("needed", &fmt::bytes(need)), ("total", &fmt::bytes(total)), ("place", &place), ("pictures", &pictures)]);
+    let left = column(
+        8,
+        &[
+            row(8, &[glyph(G::FavoriteStarFill, 15, Some("amber")).upcast(), head(&t("setup.title"), 18.0, "ink").upcast()]).upcast(),
+            pane::flow(6, &chips).upcast(),
+            text(&need_line, 12.5, "soft").upcast(),
+        ],
+    );
+    let l = lm.clone();
+    let use_ = act(&t("setup.use"), true, Some(G::Play), move || {
+        if !use_recommended(&l, &s) {
+            return;
+        }
+        redraw();
+        let m = l.path.clone();
+        shell::work(move |ctx| async move {
+            let secs = ctx.bg(move |c, r| core::models_ready(&m, r, c)).await?;
+            ctx.report(&tf("models.hero.loaded", &[("seconds", &format!("{secs:.1}"))]));
+            Ok(())
+        });
+    });
+    let path = lm.path.clone();
+    let own = act(&t("setup.own"), false, None, move || {
+        core::set_setting(&format!("tuned:{path}"), "own");
+        redraw();
+    });
+    use_.set_halign(gtk::Align::Fill);
+    own.set_halign(gtk::Align::Fill);
+    let actions = column(8, &[use_.upcast(), own.upcast()]);
+    actions.set_size_request(200, -1);
+    actions.set_hexpand(false);
+    actions.set_valign(gtk::Align::Center);
+    let b = split(&left, &actions, 20);
+    add_dyn(&b, "& { background-color: #241C12; border: 1px solid #6B4A1E; border-radius: 8px; padding: 12px 16px; }");
+    let c = pane::clamp(&b, 720, false);
+    c.set_halign(gtk::Align::Start);
+    Some(c.upcast())
+}
+
+/// The line under a setting: recommended, or what is recommended and a way to use it.
+fn mark(combo: &gtk::DropDown, recommended: bool, value: &str, use_: impl Fn() + 'static) -> gtk::Widget {
+    if recommended {
+        return row(6, &[glyph(G::FavoriteStarFill, 12, Some("green")).upcast(), text(&t("inference.recommended"), 12.5, "green").upcast()]).upcast();
+    }
+    add_dyn(combo, &format!("dropdown& > button, dropdown& > button:hover {{ border-color: {}; }}", css("amber")));
+    let link = gtk::Button::new();
+    link.set_child(Some(&text(&t("inference.recommended.use"), 12.5, "red").nowrap()));
+    add_dyn(&link, "button& { background: transparent; border: none; box-shadow: none; padding: 0; min-height: 0; min-width: 0; } button&:hover label { text-decoration: underline; }");
+    set_name(&link, &t("inference.recommended.use"));
+    link.set_valign(gtk::Align::Center);
+    link.connect_clicked(move |_| use_());
+    row(4, &[text(&tf("inference.recommended.other", &[("value", value)]), 12.5, "muted").upcast(), link.upcast()]).upcast()
 }
 
 // ---- hardware strip (11.4) -------------------------------------------------------------
@@ -1261,7 +1468,7 @@ fn recommended_tab() -> gtk::Widget {
     let lib = library();
     let model = model_setting();
     let current = lib.iter().find(|l| l.path == model).cloned();
-    let current_need = current.as_ref().map(|c| core::needed(Some(c), c.bytes, ctx)).unwrap_or(0);
+    let current_need = current.as_ref().map(|c| core::needed(Some(c), c.bytes, ctx, 0)).unwrap_or(0);
     let picks = core::picks();
     let balanced = picks.iter().find(|p| p.key == "balanced").cloned().unwrap_or_default();
 
@@ -1665,7 +1872,7 @@ fn model_row(l: &LocalModel, current: bool, embedding: bool) -> gtk::Widget {
 
     let size = head(&fmt::bytes(l.bytes), 16.0, "ink");
     size.set_halign(gtk::Align::End);
-    let fit = fit_chip(core::needed(Some(l), l.bytes, context()));
+    let fit = fit_chip(core::needed(Some(l), l.bytes, context(), core::file_bytes(&core::projector_for(&l.path))));
     fit.set_halign(gtk::Align::End);
     let sizes = column(5, &[size.upcast(), fit]);
     sizes.set_size_request(118, -1);
@@ -1862,7 +2069,7 @@ fn details() -> gtk::Widget {
         col.append(&checkbox(&tf("discover.projector", &[("bytes", &fmt::bytes(p.bytes()))]), with_projector, |on| st(|s| s.with_projector = on)));
     }
     let ctx = context();
-    let fits = |w: &Weight| core::judge(core::needed(None, w.bytes(), ctx));
+    let fits = |w: &Weight| core::judge(core::needed(None, w.bytes(), ctx, 0));
     let best = files
         .weights
         .iter()
@@ -1883,7 +2090,7 @@ fn details() -> gtk::Widget {
         if w.parts.len() > 1 {
             top.push(chip(&tf("discover.parts", &[("n", &w.parts.len().to_string())]), "soft", false).upcast());
         }
-        let needed = core::needed(None, w.bytes(), ctx);
+        let needed = core::needed(None, w.bytes(), ctx, 0);
         let left = column(5, &[row(8, &top).upcast(), row(8, &[text(&fmt::bytes(w.bytes()), 13.0, "soft").upcast(), fit_chip(needed)]).upcast()]);
         let first = w.parts.first().map(|p| fmt::file_name(&p.name).to_lowercase()).unwrap_or_default();
         let button = if installed.contains(&first) {

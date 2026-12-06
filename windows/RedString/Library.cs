@@ -139,7 +139,169 @@ public sealed partial class DeskWindow
         return true;
     }
 
-    long Needed(LocalModel m) => Hardware.Needed(m.Bytes, m.Info, models.Context);
+    long Needed(LocalModel m) => Hardware.Needed(m.Bytes, m.Info, models.Context, FileBytes(ProjectorSetting(m.Path)));
+
+    // ---- Recommended settings (models.md 6.9, ui.md 11.3) ----------------------------
+
+    static long FileBytes(string path) => path.Length > 0 && File.Exists(path) ? new FileInfo(path).Length : 0;
+
+    /// <summary>Whether models run on a graphics card with memory of its own.</summary>
+    bool OnGraphicsCard =>
+        models.Backend != "cpu" && Machine.Current.GpuMemory > 0 && !Machine.Current.SharedMemory;
+
+    Advisor.Setup Recommended(LocalModel m) =>
+        Advisor.Tune(
+            m.Bytes,
+            m.Info,
+            FileBytes(Models.ProjectorsFor(m.Path).FirstOrDefault() ?? ""),
+            OnGraphicsCard,
+            Machine.Current.GpuMemory,
+            Machine.Current.Ram
+        );
+
+    /// <summary>The picture reader a recommendation turns on: the one beside the model, or none.</summary>
+    static string RecommendedProjector(string model, Advisor.Setup s) =>
+        s.Pictures ? Models.ProjectorsFor(model).FirstOrDefault() ?? "" : "";
+
+    /// <summary>The settings that differ from the recommendation, named as the summary line names them.</summary>
+    List<string> Differences(LocalModel m, Advisor.Setup s)
+    {
+        var differ = new List<string>();
+        if (models.Context != s.Context)
+            differ.Add("context window");
+        if (models.Backend != "cpu" && models.GpuLayers != s.GpuLayers)
+            differ.Add("GPU offload");
+        if (ProjectorSetting(m.Path) != RecommendedProjector(m.Path, s))
+            differ.Add("vision / audio");
+        return differ;
+    }
+
+    /// <summary>Applies every recommended setting at once. The running model is stopped so they take effect.</summary>
+    bool UseRecommended(LocalModel m, Advisor.Setup s)
+    {
+        if (!Available())
+            return false;
+        models.Stop();
+        desk.Set("context", s.Context.ToString());
+        models.Context = s.Context;
+        if (models.Backend != "cpu")
+        {
+            desk.Set("gpu-layers", s.GpuLayers?.ToString() ?? "");
+            models.GpuLayers = s.GpuLayers;
+        }
+        desk.Set("projector:" + m.Path, s.Pictures || Models.ProjectorsFor(m.Path).Length == 0 ? "auto" : "");
+        models.Projector = ProjectorSetting(m.Path);
+        desk.Set("tuned:" + m.Path, "recommended");
+        Report("Set up for this PC.");
+        return true;
+    }
+
+    /// <summary>
+    /// The set-up note above the settings (ui.md 11.3): nothing when the settings are the recommended
+    /// ones; a banner offering them until the editor chooses their own; then a line saying which
+    /// settings are their own, with a way back.
+    /// </summary>
+    UIElement? SetUpNote(LocalModel m)
+    {
+        if (m.IsEmbedding)
+            return null;
+        var s = Recommended(m);
+        var differ = Differences(m, s);
+        if (differ.Count == 0)
+            return null;
+        if (desk.Setting("tuned:" + m.Path) == "own")
+            return Split(
+                Row(6, Text("Custom settings", 13.5, Amber), Text($"· {string.Join(", ", differ)} changed", 13, Muted)),
+                Act("Back to recommended", () =>
+                {
+                    if (UseRecommended(m, s))
+                        Draw();
+                })
+            );
+        var reader = RecommendedProjector(m.Path, s);
+        var chips = Flow(
+            6,
+            Chip($"{s.Context:N0}-token context", Soft),
+            Chip(
+                models.Backend == "cpu" ? "Runs on the processor"
+                    : s.GpuLayers == 999 ? "All layers on the GPU"
+                    : "Automatic GPU offload",
+                Soft
+            )
+        );
+        if (s.Pictures)
+            chips.Children.Add(Chip("Reads pictures", Blue));
+        bool gpu = models.Backend != "cpu";
+        var need = Advisor.Needed(m.Bytes, m.Info, s.Context, FileBytes(reader));
+        var total = Math.Max(1, gpu ? Machine.Current.GpuMemory : Machine.Current.Ram);
+        var use = Act(
+            "Use these and load",
+            async () =>
+            {
+                if (!UseRecommended(m, s))
+                    return;
+                Draw();
+                await Work(async ct =>
+                {
+                    var clock = Stopwatch.StartNew();
+                    await models.Ready(m.Path, Report, ct);
+                    Report($"Model loaded in {clock.Elapsed.TotalSeconds:0.0} s.");
+                });
+            },
+            true,
+            ""
+        );
+        var own = Act("Choose my own", () =>
+        {
+            desk.Set("tuned:" + m.Path, "own");
+            Draw();
+        });
+        use.HorizontalAlignment = own.HorizontalAlignment = HorizontalAlignment.Stretch;
+        var actions = Column(8, use, own);
+        actions.Width = 200;
+        return new Border
+        {
+            Background = Hex(0x241C12),
+            BorderBrush = Hex(0x6B4A1E),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(16, 12, 16, 12),
+            MaxWidth = 720,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Child = Split(
+                Column(
+                    8,
+                    Row(8, Glyph("", 15, Amber), Head("Set up for this PC", 18)),
+                    chips,
+                    Text(
+                        $"About {Bytes(need)} of {Bytes(total)} {(gpu ? "GPU memory" : "system memory")}"
+                            + (s.Pictures ? ", with pictures" : "") + ".",
+                        12.5,
+                        Soft
+                    )
+                ),
+                actions,
+                20
+            ),
+        };
+    }
+
+    /// <summary>The line under a setting: recommended, or what is recommended and a way to use it.</summary>
+    static UIElement Mark(ComboBox box, bool recommended, string value, Action use)
+    {
+        if (recommended)
+            return Row(6, Glyph("", 12, Green), Text("Recommended for this PC", 12.5, Green));
+        box.BorderBrush = Amber;
+        var link = new HyperlinkButton
+        {
+            Content = "Use it",
+            Padding = new Thickness(0),
+            FontSize = 12.5,
+            Foreground = Red,
+        };
+        link.Click += (_, _) => use();
+        return Row(4, Text($"Recommended: {value} ·", 12.5, Muted), link);
+    }
 
     static (string Text, Brush Tone) Verdict(Fit fit) =>
         fit switch
@@ -344,6 +506,8 @@ public sealed partial class DeskWindow
             );
         }
         primary.IsEnabled = !busy;
+        if (model != null && SetUpNote(model) is { } note)
+            stack.Children.Add(note);
         stack.Children.Add(InferenceSettings());
         if (Models.GpuProblem.Length > 0)
             stack.Children.Add(Text(Models.GpuProblem, 13, Amber));
@@ -357,15 +521,18 @@ public sealed partial class DeskWindow
         bool gpu = models.Backend != "cpu";
         var total = Math.Max(1, gpu ? Machine.Current.GpuMemory : Machine.Current.Ram);
         var (verdict, tone) = Verdict(Hardware.Judge(needed, models.Backend));
+        var reader = FileBytes(ProjectorSetting(model.Path));
         var weights = Math.Min(1, model.Bytes / (double)total);
-        var working = Math.Min(1 - weights, (needed - model.Bytes) / (double)total);
+        var working = Math.Min(1 - weights, (needed - model.Bytes - reader) / (double)total);
+        var pictures = Math.Min(1 - weights - working, reader / (double)total);
         var bar = new Grid { Height = 8, CornerRadius = new CornerRadius(4), Background = Edge };
         foreach (
             var (share, brush) in new (double, Brush)[]
             {
                 (weights, tone),
                 (working, new SolidColorBrush(((SolidColorBrush)tone).Color) { Opacity = .45 }),
-                (Math.Max(0, 1 - weights - working), Clear),
+                (pictures, Blue),
+                (Math.Max(0, 1 - weights - working - pictures), Clear),
             }
         )
         {
@@ -380,7 +547,8 @@ public sealed partial class DeskWindow
             bar,
             Split(
                 Text(
-                    $"About {Bytes(needed)} of {Bytes(total)} {place} at {models.Context:N0} tokens",
+                    $"About {Bytes(needed)} of {Bytes(total)} {place} at {models.Context:N0} tokens"
+                        + (reader > 0 ? ", with pictures" : ""),
                     12.5,
                     Soft
                 ),
@@ -1111,8 +1279,11 @@ public sealed partial class DeskWindow
             if (context.SelectedIndex < 0 || sizes[context.SelectedIndex] == models.Context)
                 return;
             var size = sizes[context.SelectedIndex];
-            Retune("context", size.ToString(), () => models.Context = size);
-            Draw();
+            if (Retune("context", size.ToString(), () => models.Context = size))
+            {
+                desk.Set("tuned:" + model, "own");
+                Draw();
+            }
         };
 
         var layerOptions = new (string Name, int? Value)[]
@@ -1142,8 +1313,11 @@ public sealed partial class DeskWindow
             )
                 return;
             var value = layerOptions[offload.SelectedIndex].Value;
-            Retune("gpu-layers", value?.ToString() ?? "", () => models.GpuLayers = value);
-            Draw();
+            if (Retune("gpu-layers", value?.ToString() ?? "", () => models.GpuLayers = value))
+            {
+                desk.Set("tuned:" + model, "own");
+                Draw();
+            }
         };
 
         var siblings = Models.ProjectorsFor(model);
@@ -1198,8 +1372,11 @@ public sealed partial class DeskWindow
                     return;
                 }
             }
-            Retune("projector:" + model, picked, () => models.Projector = ProjectorSetting(model));
-            Draw();
+            if (Retune("projector:" + model, picked, () => models.Projector = ProjectorSetting(model)))
+            {
+                desk.Set("tuned:" + model, "own");
+                Draw();
+            }
         };
 
         var machine = Machine.Current;
@@ -1207,7 +1384,47 @@ public sealed partial class DeskWindow
             (models.Backend == "cpu" ? "Runs on the CPU" : $"Runs on {machine.GpuNames} with {Models.Label(models.Backend)}")
             + $" · llama.cpp {Models.RuntimeBuild}"
             + (models.RuntimeInstalled ? "" : $" · {Models.RuntimeBytes / 1_000_000:N0} MB download on first load");
-        return Column(8, Flow(12, context, offload, projector), Text(runtime, 12.5, Muted));
+        var row = Flow(12);
+        var lm = library?.FirstOrDefault(m => m.Path == model);
+        if (lm == null || lm.IsEmbedding)
+        {
+            row.Children.Add(context);
+            row.Children.Add(offload);
+            row.Children.Add(projector);
+        }
+        else
+        {
+            // Each setting says whether it is the recommended one, and offers it when it is not.
+            var s = Recommended(lm);
+            row.Children.Add(Column(6, context, Mark(context, models.Context == s.Context, $"{s.Context:N0} tokens", () =>
+            {
+                if (Retune("context", s.Context.ToString(), () => models.Context = s.Context))
+                    desk.Set("tuned:" + model, "own");
+                Draw();
+            })));
+            if (models.Backend == "cpu")
+                row.Children.Add(offload);
+            else
+                row.Children.Add(Column(6, offload, Mark(offload, models.GpuLayers == s.GpuLayers,
+                    layerOptions.First(o => o.Value == s.GpuLayers).Name, () =>
+                    {
+                        if (Retune("gpu-layers", s.GpuLayers?.ToString() ?? "", () => models.GpuLayers = s.GpuLayers))
+                            desk.Set("tuned:" + model, "own");
+                        Draw();
+                    })));
+            var wanted = RecommendedProjector(model, s);
+            if (siblings.Length == 0 && ProjectorSetting(model) == "")
+                row.Children.Add(Column(6, projector, Text("This model has no picture reader", 12.5, Muted)));
+            else
+                row.Children.Add(Column(6, projector, Mark(projector, ProjectorSetting(model) == wanted,
+                    s.Pictures ? "Automatic · " + Path.GetFileName(wanted) : "Off", () =>
+                    {
+                        if (Retune("projector:" + model, s.Pictures ? "auto" : "", () => models.Projector = ProjectorSetting(model)))
+                            desk.Set("tuned:" + model, "own");
+                        Draw();
+                    })));
+        }
+        return Column(8, row, Text(runtime, 12.5, Muted));
     }
 
     /// <summary>A prompt box that measures the model's speed on this PC.</summary>
