@@ -71,12 +71,11 @@ final class ModelsState: ObservableObject {
         for t in transfers { t.task?.cancel() }
     }
 
-    /// The projector for a model: setting `projector:{model}`: empty = automatic (first sibling), `off`, or a path.
+    /// The projector for a model: setting `projector:{model}`: `auto` (first sibling, the default), empty = off, or a path (data.md).
     static func projectorSetting(_ core: Core, _ model: String) -> String {
         guard !model.isEmpty else { return "" }
-        let s = core.setting("projector:" + model)
-        if s == "off" { return "" }
-        if !s.isEmpty { return s }
+        let s = core.setting("projector:" + model, "auto")
+        if s != "auto" { return s }
         return core.projectorSiblings(model).first ?? ""
     }
 }
@@ -156,7 +155,6 @@ extension AppModel {
     }
 
     /// UseRecommended: applies every recommended setting at once. The running model is stopped so they take effect.
-    /// The projector is stored the macOS way: "" (automatic) or "off".
     @discardableResult
     func useRecommended(_ m: LocalModel, _ s: RecommendedSetup) -> Bool {
         guard available() else { return false }
@@ -167,7 +165,7 @@ extension AppModel {
             core.set("gpu-layers", s.gpuLayers.map(String.init) ?? "")
             core.gpuLayers = s.gpuLayers
         }
-        core.set("projector:" + m.path, s.pictures || core.projectorSiblings(m.path).isEmpty ? "" : "off")
+        core.set("projector:" + m.path, s.pictures || core.projectorSiblings(m.path).isEmpty ? "auto" : "")
         core.projector = ModelsState.projectorSetting(core, m.path)
         core.set("tuned:" + m.path, "recommended")
         report(str("setup.done"))
@@ -437,14 +435,14 @@ struct InferenceSettings: View {
         let layers = core.setting("gpu-layers")
         let offloadIndex = offloads.firstIndex { ($0.value.map(String.init) ?? "") == layers } ?? 0
         let siblings = core.projectorSiblings(path)
-        let setting = core.setting("projector:" + path)
+        let setting = core.setting("projector:" + path, "auto")
         var projectorItems = [siblings.first.map { str("inference.projector.auto", ["file": ($0 as NSString).lastPathComponent]) }
             ?? str("inference.projector.autoNone"), str("inference.projector.off")]
         projectorItems += siblings.map { ($0 as NSString).lastPathComponent }
-        let custom = !setting.isEmpty && setting != "off" && !siblings.contains(setting)
+        let custom = setting != "auto" && !setting.isEmpty && !siblings.contains(setting)
         if custom { projectorItems.append((setting as NSString).lastPathComponent) }
         projectorItems.append(str("inference.projector.browse"))
-        let projectorIndex = setting.isEmpty ? 0 : setting == "off" ? 1
+        let projectorIndex = setting == "auto" ? 0 : setting.isEmpty ? 1
             : siblings.firstIndex(of: setting).map { $0 + 2 } ?? (projectorItems.count - 2)
         let m = core.machine
         var runtime = m.gpuBackend && !m.gpus.isEmpty
@@ -504,7 +502,7 @@ struct InferenceSettings: View {
                             RecommendationMark(recommended: projectorOk,
                                                value: s.pictures ? str("inference.projector.auto", ["file": (wanted as NSString).lastPathComponent])
                                                    : str("inference.projector.off")) {
-                                use("projector:" + path, s.pictures ? "" : "off")
+                                use("projector:" + path, s.pictures ? "auto" : "")
                             }
                         }
                     }
@@ -524,9 +522,9 @@ struct InferenceSettings: View {
                     if let file = await Panels.open(extensions: ["gguf"]).first { app.retuneOwn(path, "projector:" + path, file) } else { app.draw() }
                 }
             } else if i == 0 {
-                app.retuneOwn(path, "projector:" + path, "")
+                app.retuneOwn(path, "projector:" + path, "auto")
             } else if i == 1 {
-                app.retuneOwn(path, "projector:" + path, "off")
+                app.retuneOwn(path, "projector:" + path, "")
             } else if i - 2 < siblings.count {
                 app.retuneOwn(path, "projector:" + path, siblings[i - 2])
             }

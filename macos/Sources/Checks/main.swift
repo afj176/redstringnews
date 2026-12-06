@@ -567,8 +567,17 @@ var status: Int32 = 0
     let reopened = try Desk(root)
     db = reopened
     try check(try reopened.cases().contains { $0.status == "Published" && $0.notes == "Reviewed copies" }, "Persistent archive")
+    try reopened.set("projector:old.gguf", "off")
+    try reopened.set("projector:picked.gguf", "/models/mmproj-picked.gguf")
+    try reopened.set("projector-format", "")
     reopened.close()
     db = nil
+    let upgraded = try Desk(root)
+    try check(try upgraded.setting("projector:old.gguf", "auto") == ""
+                && upgraded.setting("projector:picked.gguf") == "/models/mmproj-picked.gguf"
+                && upgraded.setting("projector-format") == "2",
+              "Picture reader settings read the same on every system")
+    upgraded.close()
 }
 
 do {

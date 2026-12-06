@@ -200,7 +200,8 @@ From `DeskWindow` constructor (Windows), which every app must follow:
 4. `new Desk(root)`. Opens the database and runs the schema (order in `desk.sql` header):
    section 1 batch, migrations, `UPDATE runs SET state='Interrupted' WHERE state='Working'`,
    `RecheckPictures()`, `OpenMemory()` (section 3 + load sqlite-vec + back-fill passages),
-   `OpenHoldings()` (section 4), then feed seeding if `feeds-seeded` is empty.
+   `OpenHoldings()` (section 4), `UpgradePictureReaders(madeOnMac)` (section 3; true only on macOS), then
+   feed seeding if `feeds-seeded` is empty.
 5. Read settings `sec-contact`, `context` (int, default 8192), `gpu-layers` (int or null),
    `projector:{model}`.
 6. After the window shows:
@@ -229,6 +230,7 @@ Table `settings(name TEXT PRIMARY KEY, value TEXT)`.
 | `embedding` | absolute path of an embedding GGUF, or `""` | `""` → the default embedding model is downloaded and installed on first use, and this key is set to its path | Search by meaning (section 10). `Turn off` sets `""`, which means auto-install again on the next use. The Investigator only offers the `semantic` tool when `File.Exists(embedding)`. |
 | `vector-model` | `v3|{file name}|{file size in bytes}` | missing → vector tables are rebuilt on next embed | Stamp of the model the vector tables were built for (section 10). |
 | `imports` | newline-separated (`\n`) list of absolute GGUF paths | `""` | Models the user imported from disk. Deduped case-insensitively on add; removed by "Remove from list". |
+| `projector-format` | `""` or `2` | `""` | Set to `2` once picture reader settings are in the one form above. While it is empty, opening the desk runs `UpgradePictureReaders`: on macOS only, every `projector:*` value `""` becomes `auto` (Mac desks before 0.12.1 stored automatic as `""`); then, on every system, every `projector:*` value `off` becomes `""` (Mac desks before 0.12.1 stored off as `off`). A desk first opened on Windows or Linux keeps `""` as off. |
 | `tuned:{model path}` | `""`, `recommended`, or `own` | `""` | Whether the editor took the recommended settings for that model (ui.md 11.3.1) or chose their own; `own` replaces the set-up banner with the custom-settings line. |
 | `projector:{model path}` | `auto`, `""` (off), or an absolute path to an `mmproj` GGUF | `auto` (explicit fallback) | Multimodal projector for that model. `auto` = the first file in the model's folder whose name contains `mmproj` (case-insensitive), in ordinal sort order, or none. The key includes the full model path. |
 | `context` | `4096`, `8192`, `16384`, `32768`, `65536`, `131072` (UI choices; any int parses) | `8192` | llama-server `--ctx-size` for chat models. (The embedder always uses 2048.) |

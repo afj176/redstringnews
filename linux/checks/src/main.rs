@@ -688,7 +688,18 @@ fn checks(root: &Path, args: &[String]) -> Run<()> {
     drop(db);
     db = Desk::open(root)?;
     pass("Persistent archive", db.cases()?.iter().any(|c| c.status == "Published" && c.notes == "Reviewed copies"))?;
+    db.set("projector:old.gguf", "off")?;
+    db.set("projector:picked.gguf", "/models/mmproj-picked.gguf")?;
+    db.set("projector-format", "")?;
     drop(db);
+    let upgraded = Desk::open(root)?;
+    pass(
+        "Picture reader settings read the same on every system",
+        upgraded.setting_or("projector:old.gguf", "auto")?.is_empty()
+            && upgraded.setting("projector:picked.gguf")? == "/models/mmproj-picked.gguf"
+            && upgraded.setting("projector-format")? == "2",
+    )?;
+    drop(upgraded);
     Ok(())
 }
 
