@@ -16,7 +16,9 @@ public sealed record Gguf(
     long KvHeads,
     bool HasPooling,
     bool HasChatTemplate,
-    string Family = ""
+    string Family = "",
+    string Tokenizer = "",
+    string Pretokenizer = ""
 )
 {
     static readonly ConcurrentDictionary<string, Gguf?> cache = new();
@@ -112,7 +114,9 @@ public sealed record Gguf(
                 N("attention.head_count_kv"),
                 number.ContainsKey(arch + ".pooling_type"),
                 text.ContainsKey("tokenizer.chat_template"),
-                text.GetValueOrDefault("audiocpp.model_spec.family", "")
+                text.GetValueOrDefault("audiocpp.model_spec.family", ""),
+                text.GetValueOrDefault("tokenizer.ggml.model", ""),
+                text.GetValueOrDefault("tokenizer.ggml.pre", "")
             );
         }
         catch (Exception e)
@@ -125,6 +129,85 @@ public sealed record Gguf(
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// The architecture and tokenizer from the start of a GGUF, for weights that are not downloaded
+    /// yet (updates.md 2.4). Keys past the end of the bytes read as "". Null when fewer than 24
+    /// bytes or the magic is wrong.
+    /// </summary>
+    public static Header? Peek(byte[] bytes)
+    {
+        if (bytes.Length < 24)
+            return null;
+        using var r = new BinaryReader(new MemoryStream(bytes, false));
+        if (r.ReadUInt32() != 0x46554747)
+            return null;
+        var text = new Dictionary<string, string>();
+        try
+        {
+            r.ReadUInt32();
+            r.ReadUInt64();
+            var count = r.ReadUInt64();
+            for (ulong i = 0; i < count && i < 100_000; i++)
+            {
+                var key = ReadString(r, true);
+                var type = r.ReadUInt32();
+                if (type == 8)
+                    text[key] = ReadString(r, true);
+                else if (type == 9)
+                    SkipArray(r);
+                else
+                    ReadNumber(r, type);
+                if (text.ContainsKey("tokenizer.ggml.pre"))
+                    break;
+            }
+        }
+        catch (Exception e) when (e is EndOfStreamException or InvalidDataException or IOException or OverflowException) { }
+        return new(
+            text.GetValueOrDefault("general.architecture", ""),
+            text.GetValueOrDefault("tokenizer.ggml.model", ""),
+            text.GetValueOrDefault("tokenizer.ggml.pre", "")
+        );
+    }
+
+    /// <summary>Peek at weights online: the first 8 MiB of the file, by a range request.</summary>
+    public static async Task<Header?> Peek(string url, CancellationToken ct)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.Range = new(0, PeekBytes - 1);
+        using var reply = await Updates.Web.SendAsync(
+            request,
+            HttpCompletionOption.ResponseHeadersRead,
+            timeout.Token
+        );
+        reply.EnsureSuccessStatusCode();
+        await using var input = await reply.Content.ReadAsStreamAsync(timeout.Token);
+        var buffer = new byte[PeekBytes];
+        int total = 0;
+        while (total < buffer.Length)
+        {
+            var n = await input.ReadAsync(buffer.AsMemory(total), timeout.Token);
+            if (n == 0)
+                break;
+            total += n;
+        }
+        return Peek(buffer[..total]);
+    }
+
+    const int PeekBytes = 8 * 1024 * 1024;
+
+    static string ReadString(BinaryReader r, bool whole)
+    {
+        var length = r.ReadUInt64();
+        if (length > 16 * 1024 * 1024)
+            throw new InvalidDataException("Unreasonable GGUF string.");
+        var bytes = r.ReadBytes((int)length);
+        if (whole && bytes.Length < (int)length)
+            throw new EndOfStreamException();
+        return Encoding.UTF8.GetString(bytes);
     }
 
     static string ReadString(BinaryReader r)

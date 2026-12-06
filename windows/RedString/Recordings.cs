@@ -45,7 +45,7 @@ public sealed partial class DeskWindow
     {
         if (SpeechRoute().Route != "audio.cpp" || AudioRuntimes.Current is not { } build)
             return "";
-        return $" · recordings on audio.cpp {AudioRuntimes.Version} with {AudioRuntimes.Label(build)}"
+        return $" · recordings on audio.cpp {AudioRuntimes.Active} with {AudioRuntimes.Label(build)}"
             + (hearing.RuntimeInstalled ? "" : $" · {build.Bytes / 1_000_000:N0} MB download on first recording");
     }
 

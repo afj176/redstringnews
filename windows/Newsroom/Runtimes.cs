@@ -1,3 +1,5 @@
+using System.IO.Compression;
+
 namespace Newsroom;
 
 public sealed record Package(string Name, long Bytes, string Sha);
@@ -7,6 +9,9 @@ public static class Runtimes
 {
     public const string Build = "b12716";
     public const string Server = "llama-server.exe";
+
+    /// <summary>The build in use: the pinned one, or an update the user installed (updates.md 5.1).</summary>
+    public static string Active { get; set; } = Build;
 
     static readonly Dictionary<(string Arch, string Backend, string Toolkit), Package[]> all =
         new()
@@ -55,6 +60,83 @@ public static class Runtimes
             );
 
     /// <summary>Folder for this machine's runtime. Older CUDA toolkits get their own.</summary>
-    public static string Folder(Machine m) =>
-        $"{Build}-{m.Backend}" + (m.Toolkit is "" or "13.5" ? "" : "-" + m.Toolkit);
+    public static string Folder(Machine m) => Folder(m, Active);
+
+    public static string Folder(Machine m, string build) =>
+        $"{build}-{m.Backend}" + (m.Toolkit is "" or "13.5" ? "" : "-" + m.Toolkit);
+
+    /// <summary>The pinned packages for this machine, as downloads.</summary>
+    public static Asset[] Pinned(Machine m) =>
+        For(m)
+            .Select(p => new Asset(
+                p.Name,
+                $"https://github.com/ggml-org/llama.cpp/releases/download/{Build}/{p.Name}",
+                p.Bytes,
+                p.Sha
+            ))
+            .ToArray();
+
+    /// <summary>
+    /// Download a build's packages and unpack them into runtime/{Folder(build)} (models.md 1.4).
+    /// Archives sit at a stable path so an interrupted download resumes. Returns the server path.
+    /// </summary>
+    public static async Task<string> Install(
+        string root,
+        string build,
+        Asset[] packages,
+        Action<long, long> progress,
+        CancellationToken ct
+    )
+    {
+        var machine = Machine.Current;
+        var dir = Path.Combine(root, "runtime", Folder(machine, build));
+        var exe = Path.Combine(dir, Server);
+        if (File.Exists(exe))
+            return exe;
+        var total = packages.Sum(p => p.Bytes);
+        var zips = packages.Select(p => Path.Combine(root, "runtime", "downloads", p.Name)).ToArray();
+        long finished = 0;
+        for (int i = 0; i < packages.Length; i++)
+        {
+            var p = packages[i];
+            var before = finished;
+            if (!File.Exists(zips[i]))
+                await Models.Download(p.Url, zips[i], p.Sha, p.Bytes, done => progress(before + done, total), ct);
+            finished += p.Bytes;
+        }
+        progress(-1, total);
+        var stage = dir + "-" + Guid.NewGuid();
+        Directory.CreateDirectory(stage);
+        try
+        {
+            var first = Path.Combine(stage, "package");
+            await Task.Run(() => ZipFile.ExtractToDirectory(zips[0], first), ct);
+            var home = Path.GetDirectoryName(
+                Directory.GetFiles(first, Server, SearchOption.AllDirectories).Single()
+            )!;
+            // CUDA libraries ship in a second archive and must sit beside the executable.
+            foreach (var zip in zips.Skip(1))
+            {
+                var extra = Path.Combine(stage, "extra");
+                await Task.Run(() => ZipFile.ExtractToDirectory(zip, extra, true), ct);
+                foreach (var dll in Directory.GetFiles(extra, "*.dll", SearchOption.AllDirectories))
+                    File.Move(dll, Path.Combine(home, Path.GetFileName(dll)), true);
+            }
+            if (!Directory.Exists(dir))
+                Directory.Move(home, dir);
+        }
+        catch (InvalidDataException)
+        {
+            foreach (var zip in zips)
+                File.Delete(zip);
+            throw;
+        }
+        finally
+        {
+            Directory.Delete(stage, true);
+        }
+        foreach (var zip in zips)
+            File.Delete(zip);
+        return exe;
+    }
 }

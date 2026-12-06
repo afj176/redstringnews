@@ -1,0 +1,38 @@
+{
+ "about": "Excerpts of llama.cpp sources, model headers, console lines, a release listing and a SHA256SUMS.txt for checks 3g (checks.md, updates.md). Use every string byte for byte.",
+ "arch": "static const std::map<llm_arch, const char *> LLM_ARCH_NAMES = {\n    { LLM_ARCH_LLAMA,            \"llama\"            },\n    { LLM_ARCH_QWEN4EXP,         \"qwen4exp\"         },\n    {LLM_ARCH_GEMMA4,\"gemma4\"},\n    { LLM_ARCH_LLAMA,            \"llama\"            },\n    { LLM_ARCH_UNKNOWN,          \"(unknown)\"        },\n};\n// { LLM_KV_GENERAL_TYPE, \"general.type\" },\n",
+ "vocab": "        if (tokenizer_model == \"no_vocab\" || tokenizer_model == \"none\") {\n        } else if (tokenizer_model == \"llama\") {\n        } else if (tokenizer_model == \"gpt2\") {\n            if (tokenizer_pre.empty()) {\n            } else if (tokenizer_pre == \"default\") {\n            } else if (\n                    tokenizer_pre == \"llama3\"   ||\n                    tokenizer_pre == \"llama-bpe\"||\n                    tokenizer_pre ==\"qwen2\") {\n            } else if (tokenizer_pre == \"qwen35\") {\n            } else {\n                throw std::runtime_error(format(\"unknown pre-tokenizer type: '%s'\", tokenizer_pre.c_str()));\n",
+ "headers": [
+  ["qwen4exp", "gpt2", "qwen4"],
+  ["qwen4exp", "gpt2", "qwen35"],
+  ["qwen4exp", "gpt2", "default"],
+  ["qwen4exp", "gpt2", ""],
+  ["llama", "llama", "qwen4"],
+  ["mamba9", "gpt2", "qwen4"],
+  ["llama", "plamo9", "qwen4"],
+  ["audiocpp", "", ""],
+  ["", "", ""]
+ ],
+ "console": [
+  ["0.00.937.765 I srv    load_model: loading model 'Q.gguf'", "0.01.112.692 E llama_model_load: error loading model: error loading model vocabulary: unknown pre-tokenizer type: 'qwen4'", "0.01.233.398 E srv  server_run_i: exiting due to model loading error"],
+  ["llama_model_load: error loading model: error loading model architecture: unknown model architecture: 'mamba9'"],
+  ["error loading model vocabulary: unknown tokenizer: 'plamo9'", "unknown pre-tokenizer type: 'qwen4'"],
+  ["E srv  server_run_i: exiting due to model loading error", "unknown metaspace prepend_scheme: 'odd'"]
+ ],
+ "release": {
+  "tag_name": "b12977",
+  "assets": [
+   {"name": "llama-b12977-bin-win-cuda-13.5-x64.zip", "size": 234979953, "digest": "sha256:1d39d900695579c3aab940e33292c8c78647f2ac8e5bb15389ce15f447d62fa9", "browser_download_url": "https://github.com/ggml-org/llama.cpp/releases/download/b12977/llama-b12977-bin-win-cuda-13.5-x64.zip"},
+   {"name": "cudart-llama-bin-win-cuda-13.5-x64.zip", "size": 426314199, "digest": "sha256:C2BF4CC202BFBAAA7A0B75F5082457C3811326947BB216059B72839D844E9CBA", "browser_download_url": "https://github.com/ggml-org/llama.cpp/releases/download/b12977/cudart-llama-bin-win-cuda-13.5-x64.zip"},
+   {"name": "llama-b12977-bin-win-vulkan-x64.zip", "size": 38680276, "browser_download_url": "https://github.com/ggml-org/llama.cpp/releases/download/b12977/llama-b12977-bin-win-vulkan-x64.zip"},
+   {"name": "llama-b12977-bin-ubuntu-x64.tar.gz", "size": 23818051, "digest": "sha256:a0a13d30a81bd6ed7d801f11567c6768a4b91eed237ea513b6cebabbf3520a46", "browser_download_url": "https://github.com/ggml-org/llama.cpp/releases/download/b12977/llama-b12977-bin-ubuntu-x64.tar.gz"}
+  ]
+ },
+ "pinned": [
+  ["llama-b12716-bin-win-cuda-13.5-x64.zip", "cudart-llama-bin-win-cuda-13.5-x64.zip"],
+  ["llama-b12716-bin-win-vulkan-x64.zip"],
+  ["llama-b12716-bin-ubuntu-x64.tar.gz"],
+  ["llama-b12716-bin-macos-arm64.tar.gz"]
+ ],
+ "sums": "﻿b2c1d5a6f1b0b9a4e7d8c3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a3b2  RedStringNews-windows-x64-setup.exe\r\nnot a line\n0000000000000000000000000000000000000000000000000000000000000000 *RedStringNews-macos-universal.dmg\n  1111111111111111111111111111111111111111111111111111111111111111  RedStringNews-linux-x86_64.AppImage  \nB2C1D5A6F1B0B9A4E7D8C3F2A1B0C9D8E7F6A5B4C3D2E1F0A9B8C7D6E5F4A3B3  RedStringNews-windows-x64-setup.exe\nabc  short.txt\n"
+}
