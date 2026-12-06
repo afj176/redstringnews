@@ -1,6 +1,7 @@
 //! Red String News for Linux: GTK 4 with the app's own CSS. Windows (windows/RedString) is the
 //! reference; spec/ui.md describes every screen.
 
+mod activity;
 mod core;
 mod dialogs;
 mod fmt;
@@ -149,6 +150,10 @@ fn debug_snapshot() {
         if v == "wrong" {
             shell::debug_try_password("not-the-password");
         }
+    }
+    // REDSTRING_SNAPSHOT_ACTIVITY=1 runs a made-up job of pieces and opens the activity drawer.
+    if std::env::var("REDSTRING_SNAPSHOT_ACTIVITY").is_ok_and(|v| v == "1") {
+        activity::debug_demo();
     }
     if let Some(y) = std::env::var("REDSTRING_SNAPSHOT_SCROLL").ok().and_then(|v| v.parse::<f64>().ok()) {
         glib::timeout_add_local_once(std::time::Duration::from_millis(1800), move || shell::scroll_page(y));

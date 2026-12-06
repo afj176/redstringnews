@@ -46,6 +46,7 @@ pub mod network;
 pub mod ontology;
 pub mod packs;
 pub mod patterns;
+pub mod pieces;
 pub mod protection;
 pub mod reach;
 pub mod records;
@@ -155,8 +156,13 @@ impl From<serde_json::Error> for Error {
 pub type Result<T> = std::result::Result<T, Error>;
 
 /// A cancellation token shared between the caller and long operations (.NET `CancellationToken`).
+/// A token made by [`Cancel::linked`] is also cancelled when its parent is
+/// (`CancellationTokenSource.CreateLinkedTokenSource`).
 #[derive(Clone, Default, Debug)]
-pub struct Cancel(Arc<AtomicBool>);
+pub struct Cancel {
+    flag: Arc<AtomicBool>,
+    parent: Option<Box<Cancel>>,
+}
 
 impl Cancel {
     pub fn new() -> Cancel {
@@ -168,12 +174,18 @@ impl Cancel {
         Cancel::default()
     }
 
+    /// A new token of its own that is also cancelled whenever this one is; cancelling it leaves
+    /// this one alone.
+    pub fn linked(&self) -> Cancel {
+        Cancel { flag: Arc::default(), parent: Some(Box::new(self.clone())) }
+    }
+
     pub fn cancel(&self) {
-        self.0.store(true, Ordering::SeqCst);
+        self.flag.store(true, Ordering::SeqCst);
     }
 
     pub fn is_cancelled(&self) -> bool {
-        self.0.load(Ordering::SeqCst)
+        self.flag.load(Ordering::SeqCst) || self.parent.as_ref().is_some_and(|p| p.is_cancelled())
     }
 
     /// `ThrowIfCancellationRequested`.

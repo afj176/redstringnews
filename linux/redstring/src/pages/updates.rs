@@ -120,6 +120,44 @@ pub fn stop_all() {
     });
 }
 
+/// Cancel all (ui.md 4.5.2): pauses every running update.
+pub fn cancel_jobs() {
+    st(|s| {
+        for j in s.jobs.values() {
+            j.cancel.cancel();
+        }
+    });
+}
+
+/// Running updates as the activity drawer lists them (ui.md 4.5).
+pub fn activity_entries() -> Vec<crate::activity::Entry> {
+    let mut jobs: Vec<(String, Rc<Job>)> = st(|s| s.jobs.iter().map(|(k, j)| (k.clone(), j.clone())).collect());
+    jobs.sort_by_key(|(k, _)| KINDS.iter().position(|x| x == k).unwrap_or(9));
+    jobs.into_iter()
+        .map(|(kind, j)| {
+            let phase = j.phase.borrow().clone();
+            let (done, total) = (j.done.get(), j.total.get());
+            let meta = if !phase.is_empty() {
+                phase.clone()
+            } else if done >= 0 && total > 0 {
+                format!("{} of {}", fmt::bytes(done), fmt::bytes(total))
+            } else {
+                "Starting".into()
+            };
+            let c = j.cancel.clone();
+            crate::activity::Entry {
+                key: format!("up:{kind}"),
+                title: format!("Update {}", product(&kind)),
+                meta,
+                state: newsroom::pieces::Step::Running,
+                share: (phase.is_empty() && done >= 0 && total > 0).then(|| (done as f64 / total as f64).clamp(0.0, 1.0)),
+                stop: Some(Rc::new(move || c.cancel())),
+                parts: vec![],
+            }
+        })
+        .collect()
+}
+
 fn check(quiet: bool) {
     if st(|s| std::mem::replace(&mut s.checking, true)) {
         return;
@@ -465,6 +503,7 @@ pub fn run_update(offer: Offer) {
     });
     bump();
     refresh();
+    crate::activity::changed();
     let k = kind.clone();
     let progress = move |done: i64, total: i64| {
         let k = k.clone();
@@ -508,6 +547,14 @@ pub fn run_update(offer: Offer) {
         if shell::app().closing.get() {
             return;
         }
+        use newsroom::pieces::Step;
+        let (outcome, note) = match &r {
+            Ok(()) if app => (Step::Done, "Downloaded, ready to install".to_string()),
+            Ok(()) => (Step::Done, format!("Now using {}", offer.build)),
+            Err(e) if job.cancel.is_cancelled() || e == core::CANCELLED => (Step::Stopped, "Paused. It picks up where it stopped".to_string()),
+            Err(e) => (Step::Failed, e.clone()),
+        };
+        crate::activity::remember(&format!("Update {}", product(&kind)), &note, outcome, vec![]);
         match r {
             Ok(()) if app => {
                 if shell::app().section.get() != Section::Updates {

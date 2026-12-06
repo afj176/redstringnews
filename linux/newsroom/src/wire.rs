@@ -47,50 +47,46 @@ pub fn refresh_only(desk: &Desk, progress: &dyn Fn(&str), cancel: &Cancel, only:
     let mut count = 0;
     let mut ok = 0;
     let mut errors: Vec<String> = Vec::new();
-    for feed in desk.feeds()?.into_iter().filter(|f| f.enabled && f.kind != "doc" && only.is_none_or(|o| o.contains(&f.id))) {
-        cancel.check()?;
-        progress(&format!("Reading {}", Desk::web_url(&feed.url)?.host_str().unwrap_or("")));
-        if feed.kind == "watch" {
-            match watch(desk, &feed, cancel) {
-                Ok(n) => {
-                    count += n;
-                    ok += 1;
-                    desk.feed_ok(feed.id)?;
+    let mut kept: Option<Error> = None;
+    // Each source is a piece of the job: stopping one skips it and the rest carry on (ui.md 4.5.3).
+    let feeds: Vec<crate::desk::Feed> = desk.feeds()?.into_iter().filter(|f| f.enabled && f.kind != "doc" && only.is_none_or(|o| o.contains(&f.id))).collect();
+    crate::pieces::each(
+        &feeds,
+        Desk::source_name,
+        cancel,
+        |feed, token| {
+            progress(&format!("Reading {}", Desk::web_url(&feed.url)?.host_str().unwrap_or("")));
+            let added = if feed.kind == "watch" {
+                watch(desk, feed, token)?
+            } else {
+                let xml = if feed.kind == "records" || feed.kind == "search" { crate::sources::fetch(&feed.url, token)?.text } else { get_string(&feed.url, token)? };
+                let mut added = 0;
+                for a in parse(&xml, &feed.url)? {
+                    if desk.add_article_from(&a.title, &a.url, &a.body, &a.date, feed.id, &a.links)? {
+                        added += 1;
+                    }
                 }
-                Err(e) if !cancel.is_cancelled() => {
-                    desk.feed_status(feed.id, &e.to_string())?;
-                    desk.feed_failed(feed.id)?;
-                    errors.push(e.to_string());
-                }
-                Err(e) => return Err(e),
-            }
-            continue;
-        }
-        let attempt = (|| -> Result<usize> {
-            let xml = if feed.kind == "records" || feed.kind == "search" { crate::sources::fetch(&feed.url, cancel)?.text } else { get_string(&feed.url, cancel)? };
-            let rows = parse(&xml, &feed.url)?;
-            let mut added = 0;
-            for a in rows {
-                if desk.add_article_from(&a.title, &a.url, &a.body, &a.date, feed.id, &a.links)? {
-                    added += 1;
-                }
-            }
-            Ok(added)
-        })();
-        match attempt {
-            Ok(added) => {
-                count += added;
-                ok += 1;
                 desk.feed_status(feed.id, &format!("{} · {added} new", research::short_time(chrono::Local::now())))?;
-                desk.feed_ok(feed.id)?;
+                added
+            };
+            count += added;
+            ok += 1;
+            desk.feed_ok(feed.id)?;
+            Ok(format!("{added} new"))
+        },
+        |feed, e| {
+            let message = e.to_string();
+            let wrote = desk.feed_status(feed.id, &message).and_then(|_| desk.feed_failed(feed.id).map(|_| ()));
+            if let Err(w) = wrote {
+                kept.get_or_insert(w);
             }
-            Err(e) if !cancel.is_cancelled() => {
-                desk.feed_status(feed.id, &e.to_string())?;
-                desk.feed_failed(feed.id)?;
-                errors.push(e.to_string());
-            }
-            Err(e) => return Err(e),
-        }
+            errors.push(message.clone());
+            message
+        },
+        crate::pieces::any,
+    )?;
+    if let Some(e) = kept {
+        return Err(e);
     }
     find_moves(desk, cancel, only)?;
     if ok == 0 && !errors.is_empty() {

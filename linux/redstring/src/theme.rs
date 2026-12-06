@@ -788,6 +788,8 @@ pub enum G {
     Bank, FolderOpen, Download, ZoomIn, Document, OpenInNewWindow, Rename, Import, Characters, Cut,
     Copy, Font, Audio, OpenFile, SyncFolder, FitPage, CheckList, ChevronDown, ChevronUp, Edit,
     Export, Info, Warning, ErrorBadge, Lightbulb, Undo, Help, Unknown,
+    /// Clock U+E823: waiting (activity drawer, ui.md 4.5).
+    Clock,
 }
 
 fn icon_names(g: G) -> &'static [&'static str] {
@@ -855,6 +857,7 @@ fn icon_names(g: G) -> &'static [&'static str] {
         Undo => &["edit-undo-symbolic"],
         Help => &["rsn-help-symbolic", "dialog-question-symbolic"],
         Unknown => &["rsn-unknown-symbolic", "dialog-question-symbolic"],
+        Clock => &["rsn-clock-symbolic", "preferences-system-time-symbolic"],
     }
 }
 

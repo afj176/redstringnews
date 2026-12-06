@@ -162,18 +162,23 @@ pub(super) fn fetch_both(repo: &str, weight: &Weight, pick: &'static core::Speec
     let (srepo, sweight) = core::speech_weight(pick);
     let waiting = new_transfer(&srepo, vec![sweight.clone()], false);
     *waiting.note.borrow_mut() = "Next, after the investigation model".into();
+    waiting.waits.set(true);
     TRANSFERS.with(|t| t.borrow_mut().push(waiting.clone()));
     shell::live();
+    crate::activity::changed();
     let Some(first) = fetch(repo, weight, None, use_now) else {
         TRANSFERS.with(|t| t.borrow_mut().retain(|x| x.id != waiting.id));
         shell::live();
+        crate::activity::changed();
         return;
     };
     let wid = waiting.id;
     *first.then.borrow_mut() = Some(Box::new(move |ok: bool| {
         TRANSFERS.with(|t| t.borrow_mut().retain(|x| x.id != wid));
         shell::live();
-        if ok {
+        crate::activity::changed();
+        // Dropped from the line (its stop, or Cancel all): it never starts.
+        if ok && !waiting.cancel.borrow().is_cancelled() {
             fetch(&srepo, &sweight, None, core::setting("speech").is_empty());
         }
     }));

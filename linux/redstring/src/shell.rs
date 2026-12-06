@@ -1,7 +1,8 @@
-//! The window and shell (spec/ui.md section 4): title bar, sidebar rail, workspace, status bar,
+//! The window and shell (spec/ui.md section 4): title bar, sidebar rail, workspace, activity bar,
 //! toasts, the work model, the lock overlay, navigation and redraw, tray hiding, the timer and
 //! closing.
 
+use crate::activity;
 use crate::core::{self, Cancel, EngineState, Res};
 use crate::fmt;
 use crate::pane;
@@ -14,6 +15,9 @@ use std::cell::{Cell, RefCell};
 use std::future::Future;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Instant;
+
+use newsroom::pieces::{Pieces, Step};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Section {
@@ -56,13 +60,15 @@ pub struct App {
     rail_scroll: gtk::ScrolledWindow,
     engine_slot: gtk::Box,
     pub rail_compact: Cell<bool>,
-    status: gtk::Label,
-    spinner: gtk::Spinner,
-    cancel_button: gtk::Button,
+    status: RefCell<String>,
     toast_slot: gtk::Box,
     toast_timer: RefCell<Option<glib::SourceId>>,
     pub activity: RefCell<Vec<String>>,
     active: RefCell<Option<Cancel>>,
+    /// The running work job's title (or its first status text), start and pieces (4.7).
+    work_title: RefCell<String>,
+    work_start: Cell<Option<Instant>>,
+    work_pieces: RefCell<Option<Pieces>>,
     pub bench: RefCell<Option<Cancel>>,
     live: RefCell<Option<Rc<dyn Fn()>>>,
     page_scroller: RefCell<Option<gtk::ScrolledWindow>>,
@@ -195,13 +201,13 @@ pub fn build(gapp: &gtk::Application) {
     workspace.set_vexpand(true);
     let ws_overlay = gtk::Overlay::new();
     ws_overlay.set_child(Some(&workspace));
+    // Toasts float over the workspace's top-right corner, above the activity drawer (4.5.2).
     let toast_slot = vbox(0);
     toast_slot.set_halign(gtk::Align::End);
     toast_slot.set_valign(gtk::Align::Start);
     toast_slot.set_margin_top(20);
     toast_slot.set_margin_end(20);
     toast_slot.set_margin_start(20);
-    ws_overlay.add_overlay(&toast_slot);
 
     ws_overlay.set_hexpand(true);
     let columns = hbox(0);
@@ -216,23 +222,11 @@ pub fn build(gapp: &gtk::Application) {
     columns.append(&ws_overlay);
     columns.set_vexpand(true);
 
-    let status = text(&t("shell.status.ready"), 12.5, "soft").lines(1);
-    let spinner = spinner(14);
-    spinner.set_visible(false);
-    let cancel_button = gtk::Button::with_label(&t("shell.cancel"));
-    cancel_button.add_css_class("cancel");
-    cancel_button.set_visible(false);
-    cancel_button.set_valign(gtk::Align::Center);
-    set_name(&cancel_button, &t("shell.cancel"));
-    let status_left = row(10, &[spinner.clone().upcast(), status.clone().upcast()]);
-    let status_bar = split(&status_left, &cancel_button, 12);
-    status_bar.add_css_class("statusbar");
-    pad(&status_bar, 0, 0, 0, 0);
-    status_bar.set_size_request(-1, 34);
-    add_dyn(&status_bar, "& { padding: 4px 12px 4px 20px; }");
+    // The activity bar, and the drawer it opens over the sidebar and workspace (4.5).
+    let (status_bar, layered) = activity::build(columns.upcast_ref(), toast_slot.upcast_ref());
 
     let body = vbox(0);
-    body.append(&columns);
+    body.append(&layered);
     body.append(&status_bar);
     body.set_vexpand(true);
 
@@ -264,13 +258,14 @@ pub fn build(gapp: &gtk::Application) {
         rail_scroll,
         engine_slot,
         rail_compact: Cell::new(false),
-        status,
-        spinner,
-        cancel_button: cancel_button.clone(),
+        status: RefCell::new(t("shell.status.ready")),
         toast_slot,
         toast_timer: RefCell::new(None),
         activity: RefCell::new(Vec::new()),
         active: RefCell::new(None),
+        work_title: RefCell::new(String::new()),
+        work_start: Cell::new(None),
+        work_pieces: RefCell::new(None),
         bench: RefCell::new(None),
         live: RefCell::new(None),
         page_scroller: RefCell::new(None),
@@ -289,8 +284,8 @@ pub fn build(gapp: &gtk::Application) {
         timer: RefCell::new(None),
     });
     APP.with(|a| *a.borrow_mut() = Some(app.clone()));
+    activity::draw(true);
 
-    cancel_button.connect_clicked(|_| cancel_work());
     build_lock();
     window_events();
 }
@@ -307,7 +302,6 @@ fn on_width(w: i32) {
         a.rail_compact.set(compact);
         draw_rail();
     }
-    a.status.set_max_width_chars(-1);
 }
 
 // ---- rail (4.3) ------------------------------------------------------------------------
@@ -632,6 +626,8 @@ pub fn cut(s: &str, max: usize) -> String {
 #[derive(Clone)]
 pub struct Ctx {
     pub cancel: Cancel,
+    /// The job's pieces (ui.md 4.5.3), current on the thread that runs each blocking part.
+    pub pieces: Pieces,
 }
 
 impl Ctx {
@@ -647,14 +643,18 @@ impl Ctx {
         })
     }
 
-    /// Runs `f` off the UI thread and returns its result.
+    /// Runs `f` off the UI thread and returns its result. The job's pieces are current there.
     pub async fn bg<T: Send + 'static>(&self, f: impl FnOnce(&Cancel, core::Report) -> Res<T> + Send + 'static) -> Res<T> {
         let cancel = self.cancel.clone();
         let rep = self.reporter();
+        let pieces = self.pieces.clone();
         let h = gio::spawn_blocking(move || {
             let r = rep.clone();
             let report = move |s: &str| r(s);
-            f(&cancel, &report)
+            Pieces::set_current(Some(pieces));
+            let out = f(&cancel, &report);
+            Pieces::set_current(None);
+            out
         });
         match h.await {
             Ok(r) => r,
@@ -677,6 +677,7 @@ pub fn working() -> bool {
     app().active.borrow().is_some()
 }
 
+/// True while a Work or a Try it test run holds the engine.
 pub fn busy() -> bool {
     let a = app();
     a.active.borrow().is_some() || a.bench.borrow().is_some()
@@ -686,57 +687,160 @@ pub fn busy_toast() {
     notify(&t("shell.work.busy.title"), &t("shell.work.busy.body"), Severity::Informational, None);
 }
 
-/// Work(run): one long operation at a time, with the spinner, status line and Cancel.
+/// Work(run) with no title: it takes the first reported text as its title.
 pub fn work<F, Fut>(run: F)
 where
     F: FnOnce(Ctx) -> Fut + 'static,
     Fut: Future<Output = Res<()>> + 'static,
 {
-    let a = app();
-    if busy() {
-        busy_toast();
+    work_as("", true, run)
+}
+
+/// Work(run, title, wait) (4.7): one long operation at a time. Asked for while another runs (or
+/// jobs wait), it joins the end of the line in the activity drawer and starts when it reaches the
+/// front and nothing holds the engine; without `wait` (jobs that open a dialog) it is refused.
+pub fn work_as<F, Fut>(title: &str, wait: bool, run: F)
+where
+    F: FnOnce(Ctx) -> Fut + 'static,
+    Fut: Future<Output = Res<()>> + 'static,
+{
+    if busy() || !activity::line_empty() {
+        if !wait {
+            busy_toast();
+            return;
+        }
+        let (turn, go) = activity::enqueue(title);
+        let title = title.to_string();
+        glib::MainContext::default().spawn_local(async move {
+            let go = go.await.unwrap_or(false);
+            // Taken out of line after its turn came: it never runs, and the next one goes.
+            if !go || app().closing.get() || !activity::leave_line(&turn) {
+                activity::next();
+                return;
+            }
+            start_work(&title, run);
+        });
         return;
     }
+    start_work(title, run);
+}
+
+fn start_work<F, Fut>(title: &str, run: F)
+where
+    F: FnOnce(Ctx) -> Fut + 'static,
+    Fut: Future<Output = Res<()>> + 'static,
+{
+    let a = app();
     a.activity.borrow_mut().clear();
     let cancel = Cancel::new();
     *a.active.borrow_mut() = Some(cancel.clone());
-    a.cancel_button.set_visible(true);
-    a.spinner.set_visible(true);
-    a.spinner.set_spinning(true);
-    let ctx = Ctx { cancel: cancel.clone() };
+    *a.work_title.borrow_mut() = title.to_string();
+    a.work_start.set(Some(Instant::now()));
+    let pieces = Pieces::new();
+    let watch = pieces.on_changed(activity::changed);
+    *a.work_pieces.borrow_mut() = Some(pieces.clone());
+    activity::draw(true);
+    let ctx = Ctx { cancel: cancel.clone(), pieces: pieces.clone() };
     glib::MainContext::default().spawn_local(async move {
         let r = run(ctx).await;
         let a = app();
+        let mut outcome = Step::Done;
         match r {
             Ok(()) => {}
-            Err(e) if cancel.is_cancelled() || e == core::CANCELLED => report(&t("shell.work.stopped")),
-            Err(e) => fail(&e),
+            Err(e) if cancel.is_cancelled() || e == core::CANCELLED => {
+                report(&t("shell.work.stopped"));
+                outcome = Step::Stopped;
+            }
+            Err(e) => {
+                fail(&e);
+                outcome = Step::Failed;
+            }
         }
+        pieces.close();
+        pieces.off_changed(watch);
+        *a.work_pieces.borrow_mut() = None;
         *a.active.borrow_mut() = None;
         if a.closing.get() {
             core::close();
             return;
         }
+        let status = status_text();
         if a.hidden.get() {
-            system_notification(&t("shell.work.finishedBalloon.title"), &a.status.text(), Severity::Success);
+            system_notification(&t("shell.work.finishedBalloon.title"), &status, Severity::Success);
             tray_tooltip(&t("tray.tooltip"));
         }
-        a.cancel_button.set_visible(false);
-        a.spinner.set_visible(false);
+        let parts = pieces.all();
+        let failed = parts.iter().filter(|p| p.state() == Step::Failed).count();
+        if outcome == Step::Done && failed > 0 {
+            outcome = Step::Failed;
+        }
+        let title = a.work_title.borrow().clone();
+        let note = if failed > 0 && outcome != Step::Stopped { format!("{status} · {failed} of {} need a look", parts.len()) } else { status };
+        activity::remember(if title.is_empty() { "Job" } else { &title }, &note, outcome, parts);
         live();
+        activity::next();
     });
 }
 
-/// A Job: an Act whose action runs through Work.
+/// The work job as the activity drawer lists it (4.5), if one runs.
+pub fn work_entries() -> Vec<activity::Entry> {
+    let a = app();
+    let mut all = Vec::new();
+    if a.active.borrow().is_some() {
+        let parts = a.work_pieces.borrow().as_ref().map(|p| p.all()).unwrap_or_default();
+        let share = (!parts.is_empty()).then(|| parts.iter().filter(|p| !p.live()).count() as f64 / parts.len() as f64);
+        let title = a.work_title.borrow().clone();
+        let since = a.work_start.get().map(activity::since).unwrap_or_else(|| "just started".into());
+        all.push(activity::Entry {
+            key: "work".into(),
+            title: if title.is_empty() { "Working".into() } else { title },
+            meta: format!("{} · {since}", status_text()),
+            state: Step::Running,
+            share,
+            stop: Some(Rc::new(cancel_work)),
+            parts,
+        });
+    }
+    if a.bench.borrow().is_some() {
+        all.push(activity::Entry {
+            key: "bench".into(),
+            title: "Test run".into(),
+            meta: "Writing a reply with the model in use".into(),
+            state: Step::Running,
+            share: None,
+            stop: Some(Rc::new(|| {
+                if let Some(c) = app().bench.borrow().as_ref() {
+                    c.cancel();
+                }
+            })),
+            parts: vec![],
+        });
+    }
+    all
+}
+
+/// A Job: an Act whose action runs through Work under its title; asked for while another runs,
+/// it waits its turn.
 pub fn job<F, Fut>(title: &str, primary: bool, icon: Option<G>, run: F) -> gtk::Button
 where
     F: Fn(Ctx) -> Fut + 'static,
     Fut: Future<Output = Res<()>> + 'static,
 {
+    job_as(title, primary, icon, true, run)
+}
+
+/// A Job with `wait`: false for jobs that open a dialog (New investigation), refused while
+/// something runs.
+pub fn job_as<F, Fut>(title: &str, primary: bool, icon: Option<G>, wait: bool, run: F) -> gtk::Button
+where
+    F: Fn(Ctx) -> Fut + 'static,
+    Fut: Future<Output = Res<()>> + 'static,
+{
     let run = Rc::new(run);
+    let name = title.to_string();
     act(title, primary, icon, move || {
         let run = run.clone();
-        work(move |c| run(c));
+        work_as(&name, wait, move |c| run(c));
     })
 }
 
@@ -752,7 +856,14 @@ pub fn report(s: &str) {
     if a.closing.get() {
         return;
     }
-    a.status.set_text(s);
+    *a.status.borrow_mut() = s.to_string();
+    if a.active.borrow().is_some() || a.bench.borrow().is_some() {
+        tray_tooltip(&tf("tray.tooltipRunning", &[("status", s)]));
+    }
+    // A job with no title takes the first reported text as its title (4.7).
+    if a.active.borrow().is_some() && a.work_title.borrow().is_empty() {
+        *a.work_title.borrow_mut() = s.trim_end_matches(['.', '…']).to_string();
+    }
     {
         let mut act_ = a.activity.borrow_mut();
         act_.push(s.to_string());
@@ -761,14 +872,12 @@ pub fn report(s: &str) {
             act_.drain(0..n - 200);
         }
     }
-    if a.active.borrow().is_some() || a.bench.borrow().is_some() {
-        tray_tooltip(&tf("tray.tooltipRunning", &[("status", s)]));
-    }
     live();
+    activity::draw(false);
 }
 
 pub fn status_text() -> String {
-    app().status.text().to_string()
+    app().status.borrow().clone()
 }
 
 /// Fail(error): status = the message, toast "That didn't work" (stays until closed).
@@ -777,7 +886,8 @@ pub fn fail(e: &str) {
     if a.closing.get() {
         return;
     }
-    a.status.set_text(e);
+    *a.status.borrow_mut() = e.to_string();
+    activity::draw(false);
     // A model llama.cpp is too old for gets the way to an update (updates.md 4.3).
     let action = newsroom::updates::too_old_need(e).map(|_| crate::pages::updates::too_old_action());
     notify(&t("shell.work.failed.title"), e, Severity::Error, action);
@@ -1276,6 +1386,7 @@ fn begin_closing() {
         id.remove();
     }
     core::clear_models_changed();
+    activity::close_line();
     if let Some(c) = a.active.borrow().as_ref() {
         c.cancel();
     }
@@ -1295,7 +1406,7 @@ pub fn start_timer() {
     let id = glib::timeout_add_seconds_local(30 * 60, || {
         let a = app();
         if a.active.borrow().is_none() && core::setting("automatic") == "yes" {
-            work(|ctx| async move {
+            work_as("Refresh wire", true, |ctx| async move {
                 let n = ctx.bg(|c, r| core::wire_refresh(r, c)).await?;
                 let _ = crate::pages::scores::after_refresh(&ctx).await;
                 ctx.report(&tf("shell.timer.newArticles", &[("n", &n.to_string())]));
